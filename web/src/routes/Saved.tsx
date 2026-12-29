@@ -3,12 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
-import { approval, type PracticeRecord } from '../content.ts'
+import { approval, sample, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
-import { ABILITIES, placesFor, world } from '../ground.ts'
+import { ABILITIES, fitsMap, placesFor } from '../ground.ts'
 import { roomLine } from '../local/useSeen.ts'
 import { keep, kept } from '../local/keep.ts'
-import { liveSeason } from '../local/liveRoom.ts'
 import { localDate, rememberSentence } from '../local/library.ts'
 import { afterLock } from '../local/recorded.ts'
 import { apply, type Room, SEATS, viewFor } from '../local/room.ts'
@@ -29,17 +28,18 @@ import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { Words } from './Play.tsx'
 
+const { world } = sample
 const missing = new SessionError('missing').message
 const unsupported = 'This copy of the site cannot draw this round.'
 const savedWithoutKey = 'We cannot tell if your arrow was saved. Ask the coach to show you the round.'
-const canDraw = (round: SessionClosed['round']) => liveSeason && placesFor(round.scene) !== null &&
+const canDraw = (round: SessionClosed['round']) => fitsMap(round.scene, sample) &&
   SEATS.every(seat => round.scene.players.some(p => p.seat === seat))
 const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Could not load this session.'
 
 export function Saved() {
   const id = useLocation().hash.slice(1)
   const [seen, setSeen] = useState('')
-  return <Shell title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
+  return <Shell madeUpRound={sessionId(id)} title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
     {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
     <Mine key={'mine-' + id} id={id} />
   </Shell>

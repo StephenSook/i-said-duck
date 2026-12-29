@@ -167,7 +167,8 @@ export function useSteps(
     const saved = saveStep(name, next, id, how === 'replace', steps)
     steps.set(name, { ...next, saved })
     if (how === 'push') left.current = true
-    const search = next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
+    const search = new URLSearchParams(location.search).has('recording') ? location.search
+      : next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
     // Keep the existing router key and scroll position. Going to the same address
     // again just to remember the draft makes the phone draw the opening twice.
     if (how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
@@ -175,7 +176,7 @@ export function useSteps(
     } else {
       void navigate({ pathname: location.pathname, search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
     }
-  }, [navigate, id, location.pathname, steps])
+  }, [navigate, id, location.pathname, location.search, steps])
   // Give the initial form a history entry too, so Back and reload retain its draft.
   // Replace an expired entry once. Only the in-memory step carries the notice.
   useEffect(() => {

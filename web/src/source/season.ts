@@ -6,7 +6,7 @@ import { readOpening, type OpeningData } from '../local/peek-opening.ts'
 import { hitsWall, inWorld } from '../map/route.ts'
 import { checkFields, requireValid as check } from './fields.ts'
 
-export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData }
+export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData; tests?: Record<string, unknown> }
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
@@ -124,7 +124,9 @@ export function seasonOf(input: unknown): Season {
     checkRounds(example)
     return example
   })
-  const season = { content: examples[0]!, examples, data }
+  const { tests } = input.season
+  if (tests) check(tests.madeUp === world.madeUp)
+  const season = { content: examples[0]!, examples, data, tests }
   if (habits.opening) return { ...season, opening: readOpening(habits.opening, habits.habits, world) }
   return season
 }

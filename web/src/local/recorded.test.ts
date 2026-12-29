@@ -1,14 +1,15 @@
-import { createElement, type ReactNode } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders test pages in memory
+import { page, inRouter } from './recorded.testing.ts'
+import { createElement } from 'react'
+import { renderToReadableStream } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders test pages in memory
 import { MemoryRouter } from 'react-router'
+import { recordings } from './recordingMaps.ts'
 import { Start } from '../routes/Start.tsx'
 import { drawCard } from '../reveal/save.ts'
 import { cardText } from '../reveal/say.ts'
-import { Steps } from '../routes/Steps.tsx'
 import { CoachScreen } from '../routes/Coach.tsx'
 import type { Draft, Seat, Shown } from '@duck/contracts'
 import { expect, it, vi } from 'vitest'
-import { madeUp, type RecordedSession, type Recording } from '../content.ts'
+import { headers, madeUp, type RecordedSession, type Recording } from '../content.ts'
 import sample from '../../../content/made-up/recorded-session.json' with { type: 'json' }
 import { ABILITIES } from '../ground.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
@@ -58,8 +59,8 @@ it('requires consent and a real calendar day for every recording in the page dat
   for (const bad of [{ consent: undefined }, { consent: '' }, { recordedOn: undefined }, { recordedOn: '2030-02-30' }]) {
     expect(validDates({ ...run, ...bad })).toBe(false)
   }
-  for (const item of madeUp.recorded) expect(validDates(item)).toBe(true)
-  expect(rows).toHaveLength(madeUp.recorded.length)
+  for (const item of recordings.recorded) expect(validDates(item)).toBe(true)
+  expect(rows).toHaveLength(recordings.recorded.length)
   expect(madeUp.recorded).not.toContain(run)
 })
 
@@ -134,14 +135,6 @@ it('never calls another way in or another ability choice the same plan', async (
   expect(countLine(sample, from(-20))).toMatch(/^None /)
   expect(countLine(sample, { ...from(20), stamp: { ability: ABILITIES[0]!, at: 1 } })).toMatch(/^None /)
 })
-
-vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
-vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
-const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
-const page = (room: Room, mine: Draft | null = null, together = false) => inRouter(createElement(Steps, {
-  together, room, side: '', seat: room.phase === 'drawing' ? SEATS[room.now.answers.length] ?? null : null, coach: viewFor('coach', room), saved: true,
-  fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), onRead: vi.fn(), chooseRecording: vi.fn(), mine,
-}))
 
 it('offers one reason for the final solo seat, including after a reload', () => {
   const four = SEATS.slice(0, 4).reduce(lock, drawing())
@@ -238,31 +231,33 @@ it('loads an indexed file only when asked for the five', async () => {
   } finally { vi.doUnmock('../source/recorded-answers.json') }
 })
 
-it('offers only playable recordings for the current scene, with exact words first', () => {
+it('offers only playable recordings for the current scene, with exact words first', async () => {
   const slot = 'test-editor'
   const view = viewFor('coach', newRoom(madeUp))
   if (view.phase !== 'writing') throw Error('Expected the opening form')
-  const edit = (text: string, recorded: Recording[]) => {
+  const edit = async (text: string, recorded: Recording[]) => {
     keep(slot, { text, picked: [1] })
     try {
-      return renderToStaticMarkup(createElement(Start, {
+      const stream = await renderToReadableStream(createElement(Start, {
         slot, content: { ...madeUp, recorded }, view, passing: false, onPass: vi.fn(), onHabit: vi.fn(), onGo: vi.fn(), waiting: false, fault: null,
       }))
+      await stream.allReady
+      return new Response(stream).text()
     } finally { keep(slot, null) }
   }
   const other = { ...run, sceneId: 'other' }
   const invalid = { ...run, consent: '' }
   const changed = { ...run, wording: 'Wait by the wall.' }
   for (const text of [FIRST_WORDS, ' Wait by the wall. ']) {
-    const html = edit(text, [other, invalid, run, changed])
+    const html = await edit(text, [other, invalid, run, changed])
     expect(html.includes('Recorded run, 5 people, Jan 2, 2030.')).toBe(true)
     expect(html).not.toMatch(/Nobody has answered|Yes, use it|You draw all five/)
   }
-  expect(edit('Wait by the wall', [changed])).toContain('Yes, use it')
-  expect(edit('Wait by the wall', [changed]).includes('>No</button>')).toBe(true)
-  expect(edit('Wait by the wall.', [{ ...changed, wording: 'Wait by the wall!' }, changed])).not.toContain('Yes, use it')
-  expect(edit('Wait by the wall', [{ ...changed, sceneId: 'other' }])).not.toContain('Yes, use it')
-  expect(edit(FIRST_WORDS, [other, invalid])).toContain('Nobody has answered this yet.')
+  expect(await edit('Wait by the wall', [changed])).toContain('Yes, use it')
+  expect(await edit('Wait by the wall', [changed])).toContain('>No</button>')
+  expect(await edit('Wait by the wall.', [{ ...changed, wording: 'Wait by the wall!' }, changed])).not.toContain('Yes, use it')
+  expect(await edit('Wait by the wall', [{ ...changed, sceneId: 'other' }])).not.toContain('Yes, use it')
+  expect(await edit(FIRST_WORDS, [other, invalid])).toContain('Nobody has answered this yet.')
 })
 
 it.each([true, false])('the printable card separates the recorded answers from the visitor, drew = %s', async drew => {
@@ -376,4 +371,26 @@ it('keeps an older recording independent of the goals a visitor marks', async ()
   expect(result.recordings[room.now.id]!.rounds?.[0]?.shown.reading.groups).toEqual(idle.rounds[0]!.shown.reading.groups)
   expect(result.recordings[room.now.id]!.rounds?.[0]?.shown.goals).toEqual(idle.rounds[0]!.shown.goals)
   expect(page(result)).toContain('Using the practice goal.')
+})
+
+it('offers recordings on their own map even when the season has the same scene id', async () => {
+  const season = { ...madeUp, madeUp: false, world: { ...madeUp.world, madeUp: false, name: 'Other pond' }, recorded: [] }
+  const view = viewFor('coach', newRoom(season))
+  if (view.phase !== 'writing') throw Error('Expected opening')
+  const { id, sceneId, answers: _answers, reasons: _reasons, ...info } = run
+  headers.push({ ...info, scene: 0 })
+  recordings.recorded.push(run)
+  try {
+    const stream = await renderToReadableStream(createElement(MemoryRouter, null, createElement(Start, {
+      slot: 'test-run', content: season, view, passing: false, onPass: vi.fn(), onHabit: vi.fn(), onGo: vi.fn(), waiting: false, fault: null,
+    })))
+    await stream.allReady
+    const html = await new Response(stream).text()
+    expect(html).toContain('/?recording=' + id + '#round=' + sceneId)
+    expect(html).toContain('Recorded run, 5 people, Jan 2, 2030.')
+    expect(html).not.toContain('data-arrow=')
+  } finally {
+    recordings.recorded.pop()
+    headers.pop()
+  }
 })

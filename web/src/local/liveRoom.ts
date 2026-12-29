@@ -1,5 +1,6 @@
 import { bundled } from '../source/pin.ts'
-import { seasonId } from '../source/index.ts'
+import { sample } from '../content.ts'
+import { fitsMap } from '../ground.ts'
 import { dialRoom } from '../net/dial.ts'
 import { keep, kept } from './keep.ts'
 import type { Dial } from './link.ts'
@@ -19,6 +20,9 @@ export function nameLastRound(roomId: string, heard: Heard): Heard {
     message(msg) {
       if (msg.type !== 'view') return heard.message(msg)
       const { view } = msg
+      const scenes = view.phase === 'revealed' ? [view.now.scene, view.before?.scene, view.control?.scene]
+        : view.phase === 'writing' ? [view.scene, view.before?.scene] : 'round' in view ? [view.round.scene] : []
+      if (scenes.some(scene => scene && !fitsMap(scene, sample))) return heard.mismatch(bundled)
       if (view.phase !== 'finished') round = view.phase === 'revealed' ? view.now.id : ''
       else if (round) keep(slot, round)
       const roundId = view.phase === 'finished' ? kept<string>(slot) : null
@@ -27,10 +31,6 @@ export function nameLastRound(roomId: string, heard: Heard): Heard {
   }
 }
 
-/** The live room holds only the made-up rounds, so a page that shows another season must not draw them on its own map. */
-export const liveSeason = seasonId === bundled
 export const dialLive: Dial = (roomId, heard) => {
-  if (liveSeason) return dialRoom(roomId, nameLastRound(roomId, heard))
-  queueMicrotask(() => heard.mismatch(bundled))
-  return { send: () => false, close() {} }
+  return dialRoom(roomId, nameLastRound(roomId, heard))
 }

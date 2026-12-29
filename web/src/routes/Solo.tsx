@@ -2,7 +2,7 @@ import type { Goal } from '@duck/contracts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { selected } from '../source/index.ts'
-import { exampleFor, madeUp, type Content } from '../content.ts'
+import { exampleFor, madeUp, headers, type Content } from '../content.ts'
 import type { apply, ReadRound } from '../local/room.ts'
 import { SEATS, newRoom, writingView } from '../local/setup.ts'
 import { endVisit } from '../local/keep.ts'
@@ -29,12 +29,17 @@ const OtherMaps = later(() => import('../local/courtyard.ts').then(({ practice }
 ))
 
 const Example = later(() => import('./Steps.tsx').then(m => m.Example))
+const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
+  function RecordedPractice() { return <Practice choose={() => recordings} /> },
+))
 
 export function Solo() {
   const { search, hash } = useLocation()
   const link = window.duckDraft ? null : readLink(hash)
   const params = new URLSearchParams(search)
   if (params.get('example') === 'reveal') return <Example.Page />
+  const run = params.get('recording')
+  if (run && headers[Number(run)] && !window.duckDraft) return <Recorded.Page />
   const habit = params.get('habit')
   const extra = link ? !madeUp.scenes.some(r => r.scene.id === link.round)
     : habit && !madeUp.scenes.some(r => r.habitId === habit)
@@ -61,9 +66,13 @@ export function Practice(props: Options) {
 function Session({ choose, together = false, steps, old }: SessionProps) {
   const navigate = useNavigate()
   const navigation = useNavigationType()
-  const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
-    revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link ? { sceneId: link.round } : {}),
-  })
+  const { search } = useLocation()
+  const start = (link: StepLink | null, habitId?: string | null) => {
+    const content = choose(habitId, link?.round)
+    const room = newRoom(content, { revealAfter: 0, habitId: habitId ?? undefined, sceneId: link?.round })
+    if (link) room.now.recordingId = new URLSearchParams(search).get('recording') ?? undefined
+    return room
+  }
   const { step, link, go } = useSteps(steps, (packed, mine) => {
     const content = choose(packed.habitId)
     if (!isOpening(packed)) return play!.restore(packed, content, mine)

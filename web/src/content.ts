@@ -30,11 +30,19 @@ type InlineSession = Omit<Listing, 'index'> & RecordedSession
 
 export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: PracticeRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording | InlineSession)[] }
 
+export type Released = Pick<Content, 'habits' | 'scenes' | 'places'> & { madeUp: true }
+export const headers = index as unknown as Header[]
+
+export function listings(records: PracticeRecord[], runs: Header[]) {
+  return runs.flatMap(({ scene, ...info }, index) => {
+    const record = records[scene]
+    return record ? [{ ...info, sceneId: record.scene.id, id: String(index), index }] : []
+  })
+}
+
 export const sample = {
   madeUp: habits.madeUp, world, habits: habits.habits, scenes, places,
-  recorded: (index as unknown as Header[]).map(({ scene, ...info }, index) => ({
-    ...info, sceneId: scenes[scene]!.scene.id, id: String(index), index,
-  })),
+  recorded: listings(scenes as unknown as PracticeRecord[], headers),
 } as unknown as Content
 
 export const madeUp: Content = selected?.content ?? sample
