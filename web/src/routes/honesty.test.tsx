@@ -39,11 +39,16 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   expect(html).toContain('24 hours after their last save')
   expect(html).toContain('On iPhone and iPad, seat keys have no time limit')
   expect(html).toContain('Forget rooms')
-  expect(html.trim().split(/\s+/).length).toBeLessThanOrEqual(220)
+  expect(html.trim().split(/\s+/).length).toBeLessThanOrEqual(310)
   expect(html).toContain('camera')
   expect(html).toContain('Bluetooth')
   expect(html).toContain('room file')
   expect(html).toContain('On every phone, the room file and its key stay until you leave that room')
+  // What other people can see, and what a backup can hold. The apps do all four of these.
+  expect(html).toContain('Anyone who sees your widget can read your last finished line')
+  expect(html).toContain('They never show your words or arrows')
+  expect(html).toContain('Anyone with that tag can use the link')
+  expect(html).toContain('iPhone and iPad backups may include practice and live drafts')
 })
 
 it('reports a download request without claiming the file was saved', async () => {

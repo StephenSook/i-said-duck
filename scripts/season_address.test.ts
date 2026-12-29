@@ -31,11 +31,16 @@ it('the server names a season, and says null when match files are off', async ()
   expect(await (await answer({ mode: null, version: null, ready: 0 })).text()).toBe('{"address":null}')
 })
 
-it.each(Object.entries(phones))('the %s app asks the same address, and its tests use the answer the server gives', (_name, [app, tests]) => {
-  expect(read(app)).toContain('solo/now"')
+it.each(Object.entries(phones))('the %s app asks the same address, and its tests use the answer the server gives', async (_name, [app, tests]) => {
+  const said = await (await answer({ mode: 'match', version: 'NAME', ready: 1 })).text()
+  const code = read(app)
+  expect(code).toContain('solo/now"')
   // The old way: the address of the season was written into the page.
-  expect(read(app)).not.toContain('data-source')
-  expect(read(tests).replaceAll('\\', '')).toMatch(/\{"address":"\/solo\/[^"]+\/"\}/)
+  expect(code).not.toContain('data-source')
+  for (const field of Object.keys(JSON.parse(said) as object)) expect(code).toMatch(new RegExp(`let ${field}:|getValue\\("${field}"\\)`))
+  // Word for word what the server just said. Only the name of the season may differ.
+  const same = said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('NAME', '[^"/]+')
+  expect(read(tests)).toMatch(new RegExp(`"{1,3}${same}"`))
 })
 
 it('the website asks the same address', () => {

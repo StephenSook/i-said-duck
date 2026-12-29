@@ -35,7 +35,7 @@ The test below catches a planted leak, then checks that nobody sees another play
 
 <!-- not-there-yet:start -->
 - **The film**.
-- **The phone apps to install**. Code only, no downloads.
+- **The iPhone app to install**. Android is under GitHub Releases.
 - **Match data on a screen**. Made-up teams, maps and rounds only. No Cloud9 insight.
 - **Sessions with people**. No coach or team yet.
 - **Live rooms on several devices**. The pages join the room server. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. Only a script has played a room at the online address.

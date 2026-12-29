@@ -125,7 +125,7 @@
   ],
   "missing": [
     {"id": "film", "say": "The film"},
-    {"id": "apps", "say": "The phone apps to install"},
+    {"id": "apps", "say": "The iPhone app to install"},
     {"id": "real-data", "say": "Match data on a screen"},
     {"id": "people", "say": "Sessions with people"},
     {"id": "live-rooms", "say": "Live rooms on several devices"},
