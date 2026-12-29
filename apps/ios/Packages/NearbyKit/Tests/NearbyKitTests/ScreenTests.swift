@@ -128,6 +128,39 @@ import Testing
     #expect(player.state.radio == .ready && player.state.fault == nil)
 }
 
+@Test @MainActor func everyOfflinePairKeepsItsPartner() throws {
+    let files = repo.appending(path: "content/made-up")
+    let content = try Content(folder: files, constants: repo.appending(path: "contracts/constants.json"))
+    var played = Set<String>()
+    for map in content.examples {
+        let example = try NearbyExample(content: map, scenes: Data(contentsOf: files.appending(path: map.sceneFile)))
+        for first in map.choices() {
+            let t = try Practice(3)
+            defer { t.finish() }
+            t.desk.match()
+            let opening = map.opening(first.scene.id)
+            for id in [first.scene.id, first.similarId] {
+                if id != first.scene.id {
+                    t.desk.changeWords(example)
+                    #expect(example.choices(t.desk.state).first?.scene.id == id)
+                }
+                try example.start(t.desk, sentence: opening.words, goals: [opening.goal],
+                                  sceneID: id == first.scene.id ? id : nil)
+                t.air.run()
+                if id == first.scene.id { t.players.forEach { $0.sameDigits() } }
+                for player in t.players {
+                    let round = try #require(player.state.round?.round)
+                    #expect(round.scene.id == id)
+                    #expect(round.wording == opening.words)
+                }
+                try t.lockAll()
+                played.insert(id)
+            }
+        }
+    }
+    #expect(played.count == 12)
+}
+
 @Test @MainActor func screensUseTheSignedExampleForBothRounds() throws {
     let t = try Practice(5)
     defer { t.finish() }
@@ -380,14 +413,15 @@ private final class Changed: @unchecked Sendable { var yes = false }
     t.desk.match()
     let choices = t.example.choices(t.desk.state)
     try #require(choices.count == 2)
-    let other = choices[1]
-    try t.example.start(t.desk, sentence: "Keep watch.", goals: [.ignore], habit: other.id)
+    let selected = choices[1]
+    let other = try #require(t.content.habits.first { $0.id == selected.habitId })
+    try t.example.start(t.desk, sentence: "Keep watch.", goals: [.ignore], sceneID: selected.scene.id)
     t.air.run()
     t.players.forEach { $0.sameDigits() }
     try t.lockAll()
     let round = try #require(t.desk.state.round?.round)
     #expect(round.notes.early == other.early)
-    #expect(t.example.choices(t.desk.state).first == other)
+    #expect(t.example.choices(t.desk.state).first?.scene.id == selected.similarId)
     let digits = try #require(t.desk.state.digits)
     let invite = try SeatInvite.parse(NearbyWire.read(t.desk.codes[0]))
     t.desk.finish(t.example)

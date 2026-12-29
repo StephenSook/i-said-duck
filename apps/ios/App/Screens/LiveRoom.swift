@@ -114,7 +114,7 @@ struct LockedArrow: View {
             Title(text: locked ? "Locked in" : "Round closed")
             Text("Waiting for the others.").font(.quote)
             if let draft {
-                MapPicture(world: game.content.world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
+                MapPicture(world: game.map(for: round.scene).world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
                            me: seat, arrows: [MapArrow(seat: seat, path: draft.path,
                                                           stamp: draft.stamp, mine: true, hold: draft.hold)])
                     .accessibilityElement().accessibilityLabel("Your own arrow")

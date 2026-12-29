@@ -47,10 +47,23 @@ extension Content {
     var line: RoomLine?
     var hosting = false
     var nearby: PlayerRoom?
-    @ObservationIgnored lazy var nearbyExample: NearbyExample? = {
-        guard let file = Bundle.main.url(forResource: "scenes", withExtension: "json") else { return nil }
-        return try? NearbyExample(content: content, scenes: Data(contentsOf: file))
+    @ObservationIgnored private lazy var nearbyMaps: [String: NearbyExample] = {
+        guard let folder = Bundle.main.resourceURL else { return [:] }
+        var maps: [String: NearbyExample] = [:]
+        for map in content.examples {
+            let file = folder.appending(path: map.sceneFile)
+            maps[map.world.name] = try? NearbyExample(content: map, scenes: Data(contentsOf: file))
+        }
+        return maps
     }()
+
+    func map(for scene: PublicScene) -> Content {
+        content.examples.first { $0.places[scene.id] != nil } ?? content
+    }
+
+    func nearbyExample(for scene: PublicScene) -> NearbyExample? {
+        nearbyMaps[map(for: scene).world.name]
+    }
 
     /// An open room would save its key again, so leave it first.
     func forgetRooms() {

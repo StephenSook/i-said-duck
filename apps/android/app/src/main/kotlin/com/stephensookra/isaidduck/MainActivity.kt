@@ -137,7 +137,7 @@ fun App(content: Content) {
         return
     }
     if (session != null) return CompositionLocalProvider(LocalBigScreen provides screen) {
-        WithAlerts(session.alerts) { NearbyPages(content, session) }
+        WithAlerts(session.alerts) { NearbyPages(game, session) }
     }
     val next = room.incoming
     val problem = room.invalid

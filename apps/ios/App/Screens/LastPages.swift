@@ -124,7 +124,7 @@ struct CardPage: View {
         nearby = true
     }
 
-    private var world: World { nearby ? game.content.world : game.room.content.world }
+    private var world: World { game.room.content.world }
 
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize

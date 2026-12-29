@@ -39,9 +39,21 @@ targets:
       # They are named one by one, so a new file in that folder never ends up in the app by accident.
       - path: ../../content/made-up/practices.json
         buildPhase: resources
+      - path: ../../content/made-up/openings.json
+        buildPhase: resources
       - path: ../../content/made-up/maps.json
         buildPhase: resources
       - path: ../../content/made-up/season/habits.json
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: season
+      - path: ../../content/made-up/season/scenes.json
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: season
+      - path: ../../content/made-up/season/places.json
         buildPhase:
           copyFiles:
             destination: resources

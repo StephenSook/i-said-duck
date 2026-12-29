@@ -68,8 +68,8 @@ import XCTest
         press("Show the six digits")
         XCTAssertTrue(app.staticTexts["5 phones are in."].waitForExistence(timeout: 3))
         press("Back")
-        XCTAssertTrue(app.staticTexts["Pick what they keep doing"].waitForExistence(timeout: 3))
-        press("The Swans")
+        press("Opponent")
+        pick("The Swans")
         press("Start the round")
         XCTAssertTrue(app.buttons["Show the six digits"].waitForExistence(timeout: 3))
         for seat in 1...5 {
@@ -88,7 +88,7 @@ import XCTest
                 press("Lock my arrow")
             }
             press("Word")
-            pick("somebody")
+            pick("stairs")
             press("I chose this")
             if seat < 5 {
                 XCTAssertTrue(app.staticTexts["Waiting for the others."].waitForExistence(timeout: 4))
@@ -105,7 +105,7 @@ import XCTest
         replay()
         press("Next screen")
         for seat in 1...5 { XCTAssertTrue(app.staticTexts["Seat \(seat). Stays put."].waitForExistence(timeout: 4)) }
-        XCTAssertTrue(app.staticTexts["Seat 5, \"somebody\". I chose this."].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Seat 5, \"stairs\". I chose this."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Show the six digits"].exists)
         replay()
         press("Finish")

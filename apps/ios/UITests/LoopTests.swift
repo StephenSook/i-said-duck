@@ -33,7 +33,11 @@ import XCTest
     func testAnotherTeam() {
         app.launchArguments = Self.veryLargeText
         start()
-        for place in ["Roof hatch", "The corner"] {
+        for place in ["Roof hatch", "Our turret", "The corner"] {
+            if place == "The corner" {
+                press(app.buttons["Way in"])
+                press(app.buttons["Bakery door"])
+            }
             XCTAssertFalse(app.buttons["Another team"].exists)
             press(app.buttons["Draw what you would do"])
             press(app.switches["Stay here"].firstMatch)

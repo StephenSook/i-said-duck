@@ -39,7 +39,7 @@ import kotlinx.serialization.json.Json
 private const val ROOM = NEARBY_ROOM
 
 @Composable
-internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
+internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
     val activity = LocalActivity.current as ComponentActivity
     BackHandler { if (!session.leaving) session.close() }
     if (session.leaving) return Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
@@ -80,9 +80,16 @@ internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
             session.active(false)
         }
     }
-    val rounds = remember(content) { NearbyRounds(content, activity.shared("scenes.json")) }
     val host = session.host
     val player = session.player
+    val signed = player?.room?.roundJson
+    val rounds = remember(game, session, signed) {
+        val id = if (session.coach) (game.coach as? View.Writing)?.scene?.id else signed?.let {
+            runCatching { nearbyJson.decodeFromString<LiveRound>(it).scene.id }.getOrNull()
+        }
+        val map = game.first.examples.firstOrNull { id != null && id in it.places } ?: game.first
+        NearbyRounds(map, activity.shared(map.sceneFile), id)
+    }
     if (granted) RoomAwake(host = host, player = player)
     val permissionBack = if (!granted && host != null) coachExit(host, session::close) else session::close
     when {
@@ -182,7 +189,7 @@ internal fun CoachScreen(
     var index by rememberSaveable { mutableIntStateOf(0) }
     var writing by rememberSaveable { mutableStateOf(false) }
     var words by rememberSaveable { mutableStateOf(rounds.firstWords) }
-    var chosen by rememberSaveable { mutableStateOf(goalText(listOf(Goal.OneClears))) }
+    var chosen by rememberSaveable { mutableStateOf(goalText(listOf(rounds.content.opening(rounds.first.scene.id).goal))) }
     val goals = remember(chosen) { openedGoals(chosen) }
     var last by rememberSaveable { mutableStateOf<String?>(null) }
     var scene by rememberSaveable { mutableStateOf(rounds.first.scene.id) }
@@ -193,6 +200,16 @@ internal fun CoachScreen(
     last?.let { return NearbyCard(CardCopy(it, rounds.habit(record)), rounds.content.world, exit) }
     val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
+    val opening = rounds.content.opening(scene)
+    fun choose(id: String) {
+        val next = rounds.content.opening(id)
+        scene = id
+        if (next.first != opening.first) {
+            words = next.words
+            chosen = goalText(listOf(next.goal))
+        }
+        refusal = null
+    }
     var noPhone by remember(view.lines) { mutableStateOf(false) }
     var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
@@ -223,7 +240,7 @@ internal fun CoachScreen(
             }
             if (next == null) Text("You have played every round. Finish here.")
             else MainButton("Change the words") {
-                scene = next.scene.id
+                choose(next.scene.id)
                 writing = true
             }
             QuietButton("Finish") {
@@ -276,12 +293,7 @@ internal fun CoachScreen(
                     TellMe()
                 }
                 writing -> {
-                    val choices = rounds.remaining(view.played)
-                    if (choices.size > 1) {
-                        Pick("Pick a round", rounds.habit(record).team, choices.map { rounds.habit(it).team }) {
-                            scene = choices[it].scene.id
-                        }
-                    }
+                    PairChoice(rounds.content, rounds.remaining(view.played), opening, ::choose)
                     val notes = rounds.content.notes(record)
                     Card {
                         Text("Made-up round", style = Type.small)
@@ -289,6 +301,7 @@ internal fun CoachScreen(
                             Modifier.picture("They set up at ${rounds.content.world.nearestPlace(notes.spot.middle)}."))
                         Text(notes.text)
                         Text(notes.dates, style = Type.small)
+                        if (goals == listOf(opening.goal)) Text(opening.why)
                         CoachSentence("Your sentence", words) { words = it; refusal = null }
                         Goals(goals) { chosen = goalText(it); refusal = null }
                         Fault(refusal)

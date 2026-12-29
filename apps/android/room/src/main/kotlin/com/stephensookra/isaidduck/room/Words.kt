@@ -8,10 +8,7 @@ import kotlin.math.roundToInt
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
-val Content.openingRing: String get() {
-    val note = habit(scenes.first().habitId)
-    return "${note.ability}, ${note.early.hits} of ${note.early.rounds}"
-}
+val Opening.openingRing: String get() = "$ability, ${early.hits} of ${early.rounds}"
 
 object Sentences {
     const val COACH_CREDIT = "The coach read it this way."

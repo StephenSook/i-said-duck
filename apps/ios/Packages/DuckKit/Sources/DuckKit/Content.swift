@@ -5,6 +5,25 @@ public enum ContentFault: Error, Equatable {
     case notComplete(String)
 }
 
+private struct Openings: Decodable {
+    struct Pair: Decodable {
+        let rounds: [String]
+        let how, why: String
+        let words, place: String?
+    }
+    let madeUp: Bool
+    let pairs: [Pair]
+}
+
+public struct Opening: Sendable {
+    public let first, words, why: String
+    public let place: String?
+    public let goal: Goal
+    public let team, ability: String
+    let early: Count
+    public var label: String { place ?? team }
+}
+
 struct PracticeIndex: Decodable {
     let madeUp: Bool
     let examples: [Entry]
@@ -35,7 +54,21 @@ public struct Content: Sendable {
     public let scenes: [SceneRecord]
     public let places: [String: [Place]]
     public let constants: Constants
-    private(set) var isExtra = false
+    public let sceneFile: String
+    var isExtra: Bool { sceneFile != "scenes.json" }
+    private var openings: [String: Opening] = [:]
+    public func opening(_ id: String) -> Opening { openings[id]! }
+
+    public func choices(played: Set<String> = [], after: String? = nil) -> [SceneRecord] {
+        var available = scenes.filter { !played.contains($0.scene.id) }
+        if let partner = scenes.first(where: { $0.scene.id == after })?.similarId,
+           let index = available.firstIndex(where: { $0.scene.id == partner }) {
+            let next = available.remove(at: index)
+            available.insert(next, at: 0)
+        }
+        var offered = Set<String>()
+        return available.filter { offered.insert(opening($0.scene.id).first).inserted }
+    }
     private var extra: [Content] = []
     public var examples: [Content] { [self] + extra }
     public var introduction: String { "\(habit(scenes[0].habitId).team) on \(world.name.capitalized)." }
@@ -49,9 +82,11 @@ public struct Content: Sendable {
         }
         let season = try read(Habits.self, "habits.json")
         guard season.madeUp else { throw ContentFault.notMadeUp("habits.json") }
+        let openings = try read(Openings.self, "openings.json")
+        guard openings.madeUp else { throw ContentFault.notMadeUp("openings.json") }
         try self.init(world: read(World.self, "world.json"), habits: season.habits,
                       scenes: read([SceneRecord].self, "scenes.json"), places: read([String: [Place]].self, "places.json"),
-                      constants: JSONDecoder().decode(Constants.self, from: load(file)))
+                      constants: JSONDecoder().decode(Constants.self, from: load(file)), openings: openings, sceneFile: "scenes.json")
 
         // Older bundles have no index. A damaged extra file cannot disable the first practice.
         guard let index = try? read(PracticeIndex.self, "practices.json"), index.madeUp,
@@ -64,14 +99,28 @@ public struct Content: Sendable {
         let matching = other.habits.filter { $0.id == entry.habitId }
         guard entry.map != world.name, floors.count == 1, matching.count == 1,
               Set(entry.rounds).isDisjoint(with: places.keys),
-              var next = try? Content(world: floors[0], habits: matching, scenes: pair.scenes,
-                                      places: pair.places, constants: constants),
+              let next = try? Content(world: floors[0], habits: matching, scenes: pair.scenes,
+                                      places: pair.places, constants: constants, openings: openings, sceneFile: "season/rooftops.json"),
               PracticeIndex.Entry(next) == entry else { return }
-        next.isExtra = true
         extra = [next]
+
+        // The website adds the turret to the floor from the walks for this practice.
+        guard let rounds = try? read([SceneRecord].self, "season/scenes.json"), let first = rounds.first,
+              let walks = try? read([String: [Place]].self, "season/places.json"), let names = walks[first.scene.id],
+              let floor = maps.maps.first(where: { $0.name == first.scene.map }),
+              !examples.contains(where: { $0.world.name == floor.name || !Set($0.places.keys).isDisjoint(with: walks.keys) })
+        else { return }
+        let court = World(madeUp: floor.madeUp, name: floor.name, size: floor.size, walls: floor.walls,
+                          places: names.map { World.Name(name: $0.name, at: $0.at, level: $0.level) })
+        if let practice = try? Content(world: court, habits: other.habits.filter { $0.id == first.habitId },
+                                       scenes: rounds, places: walks, constants: constants, openings: openings, sceneFile: "season/scenes.json") {
+            extra.append(practice)
+        }
     }
 
-    private init(world: World, habits: [Habit], scenes: [SceneRecord], places: [String: [Place]], constants: Constants) throws {
+    private init(world: World, habits: [Habit], scenes: [SceneRecord], places: [String: [Place]], constants: Constants,
+                 openings: Openings, sceneFile: String) throws {
+        self.sceneFile = sceneFile
         self.world = world
         self.habits = habits
         self.scenes = scenes
@@ -95,6 +144,20 @@ public struct Content: Sendable {
                   record.spot.allSatisfy(world.contains), let walks = places[scene.id],
                   walks.count == world.places.count, Set(walks.map(\.name)).count == walks.count
             else { throw ContentFault.notComplete(scene.id) }
+            let entries = openings.pairs.filter { $0.rounds.contains(scene.id) }
+            guard entries.count == 1, let entry = entries.first, entry.rounds.count == 2,
+                  entry.rounds.contains(record.similarId), !entry.why.isEmpty,
+                  entry.place.map({ name in walks.contains { $0.name == name } }) ?? true
+            else { throw ContentFault.notComplete(scene.id) }
+            let goal: Goal
+            switch entry.how {
+            case "clear-with-ability": goal = .oneClears
+            case "go-around": goal = .goAround
+            case "ignore": goal = .ignore
+            default: throw ContentFault.notComplete(scene.id)
+            }
+            self.openings[scene.id] = Opening(first: entry.rounds[0], words: entry.words ?? Sentences.firstWords(h.ability),
+                                              why: entry.why, place: entry.place, goal: goal, team: h.team, ability: h.ability, early: h.early)
             for place in walks {
                 guard world.places.contains(where: { $0.name == place.name && $0.at == place.at && $0.level == place.level })
                 else { throw ContentFault.notComplete(place.name) }

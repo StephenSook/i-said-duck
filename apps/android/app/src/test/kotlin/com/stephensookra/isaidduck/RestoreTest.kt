@@ -33,15 +33,36 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals(content.world.name, old.content.world.name)
     }
 
+    @Test fun everyPairRestoresItsOpeningAndCoachEdits() {
+        val first = page.activity.bundled()
+        fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }
+        for (map in first.examples) for (choice in map.choices()) {
+            val id = choice.scene.id
+            val opening = map.opening(id)
+            launch().choose(map, id)
+            val fresh = launch()
+            assertEquals(id, (fresh.coach as View.Writing).scene.id)
+            assertEquals(listOf(opening.goal), fresh.desk.goals)
+            assertNull(fresh.desk.sentence)
+            fresh.editWords("Wait.")
+            val picked = Goal.entries.filter { it != opening.goal }
+            fresh.editGoals(picked)
+            val edited = launch()
+            assertEquals(id, (edited.coach as View.Writing).scene.id)
+            assertEquals(picked, edited.desk.goals)
+            assertEquals("Wait.", edited.desk.sentence)
+        }
+    }
+
     @Test fun anotherTeamStartsFreshAndRestoresTheDrawing() {
         val first = page.activity.bundled()
         fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }
-        assertEquals(2, first.examples.size)
+        assertEquals(3, first.examples.size)
         for (example in first.examples) {
             val game = launch()
             assertFalse(game.canSwitch)
             assertEquals(example.world.name, game.content.world.name)
-            assertEquals(Desk(), game.desk)
+            assertEquals(Desk(goals = listOf((game.coach as View.Writing).opening.goal)), game.desk)
             game.editWords("Wait.")
             assertEquals("Wait.", launch().desk.sentence)
             assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Wait.", game.desk.goals) })
@@ -63,7 +84,7 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
             assertTrue(resumed.canSwitch)
             resumed.anotherTeam()
             assertNull((resumed.coach as View.Writing).before)
-            assertEquals(Desk(), resumed.desk)
+            assertEquals(Desk(goals = listOf((resumed.coach as View.Writing).opening.goal)), resumed.desk)
         }
         assertEquals(first.world.name, launch().content.world.name)
     }

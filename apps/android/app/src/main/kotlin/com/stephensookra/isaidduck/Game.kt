@@ -174,7 +174,7 @@ class Game private constructor(val first: Content, private var pending: String?,
         if (words == null || pending != null) return
         val writing = coach as? View.Writing
         val fresh = writing != null && writing.before == null && open.isEmpty() && damaged == null
-        val opening = content === first && fresh
+        val opening = content === first && writing?.scene?.id == first.scenes.first().scene.id && fresh
         val draft = desk.takeIf { opening && it.sentence != null }
         val session = if (opening) null else snapshot()
         if (session != SAVE_FAILED) words.write(draft, session, reset = fresh && desk == Desk()) { notices.show(SAVE_FAILED) }
@@ -210,7 +210,7 @@ class Game private constructor(val first: Content, private var pending: String?,
     }
 
     var desk by mutableStateOf(runCatching { if (pending == null) words?.read() else null }
-        .onFailure { notices.show(ROUND_LOST) }.getOrNull() ?: Desk())
+        .onFailure { notices.show(ROUND_LOST) }.getOrNull() ?: Desk(goals = listOf(first.opening(first.scenes.first().scene.id).goal)))
     var open by mutableStateOf(emptyList<Extra>())
         private set
     var refusal by mutableStateOf<Step.Refused?>(null)
@@ -281,15 +281,22 @@ class Game private constructor(val first: Content, private var pending: String?,
     fun anotherTeam() {
         if (!canSwitch) return
         val examples = first.examples
-        content = examples[(examples.indexOf(content) + 1) % examples.size]
-        startAgain()
+        start(examples[(examples.indexOf(content) + 1) % examples.size])
     }
 
-    fun startAgain() {
+    fun startAgain() = start(content)
+
+    fun choose(map: Content, id: String = map.scenes.first().scene.id) {
+        val writing = coach as? View.Writing ?: return
+        if (!busy && writing.before == null && id != writing.scene.id) start(map, id)
+    }
+
+    private fun start(map: Content, id: String = map.scenes.first().scene.id) {
+        content = map
         damaged = null
         drawingLost = false
-        room = Room(content)
-        show(emptyList(), Desk())
+        room = Room(content, id)
+        show(emptyList(), Desk(goals = listOf(map.opening(id).goal)))
     }
 
     private fun show(pages: List<Extra>, newDesk: Desk = desk) {

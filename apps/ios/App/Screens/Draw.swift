@@ -38,7 +38,10 @@ struct Draw: View {
     @State private var useAt = Stamp.destination
     @State private var endLevel = 0
 
-    private var content: Content { soloID == nil ? game.content : game.room.content }
+    private var content: Content {
+        if nearby != nil { return game.map(for: scene) }
+        return soloID == nil ? game.content : game.room.content
+    }
     private var world: World { content.world }
     private var scene: PublicScene { round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }

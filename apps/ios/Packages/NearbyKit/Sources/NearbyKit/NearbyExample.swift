@@ -29,7 +29,8 @@ public struct NearbyExample {
 
     public init(content: Content, scenes: Data) throws {
         self.content = content
-        guard let records = try JSONSerialization.jsonObject(with: scenes) as? [Fields] else { throw RoomFault.unreadable }
+        let file = try JSONSerialization.jsonObject(with: scenes)
+        guard let records = (file as? [Fields]) ?? ((file as? Fields)?["scenes"] as? [Fields]) else { throw RoomFault.unreadable }
         var rounds: [String: Fields] = [:]
         for record in content.scenes {
             let id = record.scene.id
@@ -43,26 +44,8 @@ public struct NearbyExample {
         self.rounds = rounds
     }
 
-    private func remaining(_ state: DeskState) -> [SceneRecord] {
-        var available = content.scenes.filter { !state.played.contains($0.scene.id) }
-        if let last = content.scenes.first(where: { $0.scene.id == state.round?.round.scene.id }),
-           let index = available.firstIndex(where: { $0.scene.id == last.similarId }) {
-            let partner = available.remove(at: index)
-            available.insert(partner, at: 0)
-        }
-        return available
-    }
-
-    public func choices(_ state: DeskState) -> [Habit] {
-        var offered = Set<String>()
-        return remaining(state).compactMap { scene in
-            guard offered.insert(scene.habitId).inserted else { return nil }
-            return content.habits.first { $0.id == scene.habitId }
-        }
-    }
-
-    public func scene(_ state: DeskState, habit: String?) -> SceneRecord? {
-        remaining(state).first { habit == nil || $0.habitId == habit }
+    public func choices(_ state: DeskState) -> [SceneRecord] {
+        content.choices(played: state.played, after: state.round?.round.scene.id)
     }
 
     private func publicWords(_ round: Round, digits: String?, codes: [String]) -> String? {
@@ -109,8 +92,8 @@ public struct NearbyExample {
 
     public func clock(_ shown: Shown) -> TableModel { TableModel(content: content, shown: shown) }
 
-    @MainActor public func start(_ desk: CoachDesk, sentence: String, goals: [Goal], habit: String? = nil) throws {
-        guard desk.state.page == .writing, let scene = scene(desk.state, habit: habit),
+    @MainActor public func start(_ desk: CoachDesk, sentence: String, goals: [Goal], sceneID: String? = nil) throws {
+        guard desk.state.page == .writing, let scene = choices(desk.state).first(where: { sceneID == nil || $0.scene.id == sceneID }),
               var check = Room(content: content, sceneID: scene.scene.id) else { throw RoomFault.unreadable }
         guard desk.canStart() else { return }
         try check.send(sentence, goals: goals)

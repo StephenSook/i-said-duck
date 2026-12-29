@@ -29,6 +29,25 @@ import org.robolectric.annotation.Config
 class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private fun rounds() = NearbyRounds(page.activity.bundled(), page.activity.shared("scenes.json"))
 
+    @Test fun everyOfflinePairKeepsItsPartner() {
+        val played = mutableSetOf<String>()
+        for (map in page.activity.bundled().examples) {
+            val scenes = page.activity.shared(map.sceneFile)
+            for (first in map.choices()) {
+                val rounds = NearbyRounds(map, scenes, first.scene.id)
+                val next = rounds.remaining(setOf(first.scene.id), rounds.first).first()
+                assertEquals(first.similarId, next.scene.id)
+                for (record in listOf(rounds.first, next)) {
+                    val round = requireNotNull(rounds.read(rounds.make(record, rounds.firstWords)))
+                    assertEquals(record.scene.id, round.scene.id)
+                    assertEquals(map.opening(record.scene.id).words, round.wording)
+                    played.add(round.scene.id)
+                }
+            }
+        }
+        assertEquals(12, played.size)
+    }
+
     @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
     fun oneCodeAtLargeTextWithKeyboardAndMotionOff() {
         assertTrue(Settings.Global.putFloat(page.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f))
@@ -236,9 +255,12 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         doesNotSee("Show the six digits")
         press("They all match")
         sees("With fewer than three players, each player opens their own arrow.")
-        pick("Pick a round", "The Swans")
+        pick("Opponent", "The Swans")
         sees("The Swans set")
+        val opening = rounds.content.opening(rounds.content.choices().last().scene.id)
+        sees(opening.why)
         val field = page.onNode(hasContentDescription("Your sentence"))
+        field.assertTextEquals(opening.words)
         field.performTextReplacement("Wait at the gate.")
         press("Show the six digits")
         sees("0 2 3 4 5 6")

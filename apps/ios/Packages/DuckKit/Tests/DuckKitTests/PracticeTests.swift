@@ -12,6 +12,9 @@ import Testing
         let bytes = try #require(store[.solo])
         var saved = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
         #expect(saved.removeValue(forKey: "map") as? String == first.world.name)
+        var snapshot = try #require(saved["room"] as? [String: Any])
+        snapshot.removeValue(forKey: "firstScene")
+        saved["room"] = snapshot
         store[.solo] = try JSONSerialization.data(withJSONObject: saved)
         let restored = try #require(SavedPlay(store: store).solo(first))
         #expect(restored.room.scene == room.scene)
@@ -50,7 +53,7 @@ import Testing
             #expect(start.before == nil)
             #expect(start.scene != example.scenes.first?.scene)
         }
-        #expect(first.examples.count == 2)
+        #expect(first.examples.count == 3)
         #expect(room.scene == first.scenes.first?.scene)
     }
 
@@ -80,12 +83,54 @@ import Testing
         #expect(saved.notice != nil)
     }
 
+    @Test func allWebOpenings() throws {
+        struct File: Decodable {
+            struct Pair: Decodable {
+                let rounds: [String]
+                let how, why: String
+                let words, place: String?
+            }
+            let madeUp: Bool
+            let pairs: [Pair]
+        }
+        let data = try Data(contentsOf: madeUpFolder.appending(path: "openings.json"))
+        let file = try JSONDecoder().decode(File.self, from: data)
+        let maps = try madeUp().examples
+        #expect(file.madeUp && file.pairs.count == 6)
+        #expect(maps.flatMap { $0.choices().map(\.scene.id) } == file.pairs.compactMap { $0.rounds.first })
+        let goals: [String: Goal] = ["clear-with-ability": .oneClears, "go-around": .goAround, "ignore": .ignore]
+        for pair in file.pairs {
+            #expect(pair.rounds.count == 2)
+            for id in pair.rounds {
+                let map = try #require(maps.first { $0.places[id] != nil })
+                var room = try #require(Room(content: map, sceneID: id))
+                guard case .writing(let form) = room.view else { Issue.record("Missing opening"); return }
+                let ability = map.habit(map.record(id).habitId).ability.lowercased()
+                let goal = try #require(goals[pair.how])
+                #expect(form.goals == [goal])
+                #expect(form.firstWords == (pair.words ?? "Somebody clear the \(ability) before we go in."))
+                #expect(form.opening.why == pair.why)
+                #expect(form.opening.place == pair.place)
+                #expect(try Room.Snapshot(room).restore(map).scene.id == id)
+                try room.send(form.firstWords)
+                try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
+                try room.reveal()
+                try room.next()
+                let partner = pair.rounds.first { $0 != id }
+                #expect(room.scene.id == partner)
+                #expect(map.choices(played: [id], after: id).first?.scene.id == partner)
+                #expect(map.choices(played: Set(pair.rounds), after: id).count == 1)
+                #expect(try Room.Snapshot(room).restore(map).scene.id == partner)
+            }
+        }
+    }
+
     @Test func phonesMatchWebsite() throws {
         let first = try madeUp()
         let data = try Data(contentsOf: madeUpFolder.appending(path: "practices.json"))
         let index = try JSONDecoder().decode(PracticeIndex.self, from: data)
         #expect(index.madeUp && index.examples.count == 2)
-        #expect(first.examples.map(PracticeIndex.Entry.init) == index.examples)
+        #expect(first.examples.prefix(index.examples.count).map(PracticeIndex.Entry.init) == index.examples)
     }
 
     @Test(arguments: [("season/rooftops.json", "roof-2", "pond-2"),

@@ -49,8 +49,9 @@ struct Start: View {
                 .buttonStyle(.quiet)
             }
         }
-        .task {
-            if game.room.content.world.name == game.content.world.name {
+        .task(id: writing.scene.id) {
+            recordings = []
+            if writing.scene.id == game.content.scenes.first?.scene.id {
                 recordings = try? Recording.list(game.content, recordingFile("recordings"))
             }
         }
@@ -68,9 +69,11 @@ struct Start: View {
 
     @ViewBuilder private var others: some View {
         if game.sentence == nil {
-            Button("Play the example") { tryIt = false; playing = true }
-                .focused($focus, equals: .play)
-                .accessibilityFocused($spoken, equals: .play)
+            if writing.scene.id == game.content.scenes.first?.scene.id {
+                Button("Play the example") { tryIt = false; playing = true }
+                    .focused($focus, equals: .play)
+                    .accessibilityFocused($spoken, equals: .play)
+            }
             Button("Use my words") { game.edit(sentence) }
         }
         Button(game.site.canJoin ? "Join a room" : "Join with no internet") { game.joining = true }
@@ -83,12 +86,26 @@ struct Start: View {
     private var habit: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(Sentences.intro)
-            MapPicture(world: game.room.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: game.room.content.openingRing)
+            let map = game.room.content
+            if game.content.examples.count > 1 {
+                Choice(name: "Map", value: map.world.name.capitalized) {
+                    ForEach(game.content.examples, id: \.world.name) { item in
+                        Button(item.world.name.capitalized) {
+                            if item.world.name != map.world.name { game.startAgain(Room(content: item)) }
+                        }
+                    }
+                }
+            }
+            PairChoice(map: map, choices: map.choices(), selected: writing.opening) { id in
+                if let room = Room(content: map, sceneID: id) { game.startAgain(room) }
+            }
+            MapPicture(world: game.room.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.opening.openingRing)
                 .accessibilityElement()
-                .accessibilityLabel("Map of \(game.room.content.world.name). \(game.room.content.openingRing). They set up at \(game.room.content.world.nearestPlace(to: writing.notes.middle)).")
+                .accessibilityLabel("Map of \(game.room.content.world.name). \(writing.opening.openingRing). They set up at \(game.room.content.world.nearestPlace(to: writing.notes.middle)).")
                 .accessibilityAddTraits(.isImage)
             VStack(alignment: .leading, spacing: 0) {
                 Text(writing.notes.text)
+                if writing.goals == [writing.opening.goal] { Text(writing.opening.why) }
                 Text(writing.notes.early.dates).font(.small)
                 if let estimate = writing.estimate { Text(estimate).font(.small) }
             }
@@ -104,6 +121,26 @@ struct Start: View {
             } else {
                 Text("The coach says: \"\(sentence)\"").font(.quote)
                 if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+            }
+        }
+    }
+}
+
+struct PairChoice: View {
+    let map: Content
+    let choices: [SceneRecord]
+    let selected: Opening
+    let pick: (String) -> Void
+
+    var body: some View {
+        if choices.count > 1 {
+            Choice(name: selected.place == nil ? "Opponent" : "Way in", value: selected.label) {
+                ForEach(choices, id: \.scene.id) { record in
+                    let option = map.opening(record.scene.id)
+                    Button(option.label) {
+                        if option.first != selected.first { pick(record.scene.id) }
+                    }
+                }
             }
         }
     }

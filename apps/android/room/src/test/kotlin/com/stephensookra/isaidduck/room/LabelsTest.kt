@@ -10,8 +10,8 @@ class LabelsTest {
 
     private operator fun Box.contains(other: Box) = other.left >= left && other.top >= top && other.right <= right && other.bottom <= bottom
 
-    @Test fun largeSetupLabelFitsBothMaps() {
-        assertEquals(2, madeUp.examples.size)
+    @Test fun largeSetupLabelFitsEveryMap() {
+        assertEquals(3, madeUp.examples.size)
         for (example in madeUp.examples) for (width in listOf(320.0, 390.0, 768.0, 1366.0)) {
             val unit = (width - 80) / example.world.size.w
             val bounds = Box(0.0, 0.0, width - 80, example.world.size.h * unit).grow(-4.0)

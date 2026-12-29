@@ -23,7 +23,8 @@ public struct Room: Sendable {
         public let goals: [Goal]
         /// The newest round that introduced its own words.
         public let before: Shown?
-        public let firstWords: String
+        public let opening: Opening
+        public var firstWords: String { opening.words }
         public let estimate: String?
     }
     public struct Drawing: Sendable {
@@ -39,21 +40,21 @@ public struct Room: Sendable {
     private var record: SceneRecord
     private var wording = ""
     private var lockedAt: Date?
-    private var goals: [Goal] = [.oneClears]
+    private var goals: [Goal]
     private var answers: [Answer] = []
     private var shown: [Shown] = []
     public private(set) var needsNewCard = false
     public private(set) var coachReads = 0
 
     public init(content: Content) {
-        self.content = content
-        record = content.scenes[0]
+        self.init(content: content, sceneID: content.scenes[0].scene.id)!
     }
 
     public init?(content: Content, sceneID: String) {
         guard let scene = content.scenes.first(where: { $0.scene.id == sceneID }) else { return nil }
         self.content = content
         record = scene
+        goals = [content.opening(sceneID).goal]
     }
 
     public func nextPractice(in first: Content) -> Room? {
@@ -87,7 +88,7 @@ public struct Room: Sendable {
     public var view: View {
         switch phase {
         case .writing: .writing(Writing(scene: record.scene, notes: round.notes, goals: goals, before: baseline,
-                                        firstWords: Sentences.firstWords(content.habit(record.habitId).ability),
+                                        opening: content.opening(record.scene.id),
                                         estimate: content.habit(record.habitId).estimate))
         case .drawing: .drawing(Drawing(round: round, locked: answers.map(\.seat), next: Seat.allCases.first { seat in !answers.contains { $0.seat == seat } }))
         case .revealed: .revealed(now: shown[shown.count - 1], before: shown.dropLast().last { $0.kind != .sameWords })
@@ -473,6 +474,7 @@ extension Room {
             }
         }
 
+        let firstScene: String?
         let revealed: [Turn]
         let drawing: Turn?
         let writing: Bool
@@ -482,6 +484,7 @@ extension Room {
         let coachReads: Int?
 
         init(_ room: Room) {
+            firstScene = room.shown.first?.round.scene.id ?? room.scene.id
             needsNewCard = room.needsNewCard
             coachReads = room.coachReads == 0 ? nil : room.coachReads
             revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers, $0.coachReading) }
@@ -492,7 +495,8 @@ extension Room {
         }
 
         func restore(_ content: Content) throws -> Room {
-            var room = Room(content: content)
+            guard var room = Room(content: content, sceneID: firstScene ?? content.scenes[0].scene.id)
+            else { throw CocoaError(.fileReadCorruptFile) }
             func play(_ turn: Turn) throws {
                 if case .revealed = room.phase { try room.next() }
                 let goals = turn.goals.compactMap(Goal.init(rawValue:))

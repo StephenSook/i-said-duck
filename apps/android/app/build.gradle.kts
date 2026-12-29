@@ -33,14 +33,25 @@ abstract class CopyShared : DefaultTask() {
             if ((thing as Map<*, *>)["madeUp"] != true) throw GradleException("$name does not say \"madeUp\": true, so it may not go into the app")
         }
         check("practices.json", json("practices.json"))
+        check("openings.json", json("openings.json"))
         val maps = json("maps.json") as Map<*, *>
         check("maps.json", maps)
         (maps["maps"] as List<*>).forEach { check("maps.json", it) }
         for (file in season) {
-            val data = JsonSlurper().parse(file) as Map<*, *>
-            check(file.name, data)
-            if (file.name == "rooftops.json") {
-                (data["scenes"] as List<*>).forEach { check(file.name, (it as Map<*, *>)["scene"]) }
+            val data = JsonSlurper().parse(file)
+            when (file.name) {
+                "scenes.json" -> {
+                    val rounds = data as List<*>
+                    require(rounds.isNotEmpty())
+                    rounds.forEach { check(file.name, (it as Map<*, *>)["scene"]) }
+                }
+                "places.json" -> require((data as Map<*, *>).isNotEmpty())
+                else -> {
+                    check(file.name, data)
+                    if (file.name == "rooftops.json") {
+                        ((data as Map<*, *>)["scenes"] as List<*>).forEach { check(file.name, (it as Map<*, *>)["scene"]) }
+                    }
+                }
             }
         }
         check("world.json", json("world.json"))
@@ -157,8 +168,8 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType("rel
 
 androidComponents.onVariants { variant ->
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
-        season.from(listOf("habits", "rooftops").map { repo.resolve("content/made-up/season/$it.json") })
-        texts.from(listOf("world", "habits", "scenes", "places", "practices", "maps").map { repo.resolve("content/made-up/$it.json") })
+        season.from(listOf("habits", "rooftops", "scenes", "places").map { repo.resolve("content/made-up/season/$it.json") })
+        texts.from(listOf("world", "habits", "scenes", "places", "practices", "maps", "openings").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("content/made-up/example.json"))
         texts.from(repo.resolve("web/src/source/recordings.json"), repo.resolve("web/src/source/recorded-answers.json"))
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))

@@ -6,9 +6,9 @@ import DuckKit
     let map = CGRect(x: 0, y: 0, width: 360, height: 246)
     let size = CGSize(width: 52, height: 24)
 
-    @Test func largeSetupLabelFitsBothMaps() throws {
+    @Test func largeSetupLabelFitsEveryMap() throws {
         let examples = try madeUp().examples
-        #expect(examples.count == 2)
+        #expect(examples.count == 3)
         for example in examples {
             for width in [320.0, 390, 768, 1366] {
                 let unit = (width - 80) / example.world.size.w

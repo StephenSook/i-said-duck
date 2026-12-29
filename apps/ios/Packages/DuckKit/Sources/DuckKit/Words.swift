@@ -2,10 +2,9 @@ import Foundation
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
-extension Content {
+extension Opening {
     public var openingRing: String {
-        let note = habit(scenes[0].habitId)
-        return "\(note.ability), \(note.early.hits) of \(note.early.rounds)"
+        "\(ability), \(early.hits) of \(early.rounds)"
     }
 }
 

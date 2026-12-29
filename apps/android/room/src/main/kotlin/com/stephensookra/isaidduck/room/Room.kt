@@ -24,7 +24,9 @@ sealed interface ClientMsg {
 /** What one screen may see. */
 sealed interface View {
     /** `before` is the last round, when these are new words for a similar one. */
-    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?, val firstWords: String, val estimate: String?) : View
+    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?, val opening: Opening, val estimate: String?) : View {
+        val firstWords get() = opening.words
+    }
     data object WaitingForCoach : View
     data class Drawing(val round: Round, val mine: Draft?) : View
     data class CoachWaiting(val round: Round, val lockedCount: Int, val goals: List<Goal>) : View
@@ -239,7 +241,8 @@ class Room private constructor(private val content: Content, private val state: 
     @Serializable
     private data class State(val phase: Phase, val plays: List<Play>, val line: LastLine? = null, val coachReads: Int = 0)
 
-    constructor(content: Content) : this(content, State(Phase.Writing, listOf(Play("round-1", content.scenes.first().scene.id))))
+    constructor(content: Content, sceneId: String = content.scenes.first().scene.id) :
+        this(content, State(Phase.Writing, listOf(Play("round-1", content.record(sceneId).scene.id))))
 
     private val now get() = state.plays.last()
     val roundId get() = now.id
@@ -348,7 +351,7 @@ class Room private constructor(private val content: Content, private val state: 
     /** The only code that decides what a screen may see. */
     fun viewFor(role: Role): View = when (state.phase) {
         Phase.Writing -> if (role == Role.Coach) round().run {
-            View.Writing(id, scene, notes, before, Sentences.firstWords(habit.ability), habit.estimate)
+            View.Writing(id, scene, notes, before, content.opening(scene.id), habit.estimate)
         } else View.WaitingForCoach
         Phase.Drawing -> when (role) {
             is Role.Coach -> View.CoachWaiting(round(), now.answers.size, now.goals)
@@ -368,7 +371,7 @@ class Room private constructor(private val content: Content, private val state: 
         fun open(content: Content, saved: String): Room {
             val state = Json.decodeFromString<State>(saved)
             require(state.plays.size in 1..MAX_ROUNDS)
-            var room = Room(content)
+            var room = Room(content, state.plays.first().sceneId)
             fun send(msg: ClientMsg, role: Role = Role.Coach) {
                 room = (room.apply(role, msg) as? Step.Done)?.room ?: error("Invalid saved turn")
             }

@@ -218,7 +218,7 @@ struct NearbyPlayer: View {
             }
         case .reveal:
             NearbyArrows(round: current.round, me: seat, answers: state.answers, rows: state.rows,
-                         shown: game.nearbyExample?.read(state), countdown: state.countdown,
+                         shown: game.nearbyExample(for: current.round.scene)?.read(state), countdown: state.countdown,
                          visibleRound: $visibleRound, unopened: state.goals == .notOpened) {} footer: { EmptyView() }
         default:
             LockedArrow(round: current.round, seat: seat, draft: state.locked ? state.drawing : nil, locked: state.locked)
@@ -255,7 +255,7 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
         if let countdown, !skipped, countdown.number(at: .now, reducedMotion: reducedMotion) != nil {
             PickUp(countdown: countdown) { skipped = true }
         } else {
-            let clock = shown.flatMap { game.nearbyExample?.clock($0) }
+            let clock = shown.flatMap { game.nearbyExample(for: round.scene)?.clock($0) }
             if table, let clock {
                 TableScreen(table: clock, solo: false, rows: rows) { table = false }
             } else {
@@ -281,7 +281,7 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
                         table = true
                     }.buttonStyle(.quiet)
                 } else {
-                    MapPicture(world: game.content.world, scene: round.scene, spot: round.notes.spot,
+                    MapPicture(world: game.map(for: round.scene).world, scene: round.scene, spot: round.notes.spot,
                                spotWord: "They set up here", me: me, arrows: answers.map {
                         MapArrow(seat: $0.seat, path: $0.draft.path, stamp: $0.draft.stamp,
                                  mine: $0.seat == me, hold: $0.draft.hold)

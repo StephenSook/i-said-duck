@@ -55,19 +55,17 @@ internal fun countTogether(phones: Int, seats: List<SeatState>, moves: List<Live
 internal fun countNumber(elapsedMs: Long) = (3 - elapsedMs / 600).coerceAtLeast(0).toInt()
 
 /** Keep all the scene fields. The drawing pad reads only some of them. */
-internal class NearbyRounds(val content: Content, scenes: String) {
-    private val records = Json.parseToJsonElement(scenes).jsonArray.associateBy {
+internal class NearbyRounds(val content: Content, scenes: String, selected: String? = null) {
+    private val file = Json.parseToJsonElement(scenes)
+    private val records = (if (file is JsonObject) file.getValue("scenes") else file).jsonArray.associateBy {
         it.jsonObject.getValue("scene").jsonObject.getValue("id").jsonPrimitive.content
     }
-    val first get() = content.scenes.first()
-    val firstWords = Sentences.firstWords(habit(first).ability)
+    val first = content.scenes.firstOrNull { it.scene.id == selected } ?: content.scenes.first()
+    val firstWords = content.opening(first.scene.id).words
 
     fun habit(record: SceneRecord) = content.habits.first { it.id == record.habitId }
 
-    fun remaining(played: Set<String>, after: SceneRecord? = null) = content.scenes
-        .filter { it.scene.id !in played }
-        .sortedByDescending { it.scene.id == after?.similarId }
-        .distinctBy { it.habitId }
+    fun remaining(played: Set<String>, after: SceneRecord? = null) = content.choices(played, after)
 
     fun checkWords(words: String, goals: List<Goal>, digits: String? = null): Step.Refused? {
         if ("isaidduck-nearby:" in words || (!digits.isNullOrEmpty() && digits in words.filterNot { it.isWhitespace() })) {
