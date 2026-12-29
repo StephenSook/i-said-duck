@@ -112,6 +112,19 @@ it.each(['late', 'stale', 'title'])('bounds retries for %s', async fault => {
     expect(performance.now() - start).toBe(60_000)
   } else expect(visits).toBe(fault === 'title' ? 1 : 2)
 })
+it('waits when a build from before the list of files still answers', async () => {
+  vi.useFakeTimers()
+  let visits = 0
+  inMemory(path => {
+    if (path === '/') visits++
+    if (path === '/files.json' && visits === 1) return [200, 'text/html', page.replace(build, 'feedabcdefff')]
+    return answer(path, {})
+  })
+  const result = checkLive('http://127.0.0.1', build, undefined, 60_000).then(() => true, () => false)
+  await vi.runAllTimersAsync()
+  expect(await result).toBe(true)
+  expect(visits).toBe(2)
+})
 it('needs a target build and keeps private text out of faults', async () => {
   const hidden = ['test', 'example.invalid'].join('@')
   const result = await probe({}, ['--build', build, '--text', hidden])
