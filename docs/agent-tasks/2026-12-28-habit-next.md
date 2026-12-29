@@ -41,9 +41,10 @@ Claude Code read every line and kept all seven answers.
 - The browser tests ran: 64 of 64 on the habit pages, the new ones included. The pages were looked at by eye, open and closed, 1366 and 390 pixels wide. Nothing runs off the side.
 - Two rules were too strict for a larger season. A team may use a device for the first time in the later matches, and that setup is now accepted as new. Positions of players who were out are counted in the totals only, because the page never lists them.
 - An automatic security review of the push found two gaps, and both were real. The new counts did not follow the list of approved events, and another spot could stand for one single round when single rounds are switched off. Both rules now cover them, and the common setups from before too. Two tests failed on the old code. No season had been sent anywhere.
-- The Guess buttons keep their words whole while the box is closed. A wider test run found it.
-- After the last change: 26 page pictures, 129 habit tests, 16 tests on the real room server and the robot walk passed on this computer, and then 25 tests with large letters.
+- The Guess buttons are only drawn while their box is open. Closed, their words were split or cut off for the tests that measure letters. Two earlier fixes for that were wrong, and GitHub's tests caught the first one.
+- A second review, by Greptile, found that a new setup could name an ability that nobody knows. The reader refuses that now.
+- After the last change: 26 page pictures, 129 habit tests, 16 tests on the real room server and the robot walk passed on this computer, and then 349 tests of the habit map, large letters and keyboard use at three sizes.
 
 **Not checked:** A coach who uses it before a match. A real season on this page.
 
-Commits: db221982720a, 0f8c74808299, 5147ac98a1de, b1574442febb, 009c4f05bcca, 1494b6d79535, faca15525bf1
+Commits: db221982720a, 0f8c74808299, 5147ac98a1de, b1574442febb, 009c4f05bcca, 1494b6d79535, faca15525bf1, 094667524178, cce33a71713d

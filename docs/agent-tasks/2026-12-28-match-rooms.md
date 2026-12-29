@@ -43,7 +43,9 @@ Claude Code read every changed line and kept the design.
 - A phone now works out the walks of its own seat alone.
 - Two new tests. One works out all 200 stored walks again and gets the same points. One checks a closed box and the edge of the map.
 - The seven-screen test ran in a real browser and passed: the coach, five players and the big screen on a second season, the saved link, and the switch-off in the middle of a round. It is part of `pnpm e2e:live` now, so GitHub runs it for every change.
+- The new label pushed the saved page down by 20 pixels when it came. It has its own place from the start now. A wider browser run found it.
+- The whole browser suite ran at laptop and phone size, with 26 page pictures.
 
 **Not checked:** Real phones. The time a real phone needs for the walks. A room that is open in two browsers with different seasons.
 
-Commits: 81cf013b006c, fe6245876bc8, 3599674b989f
+Commits: 81cf013b006c, fe6245876bc8, 3599674b989f, f04dae690f64
