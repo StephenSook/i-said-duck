@@ -8,6 +8,7 @@ import { released, withRecordings } from '../web/src/local/recordingMaps.ts'
 import { sample, type Released, type Header, type RecordedRound, type RecordedSession, type SavedArrows } from '../web/src/content.ts'
 import { ABILITIES, placesFor } from '../web/src/ground.ts'
 import { validDates } from '../web/src/local/recorded.ts'
+import { withoutFeel } from '../web/src/local/feel.ts'
 import { replayRound } from '../web/src/local/replay.ts'
 import { SEATS } from '../web/src/local/room.ts'
 import { sealHolds } from '../web/src/local/seal.ts'
@@ -48,11 +49,11 @@ function clean(round: Shown, earlier: RecordedRound[], extra: Released): Recorde
       stamp: stamp && { ability: stamp.ability, at: stamp.at },
     }
   })
-  const reasons = round.reasons.map(({ seat, reason: { word, basis, feel } }) => ({ seat, reason: { word, basis, ...(feel && { feel }) } }))
+  const reasons = withoutFeel(round.reasons)
   const goals = round.goals.map(({ who, how, grade }) => ({ who, how, grade }))
   const result: RecordedRound = {
     madeUp: true, scene, recordedOn: round.sealedAt.slice(0, 10), wording: round.wording, kind: round.kind,
-    goals, answers, reasons, sawRoundBefore: earlier.some(r => r.scene === scene),
+    goals, answers, reasons, ...(round.feelCount && { feelCount: round.feelCount }), sawRoundBefore: earlier.some(r => r.scene === scene),
   }
   try { replayRound(content, result, earlier.length) }
   catch { throw new Refusal('Check the date, goals, arrows and tapped words on the coach page.') }

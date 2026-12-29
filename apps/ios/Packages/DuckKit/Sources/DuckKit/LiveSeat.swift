@@ -16,6 +16,23 @@ public struct LiveSeat: Sendable {
     public private(set) var seat: Seat?
     public private(set) var view: ServerMsg.View?
     private var finishedRound: LiveShown?
+    public struct Guess: Sendable, Equatable {
+        let round: String
+        public let about: Seat
+        public let draft: Draft
+
+        public func spoken(in world: World) -> String {
+            guard let end = draft.path.last else { return "" }
+            let move = draft.hold ? Sentences.stays.lowercased() : "ends \(world.location(end))"
+            return "Your guess for seat \(about.rawValue) \(move). It does not count toward the result."
+        }
+    }
+    private var guess: Guess?
+    public var revealGuess: Guess? {
+        guard case .revealed(let now, _, _) = view, let guess, guess.round == now.round.id,
+              !now.missing.contains(guess.about) else { return nil }
+        return guess
+    }
     public private(set) var fault: Refusal?
     public var waiting: Bool { pending != nil && status == .online }
     public var held: Bool { pending != nil && status != .online }
@@ -195,6 +212,13 @@ public struct LiveSeat: Sendable {
                     finishedRound = shown
                 }
                 status = .online
+                // Only this seat receives its confirmed guess. Never add it to the shared arrows.
+                switch next {
+                case .guessing(let round, let about, let draft?):
+                    guess = Guess(round: round.round.id, about: about, draft: draft)
+                case .revealed(let now, _, _) where guess?.round == now.round.id: break
+                default: guess = nil
+                }
                 view = next
                 deadline = nil
                 let action = pending

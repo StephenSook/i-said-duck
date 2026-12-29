@@ -322,11 +322,16 @@ private fun MapWait(session: Session) {
 
 @Composable
 internal fun OneWord(round: LiveRound, room: ReasonRoom, send: (Reason) -> Unit) {
-    var word by rememberSaveable(round.id, room) { mutableStateOf("") }
-    var feel by rememberSaveable(round.id, room) { mutableStateOf<String?>(null) }
+    OneWord(round.id, round.choices, room, send)
+}
+
+@Composable
+internal fun OneWord(id: String, choices: List<String>, room: ReasonRoom, send: (Reason) -> Unit) {
+    var word by rememberSaveable(id, room) { mutableStateOf("") }
+    var feel by remember(id, room) { mutableStateOf<String?>(null) }
     Text("Which word did you act on?", style = Type.strong)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (choice in round.choices) Toggle(choice, word == choice) { word = choice }
+        for (choice in choices) Toggle(choice, word == choice) { word = choice }
     }
     if (room.askFeel) {
         Text("Were you sure?", style = Type.strong)

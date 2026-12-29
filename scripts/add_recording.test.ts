@@ -46,10 +46,12 @@ async function sample(wording = FIRST_WORDS, more: string[] = [], feel?: 'sure' 
     session: { id, rounds: room.shown, savedAt: consent, card: room.card, line: 'Private https://example.invalid' } }
 }
 
-it('keeps what a player said about being sure, and adds nothing when they did not say', async () => {
+it('keeps only the count, and adds nothing when they did not say', async () => {
   const said = await convert(await sample(FIRST_WORDS, [retry], 'guessing'), consent, 5, { group, approved: [retry] })
-  expect(said.rounds.map(r => r.reasons.map(({ reason }) => reason.feel))).toEqual([['guessing'], ['guessing']])
+  expect(said.rounds.map(r => r.feelCount)).toEqual([{ sure: 0, guessing: 1 }, { sure: 0, guessing: 1 }])
+  expect(JSON.stringify(said)).not.toContain('"feel":')
   const silent = await convert(await sample(FIRST_WORDS, [retry]), consent, 5, { group, approved: [retry] })
+  expect(JSON.stringify(silent)).not.toContain('"feelCount":')
   expect(silent.rounds.every(r => r.reasons.length === 1 && !('feel' in r.reasons[0]!.reason))).toBe(true)
 })
 
@@ -105,7 +107,7 @@ it('replays the exported five and makes the same card even when the visitor draw
 })
 
 it('keeps both rounds through the two files, including a worse second result and the original goals', async () => {
-  const reply = await sample(FIRST_WORDS, [retry])
+  const reply = await sample(FIRST_WORDS, [retry], 'sure')
   const session = await convert(reply, consent, 5, { group, approved: [retry] })
   expect(session.rounds).toHaveLength(2)
   const { index, rows } = append([], [], session)
@@ -123,6 +125,8 @@ it('keeps both rounds through the two files, including a worse second result and
   try {
     const room = await recordedRoom(step.room, run)
     const rounds = room.recordings![roundId]!.rounds!
+    expect(room.shown[0]?.feelCount).toEqual({ sure: 1, guessing: 0 })
+    expect(rounds.map(r => r.shown.feelCount?.sure)).toEqual([1, 1])
     expect(rounds.map(r => r.shown.reading.goalsMet)).toEqual([[true], [false]])
     for (const [i, { wording, goals, kind, answers, reading, reasons, scene }] of reply.session.rounds.entries()) {
       expect(rounds[i]).toMatchObject({ recordedOn: '2030-01-02', sawRoundBefore: false,

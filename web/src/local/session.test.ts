@@ -81,6 +81,11 @@ it('checks closed and opened replies with the made-up room examples', async () =
   expect(await lock(id, draft)).toEqual(result)
   expect(await open(id, key)).toEqual(result)
   await expect(open(id)).rejects.toThrow('could not read')
+  result.session.rounds[0].reasons = [{ seat: 1, reason: { word: 'Someone', basis: 'chose-it', feel: 'guessing' } }]
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(result)))
+  const old = await lock(id, draft)
+  expect(old.session.rounds[0]?.feelCount).toEqual({ sure: 0, guessing: 1 })
+  expect(JSON.stringify(old)).not.toContain('"feel":')
 })
 
 it('a refused drawing shows why and what to do, and only when the reply is one of ours', async () => {

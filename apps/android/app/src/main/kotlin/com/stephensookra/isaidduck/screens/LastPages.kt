@@ -177,7 +177,7 @@ fun WriteLastLine(game: Game) {
 @Composable
 fun CardPage(game: Game, page: View.Finished) {
     val card = remember(page) { CardCopy(page) }
-    Project(BigPage.Last(card.text))
+    Project(BigPage.Last(listOfNotNull(card.text, page.shown?.details?.feelLine).joinToString("\n")))
     Page(
         page.title, Paint.night, onAbout = { game.open(Extra.About) },
         footer = { CopyButton(card) },

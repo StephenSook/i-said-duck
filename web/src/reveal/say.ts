@@ -1,4 +1,5 @@
 // Every sentence the reveal can say. Each one comes from the reading, never from a guess.
+import { countFeel } from '../local/feel.ts'
 import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
@@ -241,22 +242,16 @@ export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pi
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
   rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
 
-type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading' | 'goals' | 'wording' | 'reasons'>>
+type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading' | 'goals' | 'wording' | 'reasons' | 'feelCount'>>
 
 export function feelLine(round: CardRound) {
   const { answers, reasons, reading, goals } = round
-  const guessing: Seat[] = []
-  let sure = 0
-  for (const { seat } of answers) {
-    const feel = reasons?.find(r => r.seat === seat)?.reason.feel
-    if (feel === 'guessing') guessing.push(seat)
-    if (feel === 'sure') sure++
-  }
-  if (!guessing.length && !sure) return ''
-  const missing = answers.length - guessing.length - sure
-  const count = guessing.length || sure
-  const what = guessing.length ? 'guessing: ' + seatsSay(guessing.sort()).toLowerCase() : 'sure'
-  const match = guessing.length && reading && goals && goalResult({ ...round, reading, goals }).status === 'met'
+  const { sure, guessing } = round.feelCount ?? countFeel(answers, reasons)
+  const count = guessing || sure
+  const missing = answers.length - guessing - sure
+  if (!count || missing < 0) return ''
+  const what = guessing ? 'guessing' : 'sure'
+  const match = guessing && reading && goals && goalResult({ ...round, reading, goals }).status === 'met'
   return [
     `${count} of ${answers.length} ${count === 1 ? 'was' : 'were'} ${what}.`,
     missing && `${missing} did not say.`,

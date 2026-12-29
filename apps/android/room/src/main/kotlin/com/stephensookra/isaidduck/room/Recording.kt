@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck.room
 
+import com.stephensookra.isaidduck.room.live.FeelCount
 import com.stephensookra.isaidduck.room.live.LiveShown
 import com.stephensookra.isaidduck.room.live.wordKeys
 import kotlinx.serialization.Serializable
@@ -22,6 +23,7 @@ private data class Session(
     data class Part(
         val madeUp: Boolean, val scene: Int, val recordedOn: String, val wording: String, val kind: String,
         val sawRoundBefore: Boolean, val goals: List<Mark>, val answers: List<Move>, val reasons: List<LiveShown.Why>,
+        val feelCount: FeelCount? = null,
     )
 
     @Serializable
@@ -124,7 +126,7 @@ class Recording private constructor(
             require(draft.endLevel == 0 && draft.path.all { it in content.world })
             require(draft.stamp == null || draft.stamp.ability in Sentences.abilities)
         }
-        val shown = content.shown("round-${i + 1}", record.scene.id, part.wording, kind, goals, answers, part.reasons)
+        val shown = content.shown("round-${i + 1}", record.scene.id, part.wording, kind, goals, answers, part.reasons, part.feelCount)
         return RecordedResult.Part(shown, title, "Recorded run, ${header.people} people, ${readable(part.recordedOn)}.", part.sawRoundBefore)
     }
 }

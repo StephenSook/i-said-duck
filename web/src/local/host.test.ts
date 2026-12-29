@@ -172,7 +172,7 @@ it('the coach reloads: the room comes back whole, and no guess was ever saved', 
   await start(t, coach)
   const [one] = players as [RoomLink]
   await say(t, one, { type: 'lock', roundId: 'round-1', draft: drawn(one, 1) })
-  await say(t, one, { type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'chose-it' } })
+  await say(t, one, { type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'chose-it', feel: 'guessing' } })
   await say(t, one, { type: 'guess', roundId: 'round-1', aboutSeat: 2, draft: drawn(one, 2, { leaveAt: 9.25 }) })
   expect(one.get().view).toMatchObject({ phase: 'guessing', myGuess: { leaveAt: 9.25 } })
   expect(JSON.stringify(t.saved())).not.toContain('9.25')
@@ -182,6 +182,9 @@ it('the coach reloads: the room comes back whole, and no guess was ever saved', 
   t.wait(30_000)
   const { now } = (await say(t, back, { type: 'reveal', roundId: 'round-1' })).view as Of<'revealed'>
   expect(now.seats.map((s) => s.state)).toEqual(['answered', 'no-answer', 'no-answer', 'no-answer', 'no-answer'])
+  expect(now.feelCount).toEqual({ sure: 0, guessing: 1 })
+  expect(JSON.stringify(t.saved())).not.toContain('"feel":')
+  expect(JSON.stringify(t.heard.get('coach-again')!.at(-1))).not.toContain('"feel":')
   t.restart()
   expect((await t.join('coach-3', { token: ticket.coachToken })).get().view).toEqual({ phase: 'revealed', now, before: null, control: null })
 })
