@@ -576,7 +576,7 @@ test.describe('with reduced motion', () => {
       await press(page, 'Close')
     }
     await press(page, 'Use my words')
-    await w.see(page, 'own words', page.locator('textarea'))
+    await w.see(page, 'own words', page.getByText(/Draw one arrow or skip\.|Nobody has answered this yet\./))
     await page.locator('textarea').fill('')
     await press(page, START)
     await w.see(page, 'empty sentence', page.getByRole('alert'))
