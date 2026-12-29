@@ -27,3 +27,11 @@ Add examples and a solo practice link to team chat on the web and both phones. S
 - Android tests could not start. The sandbox blocked the Gradle cache lock and then a local socket with a separate cache. I could not confirm Kotlin compilation or the shared cases on Android.
 - Server workers could not bind localhost. Playwright listed 60 cases in the two files. None ran because preview could not bind port 4391. Requests to run outside the sandbox failed.
 - I checked canvas calls and link parsing in tests. I did not see the downloaded PNG or test the live phone link, device apps, clipboard, keyboard or reduced motion. The four widths and main button position at 390 x 844 still need a browser check.
+
+## After the agent
+
+- Claude Code read the change and every removed test line. No old check was loosened.
+- The two references in `docs/facts.json` now point to `After.tsx`.
+- Private rooms keep "made-up" out of a chat about real rounds. That part was already right.
+
+Commits: d2f5aacb8cc0
