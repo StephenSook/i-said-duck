@@ -4,6 +4,14 @@ import { roomKind } from './roomKind.ts'
 
 const code = (n: number) => 'Made_up-example-code'.padEnd(21, '_') + n
 const ticket = { roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code), madeUp: true }
+
+it('asks for a made-up room when the page needs one', async () => {
+  const fetch = vi.fn(async () => new Response(null, { status: 503 }))
+  vi.stubGlobal('fetch', fetch)
+  await requestLiveTicket(new AbortController().signal, true)
+  expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/rooms?made-up', expect.objectContaining({ method: 'POST' }))
+})
+
 const ask = () => requestLiveTicket(new AbortController().signal)
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })

@@ -230,6 +230,6 @@ export function peekRoom(update: (state: PeekState) => void) {
       }
     }
   }
-  void requestLiveTicket(cancel.signal).then(ticket => ticket ? start(ticket) : stop()).catch(() => stop())
+  void requestLiveTicket(cancel.signal, true).then(ticket => ticket ? start(ticket) : stop()).catch(() => stop())
   return close
 }

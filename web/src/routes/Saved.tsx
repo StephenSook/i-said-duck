@@ -6,7 +6,7 @@ import { Quiet } from '../art/Quiet.tsx'
 import { approval, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
-import { borrowFloors, useFloors } from '../local/inLiveRoom.ts'
+import { borrowFloors, giveBackFloors, needsFloors, useFloors } from '../local/inLiveRoom.ts'
 import type { World } from '../map/route.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { roomLine } from '../local/useSeen.ts'
@@ -125,6 +125,8 @@ function Notice({ children, again }: { children: string; again?: () => void }) {
   </Poster>
 }
 
+const scenesOf = (reply: SessionClosed | SessionOpened) => 'round' in reply ? [reply.round.scene] : reply.session.rounds.map(r => r.scene)
+
 function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   const slot = 'duck-visit-' + id
   const [reply, setReply] = useState<SessionClosed | SessionOpened | null>(null)
@@ -138,12 +140,13 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     let here = true
     const key = kept<unknown>(slot)
     void open(id, sessionId(key) ? key : undefined).then(async result => {
-      await borrowFloors('saved', id, 'round' in result ? [result.round.scene] : result.session.rounds.map(r => r.scene))
       if (!here) return
+      if (needsFloors('saved', id, scenesOf(result))) await borrowFloors('saved', id)
+      if (!here) return giveBackFloors('saved', id)
       if (key !== null && 'round' in result) setProblem(savedWithoutKey)
       else setReply(result)
     }, e => { if (here) setProblem(safeMessage(e)) })
-    return () => { here = false }
+    return () => { here = false; giveBackFloors('saved', id) }
   }, [id, slot, attempt])
 
   const floors = useFloors(reply && 'round' in reply ? [reply.round.scene] : [])
@@ -164,9 +167,9 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     setFault(null)
     try {
       const result = await lock(id, draft)
-      await borrowFloors('saved', id, result.session.rounds.map(r => r.scene))
       if (!keep(slot, result.visitorToken)) setFault('Storage is off. Keep this tab open to see these arrows.')
       if (seat) keep(slot + '-draft-' + seat, null)
+      if (needsFloors('saved', id, scenesOf(result))) await borrowFloors('saved', id)
       setReply(result)
     } catch (e) {
       // Only a request we never sent or a rejected drawing is safe to repeat.

@@ -20,7 +20,7 @@ test('six real attempts bring back no arrow, then the coach shows all five', asy
   let asked = 0 // Every attempt sends one message or one request of its own.
   const closed: Promise<unknown>[] = []
   page.on('request', r => {
-    if (r.method() === 'POST' && r.url().endsWith('/api/rooms')) rooms++
+    if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/rooms') rooms++
     else if (r.url().includes('/api/')) asked++
   })
   page.on('websocket', socket => {

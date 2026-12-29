@@ -341,6 +341,7 @@ describe('when the switch does not answer', () => {
     expect((await save(t)).status).toBe(503)
     await fault(t, env.DB)
     const { id: session } = await (await save(t)).json() as SessionCreated
+    expect(await env.DB.prepare('SELECT from_match, match_version FROM sessions WHERE id = ?').bind(session).first()).toEqual({ from_match: 1, match_version: (await env.DB.prepare("SELECT value FROM settings WHERE name = 'MATCH_VERSION'").first<{ value: string }>())!.value })
     const half = { prepare: (sql: string) => { if (sql.includes('settings')) throw new Error('D1_ERROR hidden'); return env.DB.prepare(sql) } } as unknown as D1Database
     const reply = await worker.fetch(new Request(`https://duck.test/api/sessions/${session}`) as Request<unknown, IncomingRequestCfProperties>, { ...env, DB: half })
     expect([reply.status, (await reply.text()).includes(TEAM)]).toEqual([503, false])

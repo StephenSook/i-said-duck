@@ -1,9 +1,10 @@
 // pnpm data:switch judges | everyone | made-up | status | delete-everything [--local]
 // pnpm data:switch judge-link SITE [--new]    puts the judge link on the clipboard. It never prints the code. --new makes a new one, and every older link stops working.
-// pnpm data:switch check SITE    reads the live site and prints status codes, sizes and whether the shape is right. Never what is in a file.
+// pnpm data:switch check judges|everyone|made-up SITE    fails when the live site is not in that state. It reads the site and prints status codes, sizes and whether the shape is right. Never what is in a file.
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
+import { guestFloors } from '../web/src/source/guest.ts'
 import { names, readSeason } from '../web/src/source/read.ts'
 import { DELETE } from './delete_everything.ts'
 import { ENDS } from './ends.ts'
@@ -39,15 +40,24 @@ function status({ db, say }: Tools, place: Place) {
   say('Saved sessions from match rooms: ' + db('SELECT count(*) AS n FROM sessions WHERE from_match = 1', place)[0]?.n)
 }
 
-/** `code` is the code of the judge link. Then everything must be closed without it, and open with it. */
-export async function checkSite(site: string, say: Tools['say'], get: typeof fetch = fetch, code: string | null = null): Promise<number> {
+/** `code` is the code of the judge link. With `judges`, everything must be closed without it and open with it. */
+export async function checkSite(wanted: string, site: string, say: Tools['say'], get: typeof fetch = fetch, code: string | null = null): Promise<number> {
   const base = new URL(site).origin
   const pass = code ? { cookie: '__Host-judge=' + code } : undefined
   const read = async (path: string, headers?: Record<string, string>, method = 'GET') => {
     const reply = await get(base + path, { redirect: 'manual', method, ...(headers && { headers }) })
     return { status: reply.status, text: await reply.text(), kept: reply.headers.get('cache-control') !== 'no-store' }
   }
-  const addressIn = (text: string) => text.match(/^\{"address":"(\/solo\/[\w-]{1,64}\/)"\}$/)?.[1]
+  const addressIn = (text: string) => text.match(/^\{"address":"(\/solo\/[\w-]{1,64}\/)"(?:,"judge":true)?\}$/)?.[1]
+  /** Runs the site's own reader. It gets its files with these headers. */
+  const reads = async <T>(job: () => Promise<T>, headers?: Record<string, string>): Promise<T | null> => {
+    const before = { fetch: globalThis.fetch, location: globalThis.location }
+    const asked = ((url: string | URL, init?: RequestInit) => get(new URL(url, base), { ...init, headers: { ...init?.headers as Record<string, string>, ...headers } })) as typeof fetch
+    try {
+      Object.assign(globalThis, { fetch: asked, location: { origin: base } })
+      return await job()
+    } catch { return null } finally { Object.assign(globalThis, before) }
+  }
   const closed = (reply: { status: number; text: string }) => reply.status === 200 && reply.text === '{"address":null}'
   const files = Object.values(names)
 
@@ -55,8 +65,13 @@ export async function checkSite(site: string, say: Tools['say'], get: typeof fet
   const front = pass ? await read('/solo/now', pass) : plain
   const address = addressIn(front.text)
   say('/solo/now ' + front.status + ' ' + Buffer.byteLength(front.text) + ' bytes, ' + (address ? 'match files on' : 'made-up files'))
-  if (!address) return closed(front) && closed(plain) ? 0 : 1
   const locked = closed(plain)
+  const state = address ? locked ? 'judges' : 'everyone' : closed(front) && locked ? 'made-up' : 'broken'
+  if (state !== wanted) {
+    say(`NOT ${wanted}. The site is ${state}.` + (wanted === 'judges' && !pass ? ' This Mac has no judge link yet.' : ''))
+    return 1
+  }
+  if (!address) return 0
   let good = front.status === 200 && !front.kept
   const wrong = (line: string) => { say(line); good = false }
   if (!locked) say('Everyone sees match files, with or without the judge link.')
@@ -67,15 +82,20 @@ export async function checkSite(site: string, say: Tools['say'], get: typeof fet
     }
     // A room that a stranger opens is made up, so it has no maps to give. A judge's room gives its maps to whoever was let in, and nothing else.
     const roomOf = async (headers?: Record<string, string>) => {
-      const { roomId } = JSON.parse((await read('/api/rooms', headers, 'POST')).text) as { roomId: string }
-      return addressIn((await read('/solo/now?room=' + roomId)).text)
+      const reply = await read('/api/rooms', headers, 'POST')
+      const id = reply.status === 201 && (JSON.parse(reply.text) as { roomId?: string }).roomId
+      if (!id || !CODE.test(id)) { wrong('A room did not open.'); return null }
+      return { id, maps: addressIn((await read('/solo/now?room=' + id)).text) }
     }
-    if (await roomOf()) wrong('A room opened without the judge link has match rounds.')
-    const maps = await roomOf(pass)
-    if (!maps) say('Rooms: made up, also with the judge link.')
-    else for (const name of files) {
-      const { status } = await read(maps + name + '.json')
-      if (status !== (['world', 'maps', 'places'].includes(name) ? 200 : 404)) wrong(`${name}.json answered ${status} for a phone in a judge's room.`)
+    if ((await roomOf())?.maps) wrong('A room opened without the judge link has match rounds.')
+    const room = await roomOf(pass)
+    if (room && !room.maps) say('Rooms: made up, also with the judge link.')
+    else if (room) {
+      for (const name of files) {
+        const { status } = await read(room.maps + name + '.json')
+        if (status !== (['world', 'maps', 'places'].includes(name) ? 200 : 404)) wrong(`${name}.json answered ${status} for a phone in a judge's room.`)
+      }
+      if (!(await reads(() => guestFloors('room', room.id)))?.length) wrong("A phone in a judge's room cannot read its maps.")
     }
     if (good) say('Without the judge link: closed.')
   }
@@ -85,13 +105,8 @@ export async function checkSite(site: string, say: Tools['say'], get: typeof fet
     if (file.status !== 200 || file.kept) good = false
   }
   // The site's own reader decides about the shape.
-  const before = { fetch: globalThis.fetch, location: globalThis.location }
-  try {
-    const asked = ((url: string | URL, init?: RequestInit) => get(url, { ...init, headers: { ...init?.headers as Record<string, string>, ...pass } })) as typeof fetch
-    Object.assign(globalThis, { fetch: asked, location: { origin: base } })
-    await readSeason(address, new AbortController())
-    say('Shape: right')
-  } catch { say('Shape: wrong'); good = false } finally { Object.assign(globalThis, before) }
+  if (await reads(() => readSeason(address, new AbortController()), pass)) say('Shape: right')
+  else wrong('Shape: wrong')
   for (const path of ['rooms.json', 'rooms/rooms.json', '', 'index.json']) {
     const reply = await read(address + path, pass)
     if (reply.status !== 404) wrong('A path that should be closed answered ' + reply.status + '.')
@@ -107,8 +122,10 @@ function judgeLink(site: string, fresh: boolean, { db, say, secret }: Tools, pla
   const code = old && CODE.test(old) ? old : randomBytes(16).toString('base64url')
   if (code !== old) secret.write(code)
   if (secret.read() !== code) throw Error()
-  db(set('JUDGE_LINK', createHash('sha256').update(code).digest('hex')), place)
-  secret.copy(origin + '/solo/judge/' + code)
+  // The Keychain first, because a link that nobody has cannot be copied again. So after a fault the same command without --new puts it right.
+  const step = (what: string, job: () => void) => { try { job() } catch { say(what + ' Run the same command again, without --new.'); throw Error() } }
+  step('The site did not take the link. Until it does, only an older one works.', () => { db(set('JUDGE_LINK', createHash('sha256').update(code).digest('hex')), place) })
+  step('The site has the link, but it did not reach your clipboard.', () => secret.copy(origin + '/solo/judge/' + code))
   say((code === old ? 'The same judge link' : 'A new judge link') + ' is on your clipboard. Paste it in the private testing notes and nowhere else.')
   if (code !== old) say('Every older judge link has stopped working.')
 }
@@ -117,7 +134,10 @@ export async function matchSwitch(args: string[], tools: Tools): Promise<number>
   const place: Place = args.includes('--local') ? '--local' : '--remote'
   const [what, site, ...more] = args.filter(a => a !== '--local')
   try {
-    if (what === 'check' && site && !more.length) return await checkSite(site, tools.say, fetch, tools.secret.read())
+    if (what === 'check') {
+      if (!site || !Object.hasOwn(MODES, site) || more.length !== 1) throw Error()
+      return await checkSite(site, more[0]!, tools.say, fetch, tools.secret.read())
+    }
     if (what === 'judge-link' && site && (!more.length || more.join() === '--new')) {
       judgeLink(site, more.length > 0, tools, place)
       return 0
@@ -126,7 +146,7 @@ export async function matchSwitch(args: string[], tools: Tools): Promise<number>
     if (what && Object.hasOwn(MODES, what)) tools.db(set('DATA_MODE', MODES[what]!), place)
     else if (what === 'delete-everything') tools.db(DELETE, place)
     else if (what !== 'status') {
-      tools.say('Use judges, everyone, made-up, status, delete-everything, judge-link SITE, or check SITE.')
+      tools.say('Use judges, everyone, made-up, status, delete-everything, judge-link SITE, or check judges SITE.')
       return 1
     }
     status(tools, place)

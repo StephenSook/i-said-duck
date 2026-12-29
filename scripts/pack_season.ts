@@ -34,6 +34,8 @@ const fieldsIn = (json: string) => json.replace(/"(?:[^"\\]|\\.)*"/g, '').split(
 
 export function checkedSeason(from: string, version: string) {
   if (!/^[\w-]{1,64}$/.test(version)) throw new Refusal('Use a valid version folder for world.json.')
+  // These begin an address of the server that is not a season.
+  if (/^(judge$|room-|saved-)/.test(version)) throw new Refusal('Use another name for the version folder. The site uses this one itself.')
   const files = new Map<string, Buffer>()
   const input: Record<string, unknown> = {}
   for (const [key, stem] of Object.entries(names)) {

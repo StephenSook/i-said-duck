@@ -8,7 +8,8 @@ import { soloFiles } from '../src/habits/testing.ts'
 import { names } from '../src/source/read.ts'
 import { enter, finish, fits, lock, openTabs, pick, press, sayIt } from './help.ts'
 
-// Run this file alone. The local switch applies to every room in the database.
+// Run this file alone. The local switch applies to every room in the database, so its tests also wait for each other.
+test.describe.configure({ mode: 'default' })
 test.skip(!process.env.LIVE_URL, 'Part of pnpm e2e:live.')
 test.use({ reducedMotion: 'reduce' })
 
@@ -154,6 +155,7 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     expect(await judge.page.evaluate(() => document.cookie)).toBe('')
     await judge.page.goto('/judges')
     await expect(judge.page.getByText('These rounds come from real matches.')).toBeVisible()
+    await expect(judge.page.getByRole('link', { name: 'Go back to made-up rounds' })).toBeVisible()
     await judge.page.goto('/coach')
     // No tag here: this map has the name of one that the site ships with, so the page does not guess.
     await expect(judge.page.locator('fieldset')).toContainText('Rooftops')
@@ -180,11 +182,19 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     // A phone that loses its page gets the floor again.
     await phones[0]!.page.reload()
     await expect(phones[0]!.page.locator('main .source-tag').first()).toHaveText('Counted in matches')
+    await expect(phones[0]!.page.locator('footer')).toContainText('Match data: GRID')
     await press(judge.page, 'Show all five')
     await press(phones[1]!.page, 'Show it on this phone')
     for (const { page } of [judge, phones[1]!, big]) await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
     await press(judge.page, /Write the last line|Finish with these words/)
     await finish(judge.page)
+    // The last view of a room names no round. A phone and a big screen that load again still show how it ended.
+    for (const { page } of [phones[1]!, big]) {
+      const end = await page.locator('main h1').textContent()
+      await page.reload()
+      await expect(page.locator('main h1')).toHaveText(end!)
+      await expect(page.getByText('Change seasons')).toHaveCount(0)
+    }
     await press(judge.page, 'Save for someone new')
     const saved = judge.page.getByRole('region', { name: 'Save for someone new' }).getByRole('link')
     const guest = await visitor(390)
@@ -198,6 +208,12 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
       expect(files.length).toBeGreaterThan(0)
       for (const line of files) expect(line).toMatch(/^200 \/solo\/(room|saved)-[\w-]{22}\/(world|maps)\.json$/)
     }
+
+    // The page where you try to peek knows its round by heart, so it gets a made-up room, also from a judge.
+    await judge.page.goto('/peek')
+    await press(judge.page, 'Open a practice room')
+    await expect(judge.page.getByText('4 of 5 locked')).toBeVisible()
+    await expect(judge.page.getByRole('alert')).toHaveCount(0)
 
     // The way back, and a link that was taken away.
     await judge.page.goto('/judges')

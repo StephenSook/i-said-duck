@@ -30,6 +30,7 @@ it('the server names a season, and says null when match files are off', async ()
   expect(on.headers.get('content-type')).toMatch(/^application\/json(;\s*charset=utf-8)?$/i)
   expect(await on.text()).toBe('{"address":"/solo/v1/"}')
   expect(await (await answer({ mode: null, version: null, ready: 0 })).text()).toBe('{"address":null}')
+  // A page with the judge link is told so in a field of its own. The apps never have that link, and they do not read that field.
   // Behind the judge link, a page without it hears the same as when match files are off.
   expect(await (await answer({ mode: 'judges', version: 'v1', link: 'a'.repeat(64), ready: 1 })).text()).toBe('{"address":null}')
 })

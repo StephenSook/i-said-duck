@@ -94,8 +94,8 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
   }
 
-  async create(id: string, pass: string | null = null): Promise<RoomCreated> {
-    const match = await matchRounds(this.env.DB, pass)
+  async create(id: string, pass: string | null = null, madeUp = false): Promise<RoomCreated> {
+    const match = madeUp ? null : await matchRounds(this.env.DB, pass)
     if (this.saved) throw new Error('this room exists')
     if (match) {
       this.ctx.storage.kv.put('rounds', match.rounds)

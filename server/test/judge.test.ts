@@ -18,6 +18,7 @@ const soloText = (name: string) => JSON.stringify(name === 'maps' ? { madeUp: fa
   : name === 'places' ? { madeUp: false, places: { 'hidden-scene': [] } } : name === 'world' ? { madeUp: false, name: 'Pond' } : { madeUp: false, secret: 'hidden-' + name })
 
 beforeEach(async () => {
+  vi.setSystemTime(MATCH_ENDS - 20 * 24 * 60 * 60 * 1000) // a day on which match files may be on
   await env.DB.batch(['DELETE FROM match_files', 'DELETE FROM match_versions', 'DELETE FROM settings', 'DELETE FROM sessions', "INSERT INTO match_versions VALUES ('v1', 1)"].map((sql) => env.DB.prepare(sql)))
   for (const name of SOLO_FILES) await put(`solo/${name}`, soloText(name))
   const rooms = JSON.parse(JSON.stringify(made)) as typeof made
@@ -29,7 +30,7 @@ beforeEach(async () => {
   await set('DATA_MODE', 'judges')
   await set('JUDGE_LINK', hash(CODE))
 })
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 
 const visit = (path: string, cookie = '', init: RequestInit = {}, using: Env = env) =>
   worker.fetch(new Request(`https://duck.test${path}`, { ...init, redirect: 'manual', headers: { ...(cookie && { cookie }), ...init.headers } }) as Request<unknown, IncomingRequestCfProperties>, using)
@@ -107,6 +108,24 @@ describe('the link', () => {
     await set('DATA_MODE', 'match')
     expect(await seen()).toEqual(['now', ...SOLO_FILES, 'room'])
   })
+  it('only a page that needed it is told that it came in with it', async () => {
+    const now = async (cookie = '') => (await visit('/solo/now', cookie)).json()
+    expect([await now(pass()), await now(), await now(pass(OTHER))]).toEqual([{ address: '/solo/v1/', judge: true }, { address: null }, { address: null }])
+    await set('DATA_MODE', 'match')
+    expect([await now(pass()), await now()]).toEqual([{ address: '/solo/v1/' }, { address: '/solo/v1/' }])
+  })
+  it('still opens a made-up room when the page asks for one', async () => {
+    const room = await (await visit('/api/rooms?made-up', pass(), { method: 'POST' })).json() as RoomCreated
+    const coach = await Phone.join(room.roomId, { token: room.coachToken })
+    expect(coach.heard.join()).not.toContain(TEAM)
+    expect(await season(`/solo/now?room=${room.roomId}`)).toBe(null)
+  })
+  it('works until the last moment of judging, and not after it', async () => {
+    for (const [at, address] of [[MATCH_ENDS - 1, '/solo/v1/'], [MATCH_ENDS, null], [MATCH_ENDS + 1, null]] as const) {
+      vi.setSystemTime(at)
+      expect([at, await season('/solo/now', pass())]).toEqual([at, address])
+    }
+  })
 })
 
 describe('somebody who was let into a match room', () => {
@@ -152,7 +171,7 @@ describe('somebody who was let into a match room', () => {
 
 describe('somebody with a saved match session', () => {
   const ID = 'saved_saved_saved_save'
-  const save = (match: number) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match) VALUES (?, 'room', 'key', '{}', '{}', '', '2030-01-01', ?)").bind(ID, match).run()
+  const save = (match: number, version: string | null = null) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version) VALUES (?, 'room', 'key', '{}', '{}', '', '2030-01-01', ?, ?)").bind(ID, match, version).run()
   it('gets the floors while the switch is on, and only for a session from a match room', async () => {
     expect(await season(`/solo/now?saved=${ID}`)).toBe(null)
     await save(1)
@@ -166,6 +185,21 @@ describe('somebody with a saved match session', () => {
     await save(0)
     expect([await season(`/solo/now?saved=${ID}`), (await visit(`/solo/saved-${ID}/world.json`)).status]).toEqual([null, 404])
   })
+})
+
+it('an open room and a saved session keep the maps they were played on after a new upload', async () => {
+  const { roomId } = await (await visit('/api/rooms', pass(), { method: 'POST' })).json() as RoomCreated
+  const save = (id: string, version: string | null) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version) VALUES (?, ?, 'key', '{}', '{}', '', '2030-01-01', 1, ?)").bind(id, id, version).run()
+  await save('n'.repeat(22), 'v1')
+  await save('o'.repeat(22), null)
+  await env.DB.prepare("INSERT INTO match_versions VALUES ('v2', 1)").run()
+  await env.DB.prepare("INSERT INTO match_files SELECT 'v2', name, n, replace(body, 'Pond', 'Lake') FROM match_files WHERE version = 'v1'").run()
+  await set('MATCH_VERSION', 'v2')
+  const world = async (folder: string) => (await (await visit(`/solo/${folder}/world.json`)).json() as { name: string }).name
+  expect(await world('room-' + roomId)).toBe('Pond')
+  expect(await world('saved-' + 'n'.repeat(22))).toBe('Pond')
+  // One from before the site kept that. The upload in use is the best guess.
+  expect(await world('saved-' + 'o'.repeat(22))).toBe('Lake')
 })
 
 it('a dead database lets nobody in and never says why', async () => {

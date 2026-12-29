@@ -100,8 +100,8 @@ async function guest(env: Env, kind: string, id: string): Promise<Said> {
       const version = await env.ROOMS.getByName(id).matchVersion()
       return version ? await askSwitch(env.DB, version) : said('off')
     }
-    const row = await env.DB.prepare('SELECT from_match FROM sessions WHERE id = ?').bind(id).first<{ from_match: number }>()
-    return row?.from_match === 1 ? await askSwitch(env.DB) : said('off')
+    const row = await env.DB.prepare('SELECT from_match, match_version FROM sessions WHERE id = ?').bind(id).first<{ from_match: number; match_version: string | null }>()
+    return row?.from_match === 1 ? await askSwitch(env.DB, row.match_version ?? undefined) : said('off')
   } catch (e) {
     logFailure('find the maps of a room', e)
     return said('unknown')
@@ -115,20 +115,20 @@ const MAPS: Record<string, (file: string) => string> = {
 
 /** Two kinds of address, and both work with the room server off, except for the maps of a live room.
  *  GET /solo/now says which season a page loads. Pages are plain files, so they ask this once when they open. `null` means the made-up one.
- *  With ?room=<id> or ?saved=<id> it says where the maps of that room or saved session are.
+ *  `judge` is there only for somebody with the judge link. With ?room=<id> or ?saved=<id> it says where the maps of that room or saved session are.
  *  GET /solo/<version>/<file>.json gives one of the nine files. */
 export async function solo(request: Request, env: Env, { pathname: path, searchParams }: URL): Promise<Response> {
   if (request.method !== 'GET') return empty(405, { allow: 'GET' })
   const db = env.DB
   if (path.startsWith('/solo/judge/')) return judge(db, path.slice(12))
   if (path === '/solo/now') {
-    const say = (address: string | null) => Response.json({ address }, { headers: empty(200).headers })
+    const say = (address: string | null, judge = false) => Response.json({ address, ...(judge && { judge }) }, { headers: empty(200).headers })
     for (const kind of ['room', 'saved']) {
       const id = searchParams.get(kind)
       if (id !== null) return say(/^[\w-]{22}$/.test(id) && (await guest(env, kind, id)).version ? `/solo/${kind}-${id}/` : null)
     }
     const now = await askSwitch(db)
-    return say(opens(now, passOf(request)) && now.version ? `/solo/${now.version}/` : null)
+    return now.version && opens(now, passOf(request)) ? say(`/solo/${now.version}/`, !now.everyone) : say(null)
   }
   const [, folder, name] = path.match(/^\/solo\/([\w-]{1,64})\/([a-z/]{1,20})\.json$/) ?? []
   if (!folder || !name || !SOLO_FILES.includes(name)) return empty(404)

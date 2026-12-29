@@ -22,7 +22,7 @@ const ours = (request: Request) => {
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url)
-    const { pathname } = url
+    const { pathname, searchParams } = url
     const is = (method: string) => request.method === method
     if (pathname.startsWith('/solo/')) return solo(request, env, url)
     if (pathname === '/api/health') return is('GET') ? json({ build: env.BUILD_ID }) : refuse(405, 'method', 'Only GET works here.', 'Use GET.')
@@ -30,8 +30,9 @@ export default {
 
     if (pathname === '/api/rooms') {
       if (!is('POST')) return refuse(405, 'method', 'Only POST works here.', 'Use POST.')
+      // The page where a judge tries to peek needs a room that it knows by heart. It asks for a made-up one.
       const id = randomBytes(16).toString('base64url')
-      return json(await env.ROOMS.getByName(id).create(id, passOf(request)), 201)
+      return json(await env.ROOMS.getByName(id).create(id, passOf(request), searchParams.has('made-up')), 201)
     }
     const room = pathname.match(/^\/api\/rooms\/([\w-]{22})\/socket$/)?.[1]
     if (room) {

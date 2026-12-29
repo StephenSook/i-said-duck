@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { selected } from '../source/index.ts'
@@ -35,16 +36,19 @@ export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
   const real = selected && !selected.data.madeUp
   // The server sends a judge link that does not work here.
-  const closed = useLocation().search === '?closed'
+  const closed = useLocation().search === '?closed' && !real
+  // Only the server knows how this browser got in. Scripts cannot read the cookie.
+  const [link, setLink] = useState(false)
+  useEffect(() => { void window.duckNow?.then(now => setLink(!!now.judge)) }, [])
   return (
     <Shell tone="paper" title="For judges" className="judges">
       <Title lines={['For judges']} size="xl" />
       <p>
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
-        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches.' : 'These rounds are made up.'}
+        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round" and "Try to peek" are made up.' : 'These rounds are made up.'}
       </p>
       {closed && <p className="card" role="alert">That private link does not work any more. Everything here still works with made-up rounds.</p>}
-      {real && <div className="card">
+      {real && link && <div className="card">
         <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
         <a className="toggle justify-self-start" href="/solo/judge/leave">Go back to made-up rounds</a>
       </div>}
