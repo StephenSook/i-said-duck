@@ -9,7 +9,7 @@ export type Cell = { x: number; y: number; level: number; count: number }   // r
 export type Stamp = { ability: string; at: number } | null            // at = 0..1 along the path
 export type Draft = { path: Point[]; leaveAt: number; stamp: Stamp; endLevel: number; strokeMs?: number[]; hold?: true }  // leaveAt = seconds after the freeze. strokeMs is for playback only. hold = stays on their dot: one point, leaveAt 0
 export type Answer = Draft & { seat: Seat; roundId: string }          // seat and roundId added by the server
-export type Reason = { word: string; basis: 'took-it-this-way' | 'chose-it' }
+export type Reason = { word: string; basis: 'took-it-this-way' | 'chose-it'; feel?: 'sure' | 'guessing' }   // feel: left out = the player did not say. Like the word, nobody sees it before the reveal
 export type Count = { hits: number; rounds: number; series: number; from: string; to: string }
 export type RoundBox = { hit: boolean; part: 'early' | 'later'; match: string; date: string | null; roundNumber: number | null; stood: Point | null; event: string; patch: string  // match = 'M1', 'M2', never a series id
   opponent: string | null; agent: string; weapon: string | null; comp: string[]                 // null means not shown
