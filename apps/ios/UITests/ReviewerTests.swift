@@ -129,7 +129,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Be kind"].exists)
         XCTAssertTrue(app.staticTexts["Words in a room come from people you know. If somebody writes something bad, leave the room and tell us."].exists)
         reach(app.links["Report a problem"])
-        reach(app.staticTexts["Version 0.1.0 (1)"])
+        reach(app.staticTexts["Version 0.1.1 (2)"])
     }
 
     func testSiteOffersJoinAndPrivacy() {
