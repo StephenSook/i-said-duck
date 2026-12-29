@@ -16,21 +16,21 @@ import { Title } from '../ui/Title.tsx'
 import { CARD_USE, clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
 import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
-import { pictureName, savePicture } from './save.ts'
+import { drawCard, pictureName, savePicture } from './save.ts'
 
-export const downloadNotice = (name: string) => `Asked your browser to download ${name}.`
+export { downloadNotice } from './save.ts'
 
 const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
-export function CardView({ world, roomId, line: supplied, card, shown: sealed, alone = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
+export function CardView({ world, roomId, line: supplied, card, shown: sealed, alone = false, canShare = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; canShare?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
   const shown = scored(sealed, recording)
   const { habit } = shown
   const repeat = seenEarlier(shown, [], roomId)
   const gone = habit.state === 'dead'
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
-  const teamCard = useTeamCard(shown, us || recording ? supplied : endLine(card, habit))
+  const teamCard = useTeamCard(shown, us || recording ? supplied : endLine(card, habit), canShare)
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
     ? ['These notes', 'are old'] : card.leftOpen ? ['Round recap'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
   const title = words.join(' ')
@@ -41,13 +41,16 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
   useEffect(() => { let on = true; void sealHolds(roomId, sealed).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, sealed])
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.markText)
+      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.ending())
       setTold('Copied.')
     } catch {
       setTold('Copy did not work. Select the line and copy it by hand.')
     }
   }
-  const save = () => savePicture(world, title, line, card, shown, alone, repeat, recording).then((ok) => setTold(ok ? downloadNotice(pictureName(world, habit.team)) : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
+  const save = async () => {
+    const picture = drawCard(world, title, line, card, shown, alone, repeat, recording)
+    setTold(await savePicture(picture, pictureName(world, habit.team), 'Not saved. Print it instead.'))
+  }
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print result-card grid gap-4 md:p-4">
       <Title lines={words} size="xl" />

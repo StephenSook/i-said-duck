@@ -119,11 +119,12 @@ export function After(props: Props) {
   }
   if (coach.phase === 'finished' && shown) {
     const other = anotherHabit(room.habitId)
+    const canShare = !together && shareable(room)
     return (
       <Shell madeUpRound={madeUpRound} tone="night" title="The answer" loops>
-        <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
+        <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone} canShare={canShare}
           recording={source && { ...source, wording: shown.wording, comparison: mine && countLine(shown, mine) }}>
-          {!together && shareable(room) && <CopyRound room={room} />}
+          {canShare && <CopyRound room={room} />}
           {together ? <button type="button" className="toggle" onClick={() => restart()}>Start over</button>
             : other && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
         </CardView>

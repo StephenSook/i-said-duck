@@ -29,7 +29,7 @@ internal class CardCopy(val text: String, val habit: Habit, val solo: View.Finis
 
     val title = solo?.title ?: NEARBY_ROOM
     val shareText = solo?.shareText ?: (listOf(title, text, Sentences.COUNTS, habit.stillTrue) +
-        habit.countLines + Sentences.MADE_UP).joinToString("\n")
+        habit.countLines + Sentences.MADE_UP + habit.watchLines).joinToString("\n")
 }
 
 /** Share a read-only copy of the printed sheet. Each share keeps its own file. */

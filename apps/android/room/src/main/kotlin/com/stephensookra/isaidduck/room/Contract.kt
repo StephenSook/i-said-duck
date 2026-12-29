@@ -56,7 +56,11 @@ data class Count(val hits: Int, val rounds: Int, val from: String, val to: Strin
 @Serializable
 data class Habit(val id: String, val team: String, val ability: String, val early: Count, val later: Count, val others: Count, val state: State, val range: List<Double>? = null,
     val map: String? = null, val spot: List<Point> = emptyList(), val spotLevel: Int? = null,
+    val boxes: List<Example> = emptyList(),
 ) {
+    @Serializable
+    data class Example(val hit: Boolean, val match: String, val date: String? = null, val opponent: String? = null, val roundNumber: Int? = null)
+
     init {
         require((spotLevel ?: 0) in -9..9 && (spot.isEmpty() || spot.size in 3..512 && spot.all { it.inBounds }))
         require(range == null || range.size == 2 && range.all { it in 0.0..1.0 })

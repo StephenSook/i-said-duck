@@ -2,7 +2,9 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import type { ClientMsg, Seat } from '@duck/contracts'
 import { createElement } from 'react'
 import { expect, it, vi } from 'vitest'
+import chat from '../../../content/made-up/chat-cases.json'
 import openings from '../../../content/made-up/openings.json'
+import { cardFor, chatEnding } from '../coach/cards.ts'
 import { GOALS } from '../ui/words.ts'
 import { ourTurret } from '../us.ts'
 import { practice } from './courtyard.ts'
@@ -10,7 +12,8 @@ import { inRouter, page } from './recorded.testing.ts'
 import { RoundResult } from '../routes/Saved.tsx'
 import { roundLink, openRound } from './roundLink.ts'
 import { sealHash, secret } from './seal.ts'
-import { hasOpenPractice, saveStep, storedStep } from './useSteps.ts'
+import { shareable } from './share.ts'
+import { hasOpenPractice, readLink, saveStep, storedStep } from './useSteps.ts'
 import { apply, newRoom, recordOf, SEATS, viewFor, type Room } from './room.ts'
 
 const copy = 'Copy a link to this round'
@@ -189,4 +192,21 @@ it('keeps a separate draft and shows only the shared answers, escaped words and 
     expect(storedStep('draft')?.room.id).toBe(room.id)
     expect(inRouter(createElement(RoundResult, { room: null }))).toContain('This round link does not work.')
   } finally { vi.unstubAllGlobals() }
+})
+
+it('copies the same short ending as both phones, without a result or room in the link', () => {
+  expect(chat.madeUp && chat.cases.length >= 3).toBe(true)
+  for (const row of chat.cases) {
+    const room = { ...played(row.scene, 1, [row.words]), passing: !row.solo }
+    const shown = room.shown[0]!
+    const card = cardFor(shown, 'Wait.', shareable(room) ? shown.wording : undefined)
+    const ending = chatEnding(card, chat.origin)
+    expect(ending).toBe(['', ...row.ending].join('\n'))
+    if (row.solo) {
+      const url = new URL(ending.split('Try it yourself: ')[1]!)
+      expect(readLink(url.hash)).toMatchObject({ round: row.scene, words: row.words, step: 'draw' })
+    }
+    const empty = cardFor({ ...shown, habit: { ...shown.habit, boxes: [] } }, 'Wait.')
+    expect(chatEnding(empty, chat.origin)).toBe('')
+  }
 })
