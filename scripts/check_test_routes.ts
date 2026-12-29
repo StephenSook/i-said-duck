@@ -113,7 +113,9 @@ function playwrightRunners(root: string, knownFiles: string[]): (file: string) =
   return file => routes.flatMap(({ configPath, testDir, config, live: liveFiles }) => {
     const inside = relative(testDir, file).replaceAll('\\', '/')
     if (inside === '..' || inside.startsWith('../') || inside.startsWith('/')) return []
-    if ((config.testMatch.length && !matchesAny(inside, config.testMatch)) || matchesAny(inside, config.testIgnore)) return []
+    // Without testMatch, Playwright takes only these names.
+    const names = config.testMatch.length ? config.testMatch : ['**/*.{spec,test}.{ts,tsx,mjs}']
+    if (!matchesAny(inside, names) || matchesAny(inside, config.testIgnore)) return []
     const isLive = liveFiles.some(pattern => inside === pattern || inside.endsWith('/' + pattern))
     return [`Playwright (${configPath}${isLive ? ', LIVE=1' : ''})`]
   })

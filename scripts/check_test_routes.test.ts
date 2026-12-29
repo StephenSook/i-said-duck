@@ -8,6 +8,10 @@ describe('test routes', () => {
     )
   })
 
+  it.each(['web/e2e/test_orphan.py', 'web/e2e/OrphanTests.swift', 'web/e2e/OrphanTest.kt'])('does not take %s for a browser test', file => {
+    expect(check([file]).find(line => line.startsWith(file + ':'))).toContain('no runner takes this file')
+  })
+
   it('fails when the file list is too short to trust', () => {
     expect(check([])).toContain('Found 0 test files. At least 100 are needed.')
   })
