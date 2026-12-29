@@ -1,6 +1,10 @@
 package com.stephensookra.isaidduck.room
 
+import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+private const val HOP = 0.5
 
 /** One map per drawing pad. Only build links for metre cells the finger actually visits. */
 class Follow(private val world: World) {
@@ -18,7 +22,7 @@ class Follow(private val world: World) {
         if (direct === line || !direct.touchedWall) return direct
         val from = line.path.last()
         // A player can stand right on a wall's face. Start just clear of it, or every way out would count as blocked.
-        val here = if (world.touchesWall(from, from)) beside(from, 0.5).firstOrNull() ?: from else from
+        val here = if (world.touchesWall(from, from)) beside(from, HOP).firstOrNull() ?: from else from
         if (here != from && !world.touchesWall(here, finger)) return line.leave(here, listOf(finger), ms)
         val radius = minOf(5.0, 14 * metresPerPixel)
         val onWall = world.touchesWall(finger, finger)
@@ -58,6 +62,31 @@ class Follow(private val world: World) {
             }
         }
         return options.sortedBy { metres(it, p) }
+    }
+
+    /** Match contracts/src/walls.ts. Only a nearest exit or a list walk's two joins may clip a wall. */
+    internal fun throughWall(path: List<Point>): Boolean {
+        fun Point.whole() = Point(x.roundToInt().toDouble(), y.roundToInt().toDouble())
+        fun Point.same(p: Point) = x == p.x && y == p.y // Like JavaScript, count -0 and 0 as equal.
+        for (i in 1..path.lastIndex) {
+            val a = path[i - 1]
+            val b = path[i]
+            if (!world.blocks(a, b)) continue
+            if (world.touchesWall(a, a)) {
+                val exits = beside(a, HOP)
+                val near = exits.firstOrNull()
+                if (near != null && metres(a, b) - metres(a, near) < 1e-6 && exits.any { metres(it, b) < 1e-6 }) continue
+            }
+            val from = a.whole()
+            val to = b.whole()
+            val first = i == 1 && b.same(to)
+            val last = world.places.any { it.at.same(b) } && path.subList(1, i).all { it.same(it.whole()) }
+            if (!first && !last) return true
+            if (abs(from.x - to.x) > 1 || abs(from.y - to.y) > 1) return true
+            val blocked = if (from == to) !last else world.blocks(from, to)
+            if (blocked) return true
+        }
+        return false
     }
 
     private fun neighbours(at: Point): List<Point> = buildList {

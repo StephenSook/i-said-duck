@@ -206,7 +206,7 @@ extension Content {
         if let fault = constants.fault(in: draft, roundEndsAt: endsAt) { throw fault }
         let path = draft.path
         guard metres(path[0], start) <= constants.tolerance else { throw .notAtTheDot }
-        guard !zip(path, path.dropFirst()).contains(where: { world.blocks(from: $0, to: $1) }) else { throw .wall }
+        guard !FollowMap(world).throughWall(path) else { throw .wall }
     }
 }
 

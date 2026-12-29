@@ -139,7 +139,7 @@ fun Floor.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? 
         return Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
     }
     faultIn(draft, Limits(constants, endsAt))?.let { return Step.Refused("path", it.why, it.fix) }
-    if (draft.path.zipWithNext().any { [a, b] -> world.blocks(a, b) }) {
+    if (Follow(world).throughWall(draft.path)) {
         return Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
     }
     return null

@@ -150,10 +150,14 @@ extension World {
     }
 }
 
-private func isInside(_ p: Point, _ wall: [Point]) -> Bool {
+/// The website's exact test. The spot has its own, which also counts its edge.
+func isInside(_ p: Point, _ wall: [Point]) -> Bool {
+    guard var a = wall.last else { return false }
     var inside = false
-    for (a, b) in zip(wall, wall.dropFirst() + wall.prefix(1)) where (a.y > p.y) != (b.y > p.y) {
-        if p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { inside.toggle() }
+    // No copy of the wall: every move of a finger asks this many times.
+    for b in wall {
+        if (a.y > p.y) != (b.y > p.y), p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { inside.toggle() }
+        a = b
     }
     return inside
 }
