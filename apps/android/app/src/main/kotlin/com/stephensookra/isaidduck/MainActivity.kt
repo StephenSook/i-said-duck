@@ -24,6 +24,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,7 +63,9 @@ import kotlinx.coroutines.launch
 class InviteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pending = intent.dataString.takeIf { intent.action == Intent.ACTION_VIEW }.orEmpty()
+        pending = intent.dataString.takeIf {
+            intent.action == Intent.ACTION_VIEW || intent.action == "android.nfc.action.NDEF_DISCOVERED"
+        }.orEmpty()
         setIntent(Intent())
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finishAndRemoveTask()
@@ -77,7 +80,10 @@ class InviteActivity : Activity() {
 class MainActivity : ComponentActivity() {
     private fun receive() {
         val room = ViewModelProvider(this)[LiveRoom::class.java]
-        InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
+        InviteActivity.take()?.let {
+            val link = fromTag(it, BuildConfig.ROOM_SITE)
+            room.receive(link ?: it, BuildConfig.ROOM_SITE, fromTag = link != null)
+        }
     }
 
     public override fun onNewIntent(intent: Intent) {
@@ -87,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        clearRoomAlerts(this)
         receive()
         enableEdgeToEdge()
         val content = bundled()
@@ -118,16 +125,24 @@ fun App(content: Content) {
             words.flush()
         }
     }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
+    val nearby = remember(activity) { ViewModelProvider(activity, viewModelFactory { initializer { NearbyModel(activity.application) } })[NearbyModel::class.java] }
+    var remind by rememberSaveable { mutableStateOf(true) }
+    val session = nearby.session
+    val screen = rememberBigScreen(when {
+        session != null -> session.takeIf { it.coach }
+        joining -> null
+        else -> game
+    })
     if (game.busy) {
         LaunchedEffect(game) { game.readPending() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Paint.ink) }
         return
     }
-    var joining by rememberSaveable { mutableStateOf(false) }
-    val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
-    val nearby = remember(activity) { ViewModelProvider(activity, viewModelFactory { initializer { NearbyModel(activity.application) } })[NearbyModel::class.java] }
-    var remind by rememberSaveable { mutableStateOf(true) }
-    nearby.session?.let { return NearbyPages(content, it) }
+    if (session != null) return CompositionLocalProvider(LocalBigScreen provides screen) {
+        WithAlerts(session.alerts) { NearbyPages(content, session) }
+    }
     val next = room.incoming
     val problem = room.invalid
     if (problem != null) {
@@ -139,7 +154,10 @@ fun App(content: Content) {
         )
     } else if (next != null) {
         fun join() {
-            room.connect(content, room.store(activity), next)
+            if (next.fromTag) {
+                room.leave()
+                room.link = next.link
+            } else room.connect(content, room.store(activity), next)
             joining = true
         }
         val coach = game.coach
@@ -197,10 +215,14 @@ fun App(content: Content) {
                     clip = away > 0
                     shape = RoundedCornerShape(32.dp)
                 },
-            ) { Screen(game, game.open, nearby::host) {
-                remind = true
-                joining = true
-            } }
+            ) {
+                CompositionLocalProvider(LocalBigScreen provides screen) {
+                    Screen(game, game.open, nearby::host) {
+                        remind = true
+                        joining = true
+                    }
+                }
+            }
         }
     }
 }
@@ -224,6 +246,7 @@ internal fun SaveNotice(notices: Notices) {
 private fun Screen(game: Game, open: List<Extra>, host: () -> Unit = {}, join: () -> Unit) {
     val coach = game.coach
     val player = game.player
+    if (coach is View.CoachWaiting) Project(waitingPage(coach))
     when (open.lastOrNull()) {
         Extra.About -> return About(onClose = game::back)
         Extra.LastLine -> return WriteLastLine(game)

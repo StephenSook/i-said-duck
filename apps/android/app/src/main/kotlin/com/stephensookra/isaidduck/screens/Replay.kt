@@ -20,6 +20,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.stephensookra.isaidduck.BigPage
+import com.stephensookra.isaidduck.Circles
+import com.stephensookra.isaidduck.coachPen
 import com.stephensookra.isaidduck.MapArrow
 import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
@@ -39,15 +42,25 @@ internal fun Replay(
     Replay(table, shown.id, shown.scene, details, seat, guess, position)
 }
 
+internal fun RevealDetails.mapArrows() = arrows.map {
+    MapArrow(it.seat, it.draft.path, it.draft.stamp, it.headAt, it.draft.hold)
+}
+
+@Composable
+internal fun openPage(sentence: String, scene: PublicScene, details: RevealDetails, table: Table, time: DoubleState): BigPage.Open {
+    val word by remember(table, time, details) { derivedStateOf {
+        val second = time.doubleValue
+        if (second < 0 || second >= table.end) details.spotWord else table.replayStatus(second)
+    } }
+    return BigPage.Open(sentence, details.planCount, table.world, scene, table.spot, details.mapArrows(), details.arrows, word)
+}
+
 @Composable
 internal fun Replay(
     table: Table, id: String, scene: PublicScene, details: RevealDetails, seat: Seat?, guess: MapArrow?, position: MutableDoubleState,
+    pen: Circles? = null,
 ) {
     val activity = LocalActivity.current as ComponentActivity
-    val view = LocalView.current
-    val haptics = LocalHapticFeedback.current
-    val currentTable by rememberUpdatedState(table)
-    var playing by remember(id) { mutableStateOf(false) }
     var second by position
 
     // Show the same short introduction as solo. Only an explicit play starts the clock.
@@ -58,14 +71,27 @@ internal fun Replay(
         if (intro.value < 1f) intro.animateTo(1f, tween(600, 250))
         if (second < 0) second = table.end
     }
-    DisposableEffect(activity, id) {
+    ReplayMap(table, scene, details, position, Modifier.coachPen(pen), seat, guess) { intro.value }
+    pen?.ClearButton()
+    ReplayControls(table, position)
+}
+
+@Composable
+internal fun ReplayControls(table: Table, position: MutableDoubleState) {
+    if (table.ribbons.isEmpty()) return
+    val activity = LocalActivity.current as ComponentActivity
+    val view = LocalView.current
+    val haptics = LocalHapticFeedback.current
+    var playing by remember(position) { mutableStateOf(false) }
+    var second by position
+    DisposableEffect(activity, position) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) playing = false
         }
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(playing, id) {
+    LaunchedEffect(playing, position, table) {
         if (!playing) return@LaunchedEffect
         var last = withFrameNanos { it }
         var nextTick = 0L
@@ -74,7 +100,7 @@ internal fun Replay(
             if (!playing) break
             second = minOf(table.end, second + (frame - last) / 500_000_000.0)
             last = frame
-            if (frame >= nextTick && currentTable.tickAt(second) && view.isHapticFeedbackEnabled) {
+            if (frame >= nextTick && table.tickAt(second) && view.isHapticFeedbackEnabled) {
                 // The platform also checks the system touch feedback setting.
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                 nextTick = frame + 500_000_000L
@@ -83,15 +109,7 @@ internal fun Replay(
         playing = false
     }
 
-    val complete by remember(table) { derivedStateOf { second < 0 || second >= table.end } }
-    val status by remember(table) { derivedStateOf { table.replayStatus(second) } }
-    ShownMap(
-        table.world, scene, table.spot, details, me = seat, guess = guess,
-        spotWord = if (complete) details.spotWord else status,
-        clock = if (complete) null else ({ second }),
-        drawn = { if (second < 0) intro.value else if (complete) 1f else 0f },
-    )
-    if (table.ribbons.isEmpty()) return
+    val complete by remember(table, position) { derivedStateOf { second < 0 || second >= table.end } }
     ReplayTime(table, position) {
         playing = false
         second = it
@@ -100,6 +118,22 @@ internal fun Replay(
         if (complete) second = 0.0
         playing = !playing
     }
+}
+
+@Composable
+internal fun ReplayMap(
+    table: Table, scene: PublicScene, details: RevealDetails, position: DoubleState, modifier: Modifier,
+    seat: Seat? = null, guess: MapArrow? = null, entrance: () -> Float,
+) {
+    val second by position
+    val complete by remember(table, position) { derivedStateOf { second < 0 || second >= table.end } }
+    val status by remember(table, position) { derivedStateOf { table.replayStatus(second) } }
+    ShownMap(
+        table.world, scene, table.spot, details, modifier, me = seat, guess = guess,
+        spotWord = if (complete) details.spotWord else status,
+        clock = if (complete) null else ({ second }),
+        drawn = { if (complete) entrance() else 0f },
+    )
 }
 
 @Composable

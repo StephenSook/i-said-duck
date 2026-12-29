@@ -70,7 +70,7 @@ internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
             when (event) {
                 Lifecycle.Event.ON_START -> if (granted && allowed()) session.active(true)
                 Lifecycle.Event.ON_RESUME -> granted = allowed()
-                Lifecycle.Event.ON_STOP -> session.active(false)
+                Lifecycle.Event.ON_STOP -> if (!session.alerts.enabled) session.active(false)
                 else -> Unit
             }
         }
@@ -189,12 +189,14 @@ internal fun CoachScreen(
     val signed = view.roundJson
     val round = remember(signed) { rounds.read(signed) }
     val record = rounds.content.scenes.first { it.scene.id == scene }
+    val context = LocalContext.current.applicationContext
     last?.let { return NearbyCard(CardCopy(it, rounds.habit(record)), rounds.content.world, exit) }
     val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
     var noPhone by remember(view.lines) { mutableStateOf(false) }
     var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
+    if (room != null) waitingPage(phase, round?.wording, room.lockedCount, room.phonesIn)?.let { Project(it) }
     LaunchedEffect(phase) {
         if (phase == DeskPhase.DRAWING) writing = false
         if (phase == DeskPhase.SHOWN) showDigits = false
@@ -227,7 +229,10 @@ internal fun CoachScreen(
             QuietButton("Finish") {
                 scene = current.scene.id
                 last = round.wording
-                act { close() }
+                act {
+                    close()
+                    saveWidgetLine(context, nearbyLine(state.phase, round.wording))
+                }
             }
             QuietButton("Show the six digits") { showDigits = true }
             QuietButton("End room", onClick = requestExit)
@@ -268,6 +273,7 @@ internal fun CoachScreen(
                     } else if (view.secondsLeft == 0) {
                         MainButton("Go on without them") { act { goOn() } }
                     } else Text("Waiting for arrows.")
+                    TellMe()
                 }
                 writing -> {
                     val choices = rounds.remaining(view.played)
@@ -283,7 +289,7 @@ internal fun CoachScreen(
                             Modifier.picture("They set up at ${rounds.content.world.nearestPlace(notes.spot.middle)}."))
                         Text(notes.text)
                         Text(notes.dates, style = Type.small)
-                        SentenceField("Your sentence", words) { words = it; refusal = null }
+                        CoachSentence("Your sentence", words) { words = it; refusal = null }
                         Goals(goals) { chosen = goalText(it); refusal = null }
                         Fault(refusal)
                     }
@@ -421,6 +427,7 @@ internal fun PlayerScreen(
                 !view.digitsConfirmed -> Digits(room.digits.orEmpty(), room.phonesIn ?: 0, false, { act { sameDigits() } }, { leaving = true })
                 round == null -> Text(if (signed == null) "Waiting for the coach's words." else "Could not read this round.")
                 else -> {
+                    TellMe()
                     val missing = room.missing
                     if (missing != null) {
                         var ask by remember { mutableStateOf(false) }
@@ -491,6 +498,21 @@ private fun NearbyReveal(
         Seat(i + 1) to "Seat ${i + 1}: $line"
     }.toMap()
     val position = rememberSaveable(round.id, answers) { mutableDoubleStateOf(table?.end ?: 0.0) }
+    val pen = remember(round.id, me) { if (me == null) Circles() else null }
+    val paths = moves.map { MapArrow(it.seat, it.path, it.stamp, hold = it.hold) }
+    if (pen != null) {
+        if (facts != null && table != null) {
+            Project(openPage(round.wording, round.scene, facts, table, position), pen, position, table.end)
+        } else {
+            val count = when {
+                moves.isNotEmpty() -> "${moves.size} opened"
+                seats.any { it != SeatState.NO_ANSWER } -> "No arrows opened"
+                else -> "Nobody answered"
+            }
+            Project(BigPage.Open(round.wording, count, rounds.content.world, round.scene, round.notes.spot,
+                paths, emptyList(), "They set up here"), pen)
+        }
+    }
     var tableOpen by rememberSaveable(round.id) { mutableStateOf(false) }
     if (tableOpen && table != null) {
         BackHandler { tableOpen = false }
@@ -507,14 +529,14 @@ private fun NearbyReveal(
         Card {
             Text("\"${readable(round.wording)}\"", style = Type.quote)
             if (facts != null && table != null) {
-                key(answers) { Replay(table, round.id, round.scene, facts, me, null, position) }
+                key(answers) { Replay(table, round.id, round.scene, facts, me, null, position, pen) }
                 QuietButton(TableWords.OPEN) { tableOpen = true }
                 Results(facts, alone = false, me = me)
             } else {
-                val paths = moves.map { MapArrow(it.seat, it.path, it.stamp, hold = it.hold) }
                 MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
-                    Modifier.picture("Arrows and leave times"), me = me, arrows = paths,
+                    Modifier.coachPen(pen).picture("Arrows and leave times"), me = me, arrows = paths,
                     missing = Seat.all.toSet() - moves.map { it.seat }.toSet())
+                pen?.ClearButton()
             }
             for (line in lines.values) Text(line, style = Type.small)
         }

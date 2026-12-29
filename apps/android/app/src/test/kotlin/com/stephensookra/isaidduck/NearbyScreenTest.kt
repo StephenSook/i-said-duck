@@ -267,18 +267,25 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         var phase by mutableStateOf(DeskPhase.DRAWING)
         var seconds by mutableIntStateOf(1)
         var room by mutableStateOf(CoachState(2, emptyList(), "023456", 1, null, "[]", emptyList(), emptyList(), null, emptyList()))
+        val screen = BigScreen()
+        val waiting = waitingPage(phase, words, 1, 2)
         page.setContent {
-            Look { CoachScreen(rounds, DeskView(emptyList(), 5, LinkState.READY, phase, room, signed, seconds, null), {}, {}) }
+            CompositionLocalProvider(LocalBigScreen provides screen) {
+                Look { CoachScreen(rounds, DeskView(emptyList(), 5, LinkState.READY, phase, room, signed, seconds, null), {}, {}) }
+            }
         }
         sees("1 of 2 locked")
+        page.runOnIdle { assertEquals(waiting, screen.picture?.page) }
         press("Show the six digits")
         sees("0 2 3 4 5 6")
+        page.runOnIdle { assertEquals(waiting, screen.picture?.page) }
         press("Back")
         doesNotSee("Seat 1")
         page.onNodeWithText("Close the round").assertIsNotEnabled()
         page.runOnIdle { phase = DeskPhase.OPENING }
         sees("Show the six digits")
         doesNotSee("Go on without them")
+        page.runOnIdle { assertEquals(waiting, screen.picture?.page) }
         page.runOnIdle { seconds = 0 }
         sees("Go on without them")
         page.runOnIdle {
@@ -293,8 +300,14 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         doesNotSee("Play it back")
         doesNotSee("Open table")
         checkButtons()
+        page.runOnIdle {
+            val picture = requireNotNull(screen.picture)
+            assertTrue((picture.page as BigPage.Open).arrows.isEmpty())
+            assertNotNull(picture.pen)
+        }
         press("Change the words")
         sees("Start the round")
+        page.runOnIdle { assertNull(screen.picture) }
     }
 
     @Test fun changeTheWordsNeverReturnsToRoundOne() {

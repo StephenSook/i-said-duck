@@ -48,7 +48,6 @@ import com.stephensookra.isaidduck.MapPicture
 import com.stephensookra.isaidduck.Page
 import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
-import com.stephensookra.isaidduck.SentenceField
 import com.stephensookra.isaidduck.Type
 import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
@@ -133,7 +132,7 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
             if (desk.sentence == null) {
                 Text("The coach says: \"$wording\"", style = Type.quote)
             } else {
-                SentenceField("Your sentence", wording, game::editWords)
+                CoachSentence("Your sentence", wording, game::editWords)
                 Goals(game)
             }
             Fault(game.refusal)

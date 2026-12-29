@@ -43,6 +43,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import com.stephensookra.isaidduck.BigPage
+import com.stephensookra.isaidduck.Project
+import com.stephensookra.isaidduck.finishedLine
+import com.stephensookra.isaidduck.saveWidgetLine
 import com.stephensookra.isaidduck.BuildConfig
 import com.stephensookra.isaidduck.CardCopy
 import com.stephensookra.isaidduck.CardPrintAdapter
@@ -87,6 +91,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun WriteLastLine(game: Game) {
+    val context = LocalContext.current
     val now = (game.coach as View.Revealed).now
     val line = game.desk.line ?: now.suggestedLine
     val together = now.team != null && !line.pickOne
@@ -121,7 +126,8 @@ fun WriteLastLine(game: Game) {
     Page(
         now.lastAction, Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Make the card") {
-            if (!game.send(Coach) { ClientMsg.Finish(it, plan) }) attempt++
+            if (game.send(Coach) { ClientMsg.Finish(it, plan) }) saveWidgetLine(context, finishedLine(game.coach))
+            else attempt++
         } },
     ) {
         CoachCard(if (now.reading.canAssign) listOf("Write the", "last line") else listOf("Finish with", "these words")) {
@@ -171,6 +177,7 @@ fun WriteLastLine(game: Game) {
 @Composable
 fun CardPage(game: Game, page: View.Finished) {
     val card = remember(page) { CardCopy(page) }
+    Project(BigPage.Last(card.text))
     Page(
         page.title, Paint.night, onAbout = { game.open(Extra.About) },
         footer = { CopyButton(card) },
@@ -197,6 +204,7 @@ fun CardPage(game: Game, page: View.Finished) {
 
 @Composable
 internal fun NearbyCard(card: CardCopy, world: World, exit: () -> Unit) {
+    Project(BigPage.Last(card.text))
     Page(card.title, Paint.night, onAbout = null, footer = { CopyButton(card) }) {
         JobCard(null) {
             Text(card.title, style = Type.small)
@@ -282,7 +290,9 @@ fun About(onClose: () -> Unit) {
         Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
         Section("Made-up rounds only", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
         Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
+        Section("Home screen", "This phone keeps the last line of your finished coach card for the widget. The next card replaces it.")
         Section("Room with no internet", "Bluetooth links the phones. On older phones, Android asks for location to find the room.")
+        Text("With room alerts on, Bluetooth can stay connected while the screen is locked.")
         Text("Scan a code or paste it. The app reads camera frames in memory and does not save them.")
         Text("Your seat and round stay in a private file on this phone. Leave it to erase the file. Closing the app keeps it. The coach keeps the room in memory.")
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
