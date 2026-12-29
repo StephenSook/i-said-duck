@@ -322,6 +322,17 @@ test.describe('live correction', () => {
   })
 })
 
+// The server swaps one script of the page when it serves match files. If it does not know the page, it shows the made-up season and says nothing.
+test('the server knows the page we built, so it can load a season first', async ({ request }) => {
+  const match = await import(new URL('../../server/src/match.ts', import.meta.url).href) as { withSeason(html: string, version: string): string | null }
+  const html = match.withSeason(await (await request.get('/')).text(), 'v1')
+  const [, first, app] = html?.match(/<script type="module" src="([^"]+)" data-source="\/solo\/v1\/" data-app="([^"]+)">/) ?? []
+  for (const file of [first, app]) {
+    const reply = await request.get(file ?? '/no-script')
+    expect(reply.headers()['content-type'], file ?? 'no script').toContain('javascript')
+  }
+})
+
 test('seven devices play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'laptop', 'This test sets all seven device sizes itself.')
   test.setTimeout(90_000)
