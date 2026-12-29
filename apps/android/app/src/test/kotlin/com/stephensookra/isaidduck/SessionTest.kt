@@ -59,13 +59,39 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     private fun start(address: String = link, load: LoadFloor = { _, _ -> error("Unexpected season request") }) = Session(
-        page.activity.bundled(), SeatStore(page.activity), address, requireNotNull(invite(address, "", debug = true)), load,
+        page.activity.bundled(), SeatStore(page.activity), address, requireNotNull(invite(address, "", debug = true)), load, now = { wall },
     ) {
         events = it
         object : Line {
             override fun send(text: String) = sent.add(text)
             override fun close() = Unit
         }
+    }
+
+    private var wall = java.time.LocalDate.of(2027, 1, 1).toEpochDay() * 86_400_000L
+
+    @Test fun wakingAfterTheEndClearsTheSeatAndCancelsTheFloor() {
+        var cancelled = false
+        val session = page.runOnIdle {
+            val joined = start(load = { _, _ ->
+                val cancel: Cancel = { cancelled = true }
+                cancel
+            })
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString().replace("\"madeUp\":true", "\"madeUp\":false"))
+            assertEquals(MapStatus.Loading, joined.mapStatus)
+            wall = java.time.LocalDate.of(2027, 3, 1).toEpochDay() * 86_400_000L
+            joined.player.checkTime()
+            joined
+        }
+        page.setContent { Look { LiveView(session) {} } }
+        sees("These match rounds are over.")
+        sees("Try the made-up rounds")
+        assertTrue(cancelled)
+        assertNull(session.maps.floor)
+        assertNull(session.state.view)
+        assertNull(SeatStore(page.activity).read(link))
     }
 
     private fun guessing(kept: Move? = null) = page.runOnIdle {

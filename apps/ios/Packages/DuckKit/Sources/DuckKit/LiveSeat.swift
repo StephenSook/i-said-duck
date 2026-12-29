@@ -3,6 +3,16 @@ import Foundation
 /// The caller supplies monotonic seconds, runs effects in order and calls tick at wakeAt.
 /// A new line must get both a welcome and a view before a waiting action can leave.
 public struct LiveSeat: Sendable {
+    private static let MATCH_ENDS = 1_801_695_600_000
+    public static let matchEnd = Date(timeIntervalSince1970: Double(MATCH_ENDS) / 1000)
+    public static func mayShow(madeUp: Bool, at now: Date) -> Bool {
+        madeUp || now < matchEnd
+    }
+
+    // A finish has no scene. Keep its source even after the last map goes away.
+    public private(set) var hasMatch = false
+    public private(set) var matchEnded = false
+
     public enum Status: Sendable { case paused, joining, retrying, online, stopped, finished }
     public enum Event: Sendable {
         case start, opened, tick, pong, pause, unreadable, rejoin
@@ -113,7 +123,10 @@ public struct LiveSeat: Sendable {
         finishedRound = nil
     }
 
-    public mutating func step(_ event: Event, at now: Double) -> [Effect] {
+    public mutating func step(_ event: Event, at now: Double, wall: Date = .now) -> [Effect] {
+        if matchEnded { return [] }
+        if case .message(.view(let page)) = event, welcomed, page.includesMatch { hasMatch = true }
+        if !Self.mayShow(madeUp: !hasMatch, at: wall) { return endMatch() }
         defer { if pending == nil { reasonDraft = nil } }
         if case .rejoin = event, canRejoin {
             missed = false
@@ -295,6 +308,7 @@ public struct LiveSeat: Sendable {
 
     private mutating func lost(_ code: Int, _ now: Double) -> [Effect] {
         if code == 4004 {
+            if hasMatch { return endMatch() }
             return stop(Refusal(field: "room", why: "This room has closed.", fix: "Ask for a new link."), forget: true)
         }
         if code == 4009 && welcomed {
@@ -310,6 +324,17 @@ public struct LiveSeat: Sendable {
         return [.disconnect]
     }
 
+    private mutating func endMatch() -> [Effect] {
+        matchEnded = true
+        canRejoin = false
+        view = nil
+        guess = nil
+        finishedRound = nil
+        reasonDraft = nil
+        pendingLockRound = nil
+        return stop(Refusal(field: "room", why: "These match rounds are over.", fix: "Try the made-up rounds."), forget: true)
+    }
+
     private mutating func stop(_ reason: Refusal, forget: Bool = false) -> [Effect] {
         clearLine()
         status = .stopped
@@ -321,6 +346,15 @@ public struct LiveSeat: Sendable {
 }
 
 private extension ServerMsg.View {
+    var includesMatch: Bool {
+        switch self {
+        case .drawing(let live, _, _), .guessing(let live, _, _): !live.round.scene.madeUp
+        case .revealed(let now, let before, let control):
+            [now, before, control].contains { $0?.round.scene.madeUp == false }
+        case .lobby, .waiting, .finished: false
+        }
+    }
+
     var roundID: String? {
         switch self {
         case .drawing(let current, _, _), .guessing(let current, _, _): current.round.id

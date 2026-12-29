@@ -1,5 +1,7 @@
 import type { View } from '@duck/contracts'
 import { InLiveRoom, viewScenes } from '../local/inLiveRoom.ts'
+import { mayShow } from '../source/matchEnd.ts'
+import { MatchOver } from './MatchOver.tsx'
 import { RoundScenes, SourceTag } from './SourceTag.tsx'
 import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
@@ -9,8 +11,10 @@ import { Poster } from './Poster.tsx'
 import { Title } from './Title.tsx'
 
 export function RoomRound({ live, view, children }: { live: boolean; view: View; children: React.ReactNode }) {
+  const scenes = viewScenes(view)
+  if (!mayShow(scenes.every(s => s.madeUp), Date.now())) return <MatchOver />
   if (!live) return children
-  const [scene] = viewScenes(view)
+  const [scene] = scenes
   return <InLiveRoom value><RoundScenes value={[]}>
     {scene && <SourceTag from="counted" madeUp={scene.madeUp} />}
     {children}

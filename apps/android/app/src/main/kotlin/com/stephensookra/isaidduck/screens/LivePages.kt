@@ -206,6 +206,11 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
 @Composable
 private fun RoundView(session: Session, back: (() -> Unit)?) {
     val state = session.state
+    if (session.player.matchEnded) {
+        return Page("Live room", Paint.sun, null, footer = {
+            if (back != null) MainButton("Try the made-up rounds", onClick = back)
+        }) { Text("These match rounds are over.", style = Type.strong) }
+    }
     val seat = state.seat
     val view = state.view
     val shown = (view as? View.Revealed)?.now

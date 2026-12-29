@@ -25,12 +25,13 @@ const remembered = (name: string) => 'duck-floors-' + name
 export const needsFloors = (kind: Guest, id: string, scenes: PublicScene[], finished = false) =>
   lentTo() !== kind + id && (scenes.some(s => !s.madeUp) || (finished && kept(remembered(kind + id)) === true))
 /** Gets them. If that fails, the page uses the season it holds, or says that it cannot open the round. */
-export async function borrowFloors(kind: Guest, id: string) {
+export async function borrowFloors(kind: Guest, id: string, active: () => boolean) {
+  keep(remembered(kind + id), true)
   lend('', [])
   try {
     const floors = await (await import('../source/guest.ts')).guestFloors(kind, id)
-    lend(kind + id, floors)
-    if (floors.length) keep(remembered(kind + id), true)
+    if (!floors.length) return 'closed'
+    if (active()) lend(kind + id, floors)
   } catch { /* no floors */ }
 }
 export function giveBackFloors(kind: Guest, id: string) { if (lentTo() === kind + id) lend('', []) }

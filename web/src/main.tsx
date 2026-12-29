@@ -75,5 +75,6 @@ const here = PAGES[location.pathname as keyof typeof PAGES] ?? PAGES['*']
 // When the file does not load, the page itself shows that and offers to try again.
 void here.first().catch(() => undefined).then(() => {
   root.className = ''
-  createRoot(root).render(<StrictMode><BrowserRouter useTransitions={false}><Pages /></BrowserRouter></StrictMode>)
+  const app = createRoot(root)
+  if (!window.duckGuard?.(app)) app.render(<StrictMode><BrowserRouter useTransitions={false}><Pages /></BrowserRouter></StrictMode>)
 })

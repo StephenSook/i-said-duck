@@ -1,0 +1,27 @@
+# Offline end for match rounds
+
+I worked outside Air because this task ran in Codex.
+
+## Asked
+
+Clear match rounds at 11 pm UTC on February 3, 2027, even offline. Keep made-up rounds and settings. Keep the first page within 150 extra gzip bytes.
+
+## Changed
+
+- Each client checks its clock before showing a match. Short timers and wake checks cover sleep. A closed room stays closed if the clock moves back.
+- The website drops the round, maps and drawings. It checks again on focus, visibility changes and return from browser history. Live invitations and saved links use their own maps. Match drafts have a source marker because a live drawing key can end in sample.
+- The phone apps clear the live seat and cancel map work. Both already keep match drawings out of permanent storage. The notice offers made-up rounds.
+- The web test reads the server cutoff and compares all three clients. The test inputs come from made-up examples with madeUp: true. Tests change the flag in memory to exercise the cutoff.
+
+## Checks
+
+- Tests first. Web tests kept the old view or draft, including after leaving the room. The saved results still showed the map. Swift kept a closed view and a late match. I saw these failures before the fixes and passes after. Moving Android's cutoff by one millisecond failed the cross-check. I restored the file and saw it pass.
+- Vitest passed 1,920 with one skipped. DuckKit passed 239. The two Swift app files passed a syntax check. All 19 phone script tests passed.
+- Build, types, lint, facts, look, words, scenes, leak scan, size and git diff checks passed separately. The first page went from 139,996 to 139,990 gzip bytes. Drawing took 19,796.
+- pnpm check passed releases and art, then the sandbox blocked the tsx pipe. The separate server tests could not open sockets. Gradle could not open its wrapper lock. The browser preview could not listen on port 4391. Requests to run outside the sandbox failed at approval.
+
+## Not checked
+
+- Android tests were written but did not run. No device, TV, full app build or live server check.
+- Playwright listed four cases but did not run them. With the built preview on port 4391, run `pnpm exec playwright test -c web/src/source matchEnd.spec.ts`. They cover 320, 390, 768 and 1366 pixels, keyboard use and reduced motion.
+- Offline checks depend on the device clock. An early switch-off cannot reach a disconnected screen. A final card received alone has no scene flag. Clients use the source they saw earlier in the room.

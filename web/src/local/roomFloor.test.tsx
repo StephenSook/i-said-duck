@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the live lobby
 import { MemoryRouter } from 'react-router'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import maps from '../../../content/made-up/maps.json'
 import { sample } from '../content.ts'
 import { placesFor } from '../ground.ts'
@@ -25,6 +25,8 @@ vi.mock('../net/dial.ts', () => ({ dialRoom: vi.fn(() => ({ send: vi.fn(), close
 const page = vi.hoisted(() => ({ selected: undefined as Season | undefined, seasonId: 'test' }))
 vi.mock('../source/index.ts', () => page)
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+beforeEach(() => { vi.useFakeTimers({ now: Date.UTC(2027, 0, 1), toFake: ['Date'] }) })
+afterEach(() => { vi.useRealTimers() })
 const pond = sample.scenes[0]!.scene
 const roof = soloFiles(true).scenes.find(r => r.scene.map === 'rooftops')!.scene
 const season = seasonOf(soloFiles(false))
@@ -78,6 +80,12 @@ it('shows the match floor and label only after the room supplies a scene', () =>
       expect(screen).toContain('Counted in matches')
       expect(screen).not.toContain('Counted in made-up rounds')
     }
+    vi.setSystemTime(Date.UTC(2027, 2, 1))
+    for (const view of [drawing, writing]) {
+      const closed = renderToStaticMarkup(<RoomRound live view={view}>Old map</RoomRound>)
+      expect(closed).toContain('These match rounds are over.')
+      expect(closed).not.toContain('Old map')
+    }
     expect(phone(viewFor(1, { ...newRoom(sample), phase: 'drawing' }))).toContain('Counted in made-up rounds')
   } finally {
     page.selected = undefined
@@ -105,6 +113,9 @@ it('uses the saved floor for the visitor and refuses the same name with a differ
     expect(html).toContain('Seat 1 ends at Roof hatch')
     expect(html).toContain('Counted in matches')
     expect(html).not.toContain('Counted in made-up rounds')
+    vi.setSystemTime(Date.UTC(2027, 1, 3, 23))
+    expect(render()).toContain('These match rounds are over.')
+    expect(render()).not.toContain('Roof hatch')
   } finally {
     page.selected = undefined
   }

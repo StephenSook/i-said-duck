@@ -82,6 +82,11 @@ class MainActivity : ComponentActivity() {
         InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        ViewModelProvider(this)[LiveRoom::class.java].session?.player?.checkTime()
+    }
+
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         receive()
