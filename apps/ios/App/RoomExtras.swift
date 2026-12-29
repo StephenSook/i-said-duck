@@ -103,6 +103,8 @@ struct RoomExtras: ViewModifier {
 }
 
 struct RoomButtons: View {
+    static let reminder = "Keep the app open to see the arrows."
+    let waiting: Bool
     @Environment(CoachBoard.self) private var board: CoachBoard?
     @Environment(RoomActivityControl.self) private var control: RoomActivityControl?
     private let link = ScreenLink.shared
@@ -115,7 +117,7 @@ struct RoomButtons: View {
             }.buttonStyle(.quiet)
         }
         if let control, let notice = control.notice {
-            if notice != .opened { Text("Keep the app open to see the arrows.").font(.small) }
+            if notice.showKeepOpen(waiting: waiting) { Text(Self.reminder).font(.small) }
             if control.running {
                 Button("Stop showing on the Lock Screen") { control.stop() }.buttonStyle(.quiet)
             } else if notice != .opened && ActivityAuthorizationInfo().areActivitiesEnabled {

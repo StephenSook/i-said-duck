@@ -173,7 +173,7 @@ struct NearbyPlayer: View {
             } else if let current = state.round, state.confirmed {
                 round(current, seat: seat).id(current.round.id)
             } else {
-                Page(tone: Look.sun) {
+                Page(tone: Look.sun, waitingForRoom: state.confirmed && !state.canLookAgain) {
                     Head(seat: seat)
                     Title(text: "You are seat \(seat.rawValue)")
                     Text(state.confirmed ? "Waiting for the coach's words." : "Waiting for the coach.").font(.quote)

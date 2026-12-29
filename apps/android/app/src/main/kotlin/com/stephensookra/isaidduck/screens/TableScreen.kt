@@ -103,7 +103,6 @@ internal fun TableScreen(
             if (table.coachWord == null) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
         }
         Card {
-            if (table.ribbons.isNotEmpty()) Text("Tap a path or a seat to follow it.", style = Type.strong)
             for (seat in Seat.all) {
                 val ribbon = table.ribbons.find { it.arrow.seat == seat }
                 if (ribbon == null) Text(emptySeats[seat] ?: "Seat ${seat.number}. ${TableWords.MISSING}")
@@ -118,6 +117,7 @@ internal fun TableScreen(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             .background(if (on) Paint.paleSun else Color.White)
                             .toggleable(on, role = androidx.compose.ui.semantics.Role.Button) { follow(seat) }
+                            .semantics { if (!on) onClick(label = "Tap a path or a seat to follow it.", action = null) }
                             .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Text("Seat ${seat.number}. $position", color = Paint.deepSky, style = Type.strong)

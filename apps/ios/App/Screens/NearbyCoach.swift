@@ -113,14 +113,14 @@ struct NearbyCoach: View {
             if let digits = state.digits {
                 RoomDigits(digits: digits, coach: true, match: desk.match, mismatch: desk.mismatch)
             } else {
-                Page(tone: Look.paleSky) {
+                Page(tone: Look.paleSky, waitingForRoom: true) {
                     Title(text: state.missingText ?? "Waiting for the phones.")
                 } footer: { EmptyView() }
             }
         case .writing:
             writing
         case .waiting:
-            Page(tone: Look.paleSky, maxWidth: 760) {
+            Page(tone: Look.paleSky, maxWidth: 760, waitingForRoom: true) {
                 Title(text: "\(state.lockedCount) of \(state.phonesIn) locked")
                 if state.closedAt != nil { Text("Round closed. Waiting for the phones.").font(.quote) }
             } footer: {

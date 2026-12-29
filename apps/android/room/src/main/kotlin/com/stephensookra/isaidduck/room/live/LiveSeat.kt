@@ -16,6 +16,14 @@ interface Events {
 
 enum class Status { Joining, Online, Retrying, Closed, Elsewhere, Failed, Finished }
 
+val View.waitingForRoom: Boolean
+    get() = when (this) {
+        is View.Lobby, View.Waiting -> true
+        is View.Drawing -> mine != null && myReason != null
+        is View.Guessing -> myGuess != null
+        is View.Revealed, is View.Finished -> false
+    }
+
 data class SeatState(
     val status: Status = Status.Joining,
     val seat: Seat? = null,

@@ -105,11 +105,8 @@ struct TableScreen: View {
                     second = min(max(next, 0), table.end)
                 }
             if !wide || textSize.isAccessibilitySize { turns }
-            // Always one line here, so nothing jumps when a seat is chosen.
             if let ribbon = table.ribbon(of: following) {
                 Text("Following seat \(ribbon.id.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))").font(.strong)
-            } else if !table.ribbons.isEmpty {
-                Text(TableWords.follow).font(.strong)
             }
         }
     }
@@ -128,6 +125,7 @@ struct TableScreen: View {
                         }
                     }
                     .toggleStyle(FollowStyle())
+                    .accessibilityHint(TableWords.follow, isEnabled: following != seat)
                 } else {
                     let index = seat.rawValue - 1
                     Text(rows.indices.contains(index) ? rows[index] : "Seat \(seat.rawValue). \(TableWords.missing)")

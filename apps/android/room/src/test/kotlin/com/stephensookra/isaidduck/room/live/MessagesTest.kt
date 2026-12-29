@@ -17,6 +17,20 @@ fun fixture(name: String, side: String = "server"): String {
 class MessagesTest {
     private fun view(phase: String) = assertIs<ServerMsg.Page>(serverMsg(fixture("view-$phase"))).view
 
+    @Test fun alertsWaitForTheCoachOrOtherSeats() {
+        val locked = assertIs<View.Drawing>(view("drawing-locked"))
+        val guessing = assertIs<View.Guessing>(view("guessing"))
+        assertTrue(View.Waiting.waitingForRoom)
+        assertTrue(view("lobby-player").waitingForRoom)
+        assertFalse(view("drawing").waitingForRoom)
+        assertFalse(locked.copy(myReason = null).waitingForRoom)
+        assertTrue(locked.waitingForRoom)
+        assertFalse(guessing.waitingForRoom)
+        assertTrue(guessing.copy(myGuess = Move(checkNotNull(locked.mine).path, 0.0, null, 0)).waitingForRoom)
+        assertFalse(view("revealed").waitingForRoom)
+        assertFalse(view("finished").waitingForRoom)
+    }
+
     @Test fun phoneRoundBounds() {
         val page = Json.parseToJsonElement(fixture("view-drawing")).jsonObject
         val view = page.getValue("view").jsonObject

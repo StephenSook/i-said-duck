@@ -58,6 +58,7 @@ struct Page<Main: View, Footer: View>: View {
     var maxWidth = pageWidth
     /// Everybody stands behind the button, when that leaves enough room for the words.
     var five = false
+    var waitingForRoom = false
     var refusalTarget: String? = nil
     /// What a live room or a room with no internet refused. A practice round keeps its own in `game`.
     var refused: Refusal? = nil
@@ -68,6 +69,7 @@ struct Page<Main: View, Footer: View>: View {
     @State private var place = ScrollPosition()
     @Environment(Game.self) private var game
     @Environment(RoomLine.self) private var live: RoomLine?
+    @Environment(RoomActivityControl.self) private var activity: RoomActivityControl?
     @Environment(\.nearbyBar) private var nearbyBar
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var window
@@ -90,7 +92,7 @@ struct Page<Main: View, Footer: View>: View {
                 }
                 header
                 main
-                RoomButtons().foregroundStyle(tone == Look.night ? .white : Look.ink)
+                RoomButtons(waiting: waitingForRoom).foregroundStyle(tone == Look.night ? .white : Look.ink)
                 if textSize.isAccessibilitySize { bottom }
             }
             .frame(maxWidth: maxWidth, alignment: .leading)
@@ -164,6 +166,8 @@ struct Page<Main: View, Footer: View>: View {
             if live?.maps.madeUp != false { Tag("Made-up round") }
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button("About") { about = true }.buttonStyle(.quiet)
+                // About is available even when the phone cannot show Lock Screen controls.
+                .accessibilityHint(RoomButtons.reminder, isEnabled: !waitingForRoom && activity?.notice != nil && activity?.notice != .opened)
         }
         .foregroundStyle(tone == Look.night ? .white : Look.ink)
     }

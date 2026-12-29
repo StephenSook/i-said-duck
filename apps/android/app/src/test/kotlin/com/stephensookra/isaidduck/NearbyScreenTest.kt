@@ -192,11 +192,12 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         var shown by mutableStateOf(true)
         var actions = 0
         var left = false
+        val alerts = RoomAlerts()
         page.setContent {
-            Look {
+            Look { WithAlerts(alerts) {
                 PlayerScreen(rounds, PlayerView(1, room, LinkState.READY, null, false, confirmed, closed = closed, shown = shown),
                     { actions++ }, { left = true })
-            }
+            } }
         }
         sees("0 2 3 4 5 6")
         doesNotSee("Lock my arrow")
@@ -223,11 +224,14 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         doesNotSee("One question, then it locks")
         doesNotSee("Lock my arrow")
         sees("Waiting for the others.")
+        sees("Get a quiet update on your lock screen.")
         page.runOnIdle { closed = false }
         page.runOnIdle { room = room.copy(locked = true, missing = listOf(2)) }
         doesNotSee("One question, then it locks")
         doesNotSee("Missing seats")
         doesNotSee("Waiting for the others.")
+        doesNotSee("Get a quiet update on your lock screen.")
+        doesNotSee("Tell me when the arrows open")
         press("Open mine now")
         sees("Open your arrow before three phones sign?")
         press("Wait")

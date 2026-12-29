@@ -15,6 +15,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
@@ -112,8 +116,9 @@ internal fun WithAlerts(alerts: RoomAlerts, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun TellMe() {
-    val alerts = LocalAlerts.current ?: return
+internal fun TellMe(waiting: Boolean, available: Boolean = true, message: @Composable (Modifier) -> Unit = {}) {
+    val alerts = LocalAlerts.current
+    if (!available || alerts == null) return message(Modifier)
     val activity = LocalActivity.current as ComponentActivity
     var declined by remember(alerts) { mutableStateOf(false) }
     fun choose(allowed: Boolean) {
@@ -122,14 +127,27 @@ internal fun TellMe() {
         alerts.enable(activity, on)
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), ::choose)
+    var modifier: Modifier = Modifier
     if (alerts.enabled) {
         QuietButton("Stop room alerts", colour = Paint.ink) { alerts.enable(activity, false) }
     } else {
-        Text(if (declined) "Alerts are off. You can keep playing." else "Get a quiet update on your lock screen.", style = Type.small)
-        QuietButton("Tell me when the arrows open", colour = Paint.ink) {
+        val hint = "Get a quiet update on your lock screen."
+        val offer = "Tell me when the arrows open"
+        fun request() {
             if (Build.VERSION.SDK_INT >= 33 &&
                 activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else choose(true)
         }
+        if (declined) Text("Alerts are off. You can keep playing.", style = Type.small)
+        if (waiting) {
+            if (!declined) Text(hint, style = Type.small)
+            QuietButton(offer, colour = Paint.ink, onClick = ::request)
+        } else {
+            // Keep the same action on the room message for TalkBack.
+            modifier = Modifier.semantics {
+                customActions = listOf(CustomAccessibilityAction(if (declined) offer else "$hint $offer") { request(); true })
+            }
+        }
     }
+    message(modifier)
 }

@@ -9,6 +9,8 @@ import kotlin.math.hypot
 internal const val MIN_STEP = 0.6
 private const val NEAR_THE_DOT = 4.0
 
+fun showDragHint(points: Int, holding: Boolean) = !holding && points <= 1
+
 /** One finger line. It always starts at the player's dot, stops at walls and stays on the map. */
 @Serializable
 data class Stroke(

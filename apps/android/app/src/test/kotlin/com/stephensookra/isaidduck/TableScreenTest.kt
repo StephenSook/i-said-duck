@@ -50,7 +50,13 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
             assertTrue(spoken.contains("Seat ${seat.number}. Stays put $location"))
         }
         val seat = page.onNode(hasText("Seat 2.", substring = true))
+        val follow = "Tap a path or a seat to follow it."
+        sees(TableWords.GUIDE)
+        page.onNodeWithText(follow).assertDoesNotExist()
+        assertTrue(seat.fetchSemanticsNode().config[SemanticsActions.OnClick].label == follow)
         seat.performScrollTo().performClick().assertIsOn()
+        sees("Following seat 2.")
+        page.onNodeWithText(follow).assertDoesNotExist()
         seat.performClick().assertIsOff()
         press("Back to arrows")
         sees("Nobody moved.")

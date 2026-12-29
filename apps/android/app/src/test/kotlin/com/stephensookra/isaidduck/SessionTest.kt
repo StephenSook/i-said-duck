@@ -80,7 +80,9 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     @Config(qualifiers = "w390dp-h844dp")
     @Test fun guessFromTheirDotWaitForConfirmationAndCompareOnlyAtReveal() {
         val session = guessing()
-        page.setContent { Look { LiveView(session) } }
+        page.setContent { Look { WithAlerts(session.alerts) { LiveView(session) } } }
+        page.onNodeWithText("Drag where they go").assertExists()
+        doesNotSee("Get a quiet update on your lock screen.")
         sees("Someone clear the kettle first.")
         sees("Where will seat 2 go? Only you see this guess.")
         sees("Guess for seat 2")
@@ -94,6 +96,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertNull(session.state.pending)
         page.waitUntil { "Go to, Choose a place" in everythingSaid }
         pick("Go to", "The corner")
+        page.onNodeWithText("Drag where they go").assertDoesNotExist()
+        page.onNodeWithContentDescription("Drag where they go", substring = true).assertExists()
         val view = session.state.view as View.Guessing
         assertEquals(Sketch(), SeatStore(page.activity).read()!!.sketch)
         press("Keep my guess")
@@ -108,6 +112,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertNull(SeatStore(page.activity).read()!!.pending)
         page.runOnIdle { events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = guess.draft)))) }
         sees("Your guess is kept on this page. Waiting for the others.")
+        sees("Get a quiet update on your lock screen.")
         doesNotSee("Seat 2 leaves")
         doesNotSee("The dashed line")
         doesNotSee("The coach asked for")
@@ -796,8 +801,9 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             first.player.close()
         }
         val second = page.runOnIdle { start() }
-        page.setContent { Look { LiveView(second) } }
+        page.setContent { Look { WithAlerts(second.alerts) { LiveView(second) } } }
         sees("You stay on your dot.")
+        page.onNodeWithText("Drag where you go").assertDoesNotExist()
         press("Lock my arrow")
         assertTrue(second.state.held)
         page.runOnIdle {
@@ -811,6 +817,14 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             events.message(JsonObject(locked + ("view" to JsonObject(view + ("myReason" to JsonNull)))).toString())
         }
         sees("Which word")
+        val offer = "Tell me when the arrows open"
+        val hint = "Get a quiet update on your lock screen."
+        doesNotSee(hint)
+        doesNotSee(offer)
+        val sentence = (second.state.view as View.Drawing).round.wording
+        val actions = page.onNodeWithText(sentence, substring = true)
+            .fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertTrue(actions.any { hint in it.label && offer in it.label })
         doesNotSee("Seat 1 leaves")
         page.onNode(hasClickAction() and hasText("I took it this way") and hasText("I thought the words meant this.")).assertExists()
         page.onNode(hasClickAction() and hasText("I chose this") and hasText("I picked the move myself.")).assertExists()
@@ -819,8 +833,12 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertTrue("chose-it" in sent.last())
         page.runOnIdle { events.message(message("view-drawing-locked").toString()) }
         sees("Waiting for the others.")
+        sees(hint)
+        sees(offer)
         doesNotSee("Seat 1 leaves")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
+        doesNotSee(hint)
+        doesNotSee(offer)
         sees("Seat 5: no answer.")
         val reading = (second.state.view as View.Revealed).now.reading
         val clear = reading.arrivals.single { it.cleared }
