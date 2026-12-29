@@ -35,5 +35,6 @@ Clear match rounds at 11 pm UTC on February 3, 2027, even offline. Keep made-up 
 - Merged with the fix for late map downloads. The first page is 139,511 gzip bytes, the drawing step 19,599.
 - `pnpm check` passed. DuckKit passed 239. The Android room and app tests and its release check passed.
 - Not checked: a real phone that sleeps through the end, and a TV.
+- Two reviewers found saved match cards that outlived the end: on a made-up page they stayed in storage, and on the coach page they stayed on the screen. Two new browser tests failed first, then passed.
 
-Commits: fc93fa0b2eae, 0037e3b23950, 9ee5045e7f7f
+Commits: fc93fa0b2eae, 0037e3b23950, 9ee5045e7f7f, d03390b1cdc7
