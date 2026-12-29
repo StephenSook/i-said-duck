@@ -12,7 +12,8 @@ SEED = 781
 
 
 def _spots(table, rows, ability):
-    """Cache first use times by candidate and round. The winning candidate changes on every draw."""
+    """Cache first use times by candidate and round. The winning candidate changes on every draw.
+    Keep only rounds with a use near the candidate. A cell for every pair could fill the memory."""
     casts = table.casts[ability]
     ids = np.flatnonzero(table.mark(rows)[casts["row"]])
     if not ids.size:
@@ -20,17 +21,23 @@ def _spots(table, rows, ability):
     row = np.searchsorted(rows, casts["row"][ids])
     x, y, seconds = (casts[k][ids] for k in ("x", "y", "second"))
     # Keep cast order for ties, even when the same round supplies several candidates.
-    first = np.full((len(ids), len(rows)), np.inf)
+    found = []
     for start in range(0, len(ids), 256):
         chunk = slice(start, start + 256)
         near = (x[chunk, None] - x) ** 2 + (y[chunk, None] - y) ** 2 <= habits.RADIUS**2 + habits.EDGE
         i, j = np.nonzero(near)
-        np.minimum.at(first[chunk], (i, row[j]), seconds[j])
-    return row, first, np.isfinite(first)
+        first = np.full((len(near), len(rows)), np.inf)
+        np.minimum.at(first, (i, row[j]), seconds[j])
+        i, j = np.nonzero(np.isfinite(first))
+        found.append((i + start, j, first[i, j]))
+    candidate, used, second = (np.concatenate(part) for part in zip(*found, strict=True))
+    return row, candidate, used, second, np.searchsorted(candidate, np.arange(len(ids) + 1))
 
 
 def _count(team, match, start, live, devices):
     total = 0
+    sides = []
+    known = np.zeros(len(team), dtype=bool)
     for label in np.unique(team):
         mine = team == label
         games = np.unique(match[mine])
@@ -40,15 +47,21 @@ def _count(team, match, start, live, devices):
         early, later = mine & (match < cut), mine & (match >= cut)
         if early.sum() < habits.MIN_EARLY_ROUNDS or later.sum() < habits.MIN_LATER_ROUNDS:
             continue
-        others = ~mine & (start < start[match == cut][0])
-        for row, first, hits in devices:
+        sides.append((early, later, ~mine & (start < start[match == cut][0])))
+        known |= early
+    for row, candidate, used, second, at in devices:
+        # A round counts for a candidate of its own team. One pass serves every team.
+        own = known[used] & (team[used] == team[row][candidate])
+        totals = np.bincount(candidate[own], minlength=len(row))
+        for early, later, others in sides:
             choices = np.flatnonzero(early[row])
             if not choices.size:
                 continue
-            scores = hits[np.ix_(choices, early)].sum(axis=1)
-            best = choices[scores.argmax()]
-            hit = hits[best]
-            usual = np.median(first[best, early & hit])
+            best = choices[totals[choices].argmax()]
+            place = slice(at[best], at[best + 1])
+            hit = np.zeros(len(team), dtype=bool)
+            hit[used[place]] = True
+            usual = np.median(second[place][early[used[place]]])
             a, b, o = early, later, others
             if usual > habits.LATE_SECOND:
                 up = live >= usual

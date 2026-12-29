@@ -67,7 +67,7 @@
 .hb-actions .button, .hb-actions .toggle { padding-inline: 12px; }
 .hb-fold > summary { font-size: 1.25rem; font-weight: 900; cursor: pointer; min-height: 48px; padding-block: 8px; }
 .hb-watch { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
-.hb-matches > [data-match] { margin-top: 16px; }
+.hb-matches, .hb-matches > [data-match] { margin-top: 16px; }
 .hb-watch .toggle { width: 100%; padding: 8px 12px; border-radius: 12px; line-height: 1.25; }
 .hb-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 900; text-wrap: balance; }
 .hb-part { margin: 8px 0 0; font-size: 1.25rem; font-weight: 900; }

@@ -3,12 +3,14 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { Coach, type CoachPose } from './Coach.tsx'
+import { CoachMore } from './CoachMore.tsx'
 import { Crowd, Five, Standing } from './Figures.tsx'
 
 const count = (what: ReactNode, part: string) => renderToStaticMarkup(what).split(`data-part="${part}"`).length - 1
 const COACH: CoachPose[] = ['says', 'listens', 'rewrites']
+const drawn = (pose: CoachPose) => pose === 'says' ? <Coach /> : <CoachMore pose={pose} />
 const people = [
-  ...COACH.map((pose) => ({ name: `coach ${pose}`, art: <Coach pose={pose} /> })),
+  ...COACH.map((pose) => ({ name: `coach ${pose}`, art: drawn(pose) })),
   ...(['waits', 'draws', 'sees'] as const).flatMap((doing) => ([1, 2, 3, 4, 5] as const).map((seat) => ({ name: `seat ${seat} ${doing}`, art: <Standing seat={seat} doing={doing} /> }))),
 ]
 
@@ -18,7 +20,7 @@ it('everyone is drawn three ways, in parts that can move', () => {
   expect(missing).toEqual([])
 })
 it('the coach holds one wire with five ends, and only while she says the sentence', () => {
-  expect(COACH.map((pose) => count(<Coach pose={pose} />, 'strand'))).toEqual([5, 0, 0])
+  expect(COACH.map((pose) => count(drawn(pose), 'strand'))).toEqual([5, 0, 0])
 })
 it('there is one duck in the whole cast, and one in the crowd', () => {
   expect(people.reduce((n, { art }) => n + count(art, 'duck'), 0)).toBe(1)

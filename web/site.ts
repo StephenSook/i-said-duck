@@ -64,8 +64,8 @@ export function siteTags(text: string, out = join(import.meta.dirname, 'dist')):
     tags.push(
       { tag: 'link', attrs: { rel: 'canonical', href: address } },
       og('url', address), og('image', image), og('image:alt', alt),
-      meta('twitter:card', 'summary_large_image'), meta('twitter:title', title), meta('twitter:description', description),
-      meta('twitter:image', image), meta('twitter:image:alt', alt),
+      // Without its own tags X reads the og ones above.
+      meta('twitter:card', 'summary_large_image'),
     )
   }
   return tags.map(tag => ({ ...tag, injectTo: 'head' }))

@@ -112,9 +112,11 @@ export function seasonOf(input: unknown): Season {
   checkHabits(data)
   check(habits.habits.every(h => h.map === world.name))
   check(distinct(scenes.map(r => r.scene.id)) && Object.keys(places.places).length === scenes.length)
+  const { tests } = input.season
+  if (tests) check(tests.madeUp === world.madeUp)
   if (data.permissions?.roundPairs === false) {
     check(!maps.examples)
-    return { content: sample, examples: [sample], data }
+    return { content: sample, examples: [sample], data, tests }
   }
   const playable = new Set(scenes.map(r => r.scene.map))
   check(playable.has(world.name) && [...playable].every(name => Object.hasOwn(data.worlds, name)))
@@ -139,8 +141,6 @@ export function seasonOf(input: unknown): Season {
     checkRounds(example)
     return example
   })
-  const { tests } = input.season
-  if (tests) check(tests.madeUp === world.madeUp)
   const season = { content: examples[0]!, examples, data, tests }
   if (habits.opening) return { ...season, opening: readOpening(habits.opening, habits.habits, world) }
   return season

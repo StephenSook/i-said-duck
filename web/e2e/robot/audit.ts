@@ -65,7 +65,7 @@ export async function audit(page: Page, errors: string[], needsMap = false) {
       if (!faults.some((f) => f.startsWith('overflow'))) faults.push('overflow')
     }
     // The table keeps the previous form mounted so Change paths can restore it. A closed dialog stays in the page, unseen, for less than one frame.
-    const maps = document.querySelectorAll<SVGSVGElement>('svg.map:not(.practice form.hidden svg, dialog:not([open]) svg)')
+    const maps = document.querySelectorAll<SVGSVGElement>('svg.map:not(.practice form.hidden svg, dialog:not([open]) svg, details:not([open]) svg)')
     if (required && !maps.length) faults.push('missing map')
     for (const map of maps) {
       if (

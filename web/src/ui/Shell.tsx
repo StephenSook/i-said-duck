@@ -8,6 +8,7 @@ import { SourceTag } from './SourceTag.tsx'
 import { Bar } from './Bar.tsx'
 import { usePaused } from './loops.ts'
 import { useOnline } from './motion.ts'
+import { useCoach } from '../art/Coach.tsx'
 
 export type Tone = 'sun' | 'sky' | 'night' | 'paper' | 'mint'
 const TONES: Record<Tone, string> = {
@@ -28,6 +29,7 @@ export function Shell({ madeUpRound, context, tone, title, bare = false, loops =
     if (initial.current.moved && document.activeElement === document.body) introduce(document.querySelector('main')!, 'h1', initial.current.again)
   }, [])
   const paused = usePaused()
+  useCoach()
   useEffect(() => { document.title = title === 'I Said Duck' ? title : `${title} | I Said Duck` }, [title])
   return (
     <div className={`page ${TONES[tone]} ${className}`} data-loops={loops || undefined} data-paused={paused || undefined}>

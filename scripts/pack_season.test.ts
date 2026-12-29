@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { readSeason } from '../web/src/source/read.ts'
 import type { Documents } from '../web/src/source/fields.ts'
-import { pushSeason } from './push_season.ts'
+import type { RoundsFile } from '../contracts/src/parse.ts'
+import { quote, type Database } from './match_db.ts'
+import { partsOf, pushSeason } from './push_season.ts'
 
 const names = ['world.json', 'places.json', 'scenes.json', 'habits.json', 'season/habits.json',
   'answers.json', 'weapons.json', 'tried.json', 'maps.json']
@@ -93,42 +95,74 @@ test('preserves an existing output folder', () => {
   expect(readFileSync(join(to, 'old.txt'), 'utf8')).toBe('madeUp: true')
 })
 
+const MADE_ROOMS = 'server/rounds/made-up.json'
+/** A database that keeps what it is given, the way D1 does: a row that exists stops the whole upload. */
+function fakeDb() {
+  const files = new Map<string, string[]>()
+  const settings = new Map<string, string>()
+  const sent: string[] = []
+  const db = vi.fn<Database>((sql) => {
+    if (/^SELECT count/.test(sql)) return [{ n: [...files.keys()].filter(k => k.startsWith(/version = '([^']+)'/.exec(sql)![1] + ' ')).length }]
+    if (/^SELECT name/.test(sql)) return [...files].map(([k, parts]) => ({ name: k.split(' ')[1], size: Buffer.byteLength(parts.join('')) }))
+    sent.push(sql)
+    for (const [, name, value] of sql.matchAll(/INSERT INTO settings \(name, value\) VALUES \('([^']+)', '([^']+)'\)/g)) settings.set(name!, value!)
+    for (const [, version, name, n, body] of sql.matchAll(/INSERT INTO match_files \(version, name, n, body\) VALUES \('([^']+)', '([^']+)', (\d+), '((?:[^']|'')*)'\);/g)) {
+      const key = version + ' ' + name
+      files.set(key, [...files.get(key) ?? [], body!.replaceAll("''", "'")])
+      expect(files.get(key)!.length).toBe(Number(n) + 1)
+    }
+    return []
+  })
+  return { db, files, settings, sent, text: (name: string) => files.get('input ' + name)?.join('') }
+}
+const small = (name: string) => JSON.stringify(JSON.parse(readFileSync(join(from, name), 'utf8')))
+
 test('data:push lists the nine files and their byte sizes only, without sending', () => {
   change('maps.json', d => ({ ...d, note: 'Made up: "café"' }))
   const command = JSON.parse(readFileSync('package.json', 'utf8')).scripts['data:push']
   expect(command).toBe('node --import tsx scripts/push_season.ts')
-  const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/push_season.ts',
-    '--dry-run', '--from', from, '--bucket', 'made-up'], { encoding: 'utf8' })
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/push_season.ts', '--dry-run', '--from', from], { encoding: 'utf8' })
   expect(result.status).toBe(0)
   expect(result.stderr).toBe('')
   expect(result.stdout.trim().split('\n').sort()).toEqual([
-    ...names.map(name => 'solo/input/' + name + ' ' + readFileSync(join(from, name)).length + ' bytes'),
+    ...names.map(name => 'input solo/' + name.replace('.json', '') + ' ' + Buffer.byteLength(small(name)) + ' bytes'),
+    'No rooms file. Live rooms will use made-up rounds with this version.',
     'Dry run complete. Nothing was sent.',
   ].sort())
 })
 
-test('only the checked bytes reach the sender, even if the files change', () => {
-  const args = ['--from', from, '--bucket', 'made-up']
+test('only the checked bytes reach the database, even if the files change', () => {
   const say = vi.fn()
-  const run = vi.fn()
-  expect(pushSeason([...args, '--dry-run'], { say, run })).toBe(0)
-  expect(run).not.toHaveBeenCalled()
-  const expected = new Map(names.map(name => ['made-up/solo/input/' + name, readFileSync(join(from, name))]))
-  run.mockImplementationOnce(() => {
+  const { db, files, settings, text } = fakeDb()
+  expect(pushSeason(['--from', from, '--dry-run'], { say, db })).toBe(0)
+  expect(db).not.toHaveBeenCalled()
+  change('maps.json', d => ({ ...d, note: "Two maps' names, café" }))
+  const expected = new Map(names.map(name => ['solo/' + name.replace('.json', ''), small(name)]))
+  db.mockImplementationOnce(() => {
     for (const name of names) writeFileSync(join(from, name), '{}')
+    return [{ n: 0 }]
   })
-  expect(pushSeason([...args, '--send'], { say, run })).toBe(0)
-  expect(run).toHaveBeenCalledTimes(names.length)
-  for (const [command, bytes] of run.mock.calls) {
-    expect(command).toContain('--pipe')
-    expect(command).toContain('--remote')
-    const key = command[command.indexOf('put') + 1]
-    expect(bytes.equals(expected.get(key))).toBe(true)
-    expected.delete(key)
-  }
-  expect(expected.size).toBe(0)
+  expect(pushSeason(['--from', from, '--rooms', MADE_ROOMS, '--send'], { say, db })).toBe(0)
+  for (const [name, body] of expected) expect(text(name), name).toBe(body)
+  expect(files.size).toBe(names.length + 1)
+  expect(JSON.parse(text('rooms')!)).toEqual(JSON.parse(readFileSync(MADE_ROOMS, 'utf8')))
+  // The switch is not part of an upload.
+  expect([...settings]).toEqual([['MATCH_VERSION', 'input']])
+  expect(new Set(db.mock.calls.map(call => call[1]))).toEqual(new Set(['--remote']))
 })
 
+test('no SQL statement is over the limit of the database, and no letter is cut in two', () => {
+  const text = "é'".repeat(60_000)
+  const parts = partsOf(text)
+  expect(parts.join('')).toBe(text)
+  for (const part of parts) expect(Buffer.byteLength(quote(part))).toBeLessThan(99_000)
+})
+
+const badRooms = (edit: (file: RoundsFile) => unknown) => {
+  const path = join(root, 'rooms.json')
+  writeFileSync(path, JSON.stringify(edit(JSON.parse(readFileSync(MADE_ROOMS, 'utf8')))))
+}
+type Any = Record<string, unknown>
 test.each([
   ['top', () => change('maps.json', d => ({ ...d, extra: 'hidden-value' }))],
   ['player', () => change('scenes.json', d => {
@@ -140,55 +174,101 @@ test.each([
     return d
   })],
   ['spare file', () => writeFileSync(join(from, 'season', 'hidden-value.json'), '{}')],
+  ['recorded arrows', () => writeFileSync(join(from, 'recorded-answers.json'), '[]')],
   ['missing', () => rmSync(join(from, 'tried.json'))],
   ['different team', () => change('season/habits.json', d => ({ ...d, ownTeam: 'hidden-value' }))],
   ['leak in allowed text', () => change('maps.json', d => ({ ...d, note: 'hidden-value ' + String(2_700_001) }))],
+  ['a time of day in allowed text', () => change('maps.json', d => ({ ...d, note: 'hidden-value at 19:42' }))],
+  ['a player name in allowed text', () => change('maps.json', d => ({ ...d, note: 'Drawn after Madeup Playerone' }))],
   ['escaped room round', () => {
     const file = join(from, 'maps.json')
     change('maps.json', d => ({ ...d, note: 'pond-room-1' }))
     writeFileSync(file, readFileSync(file, 'utf8').replace('pond-room-1', 'pond-room-\\u0031'))
   }],
-] as const)('both modes stop before the first send for %s', (_reason, fault) => {
+  ['rooms: unknown field named after a person', () => badRooms(f => ({ ...f, 'hidden-value': 1 }))],
+  ['rooms: a player name field', () => badRooms(f => { Object.assign(f.scenes[0]!.scene.players[0]!, { name: 'hidden-value' }); return f })],
+  ['rooms: a listed name', () => badRooms(f => { f.scenes[0]!.pickedBecause = 'Madeup Playerone stood here'; return f })],
+  ['rooms: a series id', () => badRooms(f => { f.habits[0]!.boxes[0]!.match = String(2_700_001); return f })],
+  ['rooms: a match that is not M1', () => badRooms(f => { f.habits[0]!.boxes[0]!.match = 'hidden-value'; return f })],
+  ['rooms: an exact time in a date', () => badRooms(f => { f.habits[0]!.boxes[0]!.date = '2000-01-01T19:42:11Z'; return f })],
+  ['rooms: a time of day in a reason', () => badRooms(f => { f.scenes[0]!.pickedBecause = 'hidden-value 19:42'; return f })],
+  ['rooms: a habit of the public season', () => {
+    const { id } = (JSON.parse(readFileSync(join(from, 'habits.json'), 'utf8')) as { habits: { id: string }[] }).habits[0]!
+    badRooms(f => JSON.parse(JSON.stringify(f).replaceAll(f.habits[0]!.id, id)) as unknown)
+  }],
+  ['rooms: a solo round', () => badRooms(f => { (f.scenes[0] as unknown as Any).use = 'solo'; return f })],
+  ['rooms: a round marked as real', () => badRooms(f => { f.scenes[0]!.scene.madeUp = false; return f })],
+  ['rooms: no pair', () => badRooms(f => { f.scenes[0]!.similarId = 'hidden-value'; return f })],
+] as const)('every mode stops before the first send for %s', (_reason, fault) => {
   const say = vi.fn()
-  const run = vi.fn()
-  const args = ['--from', from, '--bucket', 'made-up']
-  expect(pushSeason(['--dry-run', ...args], { say: vi.fn(), run })).toBe(0)
+  const { db } = fakeDb()
+  const rooms = join(root, 'rooms.json')
+  const list = join(root, 'names.txt')
+  copyFileSync(MADE_ROOMS, rooms)
+  writeFileSync(list, 'Madeup Playerone\n')
+  const args = ['--from', from, '--rooms', rooms, '--names', list]
+  expect(pushSeason(['--dry-run', ...args], { say: vi.fn(), db })).toBe(0)
   fault()
-  for (const mode of ['--dry-run', '--send']) {
-    expect(pushSeason([mode, ...args], { say, run })).toBe(1)
+  for (const mode of ['--dry-run', '--local', '--send']) {
+    expect(pushSeason([mode, ...args], { say, db })).toBe(1)
   }
-  expect(run).not.toHaveBeenCalled()
-  expect(say).toHaveBeenCalledTimes(2)
-  expect(JSON.stringify(say.mock.calls)).not.toMatch(/hidden-value|pond-room|bytes|\d{7}/)
+  expect(db).not.toHaveBeenCalled()
+  expect(say).toHaveBeenCalledTimes(3)
+  expect(JSON.stringify(say.mock.calls)).not.toMatch(/hidden-value|pond-room|Playerone|bytes|\d{7}|19:42/)
 })
 
-test('a missing or unclear destination or mode cannot send', () => {
-  const run = vi.fn()
-  for (const options of [[], ['--send'], ['--send', '--bucket', '../other'], ['--bucket', 'made-up'],
-    ['--send', '--dry-run', '--bucket', 'made-up']]) {
-    expect(pushSeason(['--from', from, ...options], { run, say: vi.fn() })).toBe(1)
+test('a missing or unclear mode cannot send', () => {
+  const { db } = fakeDb()
+  for (const options of [[], ['--send', '--dry-run'], ['--send', '--local'], ['--bucket', 'made-up', '--send']]) {
+    expect(pushSeason(['--from', from, ...options], { db, say: vi.fn() })).toBe(1)
   }
-  expect(run).not.toHaveBeenCalled()
+  expect(pushSeason(['--send'], { db, say: vi.fn() })).toBe(1)
+  expect(db).not.toHaveBeenCalled()
+})
+
+test('match files need the list of names, and never go into the database on this computer', () => {
+  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  const { db } = fakeDb()
+  const say = vi.fn()
+  const list = join(root, 'names.txt')
+  writeFileSync(list, 'Madeup Playerone\n')
+  expect(pushSeason(['--from', from, '--send'], { db, say })).toBe(1)
+  expect(pushSeason(['--from', from, '--names', list, '--local'], { db, say })).toBe(1)
+  expect(db).not.toHaveBeenCalled()
+  expect(pushSeason(['--from', from, '--names', list, '--send'], { db, say })).toBe(0)
 })
 
 test.each(['Paper_Boats-v2', 'paper-boats', 'v_Paper_Boats', 'series_' + String(2_700_001)])('a version folder called %s is refused, because its name becomes the public address', version => {
-  const run = vi.fn()
+  const { db } = fakeDb()
   const say = vi.fn()
   const list = join(root, 'names.txt')
   writeFileSync(list, 'Paper Boats\n')
-  const send = (folder: string) => pushSeason(['--from', folder, '--bucket', 'made-up', '--names', list, '--send'], { run, say })
+  const send = (folder: string) => pushSeason(['--from', folder, '--names', list, '--send'], { db, say })
   expect(send(from)).toBe(0)
-  run.mockClear()
+  db.mockClear()
   cpSync(from, join(root, version), { recursive: true })
   expect(send(join(root, version))).toBe(1)
-  expect(run).not.toHaveBeenCalled()
+  expect(db).not.toHaveBeenCalled()
   expect(say).toHaveBeenLastCalledWith('Choose a neutral version name.')
 })
 
-test('a failed send stops the rest and keeps child output private', () => {
-  const run = vi.fn(() => { throw Error('private') })
+test('an upload that breaks, arrives short or reuses a name leaves the version in use alone', () => {
   const say = vi.fn()
-  expect(pushSeason(['--from', from, '--bucket', 'made-up', '--send'], { run, say })).toBe(1)
-  expect(run).toHaveBeenCalledTimes(1)
+  const args = ['--from', from, '--send']
+  const breaks = fakeDb()
+  breaks.settings.set('MATCH_VERSION', 'before')
+  breaks.db.mockImplementationOnce(() => [{ n: 0 }]).mockImplementationOnce(() => { throw Error('private') })
+  expect(pushSeason(args, { db: breaks.db, say })).toBe(1)
+  const short = fakeDb()
+  short.settings.set('MATCH_VERSION', 'before')
+  const real = short.db.getMockImplementation()!
+  short.db.mockImplementation((sql, place) => real(sql.replace(/^INSERT INTO match_files .*\n/, ''), place))
+  expect(pushSeason(args, { db: short.db, say })).toBe(1)
+  const used = fakeDb()
+  expect(pushSeason(args, { db: used.db, say })).toBe(0)
+  used.settings.set('MATCH_VERSION', 'before')
+  expect(pushSeason(args, { db: used.db, say })).toBe(1)
+  expect(used.sent).toHaveLength(2)
+  for (const { settings } of [breaks, short, used]) expect(settings.get('MATCH_VERSION')).toBe('before')
   expect(JSON.stringify(say.mock.calls)).not.toContain('private')
 })

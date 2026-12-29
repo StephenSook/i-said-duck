@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 export type Plant = {
   id: string
-  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor'
+  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files'
   what: string
   /** [file, the text that is there once, what takes its place] */
   edits?: [file: string, find: string, put: string][]
@@ -17,6 +17,8 @@ const room = 'server/src/room.ts'
 const rules = 'server/src/rules.ts'
 const index = 'server/src/index.ts'
 const saved = 'server/src/sessions.ts'
+const match = 'server/src/match.ts'
+const push = 'scripts/push_season.ts'
 const page = 'web/src/main.tsx'
 const KEY = 'planted-key-000000000'
 const live = () => JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { scenes: { scene: object }[] }
@@ -98,4 +100,36 @@ export const PLANTS: Plant[] = [
     edits: [[view, '  if (coach) {', "  if (coach || role === 'screen') {"]] },
   { id: 'V10', where: 'viewFor', what: 'A player who has not locked sees the arrow of the next seat that has',
     edits: [[view, 'now.answers.find((a) => a.seat === role) ?? null', 'now.answers.find((a) => a.seat >= Number(role)) ?? null']] },
+
+  // Match files and their switch. Written after the tests of December 28, by the same agent, so they are not part of the thirty.
+  { id: 'M1', where: 'match files', what: 'The rounds of live rooms get an address beside the solo files',
+    edits: [[match, '|| !SOLO_FILES.includes(name) ||', "|| !(name === 'rooms' || SOLO_FILES.includes(name)) ||"], [match, 'read(db, version, `solo/${name}`)', "read(db, version, name === 'rooms' ? name : `solo/${name}`)"]] },
+  { id: 'M2', where: 'match files', what: 'Solo files still answer when the switch is off',
+    edits: [[match, ' || !(await matchOn(db))) return empty(404)', ') return empty(404)']] },
+  { id: 'M3', where: 'match files', what: 'Pages still point at the match files when the switch is off',
+    edits: [[match, '.test(request.method) && await matchOn(db) ?', '.test(request.method) ?']] },
+  { id: 'M4', where: 'match files', what: 'New rooms still play match rounds when the switch is off',
+    edits: [[match, '  if (!(await matchOn(db))) return null\n', '']] },
+  { id: 'M5', where: 'match files', what: 'An open room plays on when the switch is off',
+    edits: [[room, 'if (!(await this.stopped())) this.hear(ws, raw)', 'this.hear(ws, raw)']] },
+  { id: 'M6', where: 'match files', what: 'An open room where nobody does anything never looks at the switch',
+    edits: [[room, 'times.push(Date.now() + WATCH)', 'times.push(expires)']] },
+  { id: 'M7', where: 'match files', what: 'A phone that comes back is let into a match room when the switch is off',
+    edits: [[room, 'if (!this.saved || await this.stopped()) {', 'if (!this.saved) {']] },
+  { id: 'M8', where: 'match files', what: 'A saved match session still opens when the switch is off',
+    edits: [[saved, 'row?.from_match === 1 &&', 'row?.from_match === 2 &&']] },
+  { id: 'M9', where: 'match files', what: 'A browser may keep a page that points at match files',
+    edits: [[match, "headers.set('cache-control', 'no-store')", "headers.set('cache-control', 'public, max-age=60')"]] },
+  { id: 'M10', where: 'match files', what: 'A browser may keep a solo file',
+    edits: [[match, "status, headers: { 'cache-control': 'no-store',", "status, headers: { 'cache-control': status === 200 ? 'max-age=60' : 'no-store',"]] },
+  { id: 'M11', where: 'match files', what: 'Match files stay on after judging ends',
+    edits: [[match, "return Date.now() < MATCH_ENDS && (await setting(db, 'DATA_MODE')) === 'match' && Date.now() < MATCH_ENDS", "return (await setting(db, 'DATA_MODE')) === 'match'"]] },
+  { id: 'M12', where: 'match files', what: 'A setting that is nearly right turns match files on',
+    edits: [[match, "(await setting(db, 'DATA_MODE')) === 'match'", "(await setting(db, 'DATA_MODE'))?.trim().toLowerCase() === 'match'"]] },
+  { id: 'M13', where: 'match files', what: 'The upload lets a player name through',
+    edits: [[push, 'if (scanText(name, text, list)', 'if (scanText(name, text, [])']] },
+  { id: 'M14', where: 'match files', what: 'The upload lets a time of day through',
+    edits: [[push, 'textFaults(JSON.parse(text)).length)', 'textFaults(JSON.parse(text)).length < 0)']] },
+  { id: 'M15', where: 'match files', what: 'An upload that arrives short is used all the same',
+    edits: [[push, 'there.size !== upload.size || ', 'false && ']] },
 ]
