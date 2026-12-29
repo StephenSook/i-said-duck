@@ -136,6 +136,26 @@ extension Habit {
 
     public var countLines: [String] { counts.map { "\($0.name): \($0.words), \($0.dates)" } }
 
+    var watchLines: [String] {
+        guard let map, let boxes else { return [] }
+        let name = map == map.lowercased() ? map.prefix(1).uppercased() + map.dropFirst().replacingOccurrences(of: "-", with: " ") : map
+        let newest = boxes.filter {
+            $0.hit && $0.date?.isEmpty == false && $0.opponent?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false && $0.roundNumber != nil
+        }.sorted {
+            if $0.date != $1.date { return $0.date! > $1.date! }
+            if $0.roundNumber != $1.roundNumber { return $0.roundNumber! > $1.roundNumber! }
+            return $0.match < $1.match
+        }
+        var matches = Set<String>()
+        var first = [Example](), repeats = [Example]()
+        for box in newest {
+            if matches.insert(box.match).inserted { first.append(box) } else { repeats.append(box) }
+        }
+        return first.isEmpty ? [] : ["Watch:"] + (first + repeats).prefix(3).map {
+            "\(day($0.date!)), \($0.opponent!), \(name), Round \($0.roundNumber!)"
+        }
+    }
+
     /// Are the old notes still true? The state comes with the made-up season, not from these arrows.
     /// Show it beside the later count and its dates.
     public var stillTrue: String {
@@ -574,7 +594,17 @@ extension Card {
     }
 
     public var shareText: String {
-        ([text] + caption + [Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp]).joined(separator: "\n")
+        var lines = [text] + caption + [Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp]
+        lines += habit.watchLines
+        if let round = shown?.round, round.scene.madeUp {
+            // Match URLSearchParams, including literal plus signs and spaces.
+            func encode(_ value: String) -> String {
+                let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789*-._")
+                return value.addingPercentEncoding(withAllowedCharacters: allowed)!.replacingOccurrences(of: "%20", with: "+")
+            }
+            lines.append("Try it yourself: https://i-said-duck.stephensookra.workers.dev/?practice#round=\(encode(round.scene.id))&step=draw&words=\(encode(round.wording))")
+        }
+        return lines.joined(separator: "\n")
     }
 }
 

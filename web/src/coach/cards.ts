@@ -1,4 +1,5 @@
 import type { Shown } from '@duck/contracts'
+import { watchLines } from '../habits/say.ts'
 import { localDate } from '../local/library.ts'
 import { dates, nice, share } from '../ui/words.ts'
 
@@ -7,13 +8,25 @@ export const jobs = ['Done', 'Partly', 'Not done'] as const
 type Mark = typeof marks[number]
 const slot = 'duck-coach-cards'
 
-export function cardFor({ habit, sealHash, scene }: Pick<Shown, 'habit' | 'sealHash' | 'scene'>, line: string) {
+export function cardFor({ habit, sealHash, scene }: Pick<Shown, 'habit' | 'sealHash' | 'scene'>, line: string, soloWords?: string) {
   const { team, map, side, ability, later } = habit
   return {
     id: sealHash, habit: habit.id, madeUp: scene.madeUp, line,
     title: `${team}, ${nice(map)}, ${side}, ${ability}`,
     count: `Later matches. ${share(later)}, ${dates(later)}.`,
+    watch: watchLines(habit),
+    retry: scene.madeUp && soloWords ? { round: scene.id, words: soloWords } : undefined,
   }
+}
+
+// The drawing destination of "Try it yourself". A saved result would include the answers.
+export function chatEnding({ watch = [], retry, madeUp }: ReturnType<typeof cardFor>, origin = location.origin) {
+  const lines = ['', ...watch]
+  if (madeUp && retry) {
+    const params = new URLSearchParams({ round: retry.round, step: 'draw', words: retry.words })
+    lines.push(`Try it yourself: ${origin}/?practice#${params}`)
+  }
+  return lines.join('\n')
 }
 export type SavedCard = ReturnType<typeof cardFor> & { saved: string; mark?: Mark; marked?: string; job?: typeof jobs[number] }
 
@@ -22,6 +35,8 @@ export function loadCards(): SavedCard[] | null {
     const rows = JSON.parse(localStorage.getItem(slot) ?? '[]')
     return Array.isArray(rows) && rows.every((r: SavedCard) => r && typeof r.madeUp === 'boolean' &&
       [r.id, r.habit, r.line, r.title, r.count, r.saved].every(x => typeof x === 'string') &&
+      (r.watch === undefined || Array.isArray(r.watch) && r.watch.every(x => typeof x === 'string')) &&
+      (r.retry === undefined || r.madeUp && r.retry && typeof r.retry.round === 'string' && typeof r.retry.words === 'string') &&
       (r.job === undefined || jobs.includes(r.job)) &&
       Number.isFinite(Date.parse(r.saved)) && (r.mark === undefined && r.marked === undefined ||
         r.mark && marks.includes(r.mark) && r.marked && Number.isFinite(Date.parse(r.marked)))) ? rows : null

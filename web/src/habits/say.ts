@@ -132,6 +132,11 @@ export function roundExamples<T extends RoundBox>(boxes: T[], hit = true, allow?
 export const exampleLine = (b: RoundBox, map: string) =>
   [b.date && day(b.date), b.opponent, nice(map), `Round ${b.roundNumber}`].filter(Boolean).join(', ')
 
+export function watchLines({ boxes, map }: Habit) {
+  const rounds = roundExamples(boxes)
+  return rounds.length ? ['Watch:', ...rounds.map(b => exampleLine(b, map))] : []
+}
+
 /** A box opens to this. What the data does not say is not mentioned. */
 export function boxLine(b: Box, map: string, data: HabitData | null): { title: string; more: string[] } {
   const title = [b.roundNumber !== null && `Round ${b.roundNumber}`, nice(map), b.opponent && `against ${b.opponent}`, b.date && day(b.date)].filter(Boolean).join(', ')
