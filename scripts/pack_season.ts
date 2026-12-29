@@ -58,7 +58,7 @@ export function checkedSeason(from: string, version: string) {
     files.set(name, bytes)
   }
   try {
-    return { files, madeUp: seasonOf(input).content.madeUp }
+    return { files, madeUp: seasonOf(input).data.madeUp }
   } catch { throw new Refusal(why(input)) }
 }
 

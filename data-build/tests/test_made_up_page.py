@@ -38,7 +38,7 @@ def test_the_saved_files_are_what_the_code_makes():
 
 
 def test_each_count_is_its_boxes(every_habit):
-    assert len(every_habit) == 8
+    assert len(every_habit) == 14
     for h in every_habit:
         for part in ("early", "later"):
             boxes = [b for b in h["boxes"] if b["part"] == part]
@@ -109,12 +109,18 @@ def test_recount_labels(page):
     import build_all
 
     found = page["season/habits"]["habits"]
-    rows = build_all.checks(*made_up.read_season().loaded(), "defence", found)
+    loaded = made_up.read_season().loaded()
+    rows = [
+        row
+        for side in ("defence", "attack")
+        for row in build_all.checks(*loaded, side, [h for h in found if h["side"] == side])
+    ]
     earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
-    assert {h["team"]: earlier[h["id"]] for h in found if h["state"] != earlier[h["id"]]} == {
-        "Lanterns": "unclear",
-        "Anchors": "unclear",
-        "Kettles": "alive",
+    assert {h["id"]: earlier[h["id"]] for h in found if h["state"] != earlier[h["id"]]} == {
+        "lanterns-courtyard-defence-trapwire": "unclear",
+        "anchors-courtyard-defence-nanoswarm": "unclear",
+        "kettles-rooftops-defence-alarmbot": "alive",
+        "kettles-rooftops-attack-cyber-cage": "not a habit",
     }
     assert made_up_page.RECOUNTS.read_text() == made_up_page.recounts()
     saved = json.loads(made_up_page.RECOUNTS.read_text())

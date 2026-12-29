@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { exampleFor, madeUp } from '../content.ts'
 import { soloFiles } from '../habits/testing.ts'
 import { seasonOf } from '../source/season.ts'
-import { practice } from './courtyard.ts'
+import { anotherHabit, practice } from './courtyard.ts'
 import { packRoom, unpackRoom } from './pack.ts'
 import { afterLock } from './recorded.ts'
 import { apply, newRoom, viewFor, type Room } from './room.ts'
@@ -16,6 +16,21 @@ const step = (room: Room, ...[role, msg]: [Parameters<typeof apply>[1], Paramete
   if ('refused' in next) throw new Error(next.refused.why)
   return next.room
 }
+
+it('cycles by state across playable habits, even when the same teams switch states', () => {
+  const { examples } = seasonOf(soloFiles(true))
+  const first = examples[0]!.scenes[0]!.habitId
+  const next = anotherHabit(first, examples)!
+  expect(examples[0]!.habits.find(h => h.id === next)?.state).toBe('dead')
+  const last = anotherHabit(next, examples)!
+  expect(last).toBe(examples[1]!.scenes[0]!.habitId)
+  expect(anotherHabit(last, examples)).toBe(first)
+  examples[0]!.habits.find(h => h.id === next)!.state = 'unclear'
+  examples[1]!.habits.find(h => h.id === last)!.state = 'dead'
+  expect(anotherHabit(first, examples)).toBe(last)
+  const one = examples[1]!
+  expect(anotherHabit(last, [one])).toBeUndefined()
+})
 
 it('restores each solo step on both maps and shares the round without answers', () => {
   const { examples } = seasonOf(soloFiles(true))

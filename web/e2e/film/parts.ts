@@ -28,6 +28,7 @@ function round(again: boolean) {
     step('Lock seat ' + n, async ({ page, press }) => {
       await press(button(page, 'Lock my arrow'))
       if (n < 5) return seat(page, n + 1)
+      await press(button(page, 'Skip'))
       await page.getByRole('heading', { name: again ? 'Seat 2 has the job.' : '5 arrows, 5 plans.', exact: true }).waitFor()
       if (again) await page.locator('.reveal-said').getByText('5 arrows, 5 plans.', { exact: true }).waitFor()
       await button(page, again ? 'Put both side by side' : 'Change the words').waitFor()
@@ -112,8 +113,9 @@ export const parts: Part[] = [
     }),
   ] },
   { name: 'habits', path: '/habits', steps: [
-    step('Pick another team', async ({ page, aim }) => {
+    step('Pick another team', async ({ page, aim, press }) => {
       const team = page.getByRole('form', { name: 'Filters' }).getByLabel('Opponent')
+      if (!await team.isVisible()) await press(button(page, 'More filters'))
       await aim(team)
       if (await team.inputValue() === 'Lanterns') throw Error('Already on Lanterns')
       await team.selectOption('Lanterns')

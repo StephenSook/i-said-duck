@@ -2,7 +2,7 @@
 
 ## Start here
 
-**Play the example** at `/`. About 14 seconds, no drawing. Five plans each time. Who clears the box? [Run locally](README.md#run-it). All rounds are made up (`madeUp: true`).
+**[Open it](https://i-said-duck.stephensookra.workers.dev)** and press **Play the example**. About 14 seconds, no drawing. Five plans each time. Who clears the box? [Or run it yourself](README.md#run-it). All rounds are made up (`madeUp: true`).
 
 **Full round**
 
@@ -10,13 +10,13 @@
 2. **Change the words**. Name a seat. **Try it on a similar round**. Answer again. **Put both side by side**.
 3. **Write the last line** or **Finish with these words**. Check the job or leave it open if asked. **Make the card**, then **Copy for team chat**.
 
-For a live room, run `pnpm build && pnpm --filter server dev`, then open `/coach`. **Save for someone new** lets a substitute try it.
+For a live room, open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and share a seat code. **Save for someone new** lets a substitute try it.
 
 ## The judging criteria
 
 [Rules](https://cloud9.devpost.com/rules) | Screen | Test
 ---|---|---
-"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). The log shows 19 tasks so far in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
+"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 22 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
 "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | [Practice](web/src/routes/Solo.tsx) at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
 "solving a real problem for a real audience" | [Coach](web/src/routes/Coach.tsx) and five seats at `/coach` | [room.spec.ts](web/e2e/room.spec.ts)
 "How creative and novel is the concept and does the project differ from existing concepts?" | [Reveal](reader/ts/read.ts) after the last arrow | [look.spec.ts](web/e2e/look.spec.ts)
@@ -24,7 +24,9 @@ For a live room, run `pnpm build && pnpm --filter server dev`, then open `/coach
 
 ## Check privacy
 
-Check that nobody sees another player's arrow before the coach shows them all. The test catches a planted leak, then checks every seat's messages in a real room. No account or key.
+[Try to peek](https://i-said-duck.stephensookra.workers.dev/peek). Check one seat in a scripted room. No account needed.
+
+The test below catches a planted leak, then checks that nobody sees another player's arrow before the coach shows them all.
 
     pnpm install
     pnpm --filter server exec vitest run test/secrecy.test.ts
@@ -32,12 +34,11 @@ Check that nobody sees another player's arrow before the coach shows them all. T
 ## What is not there yet
 
 <!-- not-there-yet:start -->
-- **The public site**. Local draft only.
 - **The film**.
 - **The phone apps to install**. Code only, no downloads.
 - **Match data on a screen**. Made-up teams, maps and rounds only. No Cloud9 insight.
 - **Sessions with people**. No coach or team yet.
-- **Live rooms on several devices**. The pages join the room server. We tested separate browser sessions on one computer. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. No online rooms for judges.
+- **Live rooms on several devices**. The pages join the room server. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. Only a script has played a room at the online address.
 - **Most work ran outside JetBrains tools**.
 <!-- not-there-yet:end -->
 

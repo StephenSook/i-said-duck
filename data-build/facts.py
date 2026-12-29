@@ -28,7 +28,7 @@ COUNTED = TAGS[0]
 HERE = Path(__file__).parent
 RULE = ("habits.py", "checks.sql", "load.py")
 INPUTS = ("habits-defence", "habits-attack", "checks-defence", "answers", "weapons", "weapons-main-player",
-          "totals", "speed")  # fmt: skip
+          "totals", "speed", "tried")  # fmt: skip
 
 
 def span(rounds: pl.DataFrame) -> dict:
@@ -82,7 +82,7 @@ def weapon_facts(views: list[dict], main_player: list[dict], shown: list[dict]) 
     wanted = {(h["team"], h["map"]) for h in shown}
     return [{"tag": COUNTED, **{k: v for k, v in view.items() if k != "cells"},
              **{k: main[k] for k in ("mainPlayerRounds", "someoneElseRounds")},
-             **({"missingMovement": main["missingMovement"]} if "missingMovement" in main else {})}
+             **{k: main[k] for k in ("missingMovement", "change") if k in main}}
             for view, main in zip(views, main_player, strict=True)
             if (view["team"], view["map"]) in wanted]  # fmt: skip
 
@@ -175,6 +175,8 @@ def all_facts(out: Path, read: dict, casts: pl.DataFrame, rounds: pl.DataFrame, 
         "inputs": {name: sha256((out / f"{name}.json").read_bytes()).hexdigest() for name in INPUTS},
         "data": {name: {**whole, "value": n} for name, n in numbers.items()},
         "counts": {side: {**whole, **read["totals"][side]} for side in ("defence", "attack")},
+        "questions": read["tried"]["depth"]["checks"],
+        "firstPicks": read["tried"]["depth"]["picks"],
         "answers": {**whole, **read["totals"]["answers"]},
         "speed": speed,
         "range": {**whole, "method": method, **model_facts(out, found)},

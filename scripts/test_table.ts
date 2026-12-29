@@ -34,7 +34,16 @@ const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it o
 export function testTable(source: unknown, example?: unknown) {
   const file = fields(source)
   const input = fields(file.tests)
-  const tests = input.madeUp === true ? input : {}
+  return table(file, input.madeUp === true ? input : {}, example)
+}
+
+// Only the versioned season reader can supply results in place of the build examples.
+export function seasonTable(example: ReturnType<typeof testTable>, season?: { tests?: Fields }) {
+  if (season?.tests?.madeUp !== false) return example
+  return table({}, season.tests, undefined, example.rows)
+}
+
+function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[]) {
   const rows: Row[] = []
   function row(question: string, needs: string, value: unknown,
     result: (data: Fields, total: number) => [string, string] | undefined,
@@ -44,16 +53,22 @@ export function testTable(source: unknown, example?: unknown) {
     if (date(from) && date(to) && from <= to && typeof total === 'number' && Number.isSafeInteger(total) && total > 0) {
       const answer = result(data, total)
       if (answer) {
+        if (fallback) answer[1] = answer[1].replace(/\.$/, '') + '. Counted by ' + data.countedBy + '.'
         rows.push([question, ...answer, from === to ? day(from) : `${day(from)} to ${day(to)}`])
         return
       }
+    }
+    if (fallback) {
+      if (value !== undefined) throw Error('Invalid season result.')
+      rows.push(fallback[rows.length]!)
+      return
     }
     rows.push([question, ...otherwise ?? ['Not tested yet', 'Needs ' + needs, ''] as const])
   }
 
   row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held }, total) => {
     if (count(held, total)) return [held === 0 ? 'None held' : held === total ? 'All held' : 'Some held',
-      `${held} of ${total} made-up habits`]
+      `${held} of ${total} ${fallback ? '' : 'made-up '}habits`]
   })
   row('Does the simple count beat the other methods?', '', tests.methods, ({ simple, raw, model }, total) => {
     if (typeof simple !== 'number' || typeof raw !== 'number' || typeof model !== 'number'

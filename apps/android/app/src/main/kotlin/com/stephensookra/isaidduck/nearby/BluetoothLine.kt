@@ -35,7 +35,10 @@ internal const val RETRY = "Connection lost. Trying again."
 private const val OFF = "Turn on Bluetooth. Trying again."
 private const val LOCKED = "Unlock this phone. Trying again."
 
-class BluetoothLine(context: Context, private val loop: RoomLoop, private val coach: Boolean) : Line {
+class BluetoothLine(
+    context: Context, private val loop: RoomLoop, private val coach: Boolean,
+    private val keepConnected: () -> Boolean = { false },
+) : Line {
     private val app = context.applicationContext
     private var radio: Radio? = null
 
@@ -54,6 +57,7 @@ class BluetoothLine(context: Context, private val loop: RoomLoop, private val co
             device !in avoided
         }
         radio = next
+        next.keepConnected = keepConnected
         next.start(coach)
     }
 
@@ -81,6 +85,7 @@ internal abstract class Radio(
     protected val events: Line.Events,
 ) {
     private var closed = false
+    var keepConnected: () -> Boolean = { false }
     private var watching = false
     private var timeout: Cancel? = null
     private var permissionHint = "Allow nearby devices. Trying again."
@@ -88,7 +93,7 @@ internal abstract class Radio(
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> post { events.failed(LOCKED) }
+                Intent.ACTION_SCREEN_OFF -> if (!keepConnected()) post { events.failed(LOCKED) }
                 BluetoothAdapter.ACTION_STATE_CHANGED -> {
                     val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)
                     if (state == BluetoothAdapter.STATE_OFF || state == BluetoothAdapter.STATE_TURNING_OFF) {

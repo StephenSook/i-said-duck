@@ -1,14 +1,16 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { isRoundLink } from '../source/pin.ts'
 import { Duck } from '../art/Duck.tsx'
 import { setPaused, usePaused } from './loops.ts'
 import { useStill } from './motion.ts'
 import { Title } from './Title.tsx'
 
-const LINKS = [['/story', 'The story'], ['/habits', 'Habit map'], ['/together', 'Together'], ['/how', 'How it works']] as const
+const LINKS = [['/story', 'The story'], ['/habits', 'Habit map'], ['/together', 'Together'], ['/coach', 'Coach room'], ['/how', 'How it works']] as const
 
 /** `bare` leaves out the links, for a page that somebody joined with a code. `loops` shows the pause button, on pages where something moves by itself. */
 export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {
+  const shared = isRoundLink(useLocation())
   const paused = usePaused()
   const still = useStill()
   const logo = useRef<HTMLAnchorElement>(null)
@@ -20,7 +22,7 @@ export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {
   }, [])
   return (
     <header className="bar">
-      <Link to="/" state={{ fresh: true }} ref={logo} className="logo" aria-label="I Said Duck, first page">
+      <Link to="/" state={{ fresh: !shared }} ref={logo} className="logo" aria-label="I Said Duck, first page">
         <svg viewBox="-64 -122 140 140" aria-hidden="true"><Duck logo /></svg><span>I Said Duck</span>
       </Link>
       <div className="bar-end">

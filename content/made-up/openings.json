@@ -1,0 +1,42 @@
+{
+  "madeUp": true,
+  "pairs": [
+    {
+      "rounds": ["pond-1", "pond-2"],
+      "how": "clear-with-ability",
+      "why": "The box blocks the corner."
+    },
+    {
+      "rounds": ["pond-3", "pond-4"],
+      "how": "go-around",
+      "words": "Go around the alarm box and take the top stairs.",
+      "why": "The box cannot reach the stairs."
+    },
+    {
+      "rounds": ["roof-1", "roof-2"],
+      "how": "clear-with-ability",
+      "place": "Roof hatch",
+      "why": "The alarmbot guards the hatch."
+    },
+    {
+      "rounds": ["roof-3", "roof-4"],
+      "how": "go-around",
+      "place": "Chimney",
+      "words": "Go around the alarmbot by the chimney.",
+      "why": "There is time to go around it."
+    },
+    {
+      "rounds": ["court-1", "court-2"],
+      "how": "ignore",
+      "place": "Old oak",
+      "words": "Leave the turret alone and go to the old oak.",
+      "why": "The fight is by the old oak."
+    },
+    {
+      "rounds": ["court-3", "court-4"],
+      "how": "clear-with-ability",
+      "place": "Bakery door",
+      "why": "The turret guards the bakery."
+    }
+  ]
+}

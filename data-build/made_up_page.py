@@ -16,6 +16,9 @@ import build_all
 import habits
 import load
 import made_up
+import next_spots
+import season_page
+import stands
 import stats
 import tried
 import weapons
@@ -124,13 +127,13 @@ def pondside() -> dict:
     ]  # fmt: skip
     looked = []
     for team, uses in USED.items():
-        for (ability, agent, *_), used in zip(ABILITIES, uses, strict=True):
+        for (ability, agent, kind, *_), used in zip(ABILITIES, uses, strict=True):
             rounds = 48 if agent == "Spark" else 70
             if used is not None:
                 looked.append({
                     "team": team, "map": "Pondside", "side": "defence", "agent": agent, "ability": ability,
                     "used": _count(used, rounds, 4 if agent == "Spark" else 6),
-                    "tested": used > 0,
+                    "tested": used > 0 and kind == "device",
                 })  # fmt: skip
     return {
         "habits": [_habit(p, rng) for p in PONDSIDE],
@@ -154,10 +157,6 @@ def pondside() -> dict:
     }  # fmt: skip
 
 
-# A team that keeps its own notes, and the habit those notes are about. It fills the one finished sentence.
-OLD_NOTES = [{"keptBy": "Teapots", "habitId": "lanterns-courtyard-defence-trapwire"}]
-
-
 def _saved(**lists) -> str:
     """One row on each line, so a change is easy to read."""
     parts = []
@@ -169,35 +168,61 @@ def _saved(**lists) -> str:
     return '{"madeUp":true,\n' + ",\n".join(parts) + "}\n"
 
 
-def season_answers(found, casts, rounds, groups=None):
+def season_answers(found, casts, rounds, groups=None, comparisons=None):
     keys = {k: made_up.SCHEMA["rounds"][k] for k in load.ROUND}
     no_plants = pl.DataFrame(schema={**keys, "round_seconds": pl.Float64})
-    return answers.find_answers(found, casts, rounds, no_plants, groups=groups)
+    return answers.find_answers(found, casts, rounds, no_plants, groups=groups, comparisons=comparisons)
 
 
 def page_files() -> dict[str, str]:
     """What the habit page reads. The season's numbers come out of the same code as the real ones."""
     s, pond = made_up.read_season(), pondside()
     casts, rounds = s.loaded()
-    found = habits.find_habits(casts, rounds)
+    found = habits.find_habits(casts, rounds) + habits.find_habits(casts, rounds, "attack")
     counted: list[dict] = []
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
+    fields = ("mainPlayerRounds", "someoneElseRounds", "missingMovement", "change")
     main_player = {
         "/".join((c["team"], c["map"], c["side"], c["weapon"].lower())):
-            {k: c[k] for k in ("mainPlayerRounds", "someoneElseRounds", "missingMovement")}
+            {k: c[k] for k in fields if k in c}
         for c in counted
     }  # fmt: skip
     # The page looks these up by name. Two made-up teams never share one.
     assert len(main_player) == len(counted) == len(views)
-    looked, abilities = tried.look(casts, rounds)
-    tries = season_answers(found, casts, rounds)
+    standing = stands.search(casts, rounds, s.positions())
+    looked, abilities = tried.look(casts, rounds, stands=standing)
+    comparisons = []
+    tries = season_answers(found, casts, rounds, comparisons=comparisons)
+    _, missing = load.team_rounds(s.tables())
+    _, skipped = load.good_casts(s.tables(), rounds, dict.fromkeys(made_up.MAPS, made_up.BOX))
+    by_side = {
+        side: (
+            habits.count_cases(casts, rounds, side),
+            build_all.checks(casts, rounds, side, [h for h in found if h["side"] == side]),
+            habits.luck_units(casts, rounds, side),
+        )
+        for side in ("defence", "attack")
+    }
+    depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
+    depth.update(stands.export(standing))
+    for row in depth["common"] + depth["newSpots"] + depth["stands"]:
+        del row["events"]  # season_page.py reads the names and drops them too
+    for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
+        depth["next"][h["id"]] = next_spots.pondside(h, plan)
+    season = made_up.CONTENT / "season"
+    scenes = json.loads((season / "scenes.json").read_text())
+    scenes += json.loads((season / "rooftops.json").read_text())["scenes"]
+    played = {scene["habitId"] for scene in scenes}
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", habits=found),
+        # A practice round needs its own habit only, and a slow phone waits for this file.
+        "season/practice.json": _saved(habits=[h for h in found if h["id"] in played]),
         "answers.json": _saved(answers=pond["answers"] + tries),
         "weapons.json": _saved(weapons=pond["weapons"] + views, mainPlayer=pond["mainPlayer"] | main_player),
         "tried.json": _saved(abilities=pond["abilities"] + abilities, tried=pond["tried"] + looked,
-                             oldNotes=OLD_NOTES),
+                             oldNotes=season_page.old_notes(found, "Teapots", build_all.opponents(rounds)),
+                             depth=depth),
     }  # fmt: skip
 
 
@@ -211,8 +236,15 @@ def left_out(casts: pl.DataFrame, rounds: pl.DataFrame) -> dict:
                   "later": {"noAgent": 0, "tooShort": 0}}
         for p in PONDSIDE
     }  # fmt: skip
-    table = habits.Table(casts, rounds, "defence")
-    for case in habits.count_cases(casts, rounds):
+    for side in ("defence", "attack"):
+        table = habits.Table(casts, rounds, side)
+        out.update(_excluded(table, habits.count_cases(casts, rounds, side)))
+    return out
+
+
+def _excluded(table, cases):
+    out = {}
+    for case in cases:
         if not case.is_habit:
             continue
         mine = case.rows["all"]
@@ -241,6 +273,7 @@ def recounts() -> str:
     casts, rounds = made_up.read_season().loaded()
     found = habits.find_habits(casts, rounds)
     rows = build_all.checks(casts, rounds, "defence", found)
+    rows += build_all.checks(casts, rounds, "attack", habits.find_habits(casts, rounds, "attack"))
     earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
     groups = []
     season_answers(found, casts, rounds, groups)

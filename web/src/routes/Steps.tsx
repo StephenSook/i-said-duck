@@ -1,37 +1,58 @@
 import { ourTurret, perspective } from '../us.ts'
 import type { Draft, Seat, View } from '@duck/contracts'
 import { Five, Head } from '../art/Figures.tsx'
-import { examples } from '../local/courtyard.ts'
+import { Why } from '../draw/Why.tsx'
+import { anotherHabit } from '../local/courtyard.ts'
+import { shareable } from '../local/share.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
-import { MAX_ROUNDS, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
+import { MAX_ROUNDS, recordOf, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
 import { matchingRecordings, recordingFor, recordingsForScene, runLabel } from '../local/recorded.ts'
 import { countLine } from '../local/replay.ts'
-import { RecordedResult } from '../local/RecordedResult.tsx'
 import { Sentences } from '../local/Sentences.tsx'
 import type { Side } from '../local/useSteps.ts'
-import { CardView } from '../reveal/CardView.tsx'
-import { Compare } from '../reveal/Compare.tsx'
-import { Reveal } from '../reveal/Reveal.tsx'
 import { FINISH, lastAction, LastLine } from '../ui/CoachForms.tsx'
-import { Reword } from '../local/Reword.tsx'
 import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
+import { later } from '../ui/later.tsx'
 import { day, GOALS, habitLine, readable } from '../ui/words.ts'
 
+export { recordedRoom, sharedStep } from '../local/replay.ts'
 export { restore } from '../local/pack.ts'
 export { sealHash, secret } from '../local/seal.ts'
 export { apply, readRound, viewFor } from '../local/room.ts'
 export { afterLock, recordingFor } from '../local/recorded.ts'
-export { rememberSentence, reviseSentence } from '../local/library.ts'
+import { rememberSentence } from '../local/library.ts'
+export { reviseSentence } from '../local/library.ts'
 export { needsOpen } from '../local/lines.ts'
+
+export function rememberResult(room: Room) {
+  const shown = room.shown.at(-1)!
+  const original = room.recordings?.[shown.id]?.rounds?.[0]?.shown
+  rememberSentence(room.id, original ? { ...shown, reading: original.reading, goals: original.goals } : shown)
+}
+
+// Seat 1 needs none of these, and a slow phone should not wait for them. They come while the first seat draws.
+const after = () => import('./After.tsx')
+const parts = {
+  CardView: later(() => after().then(m => m.CardView)),
+  Compare: later(() => after().then(m => m.Compare)),
+  CopyRound: later(() => after().then(m => m.CopyRound)),
+  RecordedResult: later(() => after().then(m => m.RecordedResult)),
+  Reveal: later(() => after().then(m => m.Reveal)),
+  Reword: later(() => after().then(m => m.Reword)),
+}
+/** Ends when every later screen is here. When one does not come, that screen asks again itself. */
+export const rest = Promise.allSettled(Object.values(parts).map(part => part.first()))
+const [CardView, Compare, CopyRound, RecordedResult, Reveal, Reword] =
+  [parts.CardView.Page, parts.Compare.Page, parts.CopyRound.Page, parts.RecordedResult.Page, parts.Reveal.Page, parts.Reword.Page]
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
 
 /** Every step after the first page, for one person who plays the coach and all five seats. */
-export function Steps({ together = false, room, mine = null, waiting, side, seat, coach, fault, saved, tell, show, restart, onRead, chooseRecording }: {
+export function Steps({ together = false, room, mine, waiting, side, seat, coach, fault, saved, tell, show, restart, onRead, chooseRecording }: {
   together?: boolean
   onRead: ReadRound
   chooseRecording: (id: string) => void
@@ -43,20 +64,32 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
   const matches = matchingRecordings(room)
   const run = recordingFor(room, matches)
   const source = room.recordings?.[roundId]
+  const madeUpRound = world.madeUp && (!!run || !!room.recordings)
   const alone = !room.passing && !source && !run
   const context = room.habitId === ourTurret ? perspective(alone, coach.phase === 'revealed' ? coach.now.answers.length : undefined) : ''
   const reveal = () => tell('coach', { type: 'reveal', roundId })
   const startOver = together && <button type="button" className="toggle mt-4 self-start print:hidden" onClick={() => restart()}>Start over</button>
 
   if (coach.phase === 'writing' && shown) return (
-    <Shell context={context} tone="sky" title="Change the words" loops>
+    <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Change the words" loops>
       <Reword runs={room.passing ? [] : recordingsForScene(room.content, room.now.sceneId)} world={world} slot={`duck-words-${room.id}-${shown.sealHash}`} old={shown} rounds={room.shown} fault={fault} busy={false} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
     </Shell>
   )
   if (coach.phase === 'coach-waiting') {
+    if (alone && !seat) {
+      const last = room.now.answers.at(-1)!.seat
+      return <Shell context={context} tone="sun" title="Your last arrow">
+        <div className="card grid gap-4 result-options">
+          <b>Seat {last}</b>
+          <Why round={coach.round} busy={!!waiting} onSay={reason => tell(last, { type: 'reason', roundId, reason })} />
+          {fault && <p className="fault m-0" role="alert">{fault}</p>}
+          <button type="button" className="toggle justify-self-start" onClick={reveal}>Skip</button>
+        </div>
+      </Shell>
+    }
     const me = seat ? viewFor(seat, room) as Of<'drawing'> : null
     return (
-      <Shell context={context} tone="sun" title={run ? 'Your arrow' : me ? `Seat ${seat}` : 'Ready'} loops={!me}>
+      <Shell madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : me ? `Seat ${seat}` : 'Ready'} loops={!me}>
         {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. If this page closes, your arrows are gone.</p>}
         {me ? (
           <div className={together ? 'grid items-start gap-4 lg:grid-cols-2' : 'contents'}>
@@ -98,12 +131,12 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
   }
   if (coach.phase === 'revealed') {
     const { now, before, control } = coach
-    const full = room.shown.length >= MAX_ROUNDS
+    const full = room.shown.length >= MAX_ROUNDS || recordOf(room).similarId === now.scene.id
     const next = () => tell('coach', { type: 'next', roundId })
     const last = lastAction(now, !!source)
-    if (side === 'last') return <Shell context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
+    if (side === 'last') return <Shell madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
-      <Shell context={context} tone="sky" title="Side by side" loops>
+      <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>
           {full && <p className="m-0 self-center">That was the last round.</p>}
           <button type="button" className="button" onClick={() => show('last')}>{last}</button>
@@ -115,7 +148,7 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
       {fault && <p className="fault m-0" role="alert">{fault}</p>}
       {before
         ? <button type="button" className="button main-button" onClick={() => show('compare')}>Put both side by side</button>
-        : <button type="button" className="button main-button" onClick={next}>Change the words</button>}
+        : !full && <button type="button" className="button main-button" onClick={next}>Change the words</button>}
     </>
     const more = <>
       {!saved && <p role="status" className="fault m-0">Not saved. Keep this page open.</p>}
@@ -125,23 +158,23 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
       <Sentences habit={now.habit} />
     </>
     return (
-      <Shell context={context} tone="night" title="The arrows" loops>
+      <Shell madeUpRound={madeUpRound} context={context} tone="night" title="The arrows" loops>
         {source
-          ? <RecordedResult together={together} world={world} shown={now} source={source} mine={mine}>{action}{more}</RecordedResult>
+          ? <RecordedResult together={together} world={world} shown={now} source={source} mine={mine} action={action}>{more}</RecordedResult>
           : <Reveal onRead={onRead} key={now.sealHash} world={world} shown={now} alone={alone} sawBefore={room.shown.slice(0, -1).some((s) => s.scene.id === now.scene.id)} action={action}>{more}</Reveal>}
         {startOver}
       </Shell>
     )
   }
   if (coach.phase === 'finished' && shown) {
-    const index = examples.findIndex(c => c.world.name === world.name)
-    const other = examples[(index + 1) % examples.length]!.scenes[0]!.habitId
+    const other = anotherHabit(room.habitId)
     return (
-      <Shell tone="night" title="The answer" loops>
+      <Shell madeUpRound={madeUpRound} tone="night" title="The answer" loops>
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
-          recording={source && { ...source, wording: shown.wording, comparison: mine ? countLine(shown, mine) : null }}>
+          recording={source && { ...source, wording: shown.wording, comparison: mine && countLine(shown, mine) }}>
+          {!together && shareable(room) && <CopyRound room={room} />}
           {together ? <button type="button" className="toggle" onClick={() => restart()}>Start over</button>
-            : examples.length > 1 && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
+            : other && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
         </CardView>
       </Shell>
     )

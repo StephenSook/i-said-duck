@@ -50,6 +50,7 @@ class Case:
     map: str
     side: str
     ability: str
+    agent: str
     x: float
     y: float
     early: Count
@@ -57,10 +58,6 @@ class Case:
     others: Count
     late_second: float | None
     rows: dict = field(repr=False, compare=False)  # private row numbers. Never exported.
-
-    @property
-    def agent(self) -> str:
-        return load.AGENT_OF[self.ability]
 
     @property
     def key(self) -> tuple[str, str, str, str]:
@@ -82,9 +79,29 @@ class Case:
 
     def _strong(self, c: Count) -> bool:
         """At least 40%, and at least twice the others. Whole numbers only, so 24 of 60 is exactly 40%."""
-        return 5 * c.hits >= 2 * c.rounds and (
-            c.hits * self.others.rounds >= TIMES_OTHERS * self.others.hits * c.rounds
-        )
+        return strong(c.hits, c.rounds, self.others.hits, self.others.rounds)
+
+
+def strong(hits, rounds, other_hits, other_rounds):
+    return 5 * hits >= 2 * rounds and hits * other_rounds >= TIMES_OTHERS * other_hits * rounds
+
+
+def common(cases):
+    """Enough evidence and frequent enough, but short of twice the other teams' rate."""
+    return [
+        {
+            "team": c.team,
+            "map": c.map,
+            "side": c.side,
+            "ability": c.ability,
+            "at": {"x": round(c.x), "y": round(c.y)},
+            "early": c.early.out(),
+            "others": c.others.out(),
+            "reason": "less than twice as often",
+        }
+        for c in cases
+        if _enough(c.early, c.later) and 5 * c.early.hits >= 2 * c.early.rounds and not c.is_habit
+    ]
 
 
 def _enough(early: Count, later: Count) -> bool:
@@ -99,7 +116,8 @@ def _enough(early: Count, later: Count) -> bool:
 class Table:
     """casts and rounds as plain arrays, one number for each team in each round."""
 
-    def __init__(self, casts: pl.DataFrame, rounds: pl.DataFrame, side: str) -> None:
+    def __init__(self, casts: pl.DataFrame, rounds: pl.DataFrame, side: str, agent_of=load.AGENT_OF) -> None:
+        self.agent_of = agent_of
         # The build runs both sides. good_casts gets each use's side from this same team round.
         self.rounds = rounds.filter(pl.col("side") == side).with_row_index("row")
         self.side = side
@@ -211,10 +229,11 @@ def _case(
     hits = {k: _hit_rows(t, c, near, rows) for k, rows in base.items()}
     counts = {k: _count(t, hits[k], base[k]) for k in base}
     if not counts["others"].rounds:
-        raise NoOthers(f"No other team fielded {load.AGENT_OF[ability]} on this map before the cut")
+        raise NoOthers(f"No other team fielded {t.agent_of[ability]} on this map before the cut")
     last_early = int(base["early"][np.argmax(t.start[base["early"]])])
     return Case(
-        t.team[mine[0]], t.rounds["team"][last_early], t.map[mine[0]], t.side, ability, *middle,
+        t.team[mine[0]], t.rounds["team"][last_early], t.map[mine[0]], t.side, ability,
+        t.agent_of[ability], *middle,
         **counts, late_second=late_second, rows={"base": base, "hits": hits, "all": mine, "theirs": theirs},
     )  # fmt: skip
 
@@ -225,11 +244,11 @@ def _cases(
     """Every testable case. With nobody to compare with it stops, unless `no_others` collects those keys."""
     found = []
     for map_name in sorted(set(t.map)):
-        for agent in sorted(set(load.AGENT_OF.values())):
+        for agent in sorted(set(t.agent_of.values())):
             rows = t.with_agent(map_name, agent)
             for team in sorted(set(t.team[rows])):
                 mine, theirs = rows[t.team[rows] == team], rows[t.team[rows] != team]
-                for ability in (a for a, who in load.AGENT_OF.items() if who == agent):
+                for ability in (a for a, who in t.agent_of.items() if who == agent):
                     try:
                         case = _case(t, ability, mine, theirs, radius, earlier_cut)
                     except NoOthers:
@@ -396,7 +415,10 @@ def early_only(habit: dict) -> dict:
 
 def steadiness(casts: pl.DataFrame, rounds: pl.DataFrame, side: str = "defence") -> dict[tuple, dict]:
     """Each habit counted again with a smaller and larger spot, and with the cut one match earlier."""
-    t = Table(casts, rounds, side)
+    return recount(Table(casts, rounds, side))
+
+
+def recount(t: Table) -> dict[tuple, dict]:
     tries = {"2 m": (2.0, 0), "3 m": (3.0, 0), "4 m": (4.0, 0), "cut one match earlier": (3.0, 1)}
     alone: dict[str, list] = {name: [] for name in tries}
     found = {name: {c.key: c for c in _cases(t, *how, alone[name])} for name, how in tries.items()}
@@ -417,8 +439,12 @@ def steadiness(casts: pl.DataFrame, rounds: pl.DataFrame, side: str = "defence")
 def luck_units(casts: pl.DataFrame, rounds: pl.DataFrame, side: str = "defence") -> list[dict]:
     """For each tested case: hits and tries by round, by team in each match, and by match."""
     t = Table(casts, rounds, side)
+    return units_for(t, _cases(t))
+
+
+def units_for(t: Table, cases: list[Case]) -> list[dict]:
     out = []
-    for c in _cases(t):
+    for c in cases:
         sets = {}
         for kind, rows in (("tried", c.rows["base"]), ("hit", c.rows["hits"])):
             for part in ("early", "others"):
@@ -433,11 +459,15 @@ def luck_units(casts: pl.DataFrame, rounds: pl.DataFrame, side: str = "defence")
     return out
 
 
+def passes(units, unit):
+    p = stats.luck(*np.array([u[unit] for u in units]).T) if units else []
+    return stats.beats_luck(p)
+
+
 def luck_check(units: list[dict]) -> dict[str, int]:
     """How many habits beat luck, after correcting for every case we tested."""
     habit = np.array([u["habit"] for u in units], bool)
     out = {}
     for unit in ("round", "team in each match", "match"):
-        p = stats.luck(*np.array([u[unit] for u in units]).T) if units else []
-        out[unit] = int((stats.beats_luck(p) & habit).sum())
+        out[unit] = int((passes(units, unit) & habit).sum())
     return out

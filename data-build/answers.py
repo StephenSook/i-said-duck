@@ -64,10 +64,30 @@ def _order(a: dict) -> tuple:
     return kind, -a["count"]["hits"], a["ability"], a["agent"], a["window"]
 
 
+def _comparison(base, hits):
+    """The same attacking teams must have opportunities in both groups."""
+    both = base.filter(pl.col("setup").n_unique().over("team_id") == 2)
+
+    def count(setup):
+        rows = both.filter(pl.col("setup") == setup)
+        if not rows.height:
+            return None
+        return rule.Count(
+            rows.join(hits, on=load.ROUND, how="semi").height,
+            rows.height,
+            rows.unique(load.MATCH).height,
+            rows["day"].min(),
+            rows["day"].max(),
+        ).out()
+
+    return {"with": count(True), "without": count(False)}
+
+
 def find_answers(
     found: list[dict], casts: pl.DataFrame, rounds: pl.DataFrame, plants: pl.DataFrame,
     floors: levels.Floors | None = None,
-    *, responders: dict[str, set] | None = None, groups: list[dict] | None = None,
+    *, comparisons: list[dict] | None = None, cases: dict[str, rule.Case] | None = None,
+    responders: dict[str, set] | None = None, groups: list[dict] | None = None,
 ) -> list[dict]:  # fmt: skip
     """Every answer, in the shape of `HabitAnswer`. Needs 3 rounds in 2 matches."""
     floors = floors or levels.Floors({})
@@ -82,6 +102,9 @@ def find_answers(
     attack = rounds.filter(pl.col("side") == "attack").select(
         *load.ROUND, "team_id", "team", "agents", pl.col("match_start").dt.date().alias("day")
     )
+    defence = rounds.filter(pl.col("side") == "defence")
+    if comparisons is not None and cases is None:
+        cases = {c.habit_id: c for c in rule.count_cases(casts, rounds) if c.is_habit}
     out = []
     for habit in found:
         if habit["side"] != "defence":
@@ -95,16 +118,25 @@ def find_answers(
         )  # fmt: skip
         level = [floors.level(habit["map"], z) == habit["spotLevel"] for z in device["z"]]
         held = attack.join(device.filter(pl.Series(level, dtype=pl.Boolean)), on=load.ROUND, how="semi")
-        # Matching and aiming select hits only. Every eligible attack stays in held for the base count.
-        near = tried.filter(pl.col("map") == habit["map"]).join(
-            held.select(*load.ROUND, "team_id", "day"), on=[*load.ROUND, "team_id"], how="inner"
-        )
+        eligible = attack
+        if comparisons is not None:
+            base_rows = cases[habit["id"]].rows["base"]
+            indices = np.concatenate([base_rows["early"], base_rows["later"]]).tolist()
+            eligible = (
+                attack.join(defence[indices], on=load.ROUND, how="semi")
+                .join(held.select(*load.ROUND).with_columns(setup=pl.lit(True)), on=load.ROUND, how="left")
+                .with_columns(pl.col("setup").fill_null(False))
+            )
+        near = tried.filter(pl.col("map") == habit["map"])
         near = near.filter(aimed_at(*(near[c].to_numpy() for c in ("x", "y", "aim_x", "aim_y")), (x, y)))
         near = near.with_columns(
             window=pl.col("round_seconds").map_elements(rule.window, return_dtype=pl.String)
         )
         mine = []
-        for (ability, agent, window), g in near.group_by("ability", "agent", "window"):
+        for (ability, agent, window), all_uses in near.group_by("ability", "agent", "window"):
+            g = all_uses.join(
+                held.select(*load.ROUND, "team_id", "day"), on=[*load.ROUND, "team_id"], how="inner"
+            )
             # Count a round once per answer and compare it only with rounds that fielded this agent.
             hit = g.unique(load.ROUND)
             if hit.height < MIN_ROUNDS or hit.unique(load.MATCH).height < MIN_MATCHES:
@@ -114,6 +146,17 @@ def find_answers(
                 "hits": hit.height, "rounds": base.height, "series": base.unique(load.MATCH).height,
                 "from": str(base["day"].min()), "to": str(base["day"].max()),
             }  # fmt: skip
+            if comparisons is not None:
+                comparison = _comparison(eligible.filter(pl.col("agents").list.contains(agent)), all_uses)
+                comparisons.append(
+                    {
+                        "habitId": habit["id"],
+                        "ability": ability,
+                        "agent": agent,
+                        "window": window,
+                        **comparison,
+                    }
+                )
             g = g.sort("occurred_at", "event_id")
             if responders is not None:
                 responders.setdefault(habit["id"], set()).update(g["team_id"].unique())

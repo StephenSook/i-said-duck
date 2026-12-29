@@ -28,7 +28,9 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
     override fun onCleared() { session?.close() }
 
     inner class Session(val coach: Boolean, private var code: String?, val discarding: Boolean = false) {
+        val alerts = RoomAlerts()
         private val loop = RoomThread()
+        private val line = BluetoothLine(app, loop, coach) { alerts.enabled }
         private var desk: CoachDesk? = null
         private var phone: PlayerRoom? = null
         private var closed = false
@@ -55,15 +57,25 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
             }
         }
 
-        private fun playerRoom() = PlayerRoom(loop, BluetoothLine(app, loop, false), file) { view ->
-            main.execute { player = view }
+        private fun playerRoom() = PlayerRoom(loop, line, file) { view ->
+            main.execute {
+                player = view
+                val open = view.digitsConfirmed && view.shown && view.room?.seats != null
+                alerts.update(if (closed || view.stopped || view.savedConflict) null else RoomProgress(opened = open))
+            }
         }
 
         fun active(on: Boolean) = loop.post {
             if (on && desk == null && phone == null) {
                 if (coach) {
-                    desk = CoachDesk(loop, BluetoothLine(app, loop, true)) { view ->
-                        main.execute { host = view }
+                    desk = CoachDesk(loop, line) { view ->
+                        main.execute {
+                            host = view
+                            val counting = view.phase == DeskPhase.DRAWING || view.phase == DeskPhase.OPENING
+                            val locks = view.room?.takeIf { counting }?.let { Locks(it.lockedCount, it.phonesIn) }
+                            alerts.update(if (closed || view.phase == DeskPhase.CLOSED) null
+                                else RoomProgress(locks, view.phase == DeskPhase.SHOWN))
+                        }
                     }
                 } else {
                     val invite = code
@@ -96,6 +108,7 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
         fun close() {
             if (closed) return
             closed = true
+            alerts.update(null)
             leaving = true
             loop.post {
                 phone?.close()

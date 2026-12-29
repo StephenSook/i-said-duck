@@ -27,6 +27,7 @@ test('the example and Compare name the same job on a laptop and a phone', async 
       if (again && i === 1) await page.getByLabel(/Use an ability/).selectOption('Drone')
       await enter(lock(page))
     }
+    await enter(button('Skip'))
     await expect(page.locator('.plans tbody tr')).toHaveCount(5)
     for (const width of widths) {
       await page.setViewportSize({ width, height: 844 })

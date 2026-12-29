@@ -1,4 +1,5 @@
 import type { Point, Seat } from '@duck/contracts'
+import { sample } from '../sample.ts'
 import type { Content } from '../content.ts'
 import { WINDOWS, isWeapon } from '../habits/count.ts'
 import { join, same as sameCount, type HabitData } from '../habits/join.ts'
@@ -6,7 +7,7 @@ import { readOpening, type OpeningData } from '../local/peek-opening.ts'
 import { hitsWall, inWorld } from '../map/route.ts'
 import { checkFields, requireValid as check } from './fields.ts'
 
-export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData }
+export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData; tests?: Record<string, unknown> }
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
@@ -58,12 +59,14 @@ function checkHabits(data: HabitData) {
     check(world && uses.has(JSON.stringify([h.team, h.map, h.side, h.agent, h.ability])))
     check(h.early.rounds > 0 && h.later.rounds > 0)
     check(h.range[0] <= h.range[1] && h.early.to <= h.later.from)
-    check(h.byEye.confirmed <= h.byEye.watched && h.byEye.watched <= h.boxes.length)
+    check(h.byEye.confirmed <= h.byEye.watched && h.byEye.watched <= h.early.rounds + h.later.rounds)
     check(h.spot.every(p => inWorld(p, world)) && h.cells.every(c => inWorld(c, world) && c.count <= h.early.rounds))
     const numbered = h.boxes.filter(b => b.roundNumber !== null)
     check(distinct(numbered.map(b => b.match + '/' + b.roundNumber)))
     check(h.boxes.every(b => b.agent === h.agent && b.opponent !== h.team &&
       (!b.comp.length || b.comp.includes(b.agent)) && (!b.stood || inWorld(b.stood, world))))
+    check(WINDOWS.reduce((sum, k) => sum + h.timing[k], 0) === h.early.hits)
+    if (data.permissions?.singleRounds === false) continue
     for (const key of WINDOWS) check(h.timing[key] === h.boxes.filter(b => b.hit && b.part === 'early' && b.window === key).length)
   }
   for (const a of answers) {
@@ -72,6 +75,50 @@ function checkHabits(data: HabitData) {
     check(habit && inWorld(a.from, worlds[habit.map]!) && a.teams <= a.count.hits)
   }
   for (const note of oldNotes) check(index.has(note.habitId) && teams.has(note.keptBy))
+  for (const [id, row] of Object.entries(data.depth?.checks ?? {})) {
+    const h = index.get(id)
+    check(h)
+    if (row.wider) check(row.wider.rounds <= h.others.rounds && row.wider.from >= h.others.from && row.wider.to <= h.others.to)
+    for (const part of ['early', 'later', 'others'] as const) {
+      const c = row.full?.[part]
+      const all = h[part]
+      if (c) check(c.hits <= all.hits && c.rounds - c.hits <= all.rounds - all.hits &&
+        c.series <= all.series && c.from >= all.from && c.to <= all.to)
+    }
+  }
+  for (const [id, row] of Object.entries(data.depth?.next ?? {})) {
+    const habit = index.get(id)
+    check(habit)
+    for (const part of ['early', 'later'] as const) {
+      const spot = row[part]
+      check(!spot || (inWorld(spot.at, worlds[habit.map]!) && spot.hits <= habit[part].rounds - habit[part].hits))
+    }
+  }
+  const { common = [], newSpots = [], stands = [], standTries } = data.depth ?? {}
+  const counted = (c: { team: string; map: string; side: string }) => tried.filter(t => t.team === c.team && t.map === c.map && t.side === c.side)
+  for (const c of [...common, ...newSpots, ...stands]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+  check(distinct(stands.map(s => JSON.stringify([s.team, s.map, s.side, s.ability]))))
+  check((data.depth?.stands === undefined) === (standTries === undefined))
+  if (standTries) {
+    const tools = new Set(abilities.filter(a => a.kind !== 'device').map(a => a.ability))
+    for (const side of ['attack', 'defence'] as const) {
+      // A restricted export can omit some of the cases used in the chance check.
+      check(tried.filter(t => t.side === side && t.tested && tools.has(t.ability)).length <= standTries[side])
+    }
+  }
+  for (const s of stands) {
+    check(abilities.some(a => a.ability === s.ability && a.kind !== 'device' && a.recorded && !a.placed))
+    const row = counted(s).find(t => t.ability === s.ability && t.agent === s.agent)
+    check(row?.tested && s.early.hits + s.later.hits <= row.used.hits &&
+      s.early.rounds + s.later.rounds <= row.used.rounds && s.early.series + s.later.series <= row.used.series &&
+      s.early.from >= row.used.from && s.later.to <= row.used.to)
+  }
+  for (const c of common) check(counted(c).some(t => t.ability === c.ability && t.tested))
+  // A new setup can be with a device that the team never used before, so there is no older row for it.
+  for (const c of newSpots) check(counted(c).length > 0 && data.abilities.some(a => a.ability === c.ability))
+  for (const c of data.depth?.comparisons ?? []) {
+    check(answers.some(a => a.habitId === c.habitId && a.ability === c.ability && a.agent === c.agent && a.window === c.window))
+  }
   const keys = weapons.map(w => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/'))
   check(distinct(keys) && keys.length === Object.keys(mainPlayer).length)
   weapons.forEach((w, i) => {
@@ -81,6 +128,9 @@ function checkHabits(data: HabitData) {
     const map = worlds[w.map]
     check(map && w.cells.every(c => inWorld(c, map) && c.count <= held))
     check(main && main.mainPlayerRounds + main.someoneElseRounds === held)
+    const c = main.change
+    if (c) check(w.weapon === 'Operator' && c.hits <= c.rounds && c.rounds < held &&
+      c.from >= w.held.from && c.from <= c.to && c.to <= w.held.to)
     check((main.missingMovement ?? 0) + w.moved <= held)
     check(w.forward + w.back <= w.moved && w.moved <= held && w.early <= held && w.late <= held)
   })
@@ -101,6 +151,12 @@ export function seasonOf(input: unknown): Season {
   checkHabits(data)
   check(habits.habits.every(h => h.map === world.name))
   check(distinct(scenes.map(r => r.scene.id)) && Object.keys(places.places).length === scenes.length)
+  const { tests } = input.season
+  if (tests) check(tests.madeUp === world.madeUp)
+  if (data.permissions?.roundPairs === false) {
+    check(!maps.examples)
+    return { content: sample, examples: [sample], data, tests }
+  }
   const playable = new Set(scenes.map(r => r.scene.map))
   check(playable.has(world.name) && [...playable].every(name => Object.hasOwn(data.worlds, name)))
   // Only an explicit index can promote a habit-map floor to a playable one.
@@ -124,7 +180,7 @@ export function seasonOf(input: unknown): Season {
     checkRounds(example)
     return example
   })
-  const season = { content: examples[0]!, examples, data }
+  const season = { content: examples[0]!, examples, data, tests }
   if (habits.opening) return { ...season, opening: readOpening(habits.opening, habits.habits, world) }
   return season
 }

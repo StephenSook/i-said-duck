@@ -7,15 +7,18 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link, useSearchParams } from 'react-router'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
-import { find, isWeapon, menu, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
+import { find, fits, isWeapon, menu, nearest, read, spots, strongest, write, type Look, type Part, type Seen } from './count.ts'
 import type { HabitData } from './join.ts'
 import { useMore } from './useMore.ts'
 import { Choose, Filters } from './Filters.tsx'
 import { HabitMap, type Mark } from './HabitMap.tsx'
+import { Copy, Sheet, habitText } from './Sheet.tsx'
+import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SpotSize } from './Evidence.tsx'
 import { OldNote } from './OldNote.tsx'
+import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, moves, nice, oldNotes, percents, period, plain, rate, sentence, sure, when } from './say.ts'
+import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, totalPeriod, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
@@ -27,6 +30,19 @@ export function Page({ data }: { data: HabitData }) {
   const seen = find(look, data)
   const [more, setMore] = useState(() => ['agent', 'patch', 'when', 'weapon', 'comp'].some((k) => query.get(k)))
   const top = useRef<HTMLElement>(null)
+  const showSheet = query.get('sheet') === '1'
+  const trigger = useRef<HTMLButtonElement>(null)
+  const returning = useRef(false)
+  const sheet = (open: boolean) => {
+    const params = new URLSearchParams(query)
+    if (open) params.set('sheet', '1')
+    else params.delete('sheet')
+    setQuery(params, { replace: true })
+  }
+  useEffect(() => {
+    if (!showSheet && returning.current) trigger.current?.focus()
+    returning.current = showSheet
+  }, [showSheet])
   const go = (next: Look, step = false) => {
     const params = write(next)
     if (query.has('own')) params.set('own', query.get('own')!)
@@ -35,7 +51,8 @@ export function Page({ data }: { data: HabitData }) {
   /** Another view from further down the page: go there, and go up to it. */
   const visit = (next: Look) => { go(next, true); scrollTo({ top: 0 }); top.current?.focus({ preventScroll: true }) }
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
-  const now = seen.kind === 'weapon' ? '' : seen.habit?.id ?? ''
+  const now = 'habit' in seen ? seen.habit?.id ?? '' : ''
+  const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
   // A note tells both numbers, so it waits while its own later matches are still shut.
   const notes = oldNotes(data).filter((n) => n.habit.id !== now || look.later)
 
@@ -45,7 +62,8 @@ export function Page({ data }: { data: HabitData }) {
         <Filters look={look} data={data} open={more} onOpen={() => setMore(!more)} go={go} />
         <div className="hb-main">
           <div className="hb-words" aria-live="polite">
-            {seen.kind === 'habit' && <HabitWords look={look} seen={seen} data={data} go={go} />}
+            {seen.kind === 'habit' && <HabitWords key={now} look={look} seen={seen} data={data} go={go} />}
+            {seen.kind === 'stand' && <StandWords look={look} stand={seen.stand} data={data} go={go} />}
             {seen.kind === 'weapon' && <WeaponWords view={seen.view} data={data} />}
             {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={visit} visit={(h) => visit(to(h))} />}
           </div>
@@ -53,35 +71,39 @@ export function Page({ data }: { data: HabitData }) {
           {seen.kind === 'habit' && <Facts look={look} seen={seen} data={data} />}
           {seen.kind === 'weapon' && <WeaponFacts view={seen.view} data={data} />}
         </div>
+        <div className="hb-actions flex flex-wrap items-center gap-2">
+          <button type="button" className="button" ref={trigger} onClick={() => sheet(true)}>Opponent sheet</button>
+          {seen.kind === 'habit' && <Copy key={now} label={seen.narrowed ? 'Copy full habit' : 'Copy habit'} text={() => habitText(seen.habit, data)} />}
+        </div>
       </section>
 
       <div className="hb-below">
-        {seen.kind !== 'empty' && (
-          <div className="grid content-start gap-12">
+        {hasRounds && (
+          <div className="grid content-start gap-4">
             {seen.kind === 'habit' && (
-              <RoundExamples key={String(query)} boxes={seen.boxes.filter((box) => look.later || box.part === 'early')} map={seen.habit.map} data={data} />
+              <RoundExamples key={String(query)} boxes={seen.boxes.filter((box) => look.later || box.part === 'early')} habit={seen.habit} later={look.later && !seen.narrowed} data={data} />
             )}
-            <section aria-labelledby="hb-rounds" className="grid gap-4" onKeyDown={e => {
+            {(seen.kind === 'weapon' || data.permissions?.singleRounds !== false) && <section aria-labelledby="hb-rounds" className="grid gap-4" onKeyDown={e => {
               if (look.table && e.key === 'Escape') {
                 e.currentTarget.querySelector('button')?.focus()
                 go({ ...look, table: false })
               }
             }}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="hb-rounds" className="hb-title">{seen.kind === 'weapon' ? 'The counts' : look.table ? 'Every round, newest first' : 'Every round'}</h2>
+                <h2 id="hb-rounds" className="hb-title">{seen.kind === 'weapon' ? 'The counts' : look.table && data.permissions?.dates !== false ? 'Every round, newest first' : 'Every round'}</h2>
                 {seen.kind === 'habit' && <button type="button" className="toggle" aria-pressed={look.table} onClick={() => go({ ...look, table: !look.table })}>{look.table ? 'Show as boxes' : 'Show as a table'}</button>}
               </div>
               {seen.kind === 'weapon' ? <>
                 <p className="m-0">Only totals are available for this weapon.</p>
                 <WeaponTable view={seen.view} data={data} />
               </> : <EveryRound look={look} seen={seen} data={data} go={go} />}
-            </section>
-            {seen.kind === 'habit' && seen.habit.side === 'defence' && <Answers habit={seen.habit} data={data} />}
+            </section>}
+            {seen.kind === 'habit' && <Answers habit={seen.habit} later={look.later} data={data} />}
           </div>
         )}
-        <div className={seen.kind === 'empty' ? 'contents' : 'grid content-start gap-12'}>
+        <div className={!hasRounds ? 'contents' : 'grid content-start gap-4'}>
           {notes.map((n) => (
-            <section key={n.keptBy} className="grid content-start gap-2" aria-label={`For ${n.keptBy}`}>
+            <section key={n.habit.id} className="grid content-start gap-2" aria-label={`For ${n.keptBy} about ${n.habit.team}`}>
               <p className="m-0"><b>For {n.keptBy}</b>{n.madeUp && <span className="tag ml-2">Made up</span>}</p>
               <p className="m-0 text-xl leading-snug font-black">{n.say}</p>
               <p className="m-0 text-base">{n.more}</p>
@@ -89,39 +111,56 @@ export function Page({ data }: { data: HabitData }) {
             </section>
           ))}
           {seen.kind === 'habit' && (
-            <section className="grid gap-3" aria-labelledby="hb-sure"><h2 id="hb-sure" className="hb-title">How sure is this</h2>
+            <details className="hb-fold"><summary>How sure is this</summary>
               {seen.narrowed && <p className="m-0">This uses all first{look.later && ' and later'} matches.</p>}
+              <Elsewhere habit={seen.habit} data={data} later={look.later} />
+              {look.later && <LikeThis habit={seen.habit} data={data} />}
+              <Chance habit={seen.habit} data={data} />
               <ul className="hb-list">{sure(seen.habit, look.later).map((line) => <li key={line}>{line}</li>)}</ul>
-            </section>
+              <NoteAge habit={seen.habit} data={data} />
+            </details>
           )}
-          <section className="grid gap-3" aria-labelledby="hb-old"><h2 id="hb-old" className="hb-title">Check an old note</h2>
-            <OldNote look={look} data={data} onShow={(note) => visit({ ...to(note), later: true })} />
+          <section aria-labelledby="hb-old">
+            <details className="hb-fold"><summary id="hb-old">Check an old note</summary>
+              <OldNote look={look} data={data} onShow={(note) => visit({ ...to(note), later: true })} />
+            </details>
           </section>
         </div>
       </div>
-      <AllHabits data={data} now={now} visit={(h) => visit(to(h))} />
+      <AllHabits data={data} now={seen.kind === 'stand' ? spotKey(seen.stand) : now} later={look.later} visit={(h) => visit(to(h))} />
+      <CommonSetups data={data} />
+      {showSheet && <Sheet look={look} data={data} close={() => sheet(false)} />}
     </>
   )
 }
 
 type Of<K extends Seen['kind']> = Extract<Seen, { kind: K }>
 type Visit = (h: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => void
+const spotKey = (h: Habit | Of<'stand'>['stand']) => 'id' in h ? h.id : JSON.stringify([h.team, h.map, h.side, h.ability])
 
 function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: HabitData; go: (next: Look) => void; visit: Visit }) {
   const world = data.worlds[look.map] ?? Object.values(data.worlds)[0]!
   const known = look.map in data.worlds
+  if (seen.kind === 'stand') return (
+    <div className="hb-side">
+      <HabitMap world={world} stand={seen.stand.at} label={`Stands here to use it, near ${near(seen.stand.at, look.map, data)}.`} />
+      <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">This is where they stand. We do not know where it lands.</p></div>
+    </div>
+  )
   if (seen.kind === 'weapon') return (
     <div className="hb-side">
-      <HabitMap world={world} marks={seen.view.cells} merge="max" label={`${seen.view.team}, ${seen.view.weapon}. ${rate(seen.view.held)}, ${when(seen.view.held)}.`} />
+      <HabitMap world={world} marks={seen.view.cells} merge="max" label={`${seen.view.team}, ${seen.view.weapon}. ${rate(seen.view.held)}, ${totalPeriod(seen.view.held, seen.view.map, data)}.`} />
       <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">Holder positions in the first 40 seconds. 8+ means 8 or more rounds.</p></div>
     </div>
   )
   if (seen.kind === 'empty') {
-    const others = known ? data.habits.filter((h) => h.team === look.team && h.map === look.map && h.ability !== look.ability) : []
+    const doors = known ? spots(data)
+      .filter(h => h.team === look.team && h.map === look.map && !fits(h, look))
+      .map(h => ({ id: spotKey(h), at: 'at' in h ? h.at : middle(h.spot), say: nice(h.ability), go: () => visit(h) })) : []
     return (
       <div className="hb-side">
-        <HabitMap world={world} label={`${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={others.map((h) => ({ id: h.id, at: middle(h.spot), say: nice(h.ability), go: () => visit(h) }))} />
-        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">{others.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
+        <HabitMap world={world} label={`${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={doors} />
+        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">{doors.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
       </div>
     )
   }
@@ -138,9 +177,15 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   // Without places in the rounds, the squares counted over all first rounds are the next best thing.
   const spot = middle(habit.spot)
   const loose = !boxes.some((b) => b.stood) && on === 'early' && !seen.narrowed ? habit.cells.filter((c) => Math.hypot(c.x - spot.x, c.y - spot.y) > 4) : []
+  // A second spot can be old. Only the season's new spots had no early hits.
+  const next = on === 'later' && !seen.narrowed && habit.state === 'dead' && !smallSample(habit) &&
+    data.permissions?.dates !== false && habit.early.from && count.from
+    ? data.depth?.newSpots?.find(s => fits(s, habit) && s.early.from && s.later.from) : undefined
   return (
     <div className="hb-side">
-      <HabitMap world={world} marks={[...marks, ...loose]} ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits }} label={`${nice(look.map)}, ${on === 'early' ? 'first' : 'later'} matches. ${count.rounds ? `${rate(count)}, ${period(seen, on)}.` : NO_FIRST}`} />
+      <HabitMap world={world} marks={[...marks, ...loose]}
+        ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits, next: next?.at }}
+        label={`${nice(look.map)}, ${on === 'early' ? 'first' : 'later'} matches. ${count.rounds ? `${rate(count)}, ${period(seen, on)}.` : NO_FIRST}`} />
       <div className="hb-foot"><SourceTag from="drawn" />{!seen.early.rounds ? <p className="hb-legend">{look.later ? partName(seen.later, 'later') : noFirstRounds(seen.narrowed)}</p> : look.later && seen.later.rounds > 0 ? (
         <div className="hb-swap" role="group" aria-label="What the map shows">
           {(['early', 'later'] as Part[]).map((p) => <button key={p} type="button" aria-pressed={on === p} onClick={() => go({ ...look, on: p })}>{partName(seen[p], p)}</button>)}
@@ -150,7 +195,7 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   )
 }
 
-const plainRate = (c: Count) => `${c.hits.toLocaleString('en-US')} of ${c.rounds.toLocaleString('en-US')}`
+const plainRate = (c: Count) => !c.from ? String(c.hits) : `${c.hits.toLocaleString('en-US')} of ${c.rounds.toLocaleString('en-US')}`
 /** A big count. The size follows the longest of the numbers beside each other, so 1,284 of 1,284 still fits and both look the same. */
 function Big({ count, beside = count, gone = false }: { count: Count; beside?: Count; gone?: boolean }) {
   const text = plainRate(count)
@@ -169,25 +214,87 @@ function useOpen<T extends HTMLElement>(look: Look, go: (next: Look, step?: bool
   return [after, () => { pressed.current = true; go({ ...look, later: true }, true) }] as const
 }
 
+function StandWords({ look, stand, data, go }: { look: Look; stand: Of<'stand'>['stand']; data: HabitData; go: (next: Look, step?: boolean) => void }) {
+  const [after, open] = useOpen<HTMLDivElement>(look, go)
+  const { early, later, others } = stand
+  const tries = data.depth?.standTries?.[look.side]
+  return (
+    <>
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-x-2">
+          <SourceTag from="counted" madeUp={data.triedMadeUp} />
+          <b>{stand.team}, {nice(stand.agent)} with {nice(stand.ability)}</b>
+        </div>
+        <h2 className="hb-who">Stands here to use it</h2>
+        <p className="m-0">Within 3 metres of the footprints near {near(stand.at, stand.map, data)}.</p>
+      </div>
+      <div className="hb-counts">
+        <div data-early={`${early.hits}/${early.rounds}`}>
+          {look.later && <b>First</b>}
+          <Big count={early} beside={look.later ? later : early} gone={look.later && stand.state === 'dead'} />
+          <p>{when(early)}</p>
+        </div>
+        {look.later ? (
+          <div ref={after} tabIndex={-1} data-later={`${later.hits}/${later.rounds}`}>
+            <b>Later</b>
+            <Big count={later} beside={early} />
+            <p>{when(later)}</p>
+          </div>
+        ) : (
+          <div><button type="button" className="button" onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button></div>
+        )}
+      </div>
+      <div className="hb-state">
+        <p><b>Other teams</b> stood here to use it in {rate(others)}, {when(others)}.</p>
+        {look.later && <>
+          <p data-state={stand.state}>{stand.state === 'alive' ? 'Still there.' : stand.state === 'dead' ? 'Mostly gone.' : 'Not clear.'}</p>
+          <SpotSize data={data} habit={stand} />
+          {stand.earlier !== stand.state && <p>The answer changes if we start later matches one match earlier.</p>}
+        </>}
+        {tries && <details>
+          <summary className="min-h-12 cursor-pointer py-3 font-bold">{stand.moreThanChance ? 'More than chance' : 'Could be chance'}</summary>
+          <p>We counted each match once. We tried {many(tries, 'case')} on {look.side} across all teams.</p>
+        </details>}
+      </div>
+    </>
+  )
+}
+
 function PairCredit({ id, data }: { id: string; data: HabitData }) {
-  const records = id === ourTurret ? courtScenes : data.practice
+  const records = !data.permissions && id === ourTurret ? courtScenes : data.practice
   const record = records.find(s => s.habitId === id)
   return record && <p className="m-0 text-base">{approval(record)}</p>
+}
+
+function CloseCounts({ habit, data }: { habit: Habit; data: HabitData }) {
+  const second = data.depth?.next?.[habit.id]?.early
+  const { early, map } = habit
+  if (!second || !early.from || !early.to || data.permissions?.dates === false || Math.abs(early.hits - second.hits) > 2) return null
+  const first = near(middle(habit.spot), map, data)
+  const other = near(second.at, map, data)
+  if (!first || !other || first === other) return null
+  return <p className="m-0 text-base">Almost even at {first} ({early.hits}) and {other} ({second.hits}) in {early.rounds} rounds, {span(early)}.</p>
 }
 
 function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void }) {
   const { habit, early, later, narrowed } = seen
   const state = holds(habit)
-  const earlier = data.recounts?.earlier[habit.id]
+  const earlier = data.depth?.checks?.[habit.id]?.earlier ?? data.recounts?.earlier[habit.id]
   const changed = earlier && earlier !== habit.state
   const [after, open] = useOpen<HTMLDivElement>(look, go)
+  const [guess, setGuess] = useState('')
+  const [asking, setAsking] = useState(false)
   const ready = data.ready.includes(habit.id)
   const practise = ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>Practise this</Link>
   return (
     <>
       <div className="grid gap-1">
-        <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
+        <div className="flex flex-wrap items-center gap-x-2">
+          <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
+          <b className="hb-small text-sm">{nice(habit.map)}, {habit.side}</b>
+        </div>
         <h2 className="hb-who">{sentence(habit, data)}</h2>
+        {!narrowed && <CloseCounts habit={habit} data={data} />}
       </div>
       <div className="hb-counts">
         <div data-early={`${early.hits}/${early.rounds}`}>
@@ -199,6 +306,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
         </div>
         {look.later ? (
           <div ref={after} tabIndex={-1} data-later={`${later.hits}/${later.rounds}`}>
+            {guess && !narrowed && <div className="text-base">Your guess: {guess}</div>}
             {later.rounds ? <><b>Later</b><Big count={later} beside={early} /><p>{period(seen, 'later')}</p></> : <p>{narrowed ? 'No later rounds fit these filters.' : 'No later matches yet.'}</p>}
           </div>
         ) : (
@@ -208,12 +316,22 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           </div>
         )}
       </div>
-      <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
+      <div className="flex flex-wrap justify-between gap-2">
+        <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
+        {!look.later && !narrowed && later.rounds > 0 && <details className="text-base" onToggle={e => setAsking(e.currentTarget.open)}>
+          <summary className="min-h-12 cursor-pointer py-3 font-bold">Guess</summary>
+          {asking && <div className="flex flex-wrap gap-2">
+            {['Still there', 'Gone'].map(word => <button type="button" className="toggle" key={word}
+              onClick={() => { setGuess(word); open() }}>{word}</button>)}
+          </div>}
+        </details>}
+      </div>
       <div className="hb-state">
         {look.later && later.rounds > 0 && (narrowed
           ? <p>Clear the extra filters to check the habit.</p>
           : <>
               <p data-state={habit.state}><b>{state.word}</b> {state.more}</p>
+              <SpotSize data={data} habit={habit} />
               {changed && <p>{'The answer changes if "Later" starts one match earlier.'}</p>}
             </>)}
       </div>
@@ -222,6 +340,19 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
       {look.later && data.estimated?.includes(habit.id) && <p className="m-0">Practice includes an estimated entry time.</p>}
     </>
   )
+}
+
+function Rates({ habit }: { habit: Habit }) {
+  const counts = [habit.early, habit.others]
+  if (counts.some(c => !c.rounds || !c.from || !c.to)) return null
+  return <div className="hb-rates">
+    {counts.map((c, i) => <p className="my-2" key={i}>
+      <b>{i ? 'Other teams' : habit.team + ', all first matches'}</b> {rate(c)}, {when(c)}.
+      <span aria-hidden="true" className="mt-1 block h-2 rounded-full bg-pale-sky">
+        <span className="block h-full rounded-full bg-deep-sky" style={{ width: `calc(100% * ${c.hits} / ${c.rounds})` }} />
+      </span>
+    </p>)}
+  </div>
 }
 
 function WhichRounds({ habit, data, later, counts = habit }: {
@@ -248,6 +379,7 @@ function WhichRounds({ habit, data, later, counts = habit }: {
       {later && line('later')}
       <p className="m-0">A round counts even if they never used the ability.</p>
       {!info && <p className="m-0">For late setups we skip rounds that ended too soon. Left-out totals unavailable.</p>}
+      {data.permissions?.dates !== false && <Rates habit={habit} />}
     </details>
   )
 }
@@ -255,11 +387,16 @@ function WhichRounds({ habit, data, later, counts = habit }: {
 /** What stands beside the count: other teams and what makes the count weak. */
 function Facts({ look, seen: { habit, early, narrowed }, data }: { look: Look; seen: Of<'habit'>; data: HabitData }) {
   const last = data.recounts?.leftOut?.[habit.id]?.otherLast
+  // The habit's own event and patches stand beside its count. Say them again only if they differ.
+  const total = totalPeriod(habit.others, habit.map, data, look.later)
+  const dated = total.endsWith(`On this map: ${eventsAndPatches(habit.boxes, look.later ? undefined : 'early')}`) ? when(habit.others) : total
   const only = [look.patch && `patch ${look.patch}`, look.when && (WINDOW[look.when as keyof typeof WINDOW] ?? look.when), look.weapon && `starting weapon ${plain(look.weapon)}`, look.comp && `line-up ${look.comp.split(',').map(nice).join(', ')}`].filter(Boolean)
   return (
     <div className="hb-facts">
       <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
-      <p><b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {when(habit.others)}. With {nice(habit.agent)}.{habit.others.hits > 0 && last && ` ${lastDate(last)}.`}</p>
+      <OtherTeams habit={habit} data={data}>
+        <b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {dated}. With {nice(habit.agent)}.{habit.others.hits > 0 && last && ` ${lastDate(last)}.`}
+      </OtherTeams>
       {narrowed && <p><b>Only {only.join(', ')}.</b> In all first rounds: {rate(habit.early)}, {period(habit, 'early')}.</p>}
       {(habit.thin || habit.quality === '1hz' || (narrowed && early.rounds < EARLY_ROUNDS)) && (
         <p className="flex flex-wrap gap-2">
@@ -279,7 +416,7 @@ function WeaponWords({ view, data }: { view: WeaponView; data: HabitData }) {
         <SourceTag from="counted" madeUp={data.weaponsMadeUp} />
         <h2 className="hb-who">{view.team} held the {view.weapon} in {view.side} on {nice(view.map)}.</h2>
       </div>
-      <div><Big count={view.held} /><p className="m-0 text-base">{when(view.held)}</p></div>
+      <div><Big count={view.held} /><p className="m-0 text-base">{totalPeriod(view.held, view.map, data)}</p></div>
     </>
   )
 }
@@ -303,20 +440,28 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
   const noFirst = seen.habit && !look.later && seen.why === 'none'
   const { say, more } = empty(seen, look, data)
   const extra = !!(look.patch || look.when || look.weapon || look.comp) && !isWeapon(look.ability)
-  const best = strongest(data.habits).filter((h) => h.early.hits)
-  const theirs = best.find((h) => h.team === look.team)
+  const next = nearest(look, data)
+  const names = { agent: 'agent', patch: 'patch', when: 'round time', weapon: 'starting weapon', comp: 'line-up' }
+  const clear = next?.clear.map(k => names[k]).join(', ')
+  const other = !next && strongest(data.habits).find(h => h.early.hits)
+  const stand = data.depth?.stands?.find(s => s.team === look.team) ?? data.depth?.stands?.[0]
   return (
     <>
       <div className="grid gap-1">
         {/* What the data does not record was not counted, so it gets no tag. */}
         {seen.why !== 'unrecorded' && <SourceTag from="counted" madeUp={seen.habit ? data.habitMadeUp[seen.habit.id]! : data.triedMadeUp} />}
-        <h2 className="hb-who" data-empty={seen.why}>{noFirst ? noFirstRounds(extra) : say}</h2>
+        <h2 className="hb-who" data-empty={seen.why}>{!noFirst ? say : extra ? NO_FIRST : `No first matches for ${look.team} yet.`}</h2>
       </div>
       {!noFirst && <p className="m-0">{more}</p>}
+      {seen.why === 'spread' && <RejectedSpot data={data} look={look} />}
       {seen.habit && seen.count && <WhichRounds habit={seen.habit} data={data} later={false} counts={{ early: seen.count, later: seen.habit.later }} />}
       {seen.habit && !look.later && <button type="button" className="toggle justify-self-start" onClick={() => go({ ...look, later: true })}>Open the later matches</button>}
-      {extra ? <button type="button" className="button justify-self-start" onClick={() => go({ ...look, patch: '', when: '', weapon: '', comp: '' })}>Clear the extra filters</button>
-        : best[0] && <button type="button" className="button justify-self-start" onClick={() => visit(theirs ?? best[0]!)}>{theirs ? 'Show their strongest habit' : 'Show the strongest habit'}</button>}
+      {next && <button type="button" className="button justify-self-start" onClick={() => go(next.look)}>
+        {next.changes.length ? 'Switch to ' + next.changes.map(nice).join(', ') + (clear ? ' and clear ' + clear : '') : 'Clear ' + clear}
+      </button>}
+      {other && <button type="button" className="button justify-self-start" onClick={() => visit(other)}>Show the strongest habit</button>}
+      {stand && (!next || !fits(stand, next.look)) &&
+        <button type="button" className="button quiet justify-self-start" onClick={() => visit(stand)}>Show a standing spot</button>}
     </>
   )
 }
@@ -346,50 +491,64 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   )
 }
 
-function Answers({ habit, data }: { habit: Habit; data: HabitData }) {
+function Answers({ habit, data, later }: { habit: Habit; data: HabitData; later: boolean }) {
   // Answers pool every team that faced this setup, in all matches. Each row says which teams and dates.
   const list = data.answers.filter((a) => a.habitId === habit.id).sort((a, b) => b.count.hits / b.count.rounds - a.count.hits / a.count.rounds)
+  if (!list.length && habit.side === 'attack') return null
+  const side = habit.side === 'attack' ? 'defenders' : 'attackers'
+  const lines = list.map(a => answerLine(a, habit, data, later))
+  const shared = lines.length > 1 && lines.every(l => l.period === lines[0]!.period)
   const letter = (i: number) => String.fromCharCode(65 + i)
   return (
-    <section className="grid gap-4" aria-labelledby="hb-answers">
-      <h2 id="hb-answers" className="hb-title">What attackers used nearby</h2>
-      <p className="m-0"><b>{habit.team} with {nice(habit.agent)}.</b> All first matches: {rate(habit.early)}, {period(habit, 'early')}.</p>
-      {!list.length ? <p className="m-0">No nearby uses met the count rule.</p> : (
-        <div className="hb-answers">
-          <HabitMap world={data.worlds[habit.map]!} ring={{ spot: habit.spot, word: nice(habit.ability), count: habit.early.hits }} letters={list.map((a, i) => ({ ...a.from, letter: letter(i) }))} label={`Example attacker positions: ${list.map((a, i) => `${letter(i)}, ${nice(a.ability)}`).join('. ')}.`} />
-          <div>
-            <p className="mt-0 font-bold">One round can be in more than one row.</p>
-            <ol className="m-0 grid list-none content-start gap-4 p-0">
-              {list.map((a, i) => { const l = answerLine(a, habit, data); return (
-                <li key={i} className="flex gap-3"><Tag>{letter(i)}</Tag><div>
-                  <b className="text-xl">{l.what}</b><p className="m-0">{l.often}</p><p className="m-0">{l.where}</p>
-                  {l.teams && <details><summary className="min-h-12 cursor-pointer py-3 font-bold">Teams counted</summary><p className="m-0">{l.teams.join(', ')}</p></details>}
-                </div></li>
-              ) })}
-            </ol>
+    <section aria-labelledby="hb-answers">
+      <details className="hb-fold">
+        <summary id="hb-answers">What {side} used nearby</summary>
+        <p className="m-0"><b>{habit.team} with {nice(habit.agent)}.</b> All first matches: {rate(habit.early)}, {period(habit, 'early')}.</p>
+        {!list.length ? <p className="m-0">No nearby uses met the count rule.</p> : (
+          <div className="hb-answers">
+            <HabitMap world={data.worlds[habit.map]!} ring={{ spot: habit.spot, word: nice(habit.ability), count: habit.early.hits }} letters={list.map((a, i) => ({ ...a.from, letter: letter(i) }))} label={`Example positions for ${side}: ${list.map((a, i) => `${letter(i)}, ${nice(a.ability)}`).join('. ')}.`} />
+            <div>
+              <p className="mt-0 font-bold">One round can be in more than one row.</p>
+              {shared && <p>{lines[0]!.period}.</p>}
+              <ol className="m-0 grid list-none content-start gap-4 p-0">
+                {lines.map((l, i) => (
+                  <li key={i} className="flex gap-3"><Tag>{letter(i)}</Tag><div>
+                    <b className="text-xl">{l.what}</b><p className="m-0">{l.often}{!shared && ` ${l.period}.`}{l.last && ` ${l.last}.`}</p><p className="m-0">{l.where}</p>
+                    <Compare data={data} habit={habit} answer={list[i]!} />
+                    {l.teams && <details><summary className="min-h-12 cursor-pointer py-3 font-bold">Teams counted</summary><p className="m-0">{l.teams.join(', ')}</p></details>}
+                  </div></li>
+                ))}
+              </ol>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </details>
     </section>
   )
 }
 const Tag = ({ children }: { children: ReactNode }) => <span className="hb-letter" aria-hidden="true">{children}</span>
 
-function AllHabits({ data, now, visit }: { data: HabitData; now: string; visit: Visit }) {
+function AllHabits({ data, now, later, visit }: { data: HabitData; now: string; later: boolean; visit: Visit }) {
   const { all, expand, close, list: root } = useMore(`li:nth-child(${FEW + 1}) button`)
-  const list = strongest(data.habits)
+  const list = spots(data)
   return (
-    <section className="mt-12 grid gap-4" aria-labelledby="hb-all">
-      <h2 id="hb-all" className="hb-title">All habits, surest first</h2>
+    <details className="hb-fold mt-4">
+      <summary>All habits, surest first</summary>
+      {(later || !now) && <Changes data={data} />}
       <div ref={root} className="grid gap-4" onKeyDown={close}>
         <ol className="hb-all">
           {(all ? list : list.slice(0, FEW)).map((h) => (
-            <li key={h.id}><button type="button" aria-current={h.id === now} onClick={() => visit(h)}><b>{h.team}, {plain(h.ability)}</b><span>{nice(h.map)}, {h.side}</span><span>{rate(h.early)}, {period(h, 'early')}</span><span>Our estimate: {percents(h)} of rounds.</span></button></li>
+            <li key={spotKey(h)}><button type="button" aria-current={spotKey(h) === now} onClick={() => visit(h)}>
+              <b>{h.team}, {plain(h.ability)}</b>
+              <span>{'at' in h && 'Standing spot, '}{nice(h.map)}, {h.side}</span>
+              <span>{rate(h.early)}, {'at' in h ? when(h.early) : period(h, 'early')}</span>
+              {'range' in h && h.early.from && <span>Our estimate: {percents(h)} of rounds.</span>}
+            </button></li>
           ))}
         </ol>
         {list.length > FEW && !all && <button type="button" className="button justify-self-start" data-more="" onClick={expand}>Show all {list.length} habits</button>}
       </div>
-    </section>
+    </details>
   )
 }
 
@@ -421,7 +580,7 @@ export function OwnPage({ data }: { data: HabitData }) {
   const look = read(params, data)
   const seen = find(look, data)
   const few = smallSample(h)
-  const canAttack = h.side === 'defence' && (data.ready.includes(h.id) || h.id === ourTurret)
+  const canAttack = h.side === 'defence' && (data.ready.includes(h.id) || (!data.permissions && h.id === ourTurret))
   return (
     <section className="card hb-own" ref={top} tabIndex={-1} aria-label="Our own habits">
       <div className="hb-words">
@@ -430,17 +589,19 @@ export function OwnPage({ data }: { data: HabitData }) {
         <h2 className="hb-who" aria-live="polite" aria-atomic="true">
           {few ? 'Too few rounds to say.' : ourLine(h, data)}
         </h2>
+        {!few && <CloseCounts habit={h} data={data} />}
         {!few && <p className="m-0">{period(h, 'early')}.</p>}
         {!few && <p className="m-0 text-xl font-bold">{ourNow(h)} <span className="text-base font-normal">{eventsAndPatches(h.boxes, 'later')}</span></p>}
         {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {period(h, 'early')}. Later: {rate(h.later)}, {period(h, 'later')}.</p>}
         <WhichRounds habit={h} data={data} later />
+        <Elsewhere habit={h} data={data} later />
         {!few && canAttack && <PairCredit id={h.id} data={data} />}
         {!few && canAttack && data.estimated?.includes(h.id) && <p className="m-0">Practice includes an estimated entry time.</p>}
       </div>
       {seen.kind === 'habit' && <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', own: team, habit: h.id, on: next.on })} />}
       <div className="hb-comparison">
         <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {period(h, 'early')}.</p>
-        {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {when(h.others)}.</p>}
+        {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {totalPeriod(h.others, h.map, data)}.</p>}
         {!few && (canAttack
           ? <Link className="button col-span-full justify-self-start" to={`/?habit=${h.id}`}>Play as the attackers</Link>
           : <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>)}

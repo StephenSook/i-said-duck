@@ -31,8 +31,7 @@ test('when nobody looked for a spot, the page never says that there is none', ()
   expect(few.say).toBe('Not enough to find one spot.')
   expect(few.more).toMatch(/3 of 60 rounds.*at least 30 rounds in the first matches, with some uses, and 10 in the later ones\. Mar 1/)
   const thrown = empty({ why: 'unsearched', count: count(8, 60, 5) }, T, data)
-  expect(thrown.say).toBe('We do not look for one spot for this ability.')
-  expect(thrown.more).toContain('We check spots only for devices.')
+  expect(thrown.say).toBe('No standing spot count is available.')
   expect(thrown.more).toMatch(/8 of 60 rounds.*Mar 1 to Mar 5, 2031, 5 matches/)
 })
 
@@ -114,8 +113,12 @@ test('an old note is still true, not clear, gone, or has no count', () => {
   expect(ask('Acorns', 'courtyard', 'trademark')).toBe('no-count')
 })
 
-test('the finished sentence about old notes names both counts', () => {
-  expect(oldNotes(data)[0]).toMatchObject({ say: 'Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.', madeUp: true })
+test('a listed note is hypothetical and names both counts', () => {
+  expect(oldNotes(data)[0]).toMatchObject({ keptBy: 'Teapots', say: 'An old note on Lanterns would be out of date: 29 of 48 rounds, then 0 of 12.', madeUp: true })
+  for (const h of data.habits) {
+    const listed = { ...data, oldNotes: [{ keptBy: 'Teapots', habitId: h.id }] }
+    expect(oldNotes(listed)[0]!.say).toMatch(/^An old note on /)
+  }
 })
 
 test('names from the data become words', () => {

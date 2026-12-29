@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">I Said Duck</string>
+    <string name="widget_label">Made-up round</string>
 </resources>

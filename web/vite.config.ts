@@ -53,6 +53,8 @@ export default defineConfig(({ command, isPreview }) => {
     },
     build: {
       target: 'es2023',
+      // Without the extra script an old browser still loads every file, one step later.
+      modulePreload: { polyfill: false },
       // Keep the first page together so a slow phone does not queue its imports in batches.
       rolldownOptions: { output: { codeSplitting: { groups: [
         { name: 'Solo', test: /\/(routes\/Solo|ui\/Broken)\.tsx$/, priority: 2 },

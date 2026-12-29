@@ -1,12 +1,15 @@
-import type { Count, WeaponView } from '@duck/contracts'
+import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { MapView } from '../map/MapView.tsx'
 import { ourTurret } from '../us.ts'
 import { useMore } from './useMore.ts'
-import { countOf, find, read, type Box, type Part } from './count.ts'
+import { countOf, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
-import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, rate, roundExamples, span, when } from './say.ts'
+import { question, turn } from './film.ts'
+import { middle } from './cluster.ts'
+import { watchFirst } from './coach.ts'
+import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, mainKey, rate, roundExamples, span, totalPeriod, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -35,23 +38,13 @@ export function RoundMap({ box, map, data }: { box: Box; map: string; data: Habi
   )
 }
 
-export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+function Watch({ title, boxes, map, data }: { title: string; boxes: Box[]; map: string; data: HabitData }) {
   const [open, setOpen] = useState<number | null>(null)
-  const [query] = useSearchParams()
-  const seen = find(read(query, data), data)
-  if (seen.kind !== 'habit') return null
-  const { id } = seen.habit
-  const practice = data.ready.includes(id) || id === ourTurret
-    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
-    : <p className="m-0 text-base">No 3D round for this habit.</p>
-  const examples = roundExamples(boxes)
-  if (!examples.length) return practice
-
   return (
-    <section aria-labelledby="hb-examples" className="grid gap-3">
-      <h2 id="hb-examples" className="hb-title">See it yourself</h2>
-      {examples.map((box, i) => (
-        <div key={`${box.part} ${box.match} ${box.roundNumber}`} className="min-w-0">
+    <div role="group" aria-label={title} className="grid content-start gap-2 wrap-anywhere">
+      <b>{title}</b>
+      {boxes.map((box, i) => (
+        <div key={`${box.part} ${box.match} ${box.roundNumber}`}>
           <button type="button" className="toggle rounded-3xl py-3 wrap-anywhere text-left" aria-expanded={open === i}
             onClick={() => setOpen(open === i ? null : i)}
             onKeyDown={(e) => { if (e.key === 'Escape' && open === i) setOpen(null) }}>
@@ -61,6 +54,41 @@ export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string;
           {open === i && <RoundMap box={box} map={map} data={data} />}
         </div>
       ))}
+    </div>
+  )
+}
+
+export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; habit: Habit; later: boolean; data: HabitData }) {
+  const { id, map } = habit
+  const change = later && turn(habit)
+  const practice = data.ready.includes(id) || (!data.permissions && id === ourTurret)
+    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
+    : <p className="m-0 text-base">No 3D round for this habit.</p>
+  const examples = roundExamples(boxes, true, data.permissions)
+  const miss = roundExamples(boxes, false, data.permissions)[0]
+  if (!examples.length && !miss && !change) return practice
+  const picks = data.permissions && (!data.permissions.singleRounds || !data.permissions.dates || !data.permissions.opponents)
+    ? [] : watchFirst(boxes, middle(habit.spot))
+  const prompt = <p className="m-0 font-bold">{question(habit, data, later && habit.state === 'dead')}</p>
+
+  return (
+    <section aria-labelledby="hb-examples" className="grid gap-2">
+      <h2 id="hb-examples" className="hb-title">See it yourself</h2>
+      {change && <div>{change.map(line => <p className="m-0" key={line}>{line}</p>)}</div>}
+      <div className="hb-watch">
+        {examples.length > 0 && <Watch title="With it" boxes={examples} map={map} data={data} />}
+        {miss && <Watch title={miss.there ? 'At another time' : 'Without it'} boxes={[miss]} map={map} data={data} />}
+      </div>
+      {picks.length ? <details className="hb-fold">
+        <summary>Watch these rounds first</summary>
+        <p className="m-0">Take a clear example, a miss, a different opponent, then the newest round left.</p>
+        <ol className="grid list-decimal gap-2 pl-6">
+          {picks.map(({ box, why }) => <li key={why}>
+            <b>{why}</b> {exampleLine(box, map)}
+          </li>)}
+        </ol>
+        {prompt}
+      </details> : (examples.length > 0 || miss) && prompt}
       {practice}
     </section>
   )
@@ -72,10 +100,17 @@ export function Boxes({ boxes, map, data }: { boxes: Box[]; map: string; data: H
   const { all, expand, close, list: root } = useMore(`[data-match]:nth-child(${SHOWN + 1}) button`)
   const groups = group(boxes)
   const shown = all ? groups : groups.slice(0, SHOWN)
+  const [first, ...rest] = shown.map(([key, list]) => (
+    <Match key={key} name={key} list={list} map={map} data={data} open={open} onOpen={setOpen} />
+  ))
   return (
-    <div ref={root} onKeyDown={close} className="grid gap-6">
-      {shown.map(([key, list]) => <Match key={key} name={key} list={list} map={map} data={data} open={open} onOpen={setOpen} />)}
-      {groups.length > SHOWN && !all && <button type="button" className="button justify-self-start" data-more="" onClick={expand}>Show all {many(groups.length, 'match', 'matches')}</button>}
+    <div ref={root} onKeyDown={close}>
+      {first}
+      {!!rest.length && <details className="hb-fold hb-matches">
+        <summary>More matches</summary>
+        {rest}
+        {groups.length > SHOWN && !all && <button type="button" className="button mt-4" data-more="" onClick={expand}>Show all {many(groups.length, 'match', 'matches')}</button>}
+      </details>}
     </div>
   )
 }
@@ -120,18 +155,20 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
 const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Event', 'Patch', 'Starting weapon', 'Line-up']
 
 export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+  const visible = (name: string) => (name !== 'Date' || data.permissions?.dates !== false) &&
+    (name !== 'Against' || data.permissions?.opponents !== false)
   const newest = [...boxes].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') ||
     b.match.localeCompare(a.match, 'en', { numeric: true }) || (b.roundNumber ?? 0) - (a.roundNumber ?? 0))
   const summary = (['early', 'later'] as const).flatMap(part => {
     const count = countOf(boxes, part)
     if (!count.rounds) return []
-    return [`${part === 'early' ? 'First' : 'Later'} matches: ${rate(count)}`, when(count), eventsAndPatches(boxes, part), lastSeen(boxes, part)]
+    return [`${part === 'early' ? 'First' : 'Later'} matches: ${rate(count)}`, when(count), eventsAndPatches(boxes, part), count.from && lastSeen(boxes, part)]
   }).filter(Boolean).join('. ')
   return (
     <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
       <table>
         <caption>{summary && summary + '.'}</caption>
-        <thead className="sr-only @min-[44rem]:not-sr-only"><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <thead className="sr-only @min-[44rem]:not-sr-only"><tr>{columns.filter(visible).map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {newest.map((b, i) => (
             <tr key={i} data-part={b.part}>
@@ -141,7 +178,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
                 b.stood ? near(b.stood, map, data) : 'No position',
                 b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase()),
                 b.event, b.patch, b.weapon && nice(b.weapon), b.comp.map(nice).join(', '),
-              ].map((value, j) => <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
+              ].map((value, j) => visible(columns[j]!) && <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
             </tr>
           ))}
         </tbody>
@@ -152,8 +189,9 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
 
 export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData }) {
   const rest = gaps(view, data)
+  const change = data.mainPlayer[mainKey(view)]?.change
   const rows: [string, string][] = [
-    ['Held', `${rate(view.held)}, ${when(view.held)}`], ['Kept from the round before', many(view.kept, 'round')], ['New that round', many(view.bought, 'round')],
+    ['Held', `${rate(view.held)}, ${totalPeriod(view.held, view.map, data)}`], ['Kept from the round before', many(view.kept, 'round')], ['New that round', many(view.bought, 'round')],
     ...view.agents.map((a): [string, string] => [`Held by ${nice(a.agent)}`, many(a.rounds, 'round')]),
     ['Moved more than 5 metres', many(view.moved, 'round')], ['Moved toward the enemy start', many(view.forward, 'round')], ['Moved away from it', many(view.back, 'round')],
     ['Moved in seconds 0 to 20', many(view.early, 'round')], ['Moved in seconds 20 to 40', many(view.late, 'round')],
@@ -164,7 +202,15 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
   )
   const places = new Map<string, number>()
   for (const c of view.cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }
-  return (
+  return <>
+    {view.weapon === 'Operator' && change !== undefined && data.permissions?.dates !== false && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Did the main Operator holder change?</summary>
+      {change?.from ? <div className="hb-answer">
+        <b>{change.changed === null ? 'There was a tie later.' : change.changed
+          ? 'The main holder changed.' : 'The main holder stayed the same.'}</b>
+        <span>Later, a different player held it in {change.hits} of {many(change.rounds, 'round')}, {span(change)}.</span>
+      </div> : <p>Too few rounds or a tie in the first matches.</p>}
+    </details>}
     <div className="hb-table hb-two" role="region" aria-label="The same as a table" tabIndex={0}>
       <table>
         <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</caption>
@@ -175,7 +221,7 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
         </tbody>
       </table>
     </div>
-  )
+  </>
 }
 export function partName(c: Count, part: Part): string {
   const word = part === 'early' ? 'First' : 'Later'

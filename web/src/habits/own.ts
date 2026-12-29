@@ -1,12 +1,9 @@
 import type { Habit } from '@duck/contracts'
-import { strongest } from './count.ts'
+import { smallSample, strongest } from './count.ts'
 import type { HabitData } from './join.ts'
-import { EARLY_MATCHES, EARLY_ROUNDS, LATER_ROUNDS } from './rule.ts'
 import { action, lastSeen, rate, span } from './say.ts'
 
-export function smallSample(h: Habit) {
-  return h.early.rounds < EARLY_ROUNDS || h.early.series < EARLY_MATCHES || h.later.rounds < LATER_ROUNDS
-}
+export { smallSample }
 
 export function ourHabits(data: HabitData, team = data.ownTeam) {
   const ours = data.habits.filter(h => h.team === team)
@@ -23,6 +20,7 @@ export function ourLine(h: Habit, data: HabitData) {
 }
 
 export function ourNow(h: Habit) {
+  if (!h.boxes.length || !h.later.from) return `Later matches, ${rate(h.later)}. ${span(h.later)}`
   if (!h.later.hits) return `Not seen in later matches: ${rate(h.later)}, ${span(h.later)}.`
   const now = { alive: 'We still do', dead: 'We rarely do now', unclear: 'It is unclear if we still do' }[h.state]
   return `${now}: ${rate(h.later)}, ${span(h.later)}. ${lastSeen(h.boxes, 'later')}.`

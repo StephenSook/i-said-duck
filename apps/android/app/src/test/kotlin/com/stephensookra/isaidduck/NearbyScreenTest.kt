@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -13,8 +14,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.core.*
 import com.stephensookra.isaidduck.nearby.*
 import com.stephensookra.isaidduck.room.Goal
+import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.live.LiveAnswer
 import com.stephensookra.isaidduck.screens.CoachScreen
+import com.stephensookra.isaidduck.screens.CountIn
 import com.stephensookra.isaidduck.screens.PlayerScreen
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -190,12 +195,14 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         page.runOnIdle { closed = false }
         page.runOnIdle { room = room.copy(locked = true, missing = listOf(2)) }
         doesNotSee("One question, then it locks")
+        doesNotSee("Missing seats")
+        doesNotSee("Waiting for the others.")
         press("Open mine now")
         sees("Open your arrow before three phones sign?")
         press("Wait")
         assertEquals(before + 1, actions)
         press("Open mine now")
-        page.onNode(hasContentDescription("Open mine now") and hasAnyAncestor(isDialog())).performClick()
+        press("Open my arrow")
         assertEquals(before + 2, actions)
         page.runOnIdle {
             shown = false
@@ -228,6 +235,9 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         }
         doesNotSee("Show the six digits")
         press("They all match")
+        sees("With fewer than three players, each player opens their own arrow.")
+        pick("Pick a round", "The Swans")
+        sees("The Swans set")
         val field = page.onNode(hasContentDescription("Your sentence"))
         field.performTextReplacement("Wait at the gate.")
         press("Show the six digits")
@@ -249,23 +259,33 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         assertNotNull(rounds.checkWords("", goals))
         assertNotNull(rounds.checkWords(words, emptyList()))
         assertNull(rounds.checkWords(words, goals))
+        assertNotNull(rounds.checkWords("Wait for 023 456.", goals, "023456"))
+        assertNotNull(rounds.checkWords("Use isaidduck-nearby:1:made-up", goals, "023456"))
+        assertNull(rounds.checkWords("Seat 2, wait for 3 seconds.", goals, "023456"))
         assertEquals(goals, openedGoals(goalText(goals)))
         val signed = rounds.make(rounds.first, words)
         var phase by mutableStateOf(DeskPhase.DRAWING)
         var seconds by mutableIntStateOf(1)
         var room by mutableStateOf(CoachState(2, emptyList(), "023456", 1, null, "[]", emptyList(), emptyList(), null, emptyList()))
+        val screen = BigScreen()
+        val waiting = waitingPage(phase, words, 1, 2)
         page.setContent {
-            Look { CoachScreen(rounds, DeskView(emptyList(), 5, LinkState.READY, phase, room, signed, seconds, null), {}, {}) }
+            CompositionLocalProvider(LocalBigScreen provides screen) {
+                Look { CoachScreen(rounds, DeskView(emptyList(), 5, LinkState.READY, phase, room, signed, seconds, null), {}, {}) }
+            }
         }
         sees("1 of 2 locked")
+        page.runOnIdle { assertEquals(waiting, screen.picture?.page) }
         press("Show the six digits")
         sees("0 2 3 4 5 6")
+        page.runOnIdle { assertEquals(waiting, screen.picture?.page) }
         press("Back")
         doesNotSee("Seat 1")
         page.onNodeWithText("Close the round").assertIsNotEnabled()
         page.runOnIdle { phase = DeskPhase.OPENING }
         sees("Show the six digits")
         doesNotSee("Go on without them")
+        page.runOnIdle { assertEquals(waiting, screen.picture?.page) }
         page.runOnIdle { seconds = 0 }
         sees("Go on without them")
         page.runOnIdle {
@@ -276,8 +296,113 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         sees("Seat 2: did not lock")
         sees("Show the six digits")
         doesNotSee("Leaves at")
+        doesNotSee("Pick up your phones")
+        doesNotSee("Play it back")
+        doesNotSee("Open table")
         checkButtons()
+        page.runOnIdle {
+            val picture = requireNotNull(screen.picture)
+            assertTrue((picture.page as BigPage.Open).arrows.isEmpty())
+            assertNotNull(picture.pen)
+        }
         press("Change the words")
         sees("Start the round")
+        page.runOnIdle { assertNull(screen.picture) }
+    }
+
+    @Test fun changeTheWordsNeverReturnsToRoundOne() {
+        val rounds = rounds()
+        val seen = mutableSetOf<String>()
+        var record = rounds.first
+        for (index in rounds.content.scenes.indices) {
+            assertTrue(seen.add(record.scene.id))
+            val choices = rounds.remaining(seen, record)
+            assertTrue(choices.none { it.scene.id in seen })
+            if (index == rounds.content.scenes.lastIndex) assertTrue(choices.isEmpty())
+            else record = choices.first()
+        }
+        assertEquals(rounds.content.scenes.size, seen.size)
+        val room = CoachState(2, emptyList(), "023456", 0, List(5) { SeatState.NO_ANSWER },
+            "[]", emptyList(), emptyList(), null, emptyList())
+        val desk = DeskView(emptyList(), 2, LinkState.READY, DeskPhase.SHOWN, room,
+            rounds.make(record, rounds.firstWords), 0, null, seen)
+        page.setContent { Look { CoachScreen(rounds, desk, {}, {}) } }
+        sees("You have played every round. Finish here.")
+        doesNotSee("Change the words")
+        press("Finish")
+        sees("The Swans")
+        doesNotSee("0 2 3 4 5 6")
+    }
+
+    @Test fun backAsksOnceWhenPlayersAreIn() {
+        val rounds = rounds()
+        val room = CoachState(2, emptyList(), "023456", 0, null, "[]", emptyList(), emptyList(), null, emptyList())
+        val desk = DeskView(emptyList(), 2, LinkState.READY, DeskPhase.DIGITS, room, null, 0, null)
+        var exits = 0
+        page.setContent { Look { CoachScreen(rounds, desk, {}, { exits++ }) } }
+        press("They all match")
+        press("Show the six digits")
+        page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
+        sees("Start the round")
+        doesNotSee("Leave and end")
+        page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
+        sees("Leave and end the room for everyone?")
+        press("Stay")
+        assertEquals(0, exits)
+        sees("Start the round")
+        press("End room")
+        press("End the room")
+        assertEquals(1, exits)
+    }
+
+    @Test fun aSingleTapSkipsTheSilentNumbers() {
+        var done by mutableStateOf(false)
+        page.mainClock.autoAdvance = false
+        try {
+            page.setContent {
+                Look {
+                    if (done) Text("The arrows") else CountIn("made-up", true) { done = true }
+                }
+            }
+            page.mainClock.advanceTimeBy(100)
+            sees("Pick up your phones")
+            doesNotSee("3")
+            page.mainClock.advanceTimeBy(600)
+            doesNotSee("2")
+            page.onNodeWithContentDescription("Pick up your phones").performClick()
+            page.mainClock.advanceTimeByFrame()
+            assertTrue(done)
+            doesNotSee("Pick up your phones")
+        } finally {
+            page.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun motionOffOpensDirectlyAndEmptySeatsStayEmptyOnTheTable() {
+        assertTrue(Settings.Global.putFloat(page.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f))
+        val rounds = rounds()
+        val signed = rounds.make(rounds.first, rounds.firstWords)
+        val round = requireNotNull(rounds.read(signed))
+        val moves = Seat.all.take(3).map {
+            LiveAnswer(it, round.id, listOf(round.scene.dot(it)), 0.0, null, 0, true)
+        }
+        val seats = List(3) { SeatState.ANSWERED } + List(2) { SeatState.NO_ANSWER }
+        val room = CoachState(3, emptyList(), "023456", 3, seats, Json.encodeToString(moves),
+            emptyList(), emptyList(), null, emptyList())
+        val desk = DeskView(emptyList(), 3, LinkState.READY, DeskPhase.SHOWN, room, signed, 0, null)
+        page.mainClock.autoAdvance = false
+        try {
+            page.setContent { Look { CoachScreen(rounds, desk, {}, {}) } }
+            page.mainClock.advanceTimeBy(250)
+            doesNotSee("Pick up your phones")
+            sees("Replay time")
+            sees("Seat 4: did not lock")
+        } finally {
+            page.mainClock.autoAdvance = true
+        }
+        press("Open table")
+        sees("Seat 4: did not lock")
+        press("Back to arrows")
+        sees("Play it back")
     }
 }

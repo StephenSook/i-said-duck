@@ -9,11 +9,16 @@ from pathlib import Path
 from .count import Season
 
 
+def sample_tables(sample):
+    tracks = (dict(r, map_units=True) for r in sample.positions().iter_rows(named=True))
+    return sample.rows | {"positions": tracks}
+
+
 def read(folder):
     if (folder / "season.json").is_file():
         import made_up
 
-        return made_up.read_season(folder).rows
+        return sample_tables(made_up.read_season(folder))
     import pyarrow.dataset as ds
     import pyarrow.parquet as pq
 
@@ -46,6 +51,8 @@ def read(folder):
 def totals(season):
     cases = season.cases()
     out = Counter(rounds=len(season.rounds), cases=len(cases))
+    stands = season.stands()
+    out.update(stand_cases=len(stands), stands=sum(row["habit"] for row in stands.values()))
     out.update(season.omitted)
     for c in cases.values():
         for field in ("early", "later", "others"):

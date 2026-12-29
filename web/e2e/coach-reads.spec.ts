@@ -36,6 +36,7 @@ for (const width of [320, 1366]) test('the coach uses the keyboard at ' + width,
     await page.keyboard.type('Back')
     await enter('Lock my arrow')
   }
+  await enter('Skip')
   const title = page.locator('h1')
   await expect(button(edit)).toBeVisible()
   const original = await title.innerText()

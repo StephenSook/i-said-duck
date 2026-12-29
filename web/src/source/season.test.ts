@@ -63,3 +63,29 @@ test('bad fields anywhere in a set refuse the whole season', () => {
     expect(() => seasonOf(set), String(change)).toThrow()
   }
 })
+
+test('only a matching season supplies counted results with a source', async () => {
+  const doc = JSON.parse(JSON.stringify(sample()).replaceAll('"madeUp":true', '"madeUp":false'))
+  const habits = { total: 8, held: 3, from: '2030-02-01', to: '2030-02-03', countedBy: 'Second count' }
+  doc.season.tests = { madeUp: false, habits }
+  const season = seasonOf(doc)
+  const { seasonTable, testTable } = await import('../../../scripts/test_table.ts')
+  const fallback = testTable({ tests: doc.season.tests }, { ...habits, held: 5 })
+  expect(fallback.rows[0]![2]).toBe('5 of 8 made-up habits')
+  const table = seasonTable(fallback, season)
+  expect(table.rows[0]).toEqual([fallback.rows[0]![0], 'Some held', '3 of 8 habits. Counted by Second count.', 'Feb 1, 2030 to Feb 3, 2030'])
+  expect(table.rows.slice(1)).toEqual(fallback.rows.slice(1))
+  for (const broken of [{ held: 9 }, { countedBy: '' }, { from: '2030-02-30' }, { extra: 1 }]) {
+    doc.season.tests.habits = { ...habits, ...broken }
+    expect(() => seasonOf(doc)).toThrow()
+  }
+  doc.season.tests = { madeUp: true, habits }
+  expect(() => seasonOf(doc)).toThrow()
+  // Without round pairs somebody plays the made-up rounds, but the counted results stay.
+  doc.season.tests = { madeUp: false, habits }
+  doc.season.permissions = { dates: true, opponents: true, singleRounds: true, roundPairs: false }
+  delete doc.maps.examples
+  doc.scenes = []
+  doc.places.places = {}
+  expect(seasonTable(fallback, seasonOf(doc)).rows[0]![2]).toBe('3 of 8 habits. Counted by Second count.')
+})

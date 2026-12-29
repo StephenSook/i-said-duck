@@ -1,9 +1,21 @@
+import type { View } from '@duck/contracts'
+import { InLiveRoom, viewScenes } from '../local/inLiveRoom.ts'
+import { RoundScenes, SourceTag } from './SourceTag.tsx'
 import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Quiet } from '../art/Quiet.tsx'
 import type { LinkState } from '../local/link.ts'
 import { Poster } from './Poster.tsx'
 import { Title } from './Title.tsx'
+
+export function RoomRound({ live, view, children }: { live: boolean; view: View; children: React.ReactNode }) {
+  if (!live) return children
+  const [scene] = viewScenes(view)
+  return <InLiveRoom value><RoundScenes value={[]}>
+    {scene && <SourceTag from="counted" madeUp={scene.madeUp} />}
+    {children}
+  </RoundScenes></InLiveRoom>
+}
 
 export function RoomWait({ joining = false }: { joining?: boolean }) {
   return <div className="card quiet-wait" role="status" aria-busy="true">

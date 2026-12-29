@@ -7,7 +7,7 @@ from statistics import median
 
 from scipy.spatial import cKDTree
 
-from . import holders
+from . import holders, questions
 from .probability import histogram, interval, luck
 
 DEVICES = dict.fromkeys(("turret", "alarmbot", "nanoswarm"), "killjoy") | dict.fromkeys(
@@ -24,6 +24,16 @@ DEVICES.update(
         "annihilation": "deadlock",
     }
 )
+STANDING = {
+    "recon-bolt", "owl-drone", "haunt", "prowler", "trailblazer", "stealth-drone", "boom-bot", "wingman",
+    "thrash", "zero-point", "poison-cloud", "toxic-screen", "cloudburst", "cove", "cascade", "high-tide",
+    "dark-cover", "fast-lane", "contingency", "slow-orb", "barrier-orb", "incendiary", "snake-bite",
+    "hot-hands", "blaze", "mosh-pit", "gravnet", "seize", "shock-bolt", "paint-shells", "frag-ment",
+    "special-delivery", "aftershock", "fault-line", "undercut", "saturate", "blast-pack", "relay-bolt",
+    "meddle", "chokehold", "showstopper", "hunter's-fury", "rolling-thunder", "nightfall",
+    "kill-contract", "convergent-paths", "bassquake", "reckoning", "flashpoint", "curveball",
+    "guiding-light", "blindside", "flash-drive", "leer", "dizzy", "paranoia", "storm-surge", "fakeout",
+}  # fmt: skip
 EPS = 1e-10
 # What docs/METHOD.md leaves out, as a list of its own. Anything new in the feed shows up as a difference.
 NOT_AIMED = {
@@ -76,7 +86,7 @@ def game(r):
 
 
 def rid(r):
-    return (*game(r), r["round_number"])
+    return *game(r), r["round_number"]
 
 
 def point(r, box=None):
@@ -105,6 +115,7 @@ class Season:
     def __init__(self, tables):
         self.omitted = Counter()
         starts = {(s["series_id"], s["session"]): s["started_at"] for s in tables["series"] if s["valid"]}
+        self.events = {(r["series_id"], r["session"]): r.get("event") for r in tables["series"]}
         self.names = {}
         self.bounds = tables.get("bounds", {})
         self.starts = starts
@@ -138,6 +149,13 @@ class Season:
             self.duration[i] = (r["ended_at"] - r["live_at"]).total_seconds()
         if not self.rounds:
             raise ValueError
+        self.gear = {
+            i: min(r["attacker_loadout"], r["defender_loadout"])
+            for i, r in self.rounds.items()
+            if r.get("attacker_loadout") is not None and r.get("defender_loadout") is not None
+        }
+        self.played = defaultdict(set)
+        self.ordered = defaultdict(list)
         self.roster = defaultdict(dict)
         self.people = defaultdict(Counter)
         self.players = {}
@@ -148,15 +166,23 @@ class Season:
                 self.omitted["player outside"] += 1
                 continue
             self.games[t, maps[game(r)]].add(game(r))
+            self.played[t, maps[game(r)], r["side"]].add(i[:2])
             self.players[i, r["player_id"]] = r
             self.people[i, t][r["player_id"]] += 1
             self.roster[maps[game(r)], r["side"], r["agent"]][i] = t
+        self.opening = defaultdict(dict)
+        self.weapons = self.weapon_counts(tables.get("positions", []), maps, tables.get("life", ()))
+        self.standing = defaultdict(list)
         self.uses = defaultdict(lambda: defaultdict(list))
         plants = defaultdict(lambda: math.inf)
         for r in tables.get("plants", ()):
             plants[rid(r)] = min(plants[rid(r)], r["round_seconds"])
         self.attack = defaultdict(list)
-        for r in tables["ability_casts"]:
+
+        def order(r):
+            return r["occurred_at"], r["event_id"], r["player_id"], r["x"] or 0, r["y"] or 0
+
+        for r in sorted(tables["ability_casts"], key=order):
             i = rid(r)
             if (i, r["team_id"]) not in self.people:
                 self.omitted["outside"] += 1
@@ -177,10 +203,18 @@ class Season:
                 and r["ability"] not in NOT_AIMED
             ):
                 self.attack[i].append(r)
-            self.uses[maps[game(r)], r["side"], r["ability"]][i].append(
-                (s, point(r, self.bounds.get(maps[game(r)])))
-            )
-        self.weapons = self.weapon_counts(tables.get("positions", []), maps, tables.get("life", ()))
+            k = maps[game(r)], r["side"], r["ability"]
+            x = point(r, self.bounds.get(k[0]))
+            self.uses[k][i].append((s, x))
+            if k[2] in DEVICES:
+                self.ordered[k].append((i, s, x))
+            elif k[2] in STANDING:
+                player = self.players.get((i, r["player_id"]))
+                if not player or player["team_id"] != r["team_id"] or player["agent"] != r["agent"]:
+                    continue
+                start = self.opening[i, r["team_id"]]
+                if sum(math.dist(x, p) <= 3 + EPS for _, p in start.values()) < 3:
+                    self.standing[k, r["agent"]].append((i, s, x))
 
     def weapon_counts(self, positions, maps, changes):
         timeline = defaultdict(list)
@@ -205,6 +239,11 @@ class Season:
                 self.omitted["dead"] += 1
                 continue
             second = r.get("second", r.get("round_seconds"))
+            if 0 <= second <= 2:
+                start = self.opening[i, self.players[i, p]["team_id"]]
+                if p not in start or second < start[p][0]:
+                    at = (r["x"], r["y"]) if r.get("map_units") else point(r, self.bounds.get(maps[game(r)]))
+                    start[p] = second, at
             if 0 <= second <= 40 and (self.players.get((i, p), {}).get("weapon") or "").lower() in (
                 "operator",
                 "odin",
@@ -212,7 +251,11 @@ class Season:
                 tracks[i, p][second] = (
                     (r["x"], r["y"]) if r.get("map_units") else point(r, self.bounds.get(maps[game(r)]))
                 )
-        return holders.count(self.players, maps, tracks)
+        counts, self.changes = holders.count(self.players, maps, tracks, self.played, self.starts)
+        return counts
+
+    def picks(self, side):
+        return questions.picks(self, side, DEVICES)
 
     def answers(self, key, center):
         _, board, _, device = key
@@ -245,9 +288,9 @@ class Season:
             if len(ids) >= 3 and len({i[:2] for i in ids}) >= 2
         }
 
-    def evaluate(self, key, radius=3, shift=0, exclude=None):
+    def evaluate(self, key, radius=3, shift=0, exclude=None, agent=None):
         team, board, side, device = key
-        eligible = self.roster[board, side, DEVICES[device]]
+        eligible = self.roster[board, side, agent or DEVICES[device]]
         games = sorted({i[:2] for i, t in eligible.items() if t == team}, key=lambda m: (self.starts[m], m))
         split = len(games) - max(1, len(games) // 3) - shift
         if split < 2:
@@ -271,12 +314,18 @@ class Season:
 
         if not enough():
             return None
-        events = self.uses[board, side, device]
-        samples = sorted((self.dates[i[:-1]], i, s, x) for i, _ in early for s, x in events.get(i, ()))
+        if agent:
+            events = defaultdict(list)
+            samples = []
+            for i, s, x in self.standing[(board, side, device), agent]:
+                events[i].append((s, x))
+                if i[:2] in before and eligible.get(i) == team:
+                    samples.append((None, i, s, x))
+        else:
+            events = self.uses[board, side, device]
+            samples = sorted((self.dates[i[:-1]], i, s, x) for i, _ in early for s, x in events.get(i, ()))
         if not samples:
             return None
-        if not others:
-            raise ValueError
         tree = cKDTree([x for *_, x in samples])
         groups = tree.query_ball_tree(tree, radius + EPS)
         winner = max(range(len(groups)), key=lambda j: len({samples[u][1] for u in groups[j]}))
@@ -291,8 +340,10 @@ class Season:
             early, later, others = (
                 [pair for pair in rows if self.duration[pair[0]] >= middle] for rows in (early, later, others)
             )
-            if not others:
-                raise ValueError
+        if not others:
+            if agent:
+                return {"state": "no other team to compare"}
+            raise ValueError
 
         def tally(rows):
             return sum(i in hits for i, _ in rows), len(rows)
@@ -313,7 +364,44 @@ class Season:
             return result
 
         result["p"] = tuple(luck(early, others, hits)) if early else (1.0,) * 3
+        if agent:
+
+            def dated(rows):
+                days = [str(self.starts[i[:2]].date()) for i, _ in rows]
+                return {
+                    "hits": tally(rows)[0],
+                    "rounds": len(rows),
+                    "series": len({i[:2] for i, _ in rows}),
+                    "from": min(days, default="None"),
+                    "to": max(days, default="None"),
+                }
+
+            latest = max(
+                (g for t, m in self.games if t == team for g in self.games[t, m]),
+                key=lambda g: (self.dates[g], g),
+            )
+            row = {
+                "agent": agent,
+                "team": self.names[latest, team].strip(),
+                "map": board,
+                "side": "attack" if side == "attacker" else "defence",
+                "ability": device,
+                "at": dict(zip("xy", map(round, center), strict=True)),
+                "habit": habit,
+                "p": result["p"][2],
+                "early": dated(early),
+                "later": dated(later),
+                "others": dated(others),
+            }
+            if habit:
+                row["events"] = sorted({self.events[i[:2]] for i, _ in early + later})
+                row["state"] = result["state"]
+                for field, size, move in (("small", 2, 0), ("large", 4, 0), ("earlier", 3, 1)):
+                    again = self.evaluate(key, size, move, agent=agent)
+                    row[field] = (again["state"] or "not a habit") if again else "too few rounds"
+            return row
         if habit:
+            result["questions"] = questions.recount(self, early, later, others, hits, events, center)
             result["range"] = interval(h, n, histogram(others, hits))
             top = Counter(i[:2] for i, _ in early if i in hits)
 
@@ -348,6 +436,19 @@ class Season:
             result["answers"] = self.answers(key, center) if side == "defender" else {}
         return result
 
+    def stands(self):
+        results = {}
+        for (board, side, ability), agent in self.standing:
+            for team in set(self.roster[board, side, agent].values()):
+                row = self.evaluate((team, board, side, ability), agent=agent)
+                if row and "p" in row:
+                    results[team, board, row["side"], ability] = row
+        for side in ("attack", "defence"):
+            q = adjust({k: row.pop("p") for k, row in results.items() if k[2] == side})
+            for key, value in q.items():
+                results[key]["moreThanChance"] = value <= 0.05
+        return results
+
     def cases(self):
         results = {}
         for team, board in self.games:
@@ -359,6 +460,9 @@ class Season:
         for side in ("attacker", "defender"):
             family = {k: v for k, v in results.items() if k[2] == side}
             corrections = [adjust({k: v["p"][j] for k, v in family.items()}) for j in range(3)]
+            tried = Counter(k[0] for k in family)
             for k, v in family.items():
+                if v["habit"]:
+                    v["questions"].update(teamTries=tried[k[0]], tries=len(family))
                 v["q"] = tuple(c[k] for c in corrections)
         return results

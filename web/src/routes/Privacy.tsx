@@ -5,19 +5,19 @@ import { Title } from '../ui/Title.tsx'
 const sections = [
   {
     title: 'Browser', seat: 1, doing: 'draws', ground: 'bg-deep-sky',
-    text: 'Drafts, arrows, rounds and keys may stay until you close this tab. Practice links include words and goals. Hint settings and delete keys never expire.',
+    text: 'Drafts, arrows, rounds and keys may stay until you close this tab. Practice links carry words and goals. Result links add arrows and cards. Hint settings and delete keys never expire.',
   },
   {
     title: 'Live rooms', seat: 5, doing: 'waits', ground: 'bg-night',
-    text: 'For 24 hours after opening, the server keeps numbered seats, keys, words, goals, arrows, reasons and cards.',
+    text: 'For 24 hours from opening, servers keep seats, keys, words, goals, arrows, reasons and cards.',
   },
   {
     title: 'Saved sessions', seat: 3, doing: 'sees', ground: 'bg-mint',
-    text: 'Revealed rounds, cards and the last 50 visitor answers stay until deleted. Anyone with the link can lock to see answers.',
+    text: 'Revealed rounds, cards and the last 50 visitor answers stay until deleted. Link holders can lock to see answers.',
   },
   {
     title: 'Delete a session', seat: 4, doing: 'waits', ground: 'bg-sun',
-    text: 'Coach, use the same browser. Press "Delete this session", then "Yes, delete it". Hosting history lasts 30 days.',
+    text: 'In the same browser, press "Delete this session", then "Yes, delete it". Hosting history lasts 30 days.',
   },
 ] as const
 
@@ -25,7 +25,7 @@ export function Privacy() {
   return (
     <Shell tone="paper" title="Privacy" loops>
       <Title lines={['Privacy']} size="xl" />
-      <p>No accounts, ads or tracking. Leave names out.</p>
+      <p>No accounts, ads or tracking. Omit names.</p>
       <div className="how">
         {sections.map(({ title, seat, doing, ground, text }) => (
           <section key={title}>
@@ -33,17 +33,17 @@ export function Privacy() {
             <div>
               <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{title}</h2>
               <p className="m-0">{text}</p>
-              {seat === 1 && <p className="mb-0">Tick the box so sentences stay on this computer. Untick or press "Delete all sentences".</p>}
+              {seat === 1 && <p className="mb-0">Ticked sentences stay on this computer. Untick or press "Delete all sentences". Delete local cards and marks in Coach room.</p>}
             </div>
           </section>
         ))}
       </div>
       <div className="mt-16 pt-6">
         <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">Phone apps</h2>
-        <p className="mt-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves on read and seats when live rooms close.</p>
+        <p className="mt-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves on read and seats at closing.</p>
         <p>Android keeps links and seat keys for up to four live rooms. They expire 24 hours after their last save.</p>
         <p>On iPhone and iPad, seat keys have no time limit. "Forget rooms" clears live keys, codes and the last link.</p>
-        <p>Rooms with no internet use Bluetooth. The camera scans codes. On every phone, the room file and its key stay until you leave that room.</p>
+        <p>Offline rooms use Bluetooth. Your camera scans codes. On every phone, the room file and its key stay until you leave that room.</p>
         <p className="mb-0"><a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>
       </div>
     </Shell>

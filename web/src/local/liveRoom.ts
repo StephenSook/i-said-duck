@@ -1,5 +1,7 @@
 import { bundled } from '../source/pin.ts'
-import { seasonId } from '../source/index.ts'
+import { sample } from '../content.ts'
+import { selected } from '../source/index.ts'
+import { roomFloor, viewScenes } from './inLiveRoom.ts'
 import { dialRoom } from '../net/dial.ts'
 import { keep, kept } from './keep.ts'
 import type { Dial } from './link.ts'
@@ -13,12 +15,20 @@ type Heard = Parameters<Dial>[1]
 export function nameLastRound(roomId: string, heard: Heard): Heard {
   const slot = 'duck-last-' + roomId
   let round = ''
+  // A season can be switched off even when its test rooms are made up.
+  let clearOnClose = !!selected
   return {
     ...heard,
+    lost(why) { heard.lost(why, clearOnClose && why === 'no-room') },
     open() { round = ''; heard.open() },
     message(msg) {
       if (msg.type !== 'view') return heard.message(msg)
       const { view } = msg
+      for (const scene of viewScenes(view)) {
+        const floor = roomFloor(scene)
+        if (!floor) return heard.mismatch(bundled)
+        if (floor !== sample.world) clearOnClose = true
+      }
       if (view.phase !== 'finished') round = view.phase === 'revealed' ? view.now.id : ''
       else if (round) keep(slot, round)
       const roundId = view.phase === 'finished' ? kept<string>(slot) : null
@@ -27,10 +37,6 @@ export function nameLastRound(roomId: string, heard: Heard): Heard {
   }
 }
 
-/** The live room holds only the made-up rounds, so a page that shows another season must not draw them on its own map. */
-export const liveSeason = seasonId === bundled
 export const dialLive: Dial = (roomId, heard) => {
-  if (liveSeason) return dialRoom(roomId, nameLastRound(roomId, heard))
-  queueMicrotask(() => heard.mismatch(bundled))
-  return { send: () => false, close() {} }
+  return dialRoom(roomId, nameLastRound(roomId, heard))
 }

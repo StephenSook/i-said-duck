@@ -11,6 +11,11 @@ test('play both sides of the wording change and take one change home', async ({ 
   await page.goBack()
   await play.click()
   await expect(page.getByLabel('Opponent', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Nobody spends')).toBeChecked()
+  await expect(page.getByRole('textbox')).toHaveValue('Leave the turret alone and go to the old oak.')
+  await expect(page.locator('main')).toContainText('The fight is by the old oak.')
+  await page.getByLabel('Nobody spends').uncheck()
+  await page.getByLabel('One person clears').check()
   await page.getByRole('textbox').fill('Look for the turret.')
   // This form has no closed look to go back to, so Escape must not take it away.
   await page.getByRole('textbox').press('Escape')
@@ -93,7 +98,7 @@ test('five players pass one device without seeing the previous answer', async ({
     await lock(page).click()
   }
   await press(page, 'Show all five')
-  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
+  await expect(page.getByText('5 arrows, 2 plans.', { exact: true })).toBeVisible()
   await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answers from seats')
   await expect(page.locator('.reveal')).toContainText('5 seats answered.')
   await expect(page.locator('main')).not.toContainText('All five are you')

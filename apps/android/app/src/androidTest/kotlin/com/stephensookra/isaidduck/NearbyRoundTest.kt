@@ -36,7 +36,10 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         return checkNotNull(decodeCode(light, image.width, image.height))
     }
 
-    @Test fun coachAndFivePlayers() {
+    @Test fun coachAndFivePlayers() = play(5)
+    @Test fun coachAndTwoPlayersOpenOneAtATime() = play(2)
+
+    private fun play(size: Int) {
         val content = page.activity.bundled()
         val rounds = NearbyRounds(content, page.activity.shared("scenes.json"))
         val loop = TestLoop()
@@ -45,7 +48,7 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         val states = mutableStateMapOf<Int, PlayerView>()
         var showing by mutableIntStateOf(0)
         val desk = CoachDesk(loop, air.coach) { coach = it }
-        val phones = (1..5).associateWith { seat ->
+        val phones = (1..size).associateWith { seat ->
             PlayerRoom(loop, air.player(), Store()) { states[seat] = it }
         }
         fun show(seat: Int) = page.runOnIdle {
@@ -73,15 +76,16 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
                     phone.join(code)
                     loop.advance()
                 }
-                if (seat < 5) press("Next seat")
+                if (seat < size) press("Next seat")
             }
-            sees("5 phones are in.")
+            sees("$size phones are in.")
             press("Everyone is in")
             show(0)
             sees("Read these out loud. Each player checks them.")
             press("They all match")
+            if (size == 2) sees("With fewer than three players, each player opens their own arrow.")
             press("Start the round")
-            for (seat in 1..5) {
+            for (seat in 1..size) {
                 show(seat)
                 sees(ROOM_NOTICE)
                 doesNotSee("Lock my arrow")
@@ -101,26 +105,51 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
                 }
                 sees("Locked in")
                 show(0)
-                if (seat < 5) {
-                    sees("$seat of 5 locked")
+                if (seat < size) {
+                    sees("$seat of $size locked")
                     doesNotSee("I chose this")
                 }
             }
+            if (size == 2) {
+                for (seat in 1..size) {
+                    show(seat)
+                    assertEquals(DeskPhase.OPENING, desk.state.phase)
+                    sees("Fewer than three phones signed.")
+                    doesNotSee("Play it back")
+                    press("Open mine now")
+                    press("Open my arrow")
+                    show(0)
+                }
+            }
+            assertEquals(setOf(rounds.first.scene.id), desk.state.played)
             val result = checkNotNull(desk.state.room)
-            assertEquals(5, result.lockedCount)
-            assertEquals(5, checkNotNull(result.seats).count { it == SeatState.ANSWERED })
-            assertEquals(setOf(2, 3, 4, 5), result.reasons.map { it.seat }.toSet())
+            assertEquals(size, result.lockedCount)
+            assertEquals(size, checkNotNull(result.seats).count { it == SeatState.ANSWERED })
+            assertEquals((2..size).toSet(), result.reasons.map { it.seat }.toSet())
             val signed = checkNotNull(desk.state.roundJson)
             assertTrue(mayGiveVerdict(rounds.make(rounds.first, rounds.firstWords), signed))
-            for (seat in 1..5) {
+            for (seat in 1..size) {
                 show(seat)
+                if (size == 2) doesNotSee("Pick up your phones")
+                page.mainClock.advanceTimeBy(2200)
                 sees(ROOM_NOTICE)
+                sees("Play it back")
+                sees("Replay time")
                 sees("Seat 5")
                 doesNotSee("Lock my arrow")
             }
             show(0)
+            page.mainClock.advanceTimeBy(2200)
+            press("Open table")
+            sees("Table view")
+            if (size == 2) sees("Seat 3: did not lock")
+            press("Back to arrows")
             press("Finish")
             sees("Read this out loud.")
+            sees("Copy for team chat")
+            sees("Share this card")
+            sees("Share as picture")
+            doesNotSee("Show the six digits")
         } finally {
             page.runOnIdle {
                 phones.values.forEach { it.leave() }

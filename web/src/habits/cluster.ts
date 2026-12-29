@@ -67,14 +67,17 @@ export function squares(cells: (Point & { count: number })[], { scale, world, me
   }
 }
 
-/** Place names that fit. The ones nearest to `from` go first. */
-export function clear(names: { name: string; at: Point }[], { scale, world, from, boxes }: { scale: number; world: Size; from: Point; boxes: Box2[] }): (Box2 & { name: string })[] {
+/** Place names that fit. The ones nearest to `from` go first. With `aside`, the first one may move below or above `from`. */
+export function clear(names: { name: string; at: Point }[], { scale, world, from, boxes, aside }: { scale: number; world: Size; from: Point; boxes: Box2[]; aside?: boolean }): (Box2 & { name: string })[] {
   const out: (Box2 & { name: string })[] = []
-  for (const { name, at } of [...names].sort((a, b) => distance(a.at, from) - distance(b.at, from))) {
+  for (const [i, { name, at }] of [...names].sort((a, b) => distance(a.at, from) - distance(b.at, from)).entries()) {
     const w = (name.length * WIDE + 8) / scale
     const h = TALL / scale
-    const box = { name, x: into(at.x, w / 2, world.w), y: into(at.y, h / 2, world.h), w, h }
-    if (![...boxes, ...out].some((o) => touch(o, box))) out.push(box)
+    const step = 31 / scale   // half of the footprints, half of a name, and a gap
+    const spots = aside && !i ? [at, { x: from.x, y: from.y + step }, { x: from.x, y: from.y - step }] : [at]
+    const box = spots.map(p => ({ name, x: into(p.x, w / 2, world.w), y: into(p.y, h / 2, world.h), w, h }))
+      .find(b => ![...boxes, ...out].some((o) => touch(o, b)))
+    if (box) out.push(box)
   }
   return out
 }

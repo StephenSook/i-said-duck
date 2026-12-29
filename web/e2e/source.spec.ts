@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync, readdirSync } from 'node:fs'
+import { sample as practice } from '../src/content.ts'
+import { newRoom, roundOf } from '../src/local/setup.ts'
 import { enter, fits, sayIt } from './help.ts'
 import { soloFromStart } from './walk.ts'
 import type { Documents } from '../src/source/fields.ts'
@@ -321,20 +323,61 @@ test('a served season names our team and opens its own attacking round', async (
   await expect(own.getByRole('link')).toHaveCount(0)
 })
 
-test('a coach on a served season gets a practice room, never a live one', async ({ page }) => {
+test('a coach tries the room server before falling back to this season', async ({ page }) => {
   await serve(page)
   const asked: string[] = []
   page.on('request', r => { if (r.url().includes('/api/rooms')) asked.push(r.url()) })
   await page.goto('/coach')
   await expect(page.locator('.doors a').first()).toBeVisible()
-  expect(asked).toEqual([])
+  expect(asked.some(url => url.endsWith('/api/rooms'))).toBe(true)
 })
 
-test('a live link on a served season asks to change seasons first', async ({ page }) => {
-  await serve(page)
-  await page.goto('/play#' + 'r'.repeat(22) + '.' + 's'.repeat(22))
-  await expect(page.getByRole('alert')).toContainText('This room uses a different season.')
-  await expect(page.getByRole('button', { name: 'Use the room season' })).toBeVisible()
+test('live and saved seats keep their made-up walks beside a served season', async ({ page }) => {
+  const source = await serve(page)
+  source.files = JSON.parse(JSON.stringify(source.files).replaceAll('Back yard', 'Season yard'))
+  const id = 'r'.repeat(22)
+  const round = structuredClone({ ...roundOf(newRoom(practice)), wording: 'Check the gate.', sealHash: 'a'.repeat(64) })
+  await page.routeWebSocket('**/api/rooms/*/socket', socket => {
+    socket.onMessage(data => {
+      if (data === 'ping') return socket.send('pong')
+      if (!String(data).includes('seatCode')) return
+      socket.send(JSON.stringify({ type: 'welcome', role: 1, token: 'k'.repeat(22) }))
+      socket.send(JSON.stringify({ type: 'view', view: { phase: 'drawing', mine: null, myReason: null, round } }))
+    })
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/api/sessions/' + id, route => route.fulfill({ json: { id, round } }))
+  for (const path of ['/play#' + id + '.' + 's'.repeat(22), '/saved#' + id]) {
+    await page.goto(path)
+    if (path.startsWith('/saved')) await enter(page.getByRole('button', { name: 'Seat 1' }))
+    await expect(page.locator('.source-tag').first()).toHaveText('Counted in made-up rounds')
+    const places = page.getByLabel(/No drawing/)
+    await expect(places).toContainText('Back yard')
+    await expect(places).not.toContainText('Season yard')
+    await places.press('b')
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 800 })
+      await fits(page)
+    }
+  }
+  round.scene.map = 'Unknown'
+  await page.reload()
+  await expect(page.locator('main')).toContainText('cannot draw this round')
+  await page.goto('/habits')
+  await expect(page.locator('main')).toContainText('Team Test A')
+})
+
+test('the season result replaces only its own example and names the counter', async ({ page }) => {
+  const source = await serve(page)
+  source.files.season.tests = { madeUp: false, habits: {
+    total: 8, held: 3, from: '2030-02-01', to: '2030-02-03', countedBy: 'Second count',
+  } }
+  await page.goto('/how')
+  const table = page.getByRole('region', { name: 'What we tested' })
+  await expect(table).toContainText('3 of 8 habits. Counted by Second count.')
+  await expect(table).toContainText('Feb 1, 2030 to Feb 3, 2030')
+  await expect(table).not.toContainText('made-up habits')
+  await expect(table).toContainText('made-up drawings')
 })
 
 test('a shared round with a sample id stays in the served season', async ({ page }) => {
@@ -381,7 +424,7 @@ test('counted pages agree on names, visible labels, accessible labels and a sing
     }
     if (path === '/table') await expect(page.locator('main')).toContainText('All five are you')
     if (path === '/how') {
-      // The public test table stays separate from the selected season.
+      // Without season results the table still labels the examples.
       await expect(page.getByText(/made[- ]up/i)).toHaveCount(4)
       await expect(page.locator('.how').getByText(/made[- ]up/i)).toHaveText(/agreed with \d+ out of \d+ made-up drawings/)
       const checks = page.getByRole('region', { name: 'What we tested' })

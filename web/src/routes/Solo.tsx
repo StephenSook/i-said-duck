@@ -2,7 +2,7 @@ import type { Goal } from '@duck/contracts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { selected } from '../source/index.ts'
-import { exampleFor, madeUp, type Content } from '../content.ts'
+import { exampleFor, madeUp, headers, type Content } from '../content.ts'
 import type { apply, ReadRound } from '../local/room.ts'
 import { SEATS, newRoom, writingView } from '../local/setup.ts'
 import { endVisit } from '../local/keep.ts'
@@ -11,9 +11,10 @@ import { isOpening, restoreOpening } from '../local/snapshot.ts'
 import { readLink, stepId, storedStep, useSteps, type Side, type Step, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
 import { introduce } from '../ui/focus.ts'
+import { RoundScenes } from '../ui/SourceTag.tsx'
 import { Start } from './Start.tsx'
 
-type Options = { together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }
+type Options = { WayIn?: typeof import('./OtherMaps.tsx').WayIn; together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }
 type SessionProps = Options & { steps: Map<string, Step>; old: ReturnType<typeof storedStep> }
 const failed = 'The next page did not load. Check your connection and press again, or reload. Your sentence is kept.'
 let play: typeof import('./Steps.tsx') | undefined
@@ -23,14 +24,21 @@ const Steps = later<SessionProps>(async () => {
 })
 
 // Keep the season off the critical path of the ordinary first page.
-const OtherMaps = later(() => import('../local/courtyard.ts').then(({ practice }) =>
-  function ExtraPractice() { return <Practice choose={practice} /> },
+const OtherMaps = later(() => import('./OtherMaps.tsx').then(m => m.OtherMaps))
+
+const Example = later(() => import('./After.tsx').then(m => m.Example))
+const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
+  function RecordedPractice() { return <Practice choose={() => recordings} /> },
 ))
 
 export function Solo() {
   const { search, hash } = useLocation()
   const link = window.duckDraft ? null : readLink(hash)
-  const habit = new URLSearchParams(search).get('habit')
+  const params = new URLSearchParams(search)
+  if (params.get('example') === 'reveal') return <Example.Page />
+  const run = params.get('recording')
+  if (run && headers[Number(run)] && !window.duckDraft) return <Recorded.Page />
+  const habit = params.get('habit')
   const extra = link ? !madeUp.scenes.some(r => r.scene.id === link.round)
     : habit && !madeUp.scenes.some(r => r.habitId === habit)
   if (!selected && extra) return <OtherMaps.Page />
@@ -53,12 +61,16 @@ export function Practice(props: Options) {
   return <Page {...props} steps={steps} old={old} />
 }
 
-function Session({ choose, together = false, steps, old }: SessionProps) {
+function Session({ choose, WayIn, together = false, steps, old }: SessionProps) {
   const navigate = useNavigate()
   const navigation = useNavigationType()
-  const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
-    revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link ? { sceneId: link.round } : {}),
-  })
+  const { search } = useLocation()
+  const start = (link: StepLink | null, habitId?: string | null) => {
+    const content = choose(habitId, link?.round)
+    const room = newRoom(content, { revealAfter: 0, habitId: habitId ?? undefined, sceneId: link?.round })
+    if (link) room.now.recordingId = link.run ?? new URLSearchParams(search).get('recording') ?? undefined
+    return room
+  }
   const { step, link, go } = useSteps(steps, (packed, mine) => {
     const content = choose(packed.habitId)
     if (!isOpening(packed)) return play!.restore(packed, content, mine)
@@ -89,7 +101,7 @@ function Session({ choose, together = false, steps, old }: SessionProps) {
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current || !play) return
-    const { apply, afterLock, needsOpen, rememberSentence, sealHash, secret } = play
+    const { apply, afterLock, needsOpen, rememberResult, sealHash, secret } = play
     if (msg.type === 'finish' && room.habitId !== ourTurret && room.phase === 'revealed') {
       const reason = needsOpen(msg, room.shown.at(-1)!)
       if (reason) return setFault(reason)
@@ -105,11 +117,9 @@ function Session({ choose, together = false, steps, old }: SessionProps) {
       const from = entry()
       setWaiting(true)
       try {
-        const result = await (await import('../local/replay.ts')).recordedRoom(room, recording)
+        const result = await play.recordedRoom(room, recording)
         if (entry() === from) {
-          const shown = result.shown.at(-1)!
-          const original = result.recordings[shown.id]?.rounds?.[0]?.shown
-          rememberSentence(room.id, original ? { ...shown, reading: original.reading, goals: original.goals } : shown)
+          rememberResult(result)
           go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
         }
       } catch {
@@ -120,16 +130,26 @@ function Session({ choose, together = false, steps, old }: SessionProps) {
       }
       return
     }
+    const from = entry()
     const salt = msg.type === 'seal' ? secret() : ''
     const hash = msg.type === 'seal' ? await sealHash(room.id, roundId, msg.wording.trim(), msg.goals, salt) : ''
     const next = apply(room, role, msg, { now: Date.now(), salt, hash })
+    if (msg.type === 'seal' && link && 'room' in next) {
+      const shared = await play.sharedStep(next.room, link)
+      busy.current = false
+      if (entry() === from) go(shared, 'replace')
+      return
+    }
     busy.current = false
     if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
-    // Keep one drawing entry and one reveal entry. Back from the reveal returns to the last pad.
-    const result = msg.type === 'lock' ? afterLock(next.room) : next.room
-    if (result.phase === 'revealed') rememberSentence(room.id, result.shown.at(-1)!)
-    go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, msg.type === 'lock' && result.phase === 'drawing' ? 'replace' : 'push')
-  }, [room, roundId, go, recording, step.mine])
+    // Replace the question with the reveal so Back still returns to the last pad.
+    const result = msg.type === 'reason' ? afterLock(next.room) : next.room
+    if (result.phase === 'revealed') rememberResult(result)
+    const replace = msg.type === 'lock'
+      ? result.passing || result.now.answers.length < SEATS.length
+      : !room.passing && room.phase === 'drawing' && room.now.answers.length === SEATS.length
+    go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, replace ? 'replace' : 'push')
+  }, [room, roundId, go, recording, step.mine, link])
   /** Leaves the first page only when the next step is here. The form is locked until then, so what it shows is what is sealed. Without a connection the form stays, with the sentence in it. */
   const now = useRef<typeof room | null>(room)
   useEffect(() => { now.current = room; return () => { now.current = null } }, [room])
@@ -154,7 +174,7 @@ function Session({ choose, together = false, steps, old }: SessionProps) {
   }
   const show = (page: Side) => go({ room, side: page, mine: step.mine })
 
-  // A link with words in it opens on the drawing. Arrows never travel in a link.
+  // Rebuild from the public round and words only.
   const opened = useRef<StepLink | null>(null)
   useEffect(() => {
     if (!link || opened.current === link || link.round !== room.now.sceneId) return
@@ -175,8 +195,12 @@ function Session({ choose, together = false, steps, old }: SessionProps) {
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
-        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
-        : play && <play.Steps together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} />}
+        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={id => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting}>
+            {WayIn && <WayIn room={room} waiting={waiting} go={go} />}
+          </Start>
+        : play && <RoundScenes.Provider value={room.content.scenes}>
+          <play.Steps together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} />
+        </RoundScenes.Provider>}
     </div>
   )
 }

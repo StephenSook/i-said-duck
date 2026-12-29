@@ -1,21 +1,24 @@
-import { seasonId } from '../source/index.ts'
+import type { World } from '../map/route.ts'
+import { SourceTag } from '../ui/SourceTag.tsx'
+import { bundled } from '../source/pin.ts'
+import { roomSeason } from '../local/roomKind.ts'
 import { SeasonChange } from './SeasonChange.tsx'
 import type { Draft, Seat, View } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { Why } from '../draw/Why.tsx'
 import { Head, Standing, type Doing } from '../art/Figures.tsx'
-import { ABILITIES, placesFor, world } from '../ground.ts'
+import { ABILITIES, placesFor } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import { LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Send } from '../local/link.ts'
-import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { playerLine } from '../local/lines.ts'
 import { roomLine, sawBefore, useSeen } from '../local/useSeen.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
-import { LineNote, Outside, roomEnded } from '../ui/Join.tsx'
+import { LineNote, Outside, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -31,10 +34,10 @@ export function Play() {
   return (
     <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && typeof role === 'number'
-        ? <InLiveRoom value={live}>
+        ? <RoomRound live={live} view={view}>
           <LineNote link={link} live={live} retry="/play" />
           <PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} ended={roomEnded(link.at)} slot={`${roomId}`} onOpen={setOpen} />
-        </InLiveRoom>
+        </RoomRound>
         : <Outside live={live} at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
@@ -45,24 +48,28 @@ export type ScreenProps = { view: View; send: Send; fault: string | null; busy: 
 export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot, small = false, handoff = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; handoff?: boolean; onOpen?: (open: boolean) => void }) {
   const [guess, setGuess] = useState<{ round: string; seat: Seat; draft: Draft } | null>(null)
   const seen = useSeen(view, `duck-seen-${slot}-${seat}`)
-  const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}-${seasonId}` : null
+  const content = useRoomContent(view, seen)
+  const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}-${roomSeason(slot)}` : null
   const locked = view.phase === 'guessing' || (view.phase === 'drawing' && view.mine !== null)
   // Once the room has the arrow, the copy in this tab goes.
   useEffect(() => { if (pad && locked) keep(pad, null) }, [pad, locked])
   if (view.phase === 'guessing' && view.myGuess && guess?.round !== view.round.id) setGuess({ round: view.round.id, seat: view.aboutSeat, draft: view.myGuess })
 
   const step = `${view.phase}-${locked}-${view.phase === 'drawing' && view.myReason !== null}`
-  useRoomFocus(step + (view.phase === 'guessing' && !!view.myGuess), small ? 'phone' : undefined)
+  useRoomFocus(content === 'loading' ? 'loading' : step + (view.phase === 'guessing' && !!view.myGuess), small ? 'phone' : undefined)
   // One laptop goes round: every step starts at the top for the next pair of hands.
   useEffect(() => { if (small && handoff) scrollTo({ top: 0 }) }, [step, small, handoff])
 
   const late = fault && [LATE_LOCK, OTHER_LOCK, UNSURE_LOCK].includes(fault) && <p className="fault mb-3" role="alert">{fault}</p>
+  if (content === 'loading') return <RoomWait />
+  if (!content) return <SeasonChange wanted={bundled} />
+  const { world } = content
   switch (view.phase) {
     case 'drawing': case 'guessing': {
       const { round } = view
       if (view.phase === 'drawing' && !view.mine) return (
         <Pad small={small}>
-          <DrawPad key={round.id} ended={ended} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
+          <DrawPad key={round.id} ended={ended} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene, world, seat) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} onLock={(draft) => send({ type: 'lock', roundId: round.id, draft })}>
             <Words seat={seat} wording={round.wording} notes={round.notes.text} />
           </DrawPad>
@@ -73,7 +80,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
-          <DrawPad key={`${round.id}-guess`} ended={ended} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
+          <DrawPad key={`${round.id}-guess`} ended={ended} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene, world, view.aboutSeat) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
             {ended ? <p className="typed m-0">"{round.wording}"</p> : <>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
@@ -93,7 +100,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
         </Waiting>
       )
     }
-    case 'revealed': return <>{late}<Shown key={view.now.id} view={view} seat={seat} guess={guess?.round === view.now.id ? guess : null} again={sawBefore(view.now, seen)} onOpen={onOpen} /></>
+    case 'revealed': return <>{late}<Shown world={world} key={view.now.id} view={view} seat={seat} guess={guess?.round === view.now.id ? guess : null} again={sawBefore(view.now, seen)} onOpen={onOpen} /></>
     case 'finished': {
       const shown = seen.at(-1)
       const line = roomLine(view, shown)
@@ -102,6 +109,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       return (
         <Poster player={<Standing seat={seat} doing="sees" />}><div className="grid gap-4">
           {late}
+          {shown && <SourceTag from="counted" madeUp={shown.scene.madeUp} />}
           <p className="m-0 font-black">Seat {seat}, your line</p>
           <h1 className="typed m-0 text-3xl leading-tight font-black">{mine ?? line}</h1>
           {mine !== null && <p className="typed m-0"><b>For everyone: </b>{line}</p>}
@@ -134,7 +142,7 @@ function Waiting({ seat, doing, title, line, children }: { seat: Seat; doing: Do
   )
 }
 
-function Shown({ view, seat, guess, again, onOpen }: { view: Extract<View, { phase: 'revealed' }>; seat: Seat; guess: { seat: Seat; draft: Draft } | null; again: boolean; onOpen: ((open: boolean) => void) | undefined }) {
+function Shown({ world, view, seat, guess, again, onOpen }: { world: World; view: Extract<View, { phase: 'revealed' }>; seat: Seat; guess: { seat: Seat; draft: Draft } | null; again: boolean; onOpen: ((open: boolean) => void) | undefined }) {
   const [here, setHere] = useState(false)
   useEffect(() => { onOpen?.(here); return () => onOpen?.(false) }, [here, onOpen])
   if (!here) return (

@@ -1,26 +1,37 @@
-import { selected } from './source/index.ts'
 import type { Place, PublicScene, Seat } from '@duck/contracts'
-import places from '../../content/made-up/places.json' with { type: 'json' }
-import map from '../../content/made-up/world.json' with { type: 'json' }
+import { madeUp, sample } from './content.ts'
 import { route, type World } from './map/route.ts'
 
-export const world = selected?.content.world ?? map as unknown as World
+export const world = madeUp.world
 export const ABILITIES = ['Drone', 'Flash', 'Smoke']
-const walks = selected?.content.places ?? places as unknown as Record<string, Place[]>
+const worked = new WeakMap<PublicScene, Map<Seat | undefined, { world: World; places: Place[] }>>()
 
-const worked = new Map<string, Place[]>()
-/** A live room has rounds of its own, so nobody stored their walks. The same search that made the stored ones finds them here. */
-function walksIn({ id, players }: PublicScene): Place[] {
-  const known = worked.get(id)
-  if (known) return known
-  const seated = players.filter((p) => p.seat !== null)
-  const found = world.places.map((place) => ({
-    ...place, routeFrom: Object.fromEntries(seated.map((p) => [p.seat, route({ x: p.x, y: p.y }, place.at, world)])) as Record<Seat, Place['routeFrom'][Seat]>,
-  })).filter((place) => Object.values(place.routeFrom).every((path) => path.length > 1))
-  worked.set(id, found)
-  return found
+export function fitsMap(scene: PublicScene, world: World) {
+  return scene.map === world.name && scene.madeUp === world.madeUp
 }
 
-/** The walks for this round, in the order of the alphabet so the list says nothing about the spot. Null when the round is on another map. */
-export const placesFor = (scene: PublicScene): Place[] | null =>
-  (walks[scene.id] ?? (scene.map === world.name ? walksIn(scene) : null))?.toSorted((a, b) => a.name.localeCompare(b.name)) ?? null
+/** A room supplies starts, not walks. Only reuse stored walks from those exact starts. A phone asks for its own seat alone. */
+export function placesFor(scene: PublicScene, world = sample.world, seat?: Seat): Place[] | null {
+  if (!fitsMap(scene, world)) return null
+  const stored = world === sample.world ? sample.places : world === madeUp.world ? madeUp.places : undefined
+  const seated = scene.players.filter(p => p.seat !== null)
+  const walks = stored && Object.hasOwn(stored, scene.id) && stored[scene.id]
+  const seats = worked.get(scene) ?? new Map<Seat | undefined, { world: World; places: Place[] }>()
+  worked.set(scene, seats)
+  let known = seats.get(seat)
+  if (known?.world !== world) {
+    const sameStarts = walks && walks.every(place => seated.every(p => {
+      const start = place.routeFrom[p.seat!][0]
+      return start?.x === p.x && start.y === p.y
+    }))
+    const asked = seated.filter(p => !seat || p.seat === seat)
+    const found = sameStarts ? walks : world.places.map(place => ({
+      ...place, routeFrom: Object.fromEntries(asked.map(p => [p.seat, route({ x: p.x, y: p.y }, place.at, world)])) as Place['routeFrom'],
+    }))
+    known = { world, places: found
+      .filter(({ routeFrom }) => seat ? routeFrom[seat]?.length > 1 : Object.values(routeFrom).every(path => path.length > 1))
+      .toSorted((a, b) => a.name.localeCompare(b.name)) }
+    seats.set(seat, known)
+  }
+  return known.places
+}

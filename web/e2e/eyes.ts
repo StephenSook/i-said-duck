@@ -1,9 +1,30 @@
-import type { Page } from '@playwright/test'
+import type { Page, PageScreenshotOptions } from '@playwright/test'
 
 const marks = `svg.map text, [data-line] > :nth-child(2), [data-arrow] > :nth-child(2), [data-head], [data-spot] > path,
   [data-ring] > :is(path,circle:last-of-type), .seats li > [aria-hidden], svg [data-seat] text`
 // A head is drawn once more above the dots, so both go.
 export const hideMarks = `${marks}, [data-over] { visibility:hidden!important } .strip-tick { color:transparent!important }`
+
+/**
+ * The browser can change the window for a moment while it takes a picture of a whole page. A map that measures itself then draws
+ * its marks for that window, and the picture shows neither state. Take it again. A map that never rests is a fault.
+ */
+export async function restingPicture(page: Page, options: PageScreenshotOptions) {
+  // Three tries were not enough once on a busy computer. More tries let nothing through: only a picture of a map at rest counts.
+  for (let i = 0; i < 8; i++) {
+    const watch = await page.evaluateHandle(() => {
+      const seen = { redrawn: 0 }
+      const observer = new MutationObserver(list => { seen.redrawn += list.length })
+      for (const map of document.querySelectorAll('svg.map')) observer.observe(map, { subtree: true, childList: true, attributes: true })
+      return { stop: () => { seen.redrawn += observer.takeRecords().length; observer.disconnect(); return seen.redrawn } }
+    })
+    const picture = await page.screenshot(options)
+    const redrawn = await watch.evaluate(w => w.stop())
+    await watch.dispose()
+    if (!redrawn) return picture
+  }
+  throw Error('A map kept redrawing while its picture was taken')
+}
 
 // Work at CSS resolution so each probe uses the same coordinates as the browser.
 export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks', hidden?: Buffer) {
@@ -60,7 +81,7 @@ export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks
       const ends = [...root.querySelectorAll('svg.map text, [data-dot] :is(rect,circle), [data-head]')].map(e => e.getBoundingClientRect())
       for (const mark of root.querySelectorAll(marks + ', .strip-tick')) {
         const r = mark.getBoundingClientRect()
-        if (!mark.getClientRects().length) continue
+        if (!mark.getClientRects().length || !mark.checkVisibility()) continue // a closed section still measures what it hides
         // A line on a map with several arrows is a copy of the path beside its head.
         const line = mark instanceof SVGUseElement ? document.getElementById(mark.getAttribute('href')!.slice(1)) : mark
         // Somebody who hardly moves has a line of a few pixels, all of it under its own number and head. The head is checked by itself.

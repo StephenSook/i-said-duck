@@ -43,7 +43,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import com.stephensookra.isaidduck.BigPage
+import com.stephensookra.isaidduck.Project
+import com.stephensookra.isaidduck.finishedLine
+import com.stephensookra.isaidduck.saveWidgetLine
 import com.stephensookra.isaidduck.BuildConfig
+import com.stephensookra.isaidduck.CardCopy
 import com.stephensookra.isaidduck.CardPrintAdapter
 import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
@@ -68,7 +73,7 @@ import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.riotNotice
-import com.stephensookra.isaidduck.room.shareText
+import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.GoalResult
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.TableWords
@@ -86,6 +91,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun WriteLastLine(game: Game) {
+    val context = LocalContext.current
     val now = (game.coach as View.Revealed).now
     val line = game.desk.line ?: now.suggestedLine
     val together = now.team != null && !line.pickOne
@@ -120,7 +126,8 @@ fun WriteLastLine(game: Game) {
     Page(
         now.lastAction, Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Make the card") {
-            if (!game.send(Coach) { ClientMsg.Finish(it, plan) }) attempt++
+            if (game.send(Coach) { ClientMsg.Finish(it, plan) }) saveWidgetLine(context, finishedLine(game.coach))
+            else attempt++
         } },
     ) {
         CoachCard(if (now.reading.canAssign) listOf("Write the", "last line") else listOf("Finish with", "these words")) {
@@ -169,26 +176,18 @@ fun WriteLastLine(game: Game) {
 
 @Composable
 fun CardPage(game: Game, page: View.Finished) {
-    val context = LocalContext.current
-    val habit = page.habit
-    val scope = rememberCoroutineScope()
+    val card = remember(page) { CardCopy(page) }
+    Project(BigPage.Last(card.text))
     Page(
         page.title, Paint.night, onAbout = { game.open(Extra.About) },
-        footer = {
-            MainButton("Copy for team chat", Paint.sun, Paint.ink) {
-                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("I Said Duck", page.shareText))
-                if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied.", Toast.LENGTH_SHORT).show()
-            }
-        },
+        footer = { CopyButton(card) },
     ) {
         JobCard(page.line.assignedSeat) {
             Title(page.title, 48.sp)
             Text(page.text, style = Type.quote)
             for (line in page.caption) Text(line)
             page.oldPlan?.let { Text(it) }
-            Text(Sentences.COUNTS, Modifier.semantics { heading() }, style = Type.strong)
-            Text(habit.stillTrue)
-            for (count in habit.counts) CountRow(count.name, count.words, count.dates)
+            CardCounts(card)
             Text(Sentences.PLAYERS, Modifier.semantics { heading() }, style = Type.strong)
             for (row in page.playerLines(game.content.world)) Text(row)
             Text(Sentences.CARD_GUIDE, style = Type.small)
@@ -197,30 +196,72 @@ fun CardPage(game: Game, page: View.Finished) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (game.canSwitch) QuietButton("Another team", onClick = game::anotherTeam)
                 QuietButton("Start again", onClick = game::startAgain)
-                QuietButton("Share this card") {
-                    val card = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, page.shareText)
-                    context.startActivity(Intent.createChooser(card, null))
-                }
-                if (page.shown != null) QuietButton("Share as picture") {
-                    scope.launch {
-                        try {
-                            val picture = withContext(Dispatchers.IO) { cardPicture(context, page, game.content.world) }
-                            context.startActivity(Intent.createChooser(picture, null))
-                        } catch (_: IOException) {
-                            Toast.makeText(context, "Could not save the picture.", Toast.LENGTH_SHORT).show()
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(context, "Could not share the picture.", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-                val activity = LocalActivity.current
-                if (page.shown != null && activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PRINTING) == true) {
-                    activity.getSystemService(PrintManager::class.java)?.let { printer ->
-                        QuietButton("Print") {
-                            printer.print("I Said Duck", CardPrintAdapter(page, game.content.world), null)
-                        }
-                    }
-                }
+                ShareButtons(card, game.content.world)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NearbyCard(card: CardCopy, world: World, exit: () -> Unit) {
+    Project(BigPage.Last(card.text))
+    Page(card.title, Paint.night, onAbout = null, footer = { CopyButton(card) }) {
+        JobCard(null) {
+            Text(card.title, style = Type.small)
+            Title("Read this out loud.")
+            Text(card.text, style = Type.quote)
+            CardCounts(card)
+            Text(Sentences.MADE_UP, style = Type.small)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                ShareButtons(card, world)
+                QuietButton("Back", onClick = exit)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardCounts(card: CardCopy) {
+    Text(Sentences.COUNTS, Modifier.semantics { heading() }, style = Type.strong)
+    Text(card.habit.stillTrue)
+    for (count in card.habit.counts) CountRow(count.name, count.words, count.dates)
+}
+
+@Composable
+private fun CopyButton(card: CardCopy) {
+    val context = LocalContext.current
+    MainButton("Copy for team chat", Paint.sun, Paint.ink) {
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("I Said Duck", card.shareText))
+        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied.", Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+private fun ShareButtons(card: CardCopy, world: World) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    QuietButton("Share this card") {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, card.shareText)
+        context.startActivity(Intent.createChooser(intent, null))
+    }
+    if (card.solo != null && card.solo.shown == null) return
+    QuietButton("Share as picture") {
+        scope.launch {
+            try {
+                val picture = withContext(Dispatchers.IO) { cardPicture(context, card, world) }
+                context.startActivity(Intent.createChooser(picture, null))
+            } catch (_: IOException) {
+                Toast.makeText(context, "Could not save the picture.", Toast.LENGTH_SHORT).show()
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "Could not share the picture.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val activity = LocalActivity.current
+    if (activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PRINTING) == true) {
+        activity.getSystemService(PrintManager::class.java)?.let { printer ->
+            QuietButton("Print") {
+                printer.print("I Said Duck", CardPrintAdapter(card, world), null)
             }
         }
     }
@@ -249,7 +290,9 @@ fun About(onClose: () -> Unit) {
         Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
         Section("Made-up rounds only", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
         Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
+        Section("Home screen", "This phone keeps the last line of your finished coach card for the widget. The next card replaces it.")
         Section("Room with no internet", "Bluetooth links the phones. On older phones, Android asks for location to find the room.")
+        Text("With room alerts on, Bluetooth can stay connected while the screen is locked.")
         Text("Scan a code or paste it. The app reads camera frames in memory and does not save them.")
         Text("Your seat and round stay in a private file on this phone. Leave it to erase the file. Closing the app keeps it. The coach keeps the room in memory.")
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")

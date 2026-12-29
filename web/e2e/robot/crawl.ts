@@ -132,8 +132,16 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     }
     await visit('/habits')
     await habits(page, check, picks, nav.follow)
+    await press('Both')
+    await page.getByRole('region', { name: 'Both teams' }).waitFor()
+    await press('Later')
+    await press('First')
+    await check('both teams', true)
     await visit('/habits?team=Nobody')
-    await page.getByRole('button', { name: 'Show the strongest habit' }).click()
+    await expect(page.locator('[data-empty]')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Switch to / })).toHaveCount(0)
+    await page.getByRole('button', { name: 'More filters' }).click()
+    await page.locator('.hb-filters').getByLabel('Opponent').selectOption('The Geese')
     await page.waitForURL((url) => url.searchParams.get('team') !== 'Nobody')
     await check('way out', true)
   }
@@ -160,6 +168,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press('Lock my arrow')
     }
     if (all < 5) await press('Show it with ' + all + ' of 5')
+    else await press('Skip')
     await page.getByRole('button', { name: 'Play it back' }).waitFor()
     const said = page.locator('.reveal-said')
     const title = (await said.locator('h1').textContent())?.trim() ?? ''
@@ -168,6 +177,11 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await expect(said.locator(':scope > p').first()).toHaveText(new RegExp('^' + arrows + ', [1-5] plans?\\.$'))
     }
     await check('reveal', true)
+  }
+  // When the job is done, the page offers the last line instead of a change.
+  const finish = async () => {
+    const open = page.getByRole('button', { name: 'Finish with these words', exact: true })
+    await press(await open.isVisible() ? 'Finish with these words' : 'Write the last line')
   }
   for (let i = 0; i < teams; i++) {
     await opponent.selectOption({ index: i })
@@ -181,7 +195,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await page.locator('input[type=range]').press('End')
     await press('Play again')
     await press('Show all arrows')
-    await press('Finish with these words')
+    await finish()
     if (!short) {
       await press('Go back')
       await press('Change the words')
@@ -190,15 +204,18 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press('Try it on a similar round')
       await round(5)
       await press('Put both side by side')
-      await press('Finish with these words')
+      await finish()
     }
     await choices('input[type=checkbox]')
+    // One player with the job needs a seat before there is a card.
+    const seat = page.getByLabel('Which seat?')
+    if (await seat.isVisible() && await seat.isEnabled()) await seat.selectOption('Seat 1')
     await press('Make the card')
     await press('Print it')
     await press('Copy for team chat')
     if (short) break
     await press('Another team')
-    await expect(page.getByLabel('Round filters').getByText('Kettles', { exact: true })).toBeVisible()
+    await expect(page.locator('.note')).toContainText(i === 0 ? 'The Swans' : 'Kettles')
     if (i + 1 < teams) await visit('/')
   }
   if (!short) {
@@ -278,7 +295,7 @@ export async function data(page: Page, report: Report) {
     await card.locator(':not(option)').getByText(name).filter({ visible: true }).first().waitFor()
     const words = (await card.innerText()).replace(/\s+/g, ' ')
     if (counts[i]) assert.match(words, new RegExp('1 of ' + counts[i]!.toLocaleString('en-US').replace(',', ',?') + ' round'))
-    else assert.match(words, /No (matches in the data|first matches yet)/)
+    else assert.match(words, /No (matches in the data|first matches for Jo yet)/)
     assert.equal(await page.locator('.hb-box').count(), counts[i])
     for (const fault of await audit(page, errors, true))
       report(fault === 'overflow navigation' ? fault : name + ' ' + fault)

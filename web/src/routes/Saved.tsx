@@ -5,13 +5,20 @@ import { Head } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
 import { approval, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
-import { ABILITIES, placesFor, world } from '../ground.ts'
+import { ABILITIES, placesFor } from '../ground.ts'
+import { useFloors } from '../local/inLiveRoom.ts'
+import type { World } from '../map/route.ts'
+import { SourceTag } from '../ui/SourceTag.tsx'
 import { roomLine } from '../local/useSeen.ts'
 import { keep, kept } from '../local/keep.ts'
-import { liveSeason } from '../local/liveRoom.ts'
 import { localDate, rememberSentence } from '../local/library.ts'
 import { afterLock } from '../local/recorded.ts'
 import { apply, type Room, SEATS, viewFor } from '../local/room.ts'
+import { openRound } from '../local/roundLink.ts'
+import { hasOpenPractice, linkOf } from '../local/useSteps.ts'
+import { isRoundLink } from '../source/pin.ts'
+import { CardDetails } from '../reveal/CardView.tsx'
+import { CARD_USE } from '../ui/words.ts'
 import { completedRetry, retryRoom, unusedRound } from '../local/retry.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import { lock, open, SessionError, sessionId } from '../local/session.ts'
@@ -32,17 +39,64 @@ import { Words } from './Play.tsx'
 const missing = new SessionError('missing').message
 const unsupported = 'This copy of the site cannot draw this round.'
 const savedWithoutKey = 'We cannot tell if your arrow was saved. Ask the coach to show you the round.'
-const canDraw = (round: SessionClosed['round']) => liveSeason && placesFor(round.scene) !== null &&
+const hasSeats = (round: SessionClosed['round']) =>
   SEATS.every(seat => round.scene.players.some(p => p.seat === seat))
 const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Could not load this session.'
 
 export function Saved() {
-  const id = useLocation().hash.slice(1)
+  const url = useLocation()
+  const id = url.hash.slice(1)
   const [seen, setSeen] = useState('')
+  if (isRoundLink(url)) return <Shell title="Shared practice" tone="sky" bare>
+    <SharedRound key={url.hash} link={location.href} />
+  </Shell>
   return <Shell title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
     {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
     <Mine key={'mine-' + id} id={id} />
   </Shell>
+}
+
+function SharedRound({ link }: { link: string }) {
+  const [room, setRoom] = useState<Room | null | undefined>()
+  useEffect(() => {
+    let here = true
+    void openRound(link).then(value => { if (here) setRoom(value) }, () => { if (here) setRoom(null) })
+    return () => { here = false }
+  }, [link])
+  useRoomFocus(room === undefined ? 'loading' : 'ready')
+  return room === undefined ? <p role="status">Opening the round.</p> : <RoundResult room={room} />
+}
+
+export function RoundResult({ room }: { room: Room | null }) {
+  const [pending] = useState(hasOpenPractice)
+  const result = room && viewFor('coach', room)
+  if (!room || result?.phase !== 'finished') return <Poster coach="listens">
+    <h1 className="mt-0 text-2xl font-black">This round link does not work.</h1>
+    <Link className="button" reloadDocument to="/" target={pending ? '_blank' : undefined} rel="noopener">Start</Link>
+  </Poster>
+  const { world } = room.content
+  const first = room.shown[0]!
+  const last = room.shown.at(-1)!
+  const now = { ...room.now, sceneId: first.scene.id, wording: first.wording, goals: first.goals }
+  const draw = linkOf({ room: { ...room, now, phase: 'drawing' }, side: '' })
+  return <div className="mx-auto grid w-full max-w-6xl gap-4">
+    <Title lines={['Shared practice']} />
+    {pending && <p className="m-0 font-bold">Your practice is still here. Try this one in a new tab.</p>}
+    <div className={room.shown.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'mx-auto grid w-full max-w-2xl'}>
+      {room.shown.map((s, i) => <section key={s.id} className="card grid content-start gap-3">
+        <h2 className="m-0 text-xl font-black">{room.shown.length === 2 ? (i ? 'After' : 'Before') : 'Round ' + (i + 1)}</h2>
+        <p className="typed m-0 text-2xl font-black">"{s.wording}"</p>
+        <Group world={world} shown={s} shared />
+      </section>)}
+    </div>
+    <section className="card result-card grid gap-4">
+      <h2 className="m-0 text-xl font-black">The card</h2>
+      <p className="typed m-0 text-2xl font-extrabold">{result.line}</p>
+      <CardDetails world={world} shown={last} card={result.card} shared />
+      <p className="m-0 text-base">{CARD_USE}</p>
+      <Link className="button justify-self-start" reloadDocument to={'/?practice' + draw} target={pending ? '_blank' : undefined} rel="noopener">Try it yourself</Link>
+    </section>
+  </div>
 }
 
 /** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
@@ -88,7 +142,9 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     return () => { here = false }
   }, [id, slot, attempt])
 
-  const step = problem ? 'problem' : !reply ? 'loading' : 'session' in reply ? 'shown' : seat ? 'draw' : 'choose'
+  const floors = useFloors(reply && 'round' in reply ? [reply.round.scene] : [])
+  const loading = !reply || floors === 'loading'
+  const step = problem || !floors ? 'problem' : loading ? 'loading' : 'session' in reply ? 'shown' : seat ? 'draw' : 'choose'
   useRoomFocus(step)
   useEffect(() => { if (step === 'shown') onSeen(id) }, [step, id, onSeen])
 
@@ -124,45 +180,54 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   if (problem === missing) return <Notice>{savedHere(id) ? 'This link no longer works.' : missing}</Notice>
   if (problem && (reply || problem === savedWithoutKey)) return <Notice>{problem}</Notice>
   if (problem) return <Notice again={() => { setProblem(''); setAttempt(n => n + 1) }}>{problem}</Notice>
-  if (reply && 'session' in reply) {
-    return reply.session.rounds.every(canDraw) ? <Results reply={reply} fault={fault} /> : <Notice>{unsupported}</Notice>
-  }
-  if (reply && !canDraw(reply.round)) return <Notice>{unsupported}</Notice>
+  if (reply && 'session' in reply) return <Results reply={reply} fault={fault} />
+  if (!floors || (reply && !hasSeats(reply.round))) return <Notice>{unsupported}</Notice>
 
-  // Room focus reads the heading once. Keep the seat row's space until the reply arrives.
-  if (!reply || !seat) return <Poster player={<Quiet what="seats" />}
-    title={<Title key={step} lines={reply ? ['Take', 'any seat'] : ['Opening', 'the session.']} size="xl" stack />}>
-    <div className="grid gap-4" aria-busy={!reply}>
-      <p className="m-0 text-xl font-extrabold">Draw what you would do. Then see the saved answers.</p>
-      <div className={`flex flex-wrap gap-2 ${reply ? '' : 'invisible'}`}>
-        {SEATS.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} disabled={!reply} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
+  // Keep the space of the label and the seat row until the round and its floor arrive.
+  if (loading || !seat) return <>
+    <div className={reply ? '' : 'invisible'}><SourceTag from="counted" madeUp={reply ? reply.round.scene.madeUp : true} /></div>
+    <Poster player={<Quiet what="seats" />}
+      title={<Title key={step} lines={loading ? ['Opening', 'the session.'] : ['Take', 'any seat']} size="xl" stack />}>
+      <div className="grid gap-4" aria-busy={loading}>
+        <p className="m-0 text-xl font-extrabold">Draw what you would do. Then see the saved answers.</p>
+        <div className={`flex flex-wrap gap-2 ${loading ? 'invisible' : ''}`}>
+          {SEATS.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} disabled={loading} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
+        </div>
       </div>
-    </div>
-  </Poster>
+    </Poster>
+  </>
   const { round } = reply
-  return <div className="card">
-    { <DrawPad world={world} round={round} seat={seat} places={placesFor(round.scene)!} slot={slot + '-draft-' + seat}
-      roundEndsAt={round.roundEndsAt} abilities={ABILITIES} busy={busy} fault={fault} onLock={draft => void send(draft)}>
-      <Words seat={seat} wording={round.wording} notes={round.notes.text} />
-    </DrawPad>}
-  </div>
+  const world = floors[0]!
+  return <>
+    <SourceTag from="counted" madeUp={round.scene.madeUp} />
+    <div className="card">
+      <DrawPad world={world} round={round} seat={seat} places={placesFor(round.scene, world, seat)!} slot={slot + '-draft-' + seat}
+        roundEndsAt={round.roundEndsAt} abilities={ABILITIES} busy={busy} fault={fault} onLock={draft => void send(draft)}>
+        <Words seat={seat} wording={round.wording} notes={round.notes.text} />
+      </DrawPad>
+    </div>
+  </>
 }
 
-function stop(draft: Draft) {
-  if (draft.hold) return 'stays put'
-  const place = nameAt(draft.path.at(-1)!, world.places)
-  return place.startsWith('Near ') ? 'ends near ' + place.slice(5) : 'ends at ' + place
-}
 const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
 
 export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
   const round = session.rounds.at(-1)!
   const [retry, setRetry] = useState<PracticeRecord | null>(null)
   const [progress, setProgress] = useState<Room | null>(null)
-  if (retry) return <Retry session={session} other={retry} progress={progress} back={room => {
+  const worlds = useFloors(session.rounds.map(r => r.scene))
+  if (!worlds || !session.rounds.every(hasSeats)) return <Notice>{unsupported}</Notice>
+  if (worlds === 'loading') return <div className="card quiet-wait" role="status">Opening the session.</div>
+  const world = worlds.at(-1)!
+  function stop(draft: Draft) {
+    if (draft.hold) return 'stays put'
+    const place = nameAt(draft.path.at(-1)!, world.places)
+    return place.startsWith('Near ') ? 'ends near ' + place.slice(5) : 'ends at ' + place
+  }
+  if (retry) return <><SourceTag from="counted" madeUp={retry.scene.madeUp} /><Retry session={session} other={retry} progress={progress} back={room => {
     setProgress(room.phase === 'drawing' ? room : null)
     setRetry(null)
-  }} />
+  }} /></>
   const other = unusedRound(session.rounds, session.id)
   const start = mine.path[0]!
   const seat = round.scene.players.filter(p => p.seat !== null).reduce((nearest, p) =>
@@ -173,6 +238,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
     : mine.path.length !== old.path.length || mine.path.some((p, i) => p.x !== old.path[i]?.x || p.y !== old.path[i]?.y)
       ? 'The paths differ.' : '')
   return <div className="grid gap-4">
+    <SourceTag from="counted" madeUp={round.scene.madeUp} />
     <Title lines={['You and', 'the saved answers']} />
     {fault && <p className="fault m-0" role="alert">{fault}</p>}
     <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
@@ -187,7 +253,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
       </section>
       <section className="card grid content-start gap-3" aria-label="Saved answers">
         <h2 className="m-0 text-2xl font-black">Saved answers</h2>
-        <Group shown={round} />
+        <Group world={world} shown={round} />
         {old ? <p className="m-0">
           Seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
           {mine.leaveAt !== old.leaveAt && `You left at ${mine.leaveAt} s. They left at ${old.leaveAt} s. `}
@@ -201,7 +267,8 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
         <section className="card grid gap-3" key={shown.id}>
           <h3 className="m-0 text-xl font-black">Round {i + 1}</h3>
           <p className="typed m-0">"{shown.wording}"</p>
-          <Group shown={shown} />
+          <SourceTag from="counted" madeUp={shown.scene.madeUp} />
+          <Group world={worlds[i]!} shown={shown} />
         </section>)}</div>
     </section>}
     <section className="card grid gap-2">
@@ -214,11 +281,11 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
   </div>
 }
 
-function Group({ shown, alone = false }: { shown: Shown; alone?: boolean }) {
+function Group({ world, shown, alone = false, shared = false }: { world: World; shown: Shown; alone?: boolean; shared?: boolean }) {
   return <>
     <Picture world={world} shown={shown} />
     <Paths world={world} shown={shown} />
-    <p className="m-0 text-base">{groupLine(shown, alone, undefined, !alone)}</p>
+    <p className="m-0 text-base">{shared ? 'One person. Made-up round.' : groupLine(shown, alone, undefined, !alone)}</p>
     {shown.answers.length > 0 && <ResultSummary shown={shown} />}
     {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: {seatState[s.state]}.</p>)}
   </>
@@ -227,6 +294,7 @@ function Group({ shown, alone = false }: { shown: Shown; alone?: boolean }) {
 export function Retry({ session, other, progress, back }: { session: SavedSession; other: PracticeRecord; progress: Room | null; back: (room: Room) => void }) {
   const last = session.rounds.at(-1)!
   const [room, setRoom] = useState(() => progress?.now.sceneId === other.scene.id ? progress : retryRoom(last, other))
+  const { world } = room.content
   const [wording, setWording] = useState(last.wording)
   const [fault, setFault] = useState<string | null>(null)
   const seat = SEATS.find(s => !room.now.answers.some(a => a.seat === s))
@@ -264,7 +332,7 @@ export function Retry({ session, other, progress, back }: { session: SavedSessio
   if (seat && view?.phase === 'drawing') {
     const { round } = view
     return <div className="card grid gap-3">
-      <DrawPad key={seat} world={world} round={round} seat={seat} places={placesFor(round.scene)!}
+      <DrawPad key={seat} world={world} round={round} seat={seat} places={placesFor(round.scene, world, seat)!}
         roundEndsAt={round.roundEndsAt} abilities={ABILITIES} fault={fault} onLock={draft => play(seat, { type: 'lock', roundId, draft })}>
         <Words seat={seat} wording={round.wording} notes={round.notes.text} />
       </DrawPad>
@@ -280,7 +348,7 @@ export function Retry({ session, other, progress, back }: { session: SavedSessio
         <h2 className="m-0 text-2xl font-black">{s === now ? 'Your new arrows' : 'Saved answers'}</h2>
         <time dateTime={s.sealedAt}>{localDate(s.sealedAt)}</time>
         <p className="typed m-0">"{s.wording}"</p>
-        <Group shown={s} alone={s === now} />
+        <Group world={world} shown={s} alone={s === now} />
       </section>)}
     </div>
     <div className="card grid gap-3">

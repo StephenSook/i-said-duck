@@ -1,6 +1,6 @@
 // Extra practice floors stay out of the first page and the room lobby.
 import maps from '../../../content/made-up/maps.json'
-import season from '../../../content/made-up/season/habits.json'
+import season from '../../../content/made-up/season/practice.json'
 import scenes from '../../../content/made-up/season/scenes.json'
 import places from '../../../content/made-up/season/places.json'
 import roof from '../../../content/made-up/season/rooftops.json'
@@ -21,6 +21,18 @@ const rooftops = {
 
 export const examples = selected?.examples ?? [madeUp, rooftops]
 const all = selected ? examples : [...examples, courtyard]
+
+// Two teams can share one map. Visit each playable habit once before starting over.
+export function anotherHabit(current: string, maps = examples) {
+  const playable = maps.flatMap(c => c.habits.filter(h => c.scenes.some(s => s.habitId === h.id)))
+  const first = playable.find(h => h.id === maps[0]?.scenes[0]?.habitId)
+  if (!first) return
+  const rest = playable.filter(h => h.id !== first.id)
+  const second = rest.find(h => h.state === 'dead' && first.state !== 'dead') ?? rest.find(h => h.state !== first.state)
+  const order = second ? [first, second, ...rest.filter(h => h !== second)] : [first, ...rest]
+  const next = order[(order.findIndex(h => h.id === current) + 1) % order.length]!
+  return next.id !== current ? next.id : undefined
+}
 
 export function practice(habitId?: string | null, sceneId?: string) {
   return exampleFor(all, habitId, sceneId)

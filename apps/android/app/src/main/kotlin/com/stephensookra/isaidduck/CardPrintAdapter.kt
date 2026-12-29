@@ -8,13 +8,12 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
-import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
 import java.io.IOException
 import java.io.OutputStream
 import kotlin.concurrent.thread
 
-internal class CardPrintAdapter(private val card: View.Finished, private val world: World) : PrintDocumentAdapter() {
+internal class CardPrintAdapter(private val card: CardCopy, private val world: World) : PrintDocumentAdapter() {
     private lateinit var attributes: PrintAttributes
 
     override fun onLayout(
@@ -52,7 +51,7 @@ internal class CardPrintAdapter(private val card: View.Finished, private val wor
     }
 }
 
-internal fun writeCard(output: OutputStream, paper: Paper, card: View.Finished, world: World, cancellation: CancellationSignal) {
+internal fun writeCard(output: OutputStream, paper: Paper, card: CardCopy, world: World, cancellation: CancellationSignal) {
     val pdf = PdfDocument()
     try {
         val sheet = pdf.startPage(PdfDocument.PageInfo.Builder(paper.width, paper.height, 1).create())

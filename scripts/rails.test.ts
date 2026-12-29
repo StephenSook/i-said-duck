@@ -162,8 +162,9 @@ describe('the job count', () => {
   // The parts come from the workflow itself, so a new split cannot go unwatched.
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
   const split = ci.match(/part: \[([\d, ]+)\]/)![1]!.split(', ')
-  const parts = [...split.map(n => `browser (${n})`), 'look (laptop)', 'look (phone)', 'look (small-phone)']
-  const names = ['check', 'browsers', 'robot', 'history', 'python', 'spec', 'android', 'ios', 'rust', 'bridges', ...parts]
+  const walks = ci.match(/walk: \[([\w, -]+)\]/)![1]!.split(', ')
+  const parts = [...split.map(n => `browser (${n})`), 'look (laptop)', 'look (phone)', 'look (small-phone)', ...walks.map(n => `robot (${n})`)]
+  const names = ['check', 'browsers', 'history', 'python', 'spec', 'android', 'ios', 'rust', 'bridges', ...parts]
   const jobs = (omit: string[] = [], failed = '', result = 'failure') =>
     joinParts(names.filter(n => !omit.includes(n)).map(n => [n, n === failed ? result : 'success']))
 
@@ -179,9 +180,18 @@ describe('the job count', () => {
     expect(split.length).toBeGreaterThan(1)
     expect(ci).toContain(`--shard=\${{ matrix.part }}/${split.length}`)
     expect(ci).toContain(`if: matrix.part == ${split.length}`)
+    // What the parts leave out has a step of its own.
+    const out = [...ci.matchAll(/--grep-invert (\S+)/g)].map(m => m[1])
+    expect(out).toEqual(['film/film.spec.ts'])
+    for (const file of out) expect(ci).toMatch(new RegExp(`matrix\\.part == \\d+\\n +run: pnpm e2e ${file}\\n`))
+  })
+  it('the robot walks every part it knows', () => {
+    const run = readFileSync('web/e2e/robot/run.ts', 'utf8').match(/const parts = \[(.+)\]/)![1]!
+    expect(walks).toEqual(run.split(', ').map(n => n.replaceAll("'", '')))
+    expect(ci).toContain('--part=${{ matrix.walk }}')
   })
   it('one success in each matrix leaves the other parts missing', () => {
-    const missing = parts.filter(part => part !== 'browser (1)' && part !== 'look (laptop)')
+    const missing = parts.filter(part => !['browser (1)', 'look (laptop)', 'robot (laptop)'].includes(part))
     expect(faultsIn(jobs(missing))).toEqual(missing.map(part => part + ' did not run'))
   })
   it('ci.yml waits for the same jobs', () => {

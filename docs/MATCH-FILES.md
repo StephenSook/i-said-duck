@@ -43,7 +43,7 @@ pnpm data:switch made-up
 - **If the command fails:** in the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings;`. A missing setting means off.
 - It goes off by itself on **February 3, 2027 at 6:00 PM ET**. After that no setting turns it on.
 
-**Rolling back.** The oldest safe build is the first one that contains commit `8c95a3715e9f`. The build before it (`7c29402c`, the merge of pull request 81) knows the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link. `/api/health` gives the build of the live site. Check a build before you go back to it:
+**Rolling back.** The oldest safe build is the first one that contains commit `8c95a3715e9f`. Builds from `7c29402c` (the merge of pull request 81) until that one know the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link. `/api/health` gives the build of the live site. Check a build before you go back to it:
 
 ```sh
 git merge-base --is-ancestor 8c95a3715e9f BUILD && echo safe || echo NOT SAFE

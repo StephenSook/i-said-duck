@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -39,9 +39,13 @@ jobs:
       # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
       - run: pnpm exec playwright install chromium
       - run: pnpm build
-      - run: pnpm e2e --shard=${{ matrix.part }}/8
+      # The film pages take four minutes on their own. In part 1 they came too close to the time limit, so the lightest part runs them.
+      - run: pnpm e2e --shard=${{ matrix.part }}/12 --grep-invert film/film.spec.ts
+      - name: the film pages
+        if: matrix.part == 11
+        run: pnpm e2e film/film.spec.ts
       - name: seven browsers play one round on the real room server
-        if: matrix.part == 8
+        if: matrix.part == 12
         run: pnpm e2e:live
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
@@ -95,6 +99,10 @@ jobs:
   robot:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        walk: [laptop, phone, small-phone, play]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -105,9 +113,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
       - run: pnpm exec playwright install chromium
-      # The whole journey at three sizes and 300 random presses. It takes about 4 minutes on a laptop.
-      - run: pnpm robot
+      # The whole journey at three sizes, then the drawing and 300 random presses. In one job it came close to the time limit.
+      - run: pnpm robot --part=${{ matrix.walk }}
       - name: the page where a person marks the 40 test cases
+        if: matrix.walk == 'play'
         run: pnpm exec playwright test -c tools/marks/playwright.config.ts
   python:
     runs-on: ubuntu-24.04

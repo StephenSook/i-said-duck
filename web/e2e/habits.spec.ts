@@ -14,6 +14,7 @@ function expected(view: string) {
   const here = (row: { team: string; map: string; side: string }) =>
     row.team === team && row.map === map && row.side === side
   const source = data.habits.find(h => here(h) && h.ability === ability)
+  const stand = data.depth?.stands?.find(s => here(s) && s.ability === ability)
   const boxes = (source?.boxes ?? []).filter(b => (!patch || patch === b.patch) &&
     (!weapon || weapon === b.weapon) && (!comp || comp === [...b.comp].sort().join(',')))
   const count = (part: string) => {
@@ -25,6 +26,7 @@ function expected(view: string) {
   const last = count('later')
   const mapped = later && last.rounds && (!first.rounds || on === 'later') ? 'later' : 'early'
   function result() {
+    if (stand) return 'stand'
     if (source) {
       if (first.hits || (last.rounds && (later || !first.rounds))) return 'habit'
       return !first.rounds ? 'none' : first.rounds >= 30 ? 'never' : 'few'
@@ -45,9 +47,9 @@ function expected(view: string) {
   const show = kind === 'habit'
   const note = data.oldNotes.find(n => n.habitId === source?.id)
   return {
-    view, kind, note: note?.keptBy, laterOpen: later,
-    early: show ? first.text : null,
-    later: show && later ? last.text : null,
+    view, kind, note: note && note.keptBy + ' about ' + source!.team, laterOpen: later,
+    early: stand ? `${stand.early.hits}/${stand.early.rounds}` : show ? first.text : null,
+    later: stand && later ? `${stand.later.hits}/${stand.later.rounds}` : show && later ? last.text : null,
     ring: show ? count(mapped).hits : null,
     others: show ? boxes.filter(b => b.part === mapped && b.stood && !b.hit && (!when || b.window === when)).length : null,
   }
@@ -90,7 +92,7 @@ const season = (page: Page, make: (s: Files['season']) => Files['season']) =>
 
 test('there are views to open, and every kind of answer is among them', () => {
   expect(views.length).toBeGreaterThan(2000)
-  expect(new Set(views.map((v) => expected(v).kind))).toEqual(new Set(['habit', 'weapon', 'never', 'few', 'none', 'unrecorded', 'unsearched', 'spread']))
+  expect(new Set(views.map((v) => expected(v).kind))).toEqual(new Set(['habit', 'stand', 'weapon', 'never', 'few', 'none', 'unrecorded', 'unsearched', 'spread']))
 })
 
 for (const team of new Set(views.map((v) => look(v).team))) {
@@ -164,7 +166,8 @@ test('it opens filled in, with filters, sentence, count and main button on the f
   await expect(words).toContainText('Jan 10 to Apr 10, 2030, 4 matches')
   await expect(page.locator('.hb-facts')).toContainText('Other teams: 20 of 400 rounds')
   await expect(page.getByText('Made-up season').filter({ visible: true })).toHaveCount(1)
-  for (const name of ['Opponent', 'Map', 'Side', 'Ability']) {
+  await expect(page.getByRole('button', { name: 'More filters' })).toBeInViewport({ ratio: 1 })
+  if (page.viewportSize()!.width >= 768) for (const name of ['Opponent', 'Map', 'Side', 'Ability']) {
     await expect(page.getByRole('form', { name: 'Filters' }).getByLabel(name)).toBeInViewport({ ratio: 1 })
   }
   await expect(words.getByRole('heading')).toBeInViewport({ ratio: 1 })
@@ -184,9 +187,9 @@ test('the second row of filters does not push the map or the button off a laptop
 test('filters go into the link, and the link opens the same view', async ({ page, context }) => {
   await open(page)
   const filters = page.getByRole('form', { name: 'Filters' })
+  await page.getByRole('button', { name: 'More filters' }).click()
   await filters.getByLabel('Opponent').selectOption('Teapots')
   await expect(filters.getByLabel('Map')).toHaveValue('courtyard')
-  await page.getByRole('button', { name: 'More filters' }).click()
   await filters.getByLabel('Patch').selectOption('0.2')
   await filters.getByLabel('Round time').selectOption('buy')
   await expect(page).toHaveURL(/team=Teapots.*patch=0\.2.*when=buy/)
@@ -247,7 +250,7 @@ test('still there, not clear and mostly gone each have their own words', async (
 test('dates and patches stay beside each count when the later matches drop out', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, ALIVE)
-  await page.locator('.hb-words button').press('Enter')
+  await page.locator('.hb-words').getByRole('button', { name: /Open the later/ }).press('Enter')
   const early = page.locator('[data-early]')
   const later = page.locator('[data-later]')
   await expect(later).toBeFocused()
@@ -314,7 +317,7 @@ test('a round leaves out what the data does not have', async ({ page }) => {
 for (const [why, say] of [
   ['never', /^We never saw this in \d+ rounds\.$/], ['few', /^Too few rounds to say\.$/], ['none', /^We have no rounds like that\.$/],
   ['unrecorded', /^We found no uses of this ability in the season\.$/], ['spread', /^No spot passed the habit test\.$/],
-  ['unsearched', /^We do not look for one spot for this ability\.$/],
+  ['unsearched', /^No standing spot count is available\.$/],
 ] as const) {
   test(`nothing to show (${why}) has its own sentence and a way out`, async ({ page }) => {
     const view = first(why)
@@ -333,13 +336,13 @@ for (const [why, say] of [
         const box = (await note.boundingBox())!
         expect(box.x).toBeCloseTo((await below.boundingBox())!.x)
         const other = (await check.boundingBox())!
-        if (width >= 1024) expect(other.x).toBeGreaterThan(box.x)
-        else expect(other.y).toBeGreaterThan(box.y)
+        // On a wide screen the parts stand side by side, two in a row.
+        expect(other.y > box.y || (width >= 1024 && other.x > box.x)).toBe(true)
         await expect.poll(() => tooWide(page)).toEqual([])
       }
     }
     await page.evaluate(() => { document.documentElement.style.fontSize = '' })
-    await page.locator('.hb-words').getByRole('button').click()
+    await page.locator('.hb-words').getByRole('button', { name: /^(Switch to |Show the strongest habit|Clear )/ }).click()
     await expect(card(page)).toHaveAttribute('data-seen', 'habit')
   })
 }
@@ -371,9 +374,11 @@ test('the Operator and the Odin say how often, how kept and who, without a name'
 test('answers say how many teams used them, and never that they win', async ({ page }) => {
   await open(page, DEAD)
   const part = page.getByRole('region', { name: 'What attackers used nearby' })
-  await expect(part).toContainText(/All attacking teams in rounds with this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
+  await page.locator('#hb-answers').click()
+  await expect(part).toContainText(/Mar 1 to Mar 5, 2031, 8 matches.*All attacking teams in rounds with this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\./)
   await expect(part).not.toContainText(/\bwins?\b|\bwon\b|\bbeats?\b/i)
   await open(page, '?habit=anchors-courtyard-defence-nanoswarm')
+  await page.locator('#hb-answers').click()
   await expect(part).toContainText('No nearby uses met the count rule.')
 })
 
@@ -381,6 +386,7 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
   await open(page)
   const sent: string[] = []
   page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''}`))
+  await page.locator('#hb-old').click()
   const form = page.getByRole('form', { name: 'Check an old note' })
   await form.getByRole('textbox').fill('quackword')
   for (const [team, map, ability, say] of [
@@ -393,6 +399,7 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
     await form.getByLabel('Ability').selectOption(ability!)
     await form.getByRole('button', { name: 'Check this note' }).click()
     await expect(form.locator('[data-note]')).toContainText(say!)
+    if (team === 'Lanterns') await expect(form.locator('[data-note]')).toContainText('Your notes on Lanterns are out of date.')
   }
   await form.getByLabel('Opponent').selectOption('Lanterns')
   await form.getByRole('button', { name: 'Show it on the map' }).click()
@@ -402,10 +409,12 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
   expect(kept).not.toContain('quackword')
 })
 
-test("a team's own old note is a finished sentence, marked made up", async ({ page }) => {
+test('a listed note names the team without claiming to have their notes', async ({ page }) => {
   await open(page)
-  const slot = page.getByRole('region', { name: 'For Teapots' })
-  await expect(slot).toContainText('Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.')
+  const slot = page.getByRole('region', { name: 'For Teapots about Lanterns' })
+  await expect(slot.getByText('For Teapots', { exact: true })).toBeVisible()
+  await expect(slot).toContainText('An old note on Lanterns would be out of date: 29 of 48 rounds, then 0 of 12.')
+  await expect(slot).not.toContainText('Your notes')
   await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Last seen Mar 4, 2031. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2. Not seen in later matches.')
   await expect(slot).toContainText('Made up')
   await slot.getByRole('button', { name: 'Show it on the map' }).click()
@@ -457,6 +466,7 @@ for (const [name, early, later, says] of [
     await expect(page.locator('.hb-words')).toContainText(says)
     if (early !== many) return
     await expect(page.locator('[data-match^="early"]')).toHaveCount(6)
+    await page.locator('.hb-matches > summary').first().click()
     await page.getByRole('button', { name: 'Show all 60 matches' }).click()
     await expect(page.locator('[data-match^="early"] .hb-box')).toHaveCount(1284)
   })
@@ -476,7 +486,8 @@ test('the habit card says its counts are counted and its map is drawn, and never
 test('many habits come in one list, the surest first', async ({ page }) => {
   await season(page, (s) => ({ ...s, habits: Array.from({ length: 40 }, (_, i) => habit([[8, 12]], [[6, 12]], { id: `h${i}`, team: `Team ${i}`, range: [i / 100, 0.9] })) }))
   await open(page)
-  const list = page.locator('.hb-all li')
+  await page.locator('summary', { hasText: 'All habits' }).click()
+  const list = page.locator('.hb-fold .hb-all li')
   await expect(list).toHaveCount(8)
   await page.getByRole('button', { name: /Show all \d+ habits/ }).click()
   expect(await list.count()).toBeGreaterThanOrEqual(40)
@@ -560,7 +571,7 @@ test('empty filters keep old notes closed until later matches open', async ({ pa
     for (const filters of ['when=after', 'patch=missing', 'weapon=missing', 'comp=missing']) {
       const query = '?habit=' + note.habitId + '&' + filters
       await open(page, query)
-      const section = page.getByRole('region', { name: 'For ' + note.keptBy })
+      const section = page.getByRole('region', { name: 'For ' + note.keptBy + ' about ' + data.habits.find(h => h.id === note.habitId)!.team })
       await expect(section).toHaveCount(0)
       await open(page, query + '&later=1')
       await expect(section).toBeVisible()
@@ -574,7 +585,8 @@ test('only changed labels explain the recount', async ({ page }) => {
     const label = page.locator('[data-state]')
     await expect(label).toBeVisible()
     const line = 'The answer changes if "Later" starts one match earlier.'
-    if (['Lanterns', 'Anchors', 'Kettles'].includes(h.team)) await expect(page.locator('[data-state] + p')).toHaveText(line)
+    const earlier = data.recounts?.earlier[h.id]
+    if (earlier && earlier !== h.state) await expect(page.locator('[data-state] + p')).toHaveText(line)
     else await expect(card(page)).not.toContainText(line)
   }
 })
@@ -605,6 +617,7 @@ test('see it yourself opens a round by keyboard and returns to its line', async 
     'Mar 3, 2031, Mugs, Courtyard, Round 2',
     'Mar 2, 2031, Mugs, Courtyard, Round 2',
     'Mar 1, 2031, Mugs, Courtyard, Round 2',
+    'Mar 3, 2031, Mugs, Courtyard, Round 3',
   ])
   const first = lines.first()
   expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(48)
@@ -626,6 +639,7 @@ test('same-count: answers label the full first matches beside a filtered map', a
   await expect(card(page).locator('[data-ring="14"]')).toBeVisible()
   await expect(card(page).locator('[data-early]')).toHaveAttribute('data-early', '14/25')
   const answers = page.getByRole('region', { name: 'What attackers used nearby' })
+  await page.locator('#hb-answers').click()
   await expect(answers.locator('[data-ring="30"]')).toBeVisible()
   await expect(answers).toContainText('All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030, 4 matches.')
 })

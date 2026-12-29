@@ -18,7 +18,7 @@ test('each floor gets only its own pairs, counts and walks', () => {
   const roof = season.examples[1]!
   expect(roof.habits.map(h => h.team)).toEqual(['Kettles'])
   expect(roof.recorded).toEqual([])
-  expect(roof.scenes).toHaveLength(2)
+  expect(roof.scenes).toHaveLength(4)
   expect(roof.scenes[0]!.scene.players).not.toEqual(roof.scenes[1]!.scene.players)
   expect(season.data.ready).toContain(roof.habits[0]!.id)
   expect(Object.keys(roof.places)).toEqual(roof.scenes.map(r => r.scene.id))
@@ -31,6 +31,8 @@ test('each floor gets only its own pairs, counts and walks', () => {
     }
   }
 })
+
+const roofHabit = (d: Documents) => d.season.habits.find(h => h.id === d.scenes.at(-1)!.habitId)!
 
 const plant: Record<string, (d: Documents) => void> = {
   floor: d => { d.scenes.at(-1)!.scene.map = d.world.name },
@@ -49,11 +51,11 @@ const plant: Record<string, (d: Documents) => void> = {
   map: d => { d.maps.examples!.at(-1)!.map = d.world.name },
   missing: d => { delete d.maps.examples },
   repeated: d => { d.maps.examples!.push(d.maps.examples![0]!) },
-  count: d => { d.season.habits.at(-1)!.early.hits++ },
-  period: d => { d.season.habits.at(-1)!.later.from = d.habits.habits[0]!.later.from },
-  others: d => { d.season.habits.at(-1)!.others = d.habits.habits[0]!.others },
+  count: d => { roofHabit(d).early.hits++ },
+  period: d => { roofHabit(d).later.from = d.habits.habits[0]!.later.from },
+  others: d => { roofHabit(d).others = d.habits.habits[0]!.others },
   dates: d => { d.maps.examples![0]!.others.to = d.maps.examples!.at(-1)!.others.to },
-  boxes: d => { d.season.habits.at(-1)!.boxes[0]!.date = d.habits.habits[0]!.early.from },
+  boxes: d => { roofHabit(d).boxes[0]!.date = d.habits.habits[0]!.early.from },
 }
 test.each(Object.keys(plant))('one bad %s refuses the whole season', key => {
   const doc = soloFiles(true)

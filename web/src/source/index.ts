@@ -1,5 +1,5 @@
 import { seasonReady } from './now.ts'
-import { bundled, pin } from './pin.ts'
+import { bundled, isRoundLink, pin } from './pin.ts'
 import type { Season } from './season.ts'
 
 declare global {
@@ -12,7 +12,8 @@ const snapshot = typeof window === 'undefined' ? undefined : window.duckSeason
 export const seasonId = snapshot ? pin(snapshot.address, snapshot.season.data.madeUp) : bundled
 export const selected = snapshot?.season
 
-if (typeof window !== 'undefined') {
+// Reading a bundled result does not switch the season of the practice in this tab.
+if (typeof window !== 'undefined' && !isRoundLink(window.location)) {
   // A saved step or reveal contains scenes. Never restore one against a different set.
   const key = 'duck-source'
   const current = seasonId

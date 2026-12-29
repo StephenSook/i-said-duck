@@ -66,15 +66,15 @@ it('keeps small samples only when our team has no larger one', () => {
   expect(ourHabits({ ...data, habits: [...data.habits, enough] })).toEqual([enough])
 })
 
-it('two close attacking starts, with a known defender and every walk on the Courtyard floor', () => {
+it('two close pairs of attacking starts, with a known defender and every walk on the Courtyard floor', () => {
   const data = shipped()
   const h = ourHabits(data)[0]!
   const world = data.worlds[h.map]!
   const records: PracticeRecord[] = JSON.parse(readFileSync('content/made-up/season/scenes.json', 'utf8'))
   const walks: Record<string, Place[]> = JSON.parse(readFileSync('content/made-up/season/places.json', 'utf8'))
-  expect(records).toHaveLength(2)
-  for (const [i, r] of records.entries()) {
-    const other = records[1 - i]!.scene
+  expect(records).toHaveLength(4)
+  for (const r of records) {
+    const other = records.find(p => p.similarId === r.scene.id)!.scene
     expect(r).toMatchObject({ schema: 1, habitId: h.id, spot: h.spot, spotLevel: 0, similarId: other.id, approvedBy: 'agent',
       scene: { madeUp: true, map: h.map, side: 'attack', freezeSecond: other.freezeSecond, floor: 'hand' } })
     expect(r.pickedBecause).toContain('AI agent')

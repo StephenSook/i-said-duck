@@ -76,13 +76,15 @@ def settings(path, data):
         "ownTeam": None,
         "dates": False,
         "opponents": False,
+        "singleRounds": True,
+        "roundPairs": True,
         "habitsPerTeam": 0,
         "boxesPerHabit": 0,
     }
     given = read(path, "settings file")
     need(isinstance(given, dict) and given.keys() <= rules.keys(), "Check the setting names.")
     rules.update(given)
-    for key in ("dates", "opponents"):
+    for key in ("dates", "opponents", "singleRounds", "roundPairs"):
         need(type(rules[key]) is bool, f"Set {key} to true or false.")
     for key in ("habitsPerTeam", "boxesPerHabit"):
         need(type(rules[key]) is int and rules[key] >= 0, f"Set {key} to a whole number of zero or more.")
@@ -90,6 +92,8 @@ def settings(path, data):
     allowed = rules["teams"]
     need(isinstance(allowed, list) and set(allowed) <= teams, "Check the list of teams against the counts.")
     events = {b["event"] for h in data["habits-defence"] + data["habits-attack"] for b in h["boxes"]}
+    for stand in data["tried"].get("depth", {}).get("stands", []):
+        events.update(stand["events"])
     need(
         isinstance(rules["events"], list) and set(rules["events"]) <= events,
         "Check the event names against the counts.",
@@ -170,15 +174,37 @@ def our_counts(team, found, tried):
     }
 
 
+def old_notes(kept, own, faced):
+    rivals = {other for team, other in faced if team == own}
+    return [{"keptBy": own, "habitId": h["id"]} for h in kept if h["state"] == "dead" and h["team"] in rivals]
+
+
+def approved_events(rows, rules, left):
+    kept = []
+    for row in rows:
+        need(isinstance(row.get("events"), list) and row["events"], "Count the season again.")
+        if row["team"] not in rules["teams"] or row["map"] not in rules["maps"]:
+            continue
+        if not set(row["events"]) <= set(rules["events"]):
+            left["events"] += 1
+            continue
+        kept.append({k: v for k, v in row.items() if k != "events"})
+    return kept
+
+
+def other_spots(row, rules):
+    """One use at a spot is one round. It stays out when single rounds do."""
+    if rules["singleRounds"]:
+        return row
+    return row | {part: None for part in ("early", "later") if row[part] and row[part]["hits"] < 2}
+
+
 def select(data, rules, left):
     def allowed(row):
         for key, names in (("map", rules["maps"]), ("team", rules["teams"])):
             if row[key] not in names:
                 left[key] += 1
                 return False
-        if not rules["dates"]:
-            left["dates"] += 1
-            return False
         return True
 
     found = data["habits-defence"] + data["habits-attack"]
@@ -188,13 +214,14 @@ def select(data, rules, left):
             continue
         if any(b["event"] not in rules["events"] for b in h["boxes"]):
             left["events"] += 1
-        elif len(h["boxes"]) > rules["boxesPerHabit"]:
+        elif rules["singleRounds"] and len(h["boxes"]) > rules["boxesPerHabit"]:
             left["boxesPerHabit"] += 1
             left["boxes"] += len(h["boxes"])
         elif per_team[h["team"]] >= rules["habitsPerTeam"]:
             left["habitsPerTeam"] += 1
         else:
             per_team[h["team"]] += 1
+            h = {**h, "boxes": [b.copy() for b in h["boxes"]]}
             for box in h["boxes"]:
                 need(
                     set(box["comp"]) <= scenes.ROLE_OF.keys()
@@ -208,6 +235,23 @@ def select(data, rules, left):
             kept.append(h)
             continue
         hidden.add(tuple(h[k] for k in ("team", "map", "side", "ability")))
+
+    depth = data["tried"].get("depth")
+    spots = {k: approved_events(depth[k], rules, left) for k in ("common", "newSpots")} if depth else {}
+    if depth and "stands" in depth:
+        # Devices keep their places under the limit. Only aggregate standing spots can follow.
+        spots["stands"] = []
+        for row in depth["stands"]:
+            key = tuple(row[k] for k in ("team", "map", "side", "ability"))
+            approved = approved_events([row], rules, left)
+            if not approved:
+                hidden.add(key)
+            elif per_team[row["team"]] >= rules["habitsPerTeam"]:
+                left["habitsPerTeam"] += 1
+                hidden.add(key)
+            else:
+                per_team[row["team"]] += 1
+                spots["stands"].extend(approved)
 
     tried = []
     for t in data["tried"]["tried"]:
@@ -226,19 +270,39 @@ def select(data, rules, left):
             main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
             if "missingMovement" in extra:
                 main[key]["missingMovement"] = extra["missingMovement"]
+            if rules["dates"] and "change" in extra:
+                main[key]["change"] = extra["change"]
             views.append(view)
     ids = {h["id"] for h in kept}
     replies = [a for a in data["answers"] if a["habitId"] in ids]
     left["linked"] += len(data["answers"]) - len(replies)
     agents = {t["agent"] for t in tried + replies}
+    agents |= {load.AGENT_OF[row["ability"]] for row in spots.get("newSpots", [])}
     info = [a for a in data["tried"]["abilities"] if a["agent"] in agents]
     need(
         all(a["agent"] in scenes.ROLE_OF and a["ability"] in answers.KIND_OF for a in info),
         "Check the agents and abilities in tried.json.",
     )
+    own = rules["ownTeam"]
+    notes = []
+    if rules["opponents"] and own in {t["team"] for t in tried + views}:
+        notes = old_notes(kept, own, data["tried"].get("faced", []))
+    doc = {"tried": tried, "abilities": info, "oldNotes": notes}
+    if depth:
+        doc["depth"] = {
+            **depth,
+            "checks": {k: v for k, v in depth["checks"].items() if k in ids},
+            "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
+            "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},
+            **spots,
+        }
+    if not rules["singleRounds"]:
+        for h in kept:
+            left["boxes"] += len(h["boxes"])
+            h["boxes"] = []
     return (
         kept,
-        {"tried": tried, "abilities": info, "oldNotes": []},
+        doc,
         replies,
         {"weapons": views, "mainPlayer": main},
     )
@@ -361,23 +425,50 @@ def prepare(folder, drawn, rules, data, sample):
     for name, places in rules["maps"].items():
         base = template(folder, data["bounds"], name, sample)
         worlds.append(drawing(drawn / (name + ".json"), base, places))
-    first = next(iter(rules["maps"]), None)
+    if not rules["roundPairs"]:
+        # The first file needs a habit, but practice no longer decides which map comes first.
+        used = {h["map"] for h in kept}
+        worlds.sort(key=lambda w: w["name"] not in used)
+    first = worlds[0]["name"] if worlds else None
     practice = [h for h in kept if h["map"] == first]
-    records = approved(folder, {h["id"] for h in kept}, sample, left)
+    records = approved(folder, {h["id"] for h in kept}, sample, left) if rules["roundPairs"] else []
     playable = {r["scene"]["map"] for r in records}
     own = rules["ownTeam"]
     totals = {"files": 0, "maps": 0, "habits": 0, "scenes": 0, "leftOut": dict(left)}
     if own:
         totals["own"] = our_counts(own, data["habits-defence"] + data["habits-attack"], data["tried"])
-    if first not in playable:
+    if not practice or (rules["roundPairs"] and first not in playable):
         print(json.dumps(totals))
         need(worlds, "Name a practice map in the settings.")
-        need(rules["dates"], "The reader requires dates on counts, boxes and approvals.")
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
+    season["permissions"] = {k: rules[k] for k in ("dates", "opponents", "singleRounds", "roundPairs")}
+    if not rules["dates"]:
+        for h in kept:
+            for box in h["boxes"]:
+                box["date"] = None
+        for record in records:
+            record["approvedAt"] = None
+        depth = tried.get("depth", {})
+        depth.pop("stale", None)
+        depth.pop("picks", None)
+        for check in depth.get("checks", {}).values():
+            for key in ("wider", "sameEvent", "full"):
+                check.pop(key, None)
+        counts = [h[k] for h in kept for k in ("early", "later", "others")]
+        counts.extend(w["held"] for w in weapons["weapons"])
+        counts.extend(t["used"] for t in tried["tried"])
+        counts.extend(a["count"] for a in replies)
+        counts.extend(c[k] for c in depth.get("stands", []) for k in ("early", "later", "others"))
+        counts.extend(c[k] for c in depth.get("common", []) for k in ("early", "others"))
+        counts.extend(c[k] for c in depth.get("newSpots", []) for k in ("early", "later"))
+        counts.extend(c[k] for c in depth.get("comparisons", []) for k in ("with", "without") if c[k])
+        for count in counts:
+            count.update({"from": "", "to": ""})
+        totals["leftOut"]["dates"] = len(counts)
     docs = {
         "places": {"places": {}},
         "habits": {"habits": practice},

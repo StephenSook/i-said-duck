@@ -29,6 +29,7 @@ export const list: Record<string, string[]> = {
   '/look/kit': ['Motion kit', 'Kit 2', 'Kit 3', 'Kit 4', 'Sky', 'Details'],
   '/story': ['Story', 'Story 2', 'Story 3', 'Story 4'],
   '/how': ['How it works', 'Test details'],
+  '/peek': ['Try to peek'],
   '/judges': ['Judges'],
   '/privacy': ['Privacy'],
   '/missing': ['Not found'],

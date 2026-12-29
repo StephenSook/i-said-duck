@@ -59,7 +59,8 @@ async function fake(options: {
 }
 
 it('stamps the same build in the head', () => {
-  expect(buildPage(next).transformIndexHtml()).toEqual([{ tag: 'meta', attrs: { name: 'build', content: next } }])
+  const tags = buildPage(next).transformIndexHtml as () => unknown
+  expect(tags()).toEqual([{ tag: 'meta', attrs: { name: 'build', content: next } }])
 })
 it('only treats an explicit missing Worker reply as empty history', () => {
   const args = ['pnpm', '--filter', 'server', 'exec', 'wrangler', 'deployments', 'list', '--json']

@@ -4,7 +4,7 @@ import { goalResult } from '../local/lines.ts'
 import { ourTurret } from '../us.ts'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { Cell, Draft, Point, Seat } from '@duck/contracts'
-import { Arrow, Arrows, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
+import { Arrow, Arrows, Dot, MapView, SET_UP, Seconds, Spot, Stood, VISITOR, stepsOf } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { bestPlace } from '../map/place.ts'
@@ -44,10 +44,10 @@ export function YourArrow({ world, shown, mine, seat = 1 }: { world: World; show
   </MapView>
 }
 
-export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
+export type Extra = { visitor?: Draft | null | undefined; mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
 
 /** All arrows on one map. `seen` (the dots) and `drawn` go from 0 to 1 during the reveal. */
-export function Picture({ world, shown, description, places, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: LocalShown; description?: string; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
+export function Picture({ world, shown, description, places, seen = 1, drawn = 1, inOrder = false, settled = true, visitor, mine, stood, guess }: { world: World; shown: LocalShown; description?: string; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
   const { answers, reading } = shown
   const progress = (i: number) => inOrder ? Math.max(0, Math.min(1, drawn * answers.length - i)) : drawn
   const spot = shown.notes.spot
@@ -59,20 +59,27 @@ export function Picture({ world, shown, description, places, seen = 1, drawn = 1
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   // Worked out once for these answers, not again for every frame of the reveal.
   const curves = useMemo(() => new Map(answers.map((a) => [a.seat, curveOf(a.path, world, spot)])), [answers, world, spot])
-  const lines = useMemo(() => answers.filter((a) => !a.hold).flatMap((a) => stepsOf(curves.get(a.seat)!.points)), [answers, curves])
+  const path = useMemo(() => visitor && curveOf(visitor.path, world, spot), [visitor, world, spot])
+  const lines = useMemo(() => [
+    ...answers.filter(a => !a.hold).flatMap(a => stepsOf(curves.get(a.seat)!.points)),
+    ...(path ? stepsOf(path.points) : []),
+  ], [answers, curves, path])
   const dots = shown.scene.players.filter((p) => p.seat)
+  const you = visitor && { ...visitor.path[0]!, seat: VISITOR } as const
   return (
-    <MapView world={world} markers={dots} me={mine} label={description ?? (us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
+    <MapView world={world} markers={you ? [...dots, you] : dots} me={you ? VISITOR : mine} label={description ?? (us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
       {settled && places?.length ? <Destinations places={places} size={world.size} lines={lines} /> : null}
       <Spot part="ring" points={spot} word={word} open={open} />
       {settled && outline && <EmptyUniform shown={shown} />}
       <Arrows arrows={[
         ...(guess ? [{ path: guess.draft.path, curve: curveOf(guess.draft.path, world, spot), seat: guess.seat, guess: true }] : []),
         ...answers.map((a, i) => ({ ...a, curve: curves.get(a.seat)!, mine: a.seat === mine, drawn: progress(i) })),
+        ...(visitor && path ? [{ ...visitor, seat: VISITOR, curve: path, mine: true, drawn } as const] : []),
       ]} />
       {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} lines={lines} />}
       <Spot near part="word" points={spot} word={settled ? word : setup} room={room} open={open} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
       {stood && <Stood cells={stood} />}
+      {you && <g opacity={seen}><Dot at={you} name="You" mine seat={VISITOR} /></g>}
       {dots.map((p) => {
         const seat = p.seat!
         const answered = answers.some((a) => a.seat === seat)

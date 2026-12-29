@@ -56,6 +56,10 @@ def test_printed_rows_balance_at_each_step(tmp_path, monkeypatch, capsys):
     totals = json.loads(capsys.readouterr().out)
     assert totals == json.loads((out / "totals.json").read_text())
     drops = totals["dropped"]
+    # A dead player holds no place, so those positions are in the totals and never on the page.
+    page = json.loads((out / "tried.json").read_text())["depth"]["dropped"]
+    assert "positions while dead" in drops
+    assert page == {why: n for why, n in drops.items() if why != "positions while dead"}
     assert drops["rounds with no map"] == drops["rounds with a team not on the map"] == 1
     assert drops["rounds in an invalid session"] == 2
     assert drops["rounds with a broken side order"] == drops["team rounds with no line-up"] == 1
@@ -97,7 +101,7 @@ def test_the_whole_build(folders, capsys):
     assert build_all.main() == 0
     totals = json.loads(capsys.readouterr().out)
     assert totals["defence"]["habits"] == 5
-    assert totals["attack"]["habits"] == 0
+    assert totals["attack"]["habits"] == 6
     early = json.loads((folders / "habits-defence-early.json").read_text())
     assert len(early) == 5
     assert not any({"later", "state"} & set(h) for h in early)

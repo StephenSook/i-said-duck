@@ -32,7 +32,11 @@ async function secondTab(page: Page) {
 async function revealedRoom(context: BrowserContext) {
   const { coach, players, big, faults } = await openTabs(context)
   await expect(coach).toHaveURL(/\/coach\?room=[\w-]{22}$/)
-  await sayIt(coach, words)
+  await expect(coach.locator('fieldset .source-tag')).toHaveText('Counted in made-up rounds')
+  await press(coach, 'Write the sentence')
+  await expect(coach.locator('main .source-tag')).toHaveText(['Counted in made-up rounds', 'Counted in made-up rounds'])
+  await coach.getByLabel('One sentence for tomorrow').fill(words)
+  await press(coach, /Lock the words/)
   await Promise.all(players.map(async phone => {
     await press(phone, 'Stay here')
     await lock(phone).click()
@@ -316,6 +320,18 @@ test.describe('live correction', () => {
     await expect(coach.locator('h1')).toHaveText('Seat 2 cleared it.')
     expect(attempts).toBe(3)
   })
+})
+
+// The page asks the server which season to load. If the built page cannot find its loader, it shows the made-up season and says nothing.
+test('the page we built, on the real server, loads a season first when it is named', async ({ page, request }) => {
+  expect(await (await request.get('/solo/now')).json()).toHaveProperty('address')
+  await page.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/no-such-version/' } }))
+  const loader = page.waitForResponse(r => /\/assets\/season-start-[\w-]+\.js$/.test(new URL(r.url()).pathname))
+  const file = page.waitForResponse(r => new URL(r.url()).pathname === '/solo/no-such-version/world.json')
+  await page.goto('/')
+  expect((await loader).headers()['content-type']).toContain('javascript')
+  expect((await file).status()).toBe(404)
+  await expect(page.getByRole('heading', { name: 'Season unavailable' })).toBeVisible()
 })
 
 test('seven devices play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {

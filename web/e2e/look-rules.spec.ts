@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs'
 import { unexpected, type Known } from '../../scripts/check_look.ts'
 import { add, budgets, excess, laptopLimit, measure, phoneLimit } from '../../scripts/check_size.ts'
 import { TAB, answerAllFive, openTabs, watch } from './help.ts'
-import { paint as checkPaint } from './eyes.ts'
+import { paint as checkPaint, restingPicture } from './eyes.ts'
+import { bothTeams } from '../src/habits/fake.ts'
 
 // Tracing injects scripts and takes snapshots under CPU throttling. The walk
 // already captures two full-page bitmaps per state to measure glyph contrast.
@@ -221,10 +222,10 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
   })
   // A picture of the whole page moves a bar that sticks to the window, so for the paint checks it lies in its own place.
   await page.addStyleTag({ content: '.lock-bar, .retry { position: static !important }' })
-  const normal = await page.screenshot({ fullPage: true, scale: 'css' })
+  const normal = await restingPicture(page, { fullPage: true, scale: 'css' })
   const edges = await checkPaint(page, normal, 'edges')
   // Keep backgrounds, borders, SVG strokes and art in place. Only remove glyph fills.
-  const blank = await page.screenshot({
+  const blank = await restingPicture(page, {
     fullPage: true,
     scale: 'css',
     style:
@@ -545,7 +546,7 @@ function coverage(opened: Set<string>) {
   const missed = pages().filter((path) => !opened.has(path))
   if (missed.length) throw Error('unvisited route ' + missed.join(', '))
 }
-const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/privacy', '/judges', '/saved', '*'] }
+const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/peek', '/privacy', '/judges', '/saved', '*'] }
 test('every page belongs to a walk', () => coverage(new Set(Object.values(WALKED).flat())))
 
 test.describe('with reduced motion', () => {
@@ -576,7 +577,7 @@ test.describe('with reduced motion', () => {
       await press(page, 'Close')
     }
     await press(page, 'Use my words')
-    await w.see(page, 'own words', page.locator('textarea'))
+    await w.see(page, 'own words', page.getByText(/Draw one arrow or skip\.|Nobody has answered this yet\./))
     await page.locator('textarea').fill('')
     await press(page, START)
     await w.see(page, 'empty sentence', page.getByRole('alert'))
@@ -594,6 +595,7 @@ test.describe('with reduced motion', () => {
         if (look) await w.see(page, 'arrow ' + seat, page.locator('button:enabled', { hasText: 'Lock my arrow' }))
         await press(page, 'Lock my arrow')
       }
+      await press(page, 'Skip')
       await w.see(page, 'reveal ' + round, button(page, round === 1 ? 'Change the words' : 'Put both side by side'))
       if (round === 2) break
       await press(page, 'Play it back')
@@ -699,6 +701,8 @@ test.describe('with reduced motion', () => {
     await press(page, 'More filters')
     await w.see(page, 'more filters', button(page, 'Fewer filters'))
     await open('/habits?view=us', 'Our own habits', 'our own habits')
+    await page.route('**/assets/habits-*.json', r => r.fulfill({ json: bothTeams() }), { times: 1 })
+    await open('/habits?view=both&team=Teapots', page.getByRole('list', { name: 'Close spots' }), 'both teams')
     await open('/habits?team=Nobody', page.getByText(/Nothing is marked on this map|What this team does do here/), 'no matches')
     for (const [i, name] of [/^Open the later match/, 'Show as a table'].entries()) {
       await page.goto('/habits')
@@ -715,6 +719,7 @@ test.describe('with reduced motion', () => {
     await w.see(page, 'table open', page.locator('[data-open]'))
     await open('/look/kit', 'Motion kit')
     await open('/how', 'How it works')
+    await open('/peek', button(page, 'Open a practice room'))
     await open('/privacy', page.locator('h1'))
     await open('/judges', page.locator('h1').first())
     await open('/saved', 'This session is missing or was deleted.')

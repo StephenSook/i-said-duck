@@ -17,6 +17,11 @@ import habits
 import levels
 import load
 import made_up
+import next_spots
+import questions
+import shuffle
+import stale
+import stands
 import tried as search
 import weapons
 
@@ -54,6 +59,61 @@ def checks(casts, rounds, side: str, found: list[dict]) -> list[dict]:
             "sameAnswerEachWay": len(set(states.values())) == 1, "roster": habits.roster(table, case),
         })  # fmt: skip
     return out
+
+
+def opponents(rounds):
+    return rounds.select("team", "opponent").unique().sort("team", "opponent").rows()
+
+
+def evidence(casts, rounds, found, comparisons, dropped, by_side):
+    common, flags, shuffled, spots, fresh = [], {}, [], {}, []
+    picks = []
+    for side, (cases, seen, units) in by_side.items():
+        table = habits.Table(casts, rounds, side)
+        picks.extend(questions.picks(table).values())
+        harder = questions.recounts(table, cases)
+        spots |= next_spots.follow(table, cases)
+        fresh.extend(next_spots.new_spots(table))
+        for case in cases:
+            names = next_spots.events(table, case.rows["base"]["early"])
+            common.extend({**row, "events": names} for row in habits.common([case]))
+        passed = {
+            c.habit_id: bool(ok)
+            for c, ok in zip(cases, habits.passes(units, "match"), strict=True)
+            if c.is_habit
+        }
+        for row in seen:
+            again = row["again"]
+            key = row["habitId"]
+            flags[key] = {
+                **harder[key],
+                "moreThanChance": passed[key],
+                "small": again["2 m"]["state"],
+                "large": again["4 m"]["state"],
+                "earlier": again["cut one match earlier"]["state"],
+            }
+        result = shuffle.search(casts, rounds, side)
+        if result["observed"] != len(seen):
+            raise ValueError("The shuffle search disagrees with the original count.")
+        shuffled.append(result)
+    draws = {
+        unit: [sum(pair) for pair in zip(*(r[unit] for r in shuffled), strict=True)]
+        for unit in ("round", "match")
+    }
+    comparisons.sort(key=lambda a: (a["habitId"], a["agent"], a["ability"], a["window"]))
+    common.sort(key=lambda a: (-a["early"]["hits"] / a["early"]["rounds"], -a["early"]["hits"]))
+    return {
+        "checks": flags,
+        "picks": questions.summary(picks),
+        "common": common,
+        "stale": stale.follow(found),
+        "comparisons": comparisons,
+        # A dead player holds no place, so nothing was left out there. The totals still have the count.
+        "dropped": {why: n for why, n in dropped.items() if why != "positions while dead"},
+        "shuffle": {"observed": len(found), **draws},
+        "next": spots,
+        "newSpots": fresh,
+    }
 
 
 def weapon_rows(raw, rounds, rows, dropped):
@@ -104,6 +164,7 @@ def main() -> int:
     def save(name: str, value) -> None:
         (out / f"{name}.json").write_text(json.dumps(value))
 
+    by_side, all_found, comparisons, answered = {}, [], [], []
     for side in ("defence", "attack"):
         found = habits.find_habits(casts, rounds, side, floors)
         cases = habits.count_cases(casts, rounds, side)
@@ -116,6 +177,9 @@ def main() -> int:
         if side == "defence":  # the model was fitted and scored on defence only
             found, method = fit.with_model_ranges(found, casts, rounds, out)
         seen = checks(casts, rounds, side, found)
+        all_found.extend(found)
+        units = habits.luck_units(casts, rounds, side)
+        by_side[side] = cases, seen, units
         save(f"habits-{side}", found)
         save(f"habits-{side}-early", [habits.early_only(h) for h in found])
         save(f"checks-{side}", seen)
@@ -123,11 +187,20 @@ def main() -> int:
             **check_counts.totals(cases), "rangeFrom": method, "thin": sum(h["thin"] for h in found),
             "sameAnswerEachWay": sum(c["sameAnswerEachWay"] for c in seen),
             "roster": dict(Counter(h["roster"] for h in found)),
-            "beatLuck": habits.luck_check(habits.luck_units(casts, rounds, side)),
+            "beatLuck": habits.luck_check(units),
         }  # fmt: skip
         if side == "defence":
             responders = {}
-            tried = answers.find_answers(found, casts, rounds, plants, floors, responders=responders)
+            tried = answers.find_answers(
+                found,
+                casts,
+                rounds,
+                plants,
+                floors,
+                responders=responders,
+                cases={c.habit_id: c for c in cases if c.is_habit},
+                comparisons=comparisons,
+            )
             answered = [
                 c.habit_id for c in cases if c.is_habit and responders.get(c.habit_id, set()) - {c.team_id}
             ]
@@ -140,8 +213,21 @@ def main() -> int:
     save("weapons", views)
     save("weapons-main-player", main_player)
     short = Counter()
-    looked, abilities = search.look(casts, rounds, short=short)
-    save("tried", {"tried": looked, "abilities": abilities, "answeredByOthers": answered, "short": short})
+    standing = stands.search(casts, rounds, positions)
+    looked, abilities = search.look(casts, rounds, short=short, stands=standing)
+    depth = evidence(casts, rounds, all_found, comparisons, dropped, by_side)
+    depth.update(stands.export(standing))
+    save(
+        "tried",
+        {
+            "depth": depth,
+            "faced": opponents(rounds),
+            "tried": looked,
+            "abilities": abilities,
+            "answeredByOthers": answered,
+            "short": short,
+        },
+    )
     # Bind the sample flag to this exact set of counts, including rows later hidden by settings.
     sample = is_sample(raw)
     save(

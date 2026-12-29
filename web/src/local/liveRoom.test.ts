@@ -5,21 +5,38 @@ import { Why } from '../draw/Why.tsx'
 import { InLiveRoom } from './inLiveRoom.ts'
 import samples from '../../../content/made-up/reason-words.json'
 import { expect, it, vi } from 'vitest'
+import { sample } from '../content.ts'
+import { placesFor } from '../ground.ts'
+import { dialRoom } from '../net/dial.ts'
 import { connect } from './link.ts'
-import { dialLive, liveSeason, nameLastRound } from './liveRoom.ts'
+import { dialLive, nameLastRound } from './liveRoom.ts'
 import { liveParts, reasonParts, words } from './words.ts'
 
 vi.mock('../source/index.ts', () => ({ seasonId: 'another-season', selected: undefined }))
 
-it('a page on another season never joins a live room, and offers the made-up season', async () => {
-  const opened = vi.fn()
-  vi.stubGlobal('WebSocket', opened)
-  const link = connect({ roomId: 'room', seatCode: 'code', remember: false, dial: dialLive })
-  await Promise.resolve()
-  expect(liveSeason).toBe(false)
-  expect(link.get()).toMatchObject({ at: 'refused', mismatch: 'sample' })
-  expect(opened).not.toHaveBeenCalled()
-  vi.unstubAllGlobals()
+vi.mock('../net/dial.ts', () => ({ dialRoom: vi.fn(() => ({ send: vi.fn(), close: vi.fn() })) }))
+
+it('a live seat on another season uses the room map and refuses an unknown map', () => {
+  const id = 'r'.repeat(22)
+  const link = connect({ roomId: id, seatCode: 'code', remember: false, dial: dialLive })
+  expect(dialRoom).toHaveBeenCalledOnce()
+  const heard = vi.mocked(dialRoom).mock.calls[0]![1]
+  const scene = sample.scenes[0]!.scene
+  const send = (map: string) => heard.message({ type: 'view', view: {
+    phase: 'drawing', round: { scene: { ...scene, map } }, mine: null, myReason: null,
+  } } as Parameters<typeof heard.message>[0])
+  send(scene.map)
+  expect(link.get().view?.phase).toBe('drawing')
+  send('Unknown')
+  expect(link.get()).toMatchObject({ at: 'refused', mismatch: 'sample', view: null })
+  link.close()
+})
+
+it('a familiar scene id cannot borrow walks for another map or other starts', () => {
+  const scene = structuredClone(sample.scenes[0]!.scene)
+  expect(placesFor({ ...scene, map: 'Missing' })).toBeNull()
+  scene.players[0]!.x++
+  expect(placesFor(scene)![0]!.routeFrom[1][0]!.x).toBe(scene.players[0]!.x)
 })
 
 it.each([true, false])('shows just one usable button for repeated words, live = %s', live => {

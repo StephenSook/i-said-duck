@@ -31,11 +31,46 @@ async function retry(page: Page, words: string, again = false) {
   await press(page, 'Put both side by side')
 }
 
+test('one clock steps both maps and stops each at its own end', async ({ page }) => {
+  await begin(page)
+  await reveal(page, 'The corner')
+  await retry(page, 'Wait here.')
+  const clock = page.getByRole('slider', { name: 'Round time' })
+  const times = page.locator('section.card [data-second]')
+  await expect(clock).toHaveValue('0')
+  await enter(page.getByRole('button', { name: 'Step 1 s' }))
+  await expect(times).toHaveText(['Second 1', 'Second 1'])
+  await clock.press('ArrowRight')
+  await expect(times).toHaveText(['Second 1.5', 'Second 1.5'])
+  await expect(page.locator('section.card [data-arrow]')).toHaveCount(2)
+  await clock.press('End')
+  await expect(times).toHaveText(['Second 19 (end)', 'Second 18 (end)'])
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+    const maps = page.locator('section.card svg.map')
+    const first = await maps.first().boundingBox()
+    const last = await maps.last().boundingBox()
+    if (width < 768) expect(last!.y).toBeGreaterThan(first!.y + first!.height)
+    else expect(last!.x).toBeGreaterThan(first!.x + first!.width)
+    await maps.last().scrollIntoViewIfNeeded()
+    await expect(clock).toBeInViewport()
+  }
+  await clock.press('Home')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await press(page, /^Play$/)
+  await expect.poll(async () => Number(await clock.inputValue())).toBeGreaterThan(0)
+  await press(page, /^Pause$/)
+  const paused = await clock.inputValue()
+  await expect(times).toHaveText(['Second ' + paused, 'Second ' + paused])
+})
+
 test('Go, Go, Wait compares the same Pondside round again', async ({ page }) => {
   await begin(page, 'Go')
   await reveal(page)
   await expect(page).toHaveURL(/round=pond-1/)
   await retry(page, 'Go')
+  await expect(page.locator('section.card').getByText('Counted in made-up rounds')).toHaveCount(2)
   await expect(page).toHaveURL(/round=pond-2/)
   await retry(page, 'Wait', true)
   await expect(page).toHaveURL(/round=pond-1/)
@@ -105,6 +140,7 @@ for (const [goal, plan, mine] of [
     await enter(button('Stay here'))
     await enter(lock(page))
   }
+  await enter(button('Skip'))
   await enter(button('Finish with these words'))
   await expect(page.getByLabel(/Who checks|Which seat|With what/)).toHaveCount(0)
   await expect(page.locator('form')).toContainText(plan)
@@ -164,7 +200,7 @@ test('a call that names a seat says when another seat cleared it', async ({ page
   const title = page.locator('.reveal h1')
   const call = page.locator('.reveal .big-line')
   await expect(title).toHaveText('Seat 1 cleared it.')
-  await expect(call).toHaveText('The call named Seat 2.')
+  await expect(call).toHaveText('The words named seat 2. Seat 1 did it.')
   await expect(page.locator('main')).not.toContainText('has the job')
   for (const width of [320, 390, 1366]) {
     await page.setViewportSize({ width, height: 800 })
@@ -176,6 +212,7 @@ test('a call that names a seat says when another seat cleared it', async ({ page
   await page.getByLabel('Who checks it?').fill('Seat 3')
   await press(page, 'Make the card')
   const lines = page.locator('.print section li')
+  await expect(page.locator('.print')).toContainText('The words named seat 2. Seat 1 did it.')
   await expect(lines.nth(1)).toHaveText('Seat 2. No arrow from you in this one. Seat 3 checks the corner.')
   await expect(lines.nth(3)).toContainText('No change for you.')
   for (const width of [320, 390, 1366]) {

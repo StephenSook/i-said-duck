@@ -199,6 +199,7 @@ fun Page(
                     // The space at the sides is inside the scrolling part, so a thumb at the edge scrolls too.
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
                         Header(dark, onAbout)
+                        ScreenButton(dark)
                         content()
                         if (!sticky) footer()
                     }
