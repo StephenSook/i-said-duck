@@ -25,3 +25,11 @@ Tests failed first on the missing Python module and missing wider count. Both pa
 ## Unchecked
 
 The sandbox blocked the tsx pipe in `pnpm check` and local sockets for server tests and Playwright. Approval requests failed. Keyboard, reduced motion and 48 px tests at 320, 390, 768 and 1366 were written but did not run. No real data checked.
+
+## After the agent
+
+Claude Code read every changed line. It changed one sentence. Our pick got 10 of 24 and the plain guess 9 of 24, and the page said that our pick did better. One case apart is chance, so the page now says "About even". Only a gap of more than two cases and more than one in ten has a winner.
+
+**Not checked:** Only made-up matches were counted. They show that the method runs, not that it works.
+
+Commits: d11b3c97007b

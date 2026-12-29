@@ -1,5 +1,5 @@
 import type { Habit, HabitAnswer } from '@duck/contracts'
-import type { Common, Depth, Follow } from './depth.ts'
+import type { Common, Depth, Follow, Picks } from './depth.ts'
 import type { HabitData } from './join.ts'
 import { day, many, near, nice, plain, rate, span, when } from './say.ts'
 
@@ -89,6 +89,13 @@ export function NoteAge({ data, habit }: Props) {
   return row && <p className="m-0">{nice(habit.ability)} notes after {age[row.weeks]} weeks. {result(row)}.</p>
 }
 
+// One or two cases, or one in ten, is no win for either of them.
+function pickResult({ ours, plain, tried }: Picks) {
+  if (ours === plain) return 'They tied.'
+  if (Math.abs(ours - plain) <= Math.max(2, tried / 10)) return 'About even. A gap this small can be chance.'
+  return ours < plain ? 'The plain guess did better.' : 'Our pick did better.'
+}
+
 export function SeasonEvidence({ data }: { data: { madeUp: boolean; depth?: Pick<Depth, 'stale' | 'shuffle' | 'dropped' | 'picks'> } }) {
   const { stale, dropped, shuffle, picks } = data.depth ?? {}
   const rows = stale?.filter(r => !r.device)
@@ -102,7 +109,7 @@ export function SeasonEvidence({ data }: { data: { madeUp: boolean; depth?: Pick
       <p>We picked one spot per team, map and side. The plain guess took the busiest spot for that device across all teams.</p>
       <p>Both picks used only early matches. A spot counted if the team used it in at least 4 in 10 later rounds.</p>
       {picks.tried > 0 && <div className="grid gap-1">
-        <b>{picks.ours === picks.plain ? 'They tied.' : picks.ours < picks.plain ? 'The plain guess did better.' : 'Our pick did better.'}</b>
+        <b>{pickResult(picks)}</b>
         <span>Our pick got {picks.ours} of {picks.tried}, {span(picks)}.</span>
         <span>The plain guess got {picks.plain} of {picks.tried}, {span(picks)}.</span>
       </div>}

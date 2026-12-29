@@ -155,12 +155,18 @@ test('first picks, wider spots, full buys and anonymous Operator changes use dat
   expect(render('team=Teapots&map=courtyard&side=defence&ability=Operator')).toContain('a different player')
   const score = data.depth!.picks!
   expect(score.tried).toBeGreaterThan(0)
-  score.ours = 0
-  score.plain = 1
-  const html = renderToStaticMarkup(<SeasonEvidence data={data} />)
+  const said = (ours: number, plain: number) => {
+    Object.assign(score, { ours, plain })
+    return renderToStaticMarkup(<SeasonEvidence data={data} />)
+  }
+  expect(said(10, 9)).toContain('About even. A gap this small can be chance.')
+  expect(said(9, 11)).toContain('About even.')
+  expect(said(4, 4)).toContain('They tied.')
+  expect(said(9, 1)).toContain('Our pick did better.')
+  const html = said(1, 9)
   expect(html).toContain('The plain guess did better.')
-  expect(html).toContain('0 of ' + score.tried)
   expect(html).toContain('1 of ' + score.tried)
+  expect(html).toContain('9 of ' + score.tried)
   expect(html).toContain('2031')
   docs.tried.depth!.picks!.ours = score.tried + 1
   expect(() => seasonOf(docs)).toThrow()
