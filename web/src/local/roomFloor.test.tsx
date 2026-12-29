@@ -18,6 +18,8 @@ import { connect } from './link.ts'
 import { dialRoom } from '../net/dial.ts'
 import { apply, newRoom, viewFor } from './room.ts'
 import { earlyOnly } from './setup.ts'
+import { sealCode, sealHash } from './seal.ts'
+import { GOALS } from '../ui/words.ts'
 
 vi.mock('../net/dial.ts', () => ({ dialRoom: vi.fn(() => ({ send: vi.fn(), close: vi.fn() })) }))
 const page = vi.hoisted(() => ({ selected: undefined as Season | undefined, seasonId: 'test' }))
@@ -26,6 +28,29 @@ vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] })
 const pond = sample.scenes[0]!.scene
 const roof = soloFiles(true).scenes.find(r => r.scene.map === 'rooftops')!.scene
 const season = seasonOf(soloFiles(false))
+
+it('shows the same code on both live screens while drawing, and the answers only to the coach', async () => {
+  const room = newRoom(sample)
+  const { id } = room.now
+  const wording = 'Wait here.'
+  const goals = [GOALS[0]!.goal]
+  const salt = 'ab'.repeat(16)
+  const hash = await sealHash(room.id, id, wording, goals, salt)
+  const step = apply(room, 'coach', { type: 'seal', roundId: id, wording, goals }, { now: 1, salt, hash })
+  if ('refused' in step) throw Error(step.refused.why)
+  const props = { slot: room.id, send: vi.fn(), busy: false, fault: null }
+  for (const role of ['coach', 1] as const) {
+    const view = viewFor(role, step.room)
+    const html = renderToStaticMarkup(<MemoryRouter><RoomRound live view={view}>
+      {role === 'coach' ? <CoachScreen {...props} view={view} ticket={null} onNew={vi.fn()} />
+        : <PlayScreen {...props} view={view} seat={role} />}
+    </RoomRound></MemoryRouter>)
+    expect(html).toContain('Code ' + sealCode(hash))
+    expect(html.includes(GOALS[0]!.say)).toBe(role === 'coach')
+    expect(html).not.toContain(salt)
+  }
+})
+
 const matches = seasonOf(JSON.parse(JSON.stringify(soloFiles(true)).replaceAll('"madeUp":true', '"madeUp":false')))
 
 it('shows the match floor and label only after the room supplies a scene', () => {

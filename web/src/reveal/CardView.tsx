@@ -2,10 +2,10 @@ import { useTeamCard } from '../coach/Cards.tsx'
 import { endLine } from '@duck/contracts/lines'
 import { attack, ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
 import { assignedSeat, explainLine, finalLine, newPlan, playerLine, teamGoal } from '../local/lines.ts'
-import { sealHolds } from '../local/seal.ts'
+import { SealLine } from './SealLine.tsx'
 import { scored } from '../local/room.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import type { World } from '../map/route.ts'
@@ -13,7 +13,7 @@ import { Poster } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { CARD_USE, clock, share } from '../ui/words.ts'
+import { clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
 import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
 import { drawCard, pictureName, savePicture } from './save.ts'
@@ -37,8 +37,6 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
   const seat = gone || card.leftOpen ? undefined : assignedSeat(card.who)
   const [told, setTold] = useState('')
-  const [holds, setHolds] = useState<boolean | null>(null)
-  useEffect(() => { let on = true; void sealHolds(roomId, sealed).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, sealed])
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.ending())
@@ -62,10 +60,8 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
       </div>
       <CardDetails world={world} shown={shown} card={card} alone={alone} />
       <p className="m-0 text-base">
-        {CARD_USE}
-        {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
-        {holds !== false && <span className={holds ? undefined : 'invisible'}>{recording ? ` You locked your choices at ${clock(shown.sealedAt)}.` : ` Answers you would be happy with were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
-        {holds === false && ' The answers do not match the seal. Do not trust this card.'}
+        <SealLine room={roomId} shown={sealed} solo={alone && !recording}
+          locked={recording ? `You locked your choices at ${clock(sealed.sealedAt)}. ` : `Answers you would be happy with were locked at ${clock(sealed.sealedAt)}. `} />
         {shown.scene.madeUp && ' Made-up teams, map and counts.'}
       </p>
       <div className="result-options flex flex-wrap items-center gap-2 print:hidden">

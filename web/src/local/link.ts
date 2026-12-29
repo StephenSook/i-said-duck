@@ -4,6 +4,7 @@ import { roomSeason } from './roomKind.ts'
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
+import { rememberSeal } from './seal.ts'
 import { feelCounted } from './feel.ts'
 import { checkWording } from './room.ts'
 import { rememberSentence, reviseSentence } from './library.ts'
@@ -89,6 +90,8 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const page = msg.view
+        if (page.phase === 'drawing' || page.phase === 'guessing' || page.phase === 'coach-waiting')
+          rememberSeal(roomId, page.round)
         let view = page.phase === 'revealed' ? { ...page, now: feelCounted(page.now),
           before: page.before && feelCounted(page.before), control: page.control && feelCounted(page.control) }
           : page.phase === 'writing' && page.before ? { ...page, before: feelCounted(page.before) } : page
