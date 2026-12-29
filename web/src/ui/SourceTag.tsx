@@ -5,7 +5,9 @@ import { sourceWords, type Source } from './source.ts'
 export const RoundScenes = createContext(madeUp.scenes)
 
 export function PickedBecause({ sceneId }: { sceneId: string }) {
-  const why = useContext(RoundScenes).find(r => r.scene.id === sceneId)?.pickedBecause
+  const record = useContext(RoundScenes).find(r => r.scene.id === sceneId)
+  // A made-up round already says so. Why we drew it helps nobody.
+  const why = !record?.scene.madeUp && record?.pickedBecause
   return why ? <p className="m-0 text-sm">{why}</p> : null
 }
 

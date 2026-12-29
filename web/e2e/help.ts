@@ -93,7 +93,11 @@ export async function answerAllFive(page: Page, places: string[], activate = cli
     else await pick(page, place)
     await activate(lock(page))
   }
-  if (places.length === 5) await activate(page.getByRole('button', { name: 'Skip', exact: true }))
+  if (places.length < 5) return
+  // Only a person playing alone is asked about the last arrow. Five people passing one phone are not.
+  const skip = page.getByRole('button', { name: 'Skip', exact: true })
+  await expect(skip.or(page.getByRole('button', { name: 'Show all five' }))).toBeVisible()
+  if (await skip.isVisible()) await activate(skip)
 }
 
 /** Writes the last line. Leaves the job open when nobody covered it. */

@@ -168,7 +168,7 @@ it('plays the recorded reveal with the visitor on the same map', async () => {
   expect(html.includes('class="reveal"')).toBe(true)
   expect(html.match(/<svg[^>]*class="map[ "]/g)).toHaveLength(1)
   expect(html).toContain('Where the player stood')
-  expect(html).toContain(madeUp.scenes[0]!.pickedBecause)
+  expect(html).not.toContain(madeUp.scenes[0]!.pickedBecause)
   expect(html).not.toContain('I read it differently')
   expect(page(room)).not.toContain('I read it differently')
   expect(html.match(/data-arrow=/g)).toHaveLength(6)

@@ -142,10 +142,11 @@ test('declining the closest words keeps the typed words and starts with empty se
 })
 
 test('idle plays the whole recording, then a touch or key gives the same page back', async ({ page }, info) => {
-  await withRecording(page, [...rounds, { ...rounds[0]!, sawRoundBefore: true, wording: 'Last try.' }])
+  await withRecording(page, [...rounds, { ...rounds[0]!, sawRoundBefore: true, wording: 'Last try.', reasons: [] }])
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(10_000)
   await page.goto('/', { waitUntil: 'networkidle' })
+  await page.clock.runFor(400) // React waits up to 300 ms before it shows a second late part.
   const snapshot = () => page.evaluate(() => [location.href, history.state, { ...sessionStorage }, scrollY])
   await page.clock.fastForward(3000)
   await page.mouse.move(10, 10)
@@ -196,7 +197,8 @@ test('a shared recording plays from the dots and skips to the end without a visi
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(10_000)
   const link = '/#' + new URLSearchParams({ round: run.sceneId, step: 'reveal', words: FIRST_WORDS })
-  await page.goto(link)
+  await page.goto(link, { waitUntil: 'networkidle' })
+  await page.clock.runFor(400) // React waits up to 300 ms before it shows a second late part.
   const reveal = page.locator('.reveal')
   await expect(reveal.locator('.reveal-said').locator('..')).toHaveAttribute('data-on', 'false')
   await expect(reveal.locator('[data-dot="You"]')).toHaveCount(0)
@@ -211,8 +213,10 @@ test('a shared recording plays from the dots and skips to the end without a visi
   await expect(page).toHaveURL(/step=reword/)
   const reword = page.url()
   await page.goto('/')
-  await page.goto(reword)
+  await page.goto(reword, { waitUntil: 'networkidle' })
+  await page.clock.runFor(400)
   await expect(page.getByRole('button', { name: 'Try it on a similar round' })).toBeVisible()
-  await page.goto(link.replace('step=reveal', 'step=last'))
+  await page.goto(link.replace('step=reveal', 'step=last'), { waitUntil: 'networkidle' })
+  await page.clock.runFor(400)
   await expect(page.getByRole('button', { name: 'Make the card' })).toBeVisible()
 })

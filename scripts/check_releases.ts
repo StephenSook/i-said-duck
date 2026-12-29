@@ -6,7 +6,9 @@ import { sample, type PracticeRecord, type RecordedSession, type SavedArrows } f
 import rows from '../web/src/source/recorded-answers.json' with { type: 'json' }
 
 export function checkReleases(scenes: PracticeRecord[], rooms: PracticeRecord[]) {
-  for (const { scene } of scenes) {
+  for (const { scene, habitId } of scenes) {
+    // A released round shows its habit, which is the answer to every other round of that habit.
+    if (rooms.some(r => r.habitId === habitId)) throw Error(`Take the whole habit ${habitId} out of the room rounds. Its answer is public now.`)
     const copy = rooms.find(r => r.scene.id === scene.id ||
       (r.scene.map === scene.map && isDeepStrictEqual(r.scene.players, scene.players)))
     if (copy) throw Error(`Take ${copy.scene.id} out of the room rounds. Its answers are public now.`)

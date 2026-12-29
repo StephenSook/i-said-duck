@@ -105,7 +105,6 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
   </div>
   const { habit, notes } = view
-  const record = content.scenes.find(s => s.scene.id === view.scene.id)
   const rounds = content === selected?.content && selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
   const note = readable(notes.text.replace(/\. \d+ patches,.*/, '.'))
   // End the title and map together, leaving the event for the control that was pressed.
@@ -149,7 +148,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
               <p className="note">{note} <SourceTag from="counted" madeUp={view.scene.madeUp} /></p>
-              {us && <p className="m-0 text-base">{approval(record)}</p>}
+              {us && <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>}
               {fault && <div className="fault">
                 <p className="m-0" role="alert">{fault}</p>
                 {retry && <button type="submit" className="button mt-2" aria-disabled={waiting}>{waiting ? 'One moment' : 'Try again'}</button>}
@@ -158,12 +157,11 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               {!afterMap && draw}
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
-              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,16svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-560px)))]'}>
+              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
               {!afterMap && more}
               {!us && <RoundFilters content={content} habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
-              {record?.pickedBecause && <p className="order-3 m-0 text-sm">{record.pickedBecause}</p>}
               {afterMap && draw}
               {afterMap && more}
             </div>

@@ -94,7 +94,12 @@ it('keeps a released copy out of the room set', async () => {
   const { checkReleases } = await import('./check_releases.ts')
   const copy = structuredClone(MADE_UP.scenes[0]!)
   copy.use = 'solo'
-  expect(() => checkReleases([copy], MADE_UP.scenes)).toThrow('Take ' + copy.scene.id + ' out of the room rounds. Its answers are public now.')
+  expect(() => checkReleases([copy], MADE_UP.scenes)).toThrow('Take the whole habit ' + copy.habitId + ' out of the room rounds. Its answer is public now.')
+  const renamed = { ...copy, habitId: 'another-habit' }
+  expect(() => checkReleases([renamed], MADE_UP.scenes)).toThrow('Take ' + copy.scene.id + ' out of the room rounds. Its answers are public now.')
+  const sibling = MADE_UP.scenes.filter(r => r.habitId === copy.habitId && r.scene.id !== copy.scene.id)
+  expect(sibling.length).toBeGreaterThan(0)
+  expect(() => checkReleases([copy], sibling)).toThrow('Take the whole habit')
   expect(() => checkReleases([], MADE_UP.scenes)).not.toThrow()
 })
 
