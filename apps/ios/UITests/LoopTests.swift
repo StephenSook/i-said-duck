@@ -302,7 +302,8 @@ import XCTest
         tap(at: (6, 30))
         XCTAssert(wall.waitForNonExistence(timeout: 3))
         XCTAssert(app.staticTexts["You leave at 0 s and get there at 4 s."].waitForExistence(timeout: 3), "The tap draws a new line")
-        XCTAssertEqual(picker.frame.minY, top, accuracy: 1)
+        // A small phone keeps no empty room for the longer line, so there the choices move up again.
+        if app.frame.height >= 700 { XCTAssertEqual(picker.frame.minY, top, accuracy: 1) }
         drag(from: (6, 6), to: (33, 2))
         XCTAssert(wall.waitForExistence(timeout: 3))
         press(app.buttons["Lock my arrow"])

@@ -21,6 +21,7 @@ struct Draw: View {
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var window
+    @Environment(\.windowHeight) private var windowHeight
     @ScaledMetric(relativeTo: .largeTitle) private var faceRoom: CGFloat = 324
     @State private var stroke: Stroke?
     @State private var shortLine = false
@@ -242,13 +243,6 @@ struct Draw: View {
                 let dot = CGPoint(x: path[0].x / world.size.w * box.size.width, y: path[0].y / world.size.h * box.size.height)
                 let near = Path(ellipseIn: CGRect(x: dot.x - 56, y: dot.y - 56, width: 112, height: 112)).union(Path(ownLabel)).intersection(Path(CGRect(origin: .zero, size: box.size)))
                 Color.clear.contentShape(.rect)
-                    // Clear on contact without turning a swipe far from the dot into a drag.
-                    .onLongPressGesture(minimumDuration: .infinity, pressing: { down in
-                        if down {
-                            shortLine = false
-                            stroke?.clearWall()
-                        }
-                    }, perform: {})
                     .gesture(SpatialTapGesture().onEnded { tap in begin(at: point(tap.location, on: box.size), tap: true) })
                 Color.clear.contentShape(near).gesture(
                     DragGesture(minimumDistance: 0)
@@ -319,10 +313,11 @@ struct Draw: View {
         endLevel = scene.players.first { $0.seat == seat }?.level ?? 0
     }
 
-    /// One line that always says where things stand, so nothing jumps.
+    /// One line that always says where things stand. A tall phone keeps room for the longest one, so nothing jumps.
+    /// On a small phone that empty room would push the choices under the button, so there they move down when a line needs more.
     private var status: some View {
         ZStack(alignment: .leading) {
-            Fault(why: Refusal.wall.why, fix: Refusal.wall.fix).hidden().accessibilityHidden(true)
+            if windowHeight >= 700 { Fault(why: Refusal.wall.why, fix: Refusal.wall.fix).hidden().accessibilityHidden(true) }
             statusText
         }
     }
