@@ -6,7 +6,7 @@ import { newRoom } from './room.ts'
 
 // A separate made-up setup for Low road. The habit and spot come only from the opened session.
 function lowRoad({ habit, notes, scene }: Shown): SceneRecord | undefined {
-  if (!scene.madeUp || scene.map !== 'Pondside' || scene.side !== 'attack' ||
+  if (scene.side !== 'attack' ||
       habit.ability !== 'Alarm box' || habit.side !== 'defence' || notes.spotLevel !== 0 ||
       spotName(notes.spot, sample.world.places) !== 'Low road') return
   const starts = [{ x: 23, y: 48 }, { x: 31, y: 47 }, { x: 38, y: 45 }, { x: 52, y: 18 }, { x: 47, y: 9 }]
@@ -30,6 +30,7 @@ export function completedRetry(id: string, scene: string) {
 
 export function unusedRound(rounds: Shown[], sessionId?: string) {
   const last = rounds.at(-1)!
+  if (!last.scene.madeUp || last.scene.map !== sample.world.name) return
   const used = sessionId ? retries(sessionId) : []
   const unused = (id: string) => !used.includes(id) && !rounds.some(s => s.scene.id === id)
   const available = sample.scenes.filter(r => r.habitId === last.habit.id && r.scene.map === last.scene.map && r.use === 'solo')
