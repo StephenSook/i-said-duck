@@ -191,7 +191,8 @@ private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Poi
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
     val follow = remember(world) { Follow(world) }
     val reach = with(LocalDensity.current) { 56.dp.toPx() }
-    fun put(line: Stroke) = game.sketch(dragging = true) { walk(line) }
+    val level = round.scene.players.first { it.seat == seat }.level
+    fun put(line: Stroke) = game.sketch(dragging = true) { walk(line, level = level) }
     val who = if (guessing) "Guess for seat" else "You are seat"
 
     MapPicture(
@@ -208,7 +209,7 @@ private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Poi
                 val near = (down.position - dot.on(size, world)).getDistance() <= reach
                 if (!near) {
                     // Away from the dot a drag scrolls the page, and a tap needs a clear destination.
-                    waitForUpOrCancellation()?.let { game.sketch { tap(follow.begin(line(), it.position.onMap(size, world))) } }
+                    waitForUpOrCancellation()?.let { game.sketch { tap(follow.begin(line(), it.position.onMap(size, world)), level) } }
                     return@awaitEachGesture
                 }
                 down.consume()

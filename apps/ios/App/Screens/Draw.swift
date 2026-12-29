@@ -25,7 +25,7 @@ struct Draw: View {
     @State private var stroke: Stroke?
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
-    @State private var before: (stroke: Stroke?, place: String?, hold: Bool)?
+    @State private var before: (stroke: Stroke?, place: String?, hold: Bool, endLevel: Int)?
     @GestureState private var touching = false
     @State private var began = Date()
     @State private var mapSize = CGSize.zero
@@ -249,7 +249,7 @@ struct Draw: View {
                                 stroke?.move(to: spot, metresPerPixel: world.size.w / box.size.width, ms: ms)
                             } else {
                                 began = touch.time
-                                before = (stroke, place, hold)
+                                before = (stroke, place, hold, endLevel)
                                 begin(at: ownLabel.contains(touch.startLocation) ? path[0] : spot)
                             }
                             cameDown = touch.startLocation
@@ -262,7 +262,7 @@ struct Draw: View {
                 // The page took the finger to scroll. Then nothing was drawn, and the last choice comes back.
                 .onChange(of: touching) {
                     guard !touching, let last = before else { return }
-                    (stroke, place, hold) = last
+                    (stroke, place, hold, endLevel) = last
                     before = nil
                     cameDown = nil
                 }
@@ -296,6 +296,8 @@ struct Draw: View {
         }
         place = nil
         hold = false
+        // Not the level of a saved arrow. A new line starts on the level of the player, like on the website.
+        endLevel = scene.players.first { $0.seat == seat }?.level ?? 0
     }
 
     /// One line that always says where things stand, so nothing jumps.

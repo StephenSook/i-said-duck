@@ -134,10 +134,10 @@ data class Sketch(
         Sketch(ability = ability, useAt = useAt, hold = on, endLevel = if (on) level else 0)
     fun walk(line: Stroke, to: String? = null, level: Int = 0) =
         copy(stroke = line, place = to, hold = false, endLevel = level)
-    fun tap(line: Stroke) = when {
+    fun tap(line: Stroke, level: Int = 0) = when {
         hold && line.touchedWall -> this
         line.touchedWall -> copy(stroke = line)
-        else -> walk(line)
+        else -> walk(line, level = level)
     }
 }
 

@@ -458,6 +458,13 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertNull(open(clean).notices.line)
     }
 
+    @Test fun aNewLineTakesTheLevelOfThePlayer() {
+        val line = Stroke(listOf(Point(2.0, 2.0), Point(3.0, 2.0)))
+        val saved = Sketch(endLevel = 2)
+        assertEquals(1, saved.tap(line, 1).endLevel)
+        assertEquals(1, saved.walk(line, level = 1).endLevel)
+    }
+
     @Test fun aBlockedTapDoesNotAddAWalkToStay() {
         val content = page.activity.bundled()
         val dot = content.scenes.first().scene.dot(Seat(1))

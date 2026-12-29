@@ -76,6 +76,10 @@ test('the Lock Screen shows the last update and promises no alert', () => {
   assert.ok(card.includes('if context.isStale { Text("Open the app to see the room now.")'))
 })
 
+test('a new line on iPhone starts on the level of the player', () => {
+  assert.ok(read('../App/Screens/Draw.swift').includes('endLevel = scene.players.first { $0.seat == seat }?.level ?? 0'))
+})
+
 test('starting again forgets the words, another opening keeps them', () => {
   assert.ok(read('../App/DuckApp.swift').includes('if next == nil { saved.clearSolo() }'))
 })
