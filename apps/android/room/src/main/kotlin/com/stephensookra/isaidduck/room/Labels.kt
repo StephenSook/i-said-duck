@@ -63,10 +63,10 @@ fun seatLabels(seats: Map<Seat, Box>, size: Double, frame: Box): Map<Seat, Box> 
         val extra = (a.width - a.height + if (dot) 0.0 else b.width - b.height) / 2
         return hypot(max(0.0, kotlin.math.abs(a.middle.x - b.middle.x) - extra), a.middle.y - b.middle.y)
     }
-    val crowded = seats.filter { (seat, a) -> seats.any { (other, b) -> other != seat && gap(a, b) < a.height * 0.68 } }
+    val crowded = seats.filter { [seat, a] -> seats.any { [other, b] -> other != seat && gap(a, b) < a.height * 0.68 } }
     val placed = (seats - crowded.keys).values.toMutableList()
     val labels = mutableMapOf<Seat, Box>()
-    for ((seat, a) in crowded) {
+    for ([seat, a] in crowded) {
         val nearest = (seats - seat).values.minBy { gap(a, it) }.middle
         val at = a.middle
         val away = kotlin.math.atan2(at.y - nearest.y, at.x - nearest.x)

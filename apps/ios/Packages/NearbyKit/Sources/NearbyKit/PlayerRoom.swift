@@ -258,7 +258,7 @@ import Observation
             var messages = step.send
             // Save the reason before the last lock can close the round.
             if let reason, step.locked, step.fault == nil {
-                step = try room.reason(reasonJson: encode(reason))
+                step = try room.reason(reasonJson: encode(reason.forNearby))
                 messages += step.send
             }
             let flags = store.roundFlags

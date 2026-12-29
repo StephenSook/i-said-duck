@@ -57,6 +57,19 @@ public struct Count: Codable, Hashable, Sendable {
     public let rounds: Int
     public let from: String
     public let to: String
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hits = try c.decode(Int.self, forKey: .hits)
+        rounds = try c.decode(Int.self, forKey: .rounds)
+        series = try c.decodeIfPresent(Int.self, forKey: .series)
+        from = try c.decode(String.self, forKey: .from)
+        to = try c.decode(String.self, forKey: .to)
+        guard (0...10_000_000).contains(rounds), (0...rounds).contains(hits),
+              (0...rounds).contains(series ?? 0), from.utf16.count <= 10, to.utf16.count <= 10 else {
+            throw DecodingError.dataCorruptedError(forKey: .rounds, in: c, debugDescription: "Invalid count")
+        }
+    }
+
     public init(hits: Int, rounds: Int, from: String, to: String) { self.hits = hits; self.rounds = rounds; self.from = from; self.to = to }
 }
 
@@ -73,12 +86,17 @@ public struct Habit: Codable, Hashable, Sendable {
     public let others: Count
     public let state: State
     public let range: [Double]?
+
+    var validNumbers: Bool {
+        validLevel(spotLevel ?? 0) && (spot.map { (3...512).contains($0.count) && $0.allSatisfy(validPoint) } ?? true)
+            && (range.map { $0.count == 2 && $0.allSatisfy { (0...1).contains($0) } } ?? true)
+    }
 }
 
 public struct Place: Codable, Hashable, Sendable {
     public let name: String
     public let at: Point
-    var level: Int?
+    public internal(set) var level: Int?
     public let routeFrom: [Seat: [Point]]
 }
 
@@ -89,6 +107,7 @@ public struct PublicScene: Codable, Hashable, Sendable {
         public let ours: Bool
         public let x: Double
         public let y: Double
+        public internal(set) var level: Int?
         public var at: Point { Point(x: x, y: y) }
     }
     public let id: String
@@ -98,6 +117,13 @@ public struct PublicScene: Codable, Hashable, Sendable {
 
     /// Every scene is checked for five seats when it is read, so a dot is always there.
     public func start(of seat: Seat) -> Point { players.first { $0.seat == seat }!.at }
+
+    public func staying(_ seat: Seat, using ability: String? = nil) -> Draft {
+        let player = players.first { $0.seat == seat }!
+        var draft = Draft.staying(at: player.at, using: ability)
+        draft.endLevel = player.level ?? 0
+        return draft
+    }
 }
 
 public struct SceneRecord: Codable, Hashable, Sendable {

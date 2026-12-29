@@ -57,6 +57,7 @@ struct NearbyBar: View {
                 Button("End room") { desk.end(); dismiss() }.buttonStyle(.quiet)
             }
         }
+        .preference(key: RoomCovered.self, value: showingDigits)
         .onChange(of: radio) { _, next in
             if let message = next.message { AccessibilityNotification.Announcement(message).post() }
         }
@@ -142,11 +143,14 @@ struct NearbyPlayer: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var asking = false
+    @State private var visibleRound: String?
     private var state: PlayerState { player.state }
 
     var body: some View {
         page
+            .modifier(RoomExtras(player: state.notice(visibleRound: visibleRound)))
             .environment(\.nearbyBar, NearbyBar(player: player))
+            .preference(key: RoomActivity.self, value: state.wake)
             .onChange(of: state.page) { AccessibilityNotification.ScreenChanged().post() }
             .onChange(of: phase) { _, next in
                 if next != .inactive { player.setActive(next == .active) }
@@ -190,16 +194,20 @@ struct NearbyPlayer: View {
             let confirm: (Reason?) -> Void = { reason in
                 if player.state.round?.round.id == current.round.id { player.confirm(reason) }
             }
-            OneWord(current: current, beforeLock: ({ confirm(nil) }, player.backToArrow), submit: confirm)
+            OneWord(round: current.round, allowsFeel: Reason.nearbySupportsFeel,
+                    beforeLock: ({ confirm(nil) }, player.backToArrow), submit: confirm)
         case .ask:
             Page(tone: Look.sun, maxWidth: 640) {
                 Title(text: "Fewer than three phones signed.")
-                if let missing = state.missing {
-                    Text(missing.isEmpty ? "All phones here signed." :
-                            "Still missing: " + missing.map { "Seat \($0)" }.joined(separator: ", ")).font(.quote)
+                if let missing = state.missing, !missing.isEmpty {
+                    Text("Still missing: " + missing.map { "Seat \($0)" }.joined(separator: ", ")).font(.quote)
                 }
             } footer: {
-                Button(state.openLabel) { asking = true }.buttonStyle(.main)
+                Button(state.locked ? "Open my arrow" : state.openLabel) {
+                    guard player.state.page == .ask, player.state.round?.round.id == current.round.id else { return }
+                    if player.state.missing?.isEmpty == true { player.openAnyway() }
+                    else { asking = true }
+                }.buttonStyle(.main)
                     .alert(state.openQuestion, isPresented: $asking) {
                         Button("Wait", role: .cancel) {}
                         Button(state.openLabel) {
@@ -210,40 +218,79 @@ struct NearbyPlayer: View {
                     }
             }
         case .reveal:
-            Page(tone: Look.paleSky) {
-                if state.goals == .notOpened { Text("The coach's answers have not opened.") }
-                NearbyArrows(round: current.round, me: seat, answers: state.answers,
-                             rows: state.rows, shown: game.nearbyExample?.read(state))
-            } footer: { EmptyView() }
+            NearbyArrows(round: current.round, me: seat, answers: state.answers, emptyTitle: state.emptyTitle,
+                         rows: state.rows(in: game.map(for: current.round.scene).world),
+                         shown: game.nearbyExample(for: current.round.scene)?.read(state), countdown: state.countdown,
+                         visibleRound: $visibleRound, unopened: state.goals == .notOpened) {} footer: { EmptyView() }
         default:
             LockedArrow(round: current.round, seat: seat, draft: state.locked ? state.drawing : nil, locked: state.locked)
         }
     }
 }
 
-struct NearbyArrows: View {
+struct NearbyArrows<Actions: View, Footer: View>: View {
     let round: Round
     var me: Seat?
     let answers: [LiveAnswer]
+    let emptyTitle: String
     let rows: [String]
     let shown: Shown?
     var reasons: [Seat: Reason] = [:]
+    let countdown: RevealCountdown?
+    @Binding var visibleRound: String?
+    var unopened = false
+    @ViewBuilder let actions: Actions
+    @ViewBuilder let footer: Footer
     @Environment(Game.self) private var game
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var table = false
+    @State private var position: Double?
+    @State private var skipped = false
+
+    private var reducedMotion: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["DUCK_STILL"] == "1" { return true }
+        #endif
+        return still
+    }
 
     var body: some View {
-        if answers.isEmpty { Title(text: "Nobody answered.") }
+        if let countdown, !skipped, countdown.number(at: .now, reducedMotion: reducedMotion) != nil {
+            PickUp(countdown: countdown) { skipped = true }
+        } else {
+            let clock = shown.flatMap { game.nearbyExample(for: round.scene)?.clock($0) }
+            if table, let clock {
+                TableScreen(table: clock, solo: false, rows: rows) { table = false }
+            } else {
+                Page(tone: Look.paleSky) {
+                    if unopened { Text("The coach's answers have not opened.") }
+                    board(clock)
+                    actions
+                } footer: { footer }
+                .onAppear { visibleRound = round.id }
+            }
+        }
+    }
+
+    @ViewBuilder private func board(_ clock: TableModel?) -> some View {
+        if answers.isEmpty { Title(text: emptyTitle) }
         else if let shown { Title(text: shown.reveal.title) }
         SideBySide {
             VStack(alignment: .leading, spacing: 12) {
-                if let shown {
-                    ShownMap(shown: shown.reveal, me: me)
+                if let shown, let clock {
+                    Replay(shown: shown.reveal, me: me, clock: clock, position: $position, rows: rows)
+                    Button(TableWords.open) {
+                        position = position ?? clock.end
+                        table = true
+                    }.buttonStyle(.quiet)
                 } else {
-                    MapPicture(world: game.content.world, scene: round.scene, spot: round.notes.spot,
+                    MapPicture(world: game.map(for: round.scene).world, scene: round.scene, spot: round.notes.spot,
                                spotWord: "They set up here", me: me, arrows: answers.map {
                         MapArrow(seat: $0.seat, path: $0.draft.path, stamp: $0.draft.stamp,
                                  mine: $0.seat == me, hold: $0.draft.hold)
                     }, missing: Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } }, revealed: true)
                     .accessibilityElement().accessibilityLabel(rows.joined(separator: " ")).accessibilityAddTraits(.isImage)
+                    .modifier(PencilMarks())
                 }
                 Text(readable(round.wording)).font(.strong)
             }.card()
@@ -259,6 +306,37 @@ struct NearbyArrows: View {
                     }
                 }
             }.card()
+        }
+    }
+}
+
+private struct PickUp: View {
+    let countdown: RevealCountdown
+    let skip: () -> Void
+    @State private var number = 3
+
+    var body: some View {
+        Button(action: skip) {
+            VStack(spacing: 16) {
+                Title(text: "Pick up your phones")
+                Text(String(number)).font(.title(96)).monospacedDigit().accessibilityHidden(true)
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(.rect)
+            .background(Look.paleSky.ignoresSafeArea())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Pick up your phones")
+        .keyboardShortcut(.defaultAction)
+        .task {
+            for beat in 1...3 {
+                let next = countdown.began + RevealCountdown.beat * beat
+                do { try await Task.sleep(until: next, clock: .continuous) } catch { return }
+                guard let value = countdown.number(at: .now, reducedMotion: false) else { skip(); return }
+                number = value
+            }
         }
     }
 }

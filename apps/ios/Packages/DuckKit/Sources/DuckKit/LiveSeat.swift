@@ -33,6 +33,7 @@ public struct LiveSeat: Sendable {
     // A player can do only one thing at a time. The next step needs the room's reply.
     private(set) var pending: ClientMsg?
     private var restoredSeat: Seat?
+    private(set) var reasonDraft: Draft?
     // The view consumes pending before SavedPlay sees the transition.
     private(set) var pendingLockRound: String?
     private var lockSends = 0
@@ -42,16 +43,20 @@ public struct LiveSeat: Sendable {
         self.token = token
     }
 
-    mutating func restoreLock(seat: Seat, round: String, draft: Draft) {
+    mutating func restoreLock(seat: Seat, round: String, draft: Draft, reason: Reason?) {
         restoredSeat = seat
-        pending = .lock(round, draft)
+        reasonDraft = reason == nil ? nil : draft
+        pending = reason.map { .reason(round, $0) } ?? .lock(round, draft)
         lockSends = 1
     }
 
     public static func frame(_ text: String) -> Event? {
         if text == "pong" { return .pong }
+        guard text.utf8.count <= 2_000_000 else { return .unreadable }
         let bytes = Data(text.utf8)
-        do { return .message(try JSONDecoder().decode(ServerMsg.self, from: bytes)) }
+        let decoder = JSONDecoder()
+        decoder.userInfo[.liveSocket] = true
+        do { return .message(try decoder.decode(ServerMsg.self, from: bytes)) }
         catch {
             struct Header: Decodable { let type: String }
             if let header = try? JSONDecoder().decode(Header.self, from: bytes),
@@ -60,13 +65,14 @@ public struct LiveSeat: Sendable {
         }
     }
 
-    public func display(in content: Content) -> ServerMsg.View? {
-        guard case .finished(let line, let card, let mine) = view else { return view }
-        let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
+    public func display(in content: some PlayingMap) -> ServerMsg.View? {
+        guard case .finished(let line, var card, let mine) = view else { return view }
+        let plan = card.plan
         var team = line
         var personal = plan.newPlan ? nil : mine
         if let shown = finishedRound {
             let facts = shown.reveal(in: content)
+            card.feelLine = facts.feelLine
             let changedSeat = facts.result == .met && !shown.reading.arrivals.isEmpty &&
                 plan.assignedSeat.map { !facts.clears.contains($0) } == true
             // The room already includes any correction the coach made.
@@ -81,7 +87,17 @@ public struct LiveSeat: Sendable {
         return .finished(team, card, personal == line || personal == team ? nil : personal)
     }
 
+    mutating func finishDisplay(on floor: LiveMap?) {
+        if let floor { view = display(in: floor) }
+        // An app that was opened again has the last line and no round. A plan for everyone has no line for one seat.
+        else if case .finished(let line, let card, let mine) = view, card.plan.newPlan || mine == line {
+            view = .finished(line, card, nil)
+        }
+        finishedRound = nil
+    }
+
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {
+        defer { if pending == nil { reasonDraft = nil } }
         if case .rejoin = event, canRejoin {
             missed = false
             canRejoin = false
@@ -93,7 +109,11 @@ public struct LiveSeat: Sendable {
         case .rejoin: return []
         case .unreadable:
             guard status == .joining || status == .online else { return [] }
-            guard missed else { missed = true; return [] }
+            if !missed {
+                missed = true
+                clearLine()
+                return [.disconnect] + connect(now)
+            }
             canRejoin = true
             clearLine()
             status = .stopped
@@ -128,6 +148,9 @@ public struct LiveSeat: Sendable {
                 guard held, case .lock(let old, _) = pending, case .lock(let new, _) = action, old == new else { return [] }
             }
             fault = nil
+            if case .reason(let id, _) = action, case .drawing(_, let mine?, nil) = view, mine.roundId == id {
+                reasonDraft = mine.draft
+            }
             pending = action
             lockSends = 0
             if status != .online { return [] }
@@ -185,10 +208,16 @@ public struct LiveSeat: Sendable {
                     token = nil
                     return [.forget, .disconnect]
                 }
+                if case .reason = action, case .drawing(_, let mine?, nil) = next,
+                   fault == nil, mine.draft == reasonDraft {
+                    pending = action
+                    deadline = now + 5
+                    if greeting, let action { return [.send(action)] }
+                    return []
+                }
                 if greeting, let action, fault == nil {
                     switch (action, next) {
                     case (.lock, .drawing(_, nil, _)) where lockSends < 2: lockSends += 1
-                    case (.reason, .drawing(_, .some, nil)): break
                     case (.guess(let id, let seat, _), .guessing(let round, let about, nil))
                         where id == round.round.id && seat == about: break
                     case (.skipGuess(let id), .guessing(let round, _, nil)) where id == round.round.id: break

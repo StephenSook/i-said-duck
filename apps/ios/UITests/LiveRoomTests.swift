@@ -10,6 +10,12 @@ import XCTest
         app.launchEnvironment["DUCK_FRESH"] = "1"
         app.launchEnvironment["DUCK_INVITE"] = invite
         app.launch()
+        let join = app.buttons["Join"]
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Connected"].exists)
+        XCTAssertTrue(join.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        Thread.sleep(forTimeInterval: 0.5) // The footer ignores taps during the page transition.
+        join.tap()
         XCTAssertTrue(app.staticTexts["Live room"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 15))
     }

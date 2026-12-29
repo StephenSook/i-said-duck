@@ -2,7 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { shipped } from '../src/habits/testing.ts'
 import { bothTeams } from '../src/habits/fake.ts'
-import { answerAllFive, draw, lock, pick, press, whole } from './help.ts'
+import { answerAllFive, draw, fits, lock, pick, press, whole } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -122,6 +122,23 @@ for (const [name, url] of Object.entries({
     await everySize(page, url)
   })
 }
+
+test('Sure and Guessing fit with double text after locking', async ({ page }) => {
+  await open(page, '/together')
+  await press(page, 'Lock the words and send them')
+  await press(page, 'Stay here')
+  await lock(page).click()
+  const group = page.getByRole('group', { name: 'Were you sure?' })
+  await expect(group.getByRole('button', { name: 'Sure', exact: true })).toBeVisible()
+  await group.getByRole('button', { name: 'Guessing' }).click()
+  await expect(group.getByRole('button', { name: 'Guessing', pressed: true })).toBeVisible()
+  await double(page)
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect(await split(page, '[role=group]:has(button[aria-pressed=true])')).toEqual([])
+    await fits(page)
+  }
+})
 
 test('Both keeps the numbered spots and filters readable with large text', async ({ page }) => {
   await page.route('**/assets/habits-*.json', r => r.fulfill({ json: bothTeams() }))

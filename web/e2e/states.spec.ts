@@ -337,7 +337,11 @@ test.describe('double press', () => {
           await twice(page, 'Lock my arrow')
           await page.getByRole('heading', { name: /Which word/ }).waitFor()
           for (const word of await page.locator('button.word').allTextContents()) await twice(page, word)
+          const choice = basis === 'I chose this' ? 'Sure' : 'Guessing'
+          await twice(page, choice)
+          await expect(button(page, choice)).toHaveAttribute('aria-pressed', 'true')
           await twice(page, basis)
+          await expect(page.locator('[data-said]')).toContainText('1 of 5 was ' + choice.toLowerCase())
         }
         await play(page)
         await correct(page)
@@ -386,6 +390,7 @@ test.describe('double press', () => {
         await twice(p, 'Lock my arrow')
         await p.getByRole('heading', { name: /Which word/ }).waitFor()
         for (const word of await p.locator('button.word').allTextContents()) await twice(p, word)
+        await twice(p, i % 2 ? 'Sure' : 'Guessing')
         await twice(p, i % 2 ? 'I chose this' : 'I took it this way')
         await twice(p, 'They stay')
         await twice(p, i % 2 ? 'Skip' : 'Keep my guess')
@@ -393,6 +398,7 @@ test.describe('double press', () => {
       }
       await twice(coach, 'Show all five')
       await expect(big!.locator('[data-arrow]')).toHaveCount(5)
+      await expect(big!.locator('[data-said]')).toContainText('3 of 5 were guessing: seats 1, 3 and 5.')
       await twice(players[0]!, 'Show it on this phone')
       for (const p of [players[0]!, big!, coach]) await play(p)
       await correct(coach)

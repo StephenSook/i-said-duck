@@ -8,7 +8,7 @@ const retry = 'Seat 3, clear the alarm box now.'
 const rounds = sample.scenes.slice(0, 2).map(({ scene }, i) => ({
   madeUp: true, scene: i, wording: i ? retry : FIRST_WORDS, kind: i ? 'new-words' : 'first',
   recordedOn: '2030-01-02', sawRoundBefore: false, goals: [GOALS[i ? 0 : 2]!.goal],
-  reasons: [{ seat: 2, reason: { word: 'clear', basis: 'chose-it' } }],
+  reasons: [{ seat: 2, reason: { word: 'clear', basis: 'chose-it', feel: i ? 'sure' : 'guessing' } }],
   answers: scene.players.filter(p => p.seat).map(({ seat, x, y, level }) => ({
     seat, path: [{ x, y }], hold: true, endLevel: level, leaveAt: 0, stamp: null,
   })),
@@ -45,6 +45,7 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
     await expect(map.locator('[data-arrow]')).toHaveCount(6)
     await expect(map.locator('[data-dot="You"]')).toHaveCount(1)
     await expect(page.locator('[data-said] u')).toHaveText('clear')
+    await expect(page.locator('[data-said]')).toContainText('1 of 5 was guessing: seat 2. 4 did not say.')
     await expect(page.locator('.reveal')).toContainText('Players said')
     await press('Play it back')
     const slider = page.getByRole('slider')

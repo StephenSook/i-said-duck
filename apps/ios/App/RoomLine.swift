@@ -8,14 +8,17 @@ private struct SeatKey {
     let invite: Invite
     var item: Locked { Locked(name: invite.socket.absoluteString) }
 
-    func load() throws -> String? {
+    func load() throws -> (token: String, packedSeat: Seat?)? {
         guard let pair = try item.read() else { return nil }
-        guard pair.count == 2, !pair.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        guard (2...3).contains(pair.count), !pair.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         else { throw CocoaError(.fileReadCorruptFile) }
-        return pair[0] == invite.code ? pair[1] : nil
+        guard pair[0] == invite.code else { return nil }
+        return (pair[1], pair.dropFirst(2).first.flatMap { Int($0) }.flatMap(Seat.init(rawValue:)))
     }
 
-    func save(_ token: String) -> Bool { item.write([invite.code, token]) }
+    func save(_ token: String, packedSeat: Seat?) -> Bool {
+        item.write([invite.code, token] + (packedSeat.map { [String($0.rawValue)] } ?? []))
+    }
     func forget() -> Bool { item.remove() }
 }
 
@@ -43,7 +46,7 @@ enum LastRoom {
     }
 
     // Rename only malformed entries. A temporary Keychain error leaves the seat alone.
-    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> String? {
+    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> (token: String, packedSeat: Seat?)? {
         do { return try key.load() }
         catch CocoaError.fileReadCorruptFile {
             warn(saved)
@@ -142,17 +145,16 @@ private struct Locked {
 }
 
 @MainActor @Observable final class RoomLine: NSObject, URLSessionWebSocketDelegate {
-    let walks = RoomWalks()
+    let maps: LiveMaps
     private(set) var player: LiveSeat
-    private let content: Content
     private let saved: SavedPlay
     private let key: SeatKey
     var invite: Invite { key.invite }
     private var left = false
-    var drawingID: DrawingID? { left ? nil : player.drawingID(in: key.invite) }
 
     func leave() {
         left = true
+        maps.end()
         handle(.pause)
         saved.leave(key.invite)
     }
@@ -174,37 +176,55 @@ private struct Locked {
     }
 
     init(_ invite: Invite, link: String, saved: SavedPlay, content: Content) {
-        self.content = content
         self.saved = saved
         let key = SeatKey(invite: invite)
         self.link = link
         self.key = key
-        do { player = saved.resume(invite, token: try LastRoom.token(for: key, link: link, saved: saved)) }
-        catch {
+        do {
+            let restored = try LastRoom.token(for: key, link: link, saved: saved)
+            maps = LiveMaps(content: content, invite: invite, packedSeat: restored?.packedSeat)
+            player = saved.resume(invite, token: restored?.token)
+        } catch {
+            maps = LiveMaps(content: content, invite: invite)
             saved.tell(LastRoom.readFailed)
             player = LiveSeat(code: invite.code)
         }
         super.init()
     }
 
+    private var seatToken: String?
+
+    private func saveSeat(_ token: String) {
+        LastRoom.writes.save(invite.socket, saved: saved) { [key, link, packedSeat = maps.packedSeat] latest in
+            key.save(token, packedSeat: packedSeat) && (!latest || LastRoom.save(link))
+        }
+    }
+
+    private func sync() {
+        let previous = maps.packedSeat
+        if let line = maps.sync(&player, saved: saved) { LastCardFile.save(line) }
+        if !left, previous != maps.packedSeat, let seatToken { saveSeat(seatToken) }
+    }
+
     func handle(_ event: LiveSeat.Event) {
         timer?.cancel()
         #if DEBUG
         if case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
-           let view = try? JSONDecoder().decode(ServerMsg.View.self, from: Data(json.utf8)) {
+           case .message(.view(let view)) = LiveSeat.frame(#"{"type":"view","view":\#(json)}"#) {
             _ = player.step(.start, at: now)
             _ = player.step(.message(.welcome(.one, "made-up")), at: now)
             _ = player.step(.message(.view(view)), at: now)
-            saved.sync(player, in: key.invite)
+            sync()
             return
         }
         #endif
         let effects = player.step(event, at: now)
         switch event {
-        case .submit(.lock), .message(.view), .message(.refused):
-            saved.sync(player, in: key.invite)
+        case .submit(.lock), .submit(.reason), .message(.view), .message(.refused):
+            sync()
         default: break
         }
+        if player.status == .stopped { maps.end() }
         for effect in effects {
             switch effect {
             case .connect:
@@ -221,13 +241,12 @@ private struct Locked {
                 session = nil
             case .save where left: break
             case .save(let token):
-                LastRoom.writes.save(invite.socket, saved: saved) { [key, link] latest in
-                    key.save(token) && (!latest || LastRoom.save(link))
-                }
+                seatToken = token
+                saveSeat(token)
             case .forget:
+                seatToken = nil
                 LastRoom.writes.forget(invite.socket)
                 saved.forgetLock(invite, seat: player.seat, closed: player.fault?.field != "token")
-                if player.status == .finished { saved.finish(player, content: content) }
                 if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }
                 saved.leave(key.invite)
                 let removed = LastRoom.forget(link)

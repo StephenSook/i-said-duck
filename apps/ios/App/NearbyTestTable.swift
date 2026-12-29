@@ -2,14 +2,17 @@
 import NearbyKit
 import SwiftUI
 
-/// One process, six real rooms. No Bluetooth managers or production save folder.
+/// One process, one coach and two or five players. No Bluetooth managers or production save folder.
 @MainActor final class NearbyTestTable {
+    let small: Bool
+    init(small: Bool) { self.small = small }
+
     let host = TestLine()
     private(set) var phones: [PlayerRoom] = []
 
     func connect(_ desk: CoachDesk) {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        for code in desk.codes {
+        for code in desk.codes.prefix(small ? 2 : 5) {
             let line = TestLine()
             let phone = PlayerRoom(line: line, folder: folder)
             phones.append(phone)
@@ -62,7 +65,7 @@ struct TestScreens: View {
     var body: some View {
         VStack(spacing: 0) {
             if desk.state.page == .codes {
-                Button("Connect five test phones") { table.connect(desk) }
+                Button(table.small ? "Connect two test phones" : "Connect five test phones") { table.connect(desk) }
                     .disabled(desk.state.phonesIn > 0)
             } else if desk.state.page == .waiting || desk.state.page == .reveal {
                 Button("Next screen") { index = (index + 1) % (table.phones.count + 1) }

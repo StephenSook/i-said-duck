@@ -28,19 +28,30 @@ abstract class CopyShared : DefaultTask() {
 
     @TaskAction
     fun copy() {
-        fun json(name: String) = JsonSlurper().parse(texts.files.single { it.name == name })
+        fun json(name: String): Any? = JsonSlurper().parse(texts.files.single { it.name == name })
         fun check(name: String, thing: Any?) {
             if ((thing as Map<*, *>)["madeUp"] != true) throw GradleException("$name does not say \"madeUp\": true, so it may not go into the app")
         }
         check("practices.json", json("practices.json"))
+        check("openings.json", json("openings.json"))
         val maps = json("maps.json") as Map<*, *>
         check("maps.json", maps)
         (maps["maps"] as List<*>).forEach { check("maps.json", it) }
         for (file in season) {
-            val data = JsonSlurper().parse(file) as Map<*, *>
-            check(file.name, data)
-            if (file.name == "rooftops.json") {
-                (data["scenes"] as List<*>).forEach { check(file.name, (it as Map<*, *>)["scene"]) }
+            val data: Any? = JsonSlurper().parse(file)
+            when (file.name) {
+                "scenes.json" -> {
+                    val rounds = data as List<*>
+                    require(rounds.isNotEmpty())
+                    rounds.forEach { check(file.name, (it as Map<*, *>)["scene"]) }
+                }
+                "places.json" -> require((data as Map<*, *>).isNotEmpty())
+                else -> {
+                    check(file.name, data)
+                    if (file.name == "rooftops.json") {
+                        ((data as Map<*, *>)["scenes"] as List<*>).forEach { check(file.name, (it as Map<*, *>)["scene"]) }
+                    }
+                }
             }
         }
         check("world.json", json("world.json"))
@@ -63,7 +74,7 @@ abstract class CopyShared : DefaultTask() {
 
 val roomSite = providers.gradleProperty("roomSite").getOrElse("").trim().trimEnd('/')
 
-val roomHost = roomSite.takeIf { it.isNotEmpty() }?.let {
+val roomHost: String? = roomSite.takeIf { it.isNotEmpty() }?.let {
     val site = URI(it)
     require(site.scheme == "https" && site.host != null && site.userInfo == null && site.rawPath.isEmpty() &&
         site.rawQuery == null && site.rawFragment == null && (site.port == -1 || site.port in 1..65535)) {
@@ -148,7 +159,7 @@ kotlin {
     }
 }
 
-val repo = rootDir.resolve("../..").canonicalFile
+val repo: File = rootDir.resolve("../..").canonicalFile
 
 // The build tools test debug only, unless asked. People get release, so test that too.
 androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
@@ -157,8 +168,8 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType("rel
 
 androidComponents.onVariants { variant ->
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
-        season.from(listOf("habits", "rooftops").map { repo.resolve("content/made-up/season/$it.json") })
-        texts.from(listOf("world", "habits", "scenes", "places", "practices", "maps").map { repo.resolve("content/made-up/$it.json") })
+        season.from(listOf("habits", "rooftops", "scenes", "places").map { repo.resolve("content/made-up/season/$it.json") })
+        texts.from(listOf("world", "habits", "scenes", "places", "practices", "maps", "openings").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("content/made-up/example.json"))
         texts.from(repo.resolve("web/src/source/recordings.json"), repo.resolve("web/src/source/recorded-answers.json"))
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
@@ -170,7 +181,8 @@ androidComponents.onVariants { variant ->
     val links = tasks.register("check${variant.name.replaceFirstChar(Char::uppercase)}AppLinks") {
         inputs.file(merged)
         doLast {
-            val xml = inputs.files.singleFile.readText()
+            // What we may ask about other apps opens nothing in ours.
+            val xml = inputs.files.singleFile.readText().replace(Regex("(?s)<queries>.*?</queries>"), "")
             check("android.intent.action.MAIN" in xml)
             if (host == null) {
                 check("InviteActivity" !in xml && "android.intent.category.BROWSABLE" !in xml)

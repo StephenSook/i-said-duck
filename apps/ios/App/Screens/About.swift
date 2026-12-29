@@ -5,21 +5,34 @@ struct About: View {
     @Environment(Game.self) private var game
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.openURL) private var openURL
+    @State private var noBrowser = false
     @State private var forgetting = false
+    private static let issues = URL(string: "https://github.com/StephenSook/i-said-duck/issues")!
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Title(text: "I Said Duck")
                 Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
-                section("Everything here is made up", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
+                section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
                 section("Play alone", "You draw for all five seats offline. This device keeps your practice round and drafts until you start again.")
+                section("Home Screen", "Anyone who sees the widget can read the last finished line. A live room's line goes away after 24 hours.")
+                Button("Clear the widget") { LastCardFile.save(nil) }.buttonStyle(.quiet)
                 section("Live room", RoomSite.notice)
                 Button("Forget rooms") { forgetting = true }.buttonStyle(.quiet)
                     .alert("Remove all live seats and waiting arrows?", isPresented: $forgetting) {
                         Button("Cancel", role: .cancel) {}
                         Button("Forget rooms", role: .destructive) { game.forgetRooms() }
                     } message: { Text("You may not get these seats back.") }
+                section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
+                Link("Report a problem", destination: Self.issues)
+                    .buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                    .environment(\.openURL, OpenURLAction { url in
+                        openURL(url) { opened in noBrowser = !opened }
+                        return .handled
+                    })
+                if noBrowser { Text("No browser is available.") }
                 section("Room with no internet", "The camera scans the code. You can paste it instead. Bluetooth connects the phones. The coach keeps the room in memory. Your phone saves the room and your drawing outside backups until you tap Leave room or Leave it. A damaged file can leave a key in Keychain.")
                 if let privacy = game.site.privacy {
                     Link("Privacy policy", destination: privacy).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
@@ -27,6 +40,10 @@ struct About: View {
                 section("Notice", Self.text("NOTICE", "md").flatMap(riotNotice) ?? "")
                 Licence(font: "Google Sans Flex", file: "OFL-GoogleSansFlex")
                 Licence(font: "Nunito", file: "OFL-Nunito")
+                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                   let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+                    Text("Version \(version) (\(build))").font(.small)
+                }
             }
             .frame(maxWidth: 640, alignment: .leading)
             .padding(16)

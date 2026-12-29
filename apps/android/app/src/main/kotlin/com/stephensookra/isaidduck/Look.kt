@@ -76,6 +76,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -98,6 +99,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.stephensookra.isaidduck.room.Step
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The colours of the website. Yellow means you are a player, pale sky means you are the coach, night is the answer. */
 object Paint {
@@ -177,7 +179,7 @@ fun Page(
     val arrive = remember { Animatable(0f) }
     LaunchedEffect(Unit) { arrive.animateTo(1f, tween(180)) }
     LaunchedEffect(Unit) {
-        delay(400)
+        delay(400.milliseconds)
         awake = true
     }
 
@@ -220,11 +222,13 @@ fun Page(
     }
 }
 
+internal val LocalMadeUp = staticCompositionLocalOf { true }
+
 @Composable
 private fun Header(dark: Boolean, onAbout: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (!bigText()) Image(painterResource(R.drawable.drawn_duck), contentDescription = null, Modifier.size(40.dp))
-        Box(Modifier.weight(1f)) { Tag("Made-up round") }
+        Box(Modifier.weight(1f)) { if (LocalMadeUp.current) Tag("Made-up round") }
         if (onAbout != null) QuietButton("About", colour = if (dark) Color.White else Paint.ink, onClick = onAbout)
     }
 }
@@ -293,13 +297,19 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, colour: Color = Pai
 
 /** A button that stays on until it is pressed again. */
 @Composable
-fun Toggle(text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun Toggle(text: String, on: Boolean, enabled: Boolean = true, checkMark: Boolean = false, onChange: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(28.dp)
-    Box(
-        Modifier.fillMaxWidth().clip(shape).background(if (on) Paint.ink else Color.White).border(2.dp, Paint.ink, shape)
+    val size = if (checkMark) Modifier.semantics { stateDescription = if (on) "Selected" else "Not selected" }
+        else Modifier.fillMaxWidth()
+    Row(
+        size.clip(shape).background(if (on) Paint.ink else Color.White).border(2.dp, Paint.ink, shape)
             .toggleable(on, enabled = enabled, role = Role.Button, onValueChange = onChange).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-        Alignment.Center,
-    ) { Text(text, color = if (on) Color.White else Paint.ink, style = Type.strong) }
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (checkMark) Text("\u2713", Modifier.padding(end = 8.dp).clearAndSetSemantics {},
+            color = if (on) Color.White else Color.Transparent, style = Type.strong)
+        Text(text, color = if (on) Color.White else Paint.ink, style = Type.strong)
+    }
 }
 
 /** What went wrong and what to do. It keeps the person's work on screen. */

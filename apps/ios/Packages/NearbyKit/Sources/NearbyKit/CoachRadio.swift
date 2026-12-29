@@ -8,9 +8,6 @@ import Foundation
     private var phones: [UUID: CBCentral] = [:]
     private var queue = Notifications()
     private var writable = true
-    private var spoken: Set<UUID> = []
-    private var restarted: ContinuousClock.Instant?
-    private var again: Task<Void, Never>?
 
     override func start() {
         manager = CBPeripheralManager(delegate: self, queue: .main,
@@ -24,9 +21,6 @@ import Foundation
             manager?.removeAllServices()
         }
         manager = nil
-        again?.cancel()
-        again = nil
-        restarted = nil
         clear()
     }
 
@@ -40,34 +34,25 @@ import Foundation
     private func drop(_ device: UUID) {
         guard let line = lines.removeValue(forKey: device) else { return }
         phones[line.id] = nil
-        spoken.remove(line.id)
         queue.remove(line.id)
-        emit(.gone(line.id))
+        if !line.closing { emit(.gone(line.id)) }
     }
 
-    /// iOS has no call that ends one phone's line, and a phone that only waits would not notice.
-    /// So the room goes away for a moment, and every phone looks for it again.
-    /// This touches everybody. A phone that never said anything cannot cause it, and it happens at most every 30 seconds.
+    // Only a central can disconnect. Retire this subscription now and let
+    // the central retry when it receives the end marker or a refused write.
     private func stalled(_ device: UUID) {
-        guard let line = lines[device] else { return }
-        let spoke = spoken.contains(line.id)
-        drop(device)
-        guard spoke, again == nil else { return }
-        let at = restarted.map { $0 + .seconds(30) } ?? .now
-        again = Task { [weak self] in
-            do { try await Task.sleep(until: at, clock: .continuous) } catch { return }
-            guard let self, !Task.isCancelled else { return }
-            again = nil
-            restarted = .now
-            restart()
-        }
+        guard let line = lines[device], !line.closing else { return }
+        line.endNotifications()
+        queue.schedule(line)
+        emit(.gone(line.id))
+        pump()
     }
 
-    private func restart() {
-        guard let manager else { return }
-        manager.stopAdvertising()
-        clear()
-        peripheralManagerDidUpdateState(manager)
+    func subscribe(_ device: UUID, now: @escaping () -> ContinuousClock.Instant = { .now }) -> Connection {
+        drop(device)
+        let line = Connection(now: now, onStall: { [weak self] in self?.stalled(device) })
+        lines[device] = line
+        return line
     }
 
     func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
@@ -98,9 +83,7 @@ import Foundation
     func peripheralManager(_ peripheral: CBPeripheralManager, central: CBCentral,
                            didSubscribeTo characteristic: CBCharacteristic) {
         guard peripheral === manager, characteristic === notify else { return }
-        drop(central.identifier)
-        let line = Connection(onStall: { [weak self, device = central.identifier] in self?.stalled(device) })
-        lines[central.identifier] = line
+        let line = subscribe(central.identifier)
         phones[line.id] = central
         emit(.up(line.id))
     }
@@ -115,7 +98,7 @@ import Foundation
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         guard peripheral === manager, let first = requests.first else { return }
         let device = first.central.identifier
-        guard let line = lines[device], requests.allSatisfy({
+        guard let line = lines[device], !line.closing, requests.allSatisfy({
             $0.central.identifier == device && $0.characteristic.uuid == toCoach && $0.offset == 0 && $0.value != nil
         }) else {
             peripheral.respond(to: first, withResult: .requestNotSupported)
@@ -126,7 +109,6 @@ import Foundation
         for request in requests where !line.ended {
             guard let data = request.value else { continue }
             for text in line.receive(data) {
-                spoken.insert(line.id)
                 emit(.got(line.id, text))
             }
         }

@@ -21,9 +21,9 @@ dependencies {
     testImplementation(libs.jna)
 }
 
-val repo = rootDir.resolve("../..").canonicalFile
+val repo: File = rootDir.resolve("../..").canonicalFile
 val folder = providers.environmentVariable("DUCK_CORE_LIB").orNull
-val library = System.mapLibraryName("duck_core")
+val library: String = System.mapLibraryName("duck_core")
 
 tasks.test {
     useJUnitPlatform()

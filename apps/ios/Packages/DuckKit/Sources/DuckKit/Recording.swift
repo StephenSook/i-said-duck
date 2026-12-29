@@ -56,7 +56,7 @@ public struct RecordedResult: Sendable {
         public let shown: Shown
         public let title, label: String
         public let seen: Bool
-        public let reasons: [LiveShown.Why]
+        public var reasons: [LiveShown.Why] { shown.reasons }
     }
     public let heading: String
     public let rounds: [Part]
@@ -146,8 +146,8 @@ public struct Recording: Identifiable, Sendable {
             guard draft.endLevel == 0, draft.path.allSatisfy(content.world.contains),
                   draft.stamp.map({ Sentences.abilities.contains($0.ability) }) ?? true else { throw broken }
         }
-        let shown = Shown(round: round, kind: kind, answers: answers, goals: goals, content: content)
+        let shown = Shown(round: round, kind: kind, answers: answers, goals: goals, content: content, reasons: part.reasons)
         return .init(shown: shown, title: title, label: "Recorded run, \(header.people) people, \(readable(part.recordedOn)).",
-                     seen: part.sawRoundBefore, reasons: part.reasons)
+                     seen: part.sawRoundBefore)
     }
 }

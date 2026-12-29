@@ -25,7 +25,7 @@ struct Draw: View {
     @State private var stroke: Stroke?
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
-    @State private var before: (stroke: Stroke?, place: String?, hold: Bool)?
+    @State private var before: (stroke: Stroke?, place: String?, hold: Bool, endLevel: Int)?
     @GestureState private var touching = false
     @State private var began = Date()
     @State private var mapSize = CGSize.zero
@@ -33,13 +33,19 @@ struct Draw: View {
     @State private var place: String?
     @State private var roomPlaces: [Place]?
     @State private var hold = false
+    @State private var addingReason = false
     @State private var leaveAt = 0
     @State private var ability: String?
     @State private var useAt = Stamp.destination
     @State private var endLevel = 0
 
-    private var content: Content { soloID == nil ? game.content : game.room.content }
-    private var world: World { content.world }
+    private var content: Content {
+        if let packed = live?.maps.packed { return packed }
+        if nearby != nil { return game.map(for: scene) }
+        return soloID == nil ? game.content : game.room.content
+    }
+    private var floor: LiveMap? { live?.maps.map(for: round) }
+    private var world: World { floor?.world ?? content.world }
     private var scene: PublicScene { round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
 
@@ -50,15 +56,31 @@ struct Draw: View {
         content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: endsAt)
     }
     private var draft: Draft {
-        var draft = hold ? Draft.staying(at: scene.start(of: seat), using: ability)
-            : Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
-        if !hold, let stroke, stroke.times.count == draft.path.count { draft.strokeMs = stroke.times }
-        draft.endLevel = endLevel
+        if hold { return scene.staying(seat, using: ability) }
+        var draft = Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
+        if let stroke, stroke.times.count == draft.path.count { draft.strokeMs = stroke.times }
+        draft.endLevel = places?.first { $0.name == place }?.level ?? endLevel
         return draft
     }
 
     var body: some View {
-        Page(tone: Look.sun) {
+        ZStack {
+            if addingReason {
+                OneWord(round: round, beforeLock: ({ lock(nil) }, { addingReason = false }), submit: lock)
+            } else {
+                drawing
+            }
+        }
+        .onAppear(perform: restore)
+    }
+
+    private func lock(_ reason: Reason?) {
+        addingReason = false
+        game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: round.id, reason: reason) }
+    }
+
+    private var drawing: some View {
+        Page(tone: Look.sun, refused: localFault) {
             SideBySide(share: 0.6) {
                 VStack(alignment: .leading, spacing: 8) {
                     if let recording {
@@ -81,16 +103,21 @@ struct Draw: View {
                     // This line never changes. A message above the map would move the map under a finger.
                     Text(guessing ? "Drag where they go" : "Drag where you go").font(.strong)
                     map
+                    MapSource(madeUp: scene.madeUp)
                     When(twoColumns: false) { status }
                 }
             } right: {
                 When(twoColumns: true) { status }
                 choices
+                if soloID != nil {
+                    Button("Lock with a reason") { addingReason = true }.buttonStyle(.quiet)
+                        .disabled(touching || content.constants.fault(in: draft, roundEndsAt: endsAt) != nil)
+                }
             }
             .disabled(busy)
-            // With very large text the map is far above the button, so the reason is said beside the button.
-            if textSize.isAccessibilitySize, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
         } footer: {
+            // With very large text the map is far above the button. The reason stands with the button, so nothing comes between them.
+            if textSize.isAccessibilitySize, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
             Button(guessing ? "Keep my guess" : "Lock my arrow") {
                 if let recording, let play {
                     do throws(Refusal) {
@@ -110,18 +137,16 @@ struct Draw: View {
                         live.handle(.submit(guessing ? .guess(round.id, seat, draft) : .lock(round.id, draft)))
                     }
                 } else {
-                    let id = round.id
-                    game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: id) }
+                    lock(nil)
                 }
             }
             .buttonStyle(.main)
             .disabled(busy)
         }
-        .onAppear(perform: restore)
         .task(id: scene) {
-            guard let live, content.places[scene.id] == nil else { return }
+            guard let floor, floor.stored == nil else { return }
             roomPlaces = nil
-            let places = await live.walks.places(in: scene, world: world)
+            let places = await floor.walks()
             if !Task.isCancelled {
                 roomPlaces = places
                 if let stroke { place = places.first { $0.routeFrom[seat] == stroke.path }?.name }
@@ -136,10 +161,14 @@ struct Draw: View {
                 if cameDown == nil { saveNearby(next) }
                 return
             }
-            guard recording == nil, drawingID == (live == nil ? game.room.drawingID : live?.drawingID) else { return }
+            guard recording == nil else { return }
             var drawing = next
             if drawing.path.isEmpty { drawing.path = [scene.start(of: seat)] }
-            game.saved.save(drawing, for: drawingID)
+            if let live {
+                live.maps.save(drawing, for: drawingID, player: live.player, saved: game.saved)
+            } else if drawingID == game.room.drawingID {
+                game.saved.save(drawing, for: drawingID)
+            }
         }
         .onChange(of: ability) { stroke?.clearWall() }
         .onChange(of: useAt) { stroke?.clearWall() }
@@ -156,7 +185,7 @@ struct Draw: View {
     }
 
     private func restore() {
-        guard recording == nil else { return }
+        guard recording == nil, live == nil || live?.maps.packed != nil else { return }
         let saved = nearby == nil ? game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: content) : nearby?.state.drawing
         guard let drawing = saved else { return }
         hold = drawing.hold
@@ -220,7 +249,7 @@ struct Draw: View {
                                 stroke?.move(to: spot, metresPerPixel: world.size.w / box.size.width, ms: ms)
                             } else {
                                 began = touch.time
-                                before = (stroke, place, hold)
+                                before = (stroke, place, hold, endLevel)
                                 begin(at: ownLabel.contains(touch.startLocation) ? path[0] : spot)
                             }
                             cameDown = touch.startLocation
@@ -233,7 +262,7 @@ struct Draw: View {
                 // The page took the finger to scroll. Then nothing was drawn, and the last choice comes back.
                 .onChange(of: touching) {
                     guard !touching, let last = before else { return }
-                    (stroke, place, hold) = last
+                    (stroke, place, hold, endLevel) = last
                     before = nil
                     cameDown = nil
                 }
@@ -267,6 +296,8 @@ struct Draw: View {
         }
         place = nil
         hold = false
+        // Not the level of a saved arrow. A new line starts on the level of the player, like on the website.
+        endLevel = scene.players.first { $0.seat == seat }?.level ?? 0
     }
 
     /// One line that always says where things stand, so nothing jumps.
@@ -344,7 +375,10 @@ struct Draw: View {
         leaveAt = 0
     }
 
-    private var places: [Place]? { content.places[scene.id] ?? roomPlaces }
+    private var places: [Place]? {
+        if live != nil { return floor?.stored ?? roomPlaces }
+        return content.places[scene.id]
+    }
 
     private func choose(_ name: String?) {
         guard let name, let walk = places?.first(where: { $0.name == name })?.routeFrom[seat] else { return }

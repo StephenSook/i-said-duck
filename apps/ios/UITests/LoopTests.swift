@@ -33,7 +33,11 @@ import XCTest
     func testAnotherTeam() {
         app.launchArguments = Self.veryLargeText
         start()
-        for place in ["Roof hatch", "The corner"] {
+        for place in ["Roof hatch", "Our turret", "The corner"] {
+            if place == "The corner" {
+                press(app.buttons["Way in"])
+                press(app.buttons["Bakery door"])
+            }
             XCTAssertFalse(app.buttons["Another team"].exists)
             press(app.buttons["Draw what you would do"])
             press(app.switches["Stay here"].firstMatch)
@@ -453,7 +457,7 @@ import XCTest
     /// The page goes on behind the main button. Something there counts as hittable, but the tap goes to the button.
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
         if ["Play the example", "Use my words", "Join a room"].contains(element.label) { return false }
-        let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Copy for team chat", "Write the last line", "Finish with these words"]
+        let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Copy for team chat", "Write the last line", "Finish with these words", "Back to the arrows"]
         // Some of these words are also on a small button higher up. The one that stays at the bottom is the widest.
         let frames = app.buttons.matching(NSPredicate(format: "label IN %@", names)).allElementsBoundByIndex.map(\.frame)
         guard let main = frames.max(by: { $0.width < $1.width }) else { return false }
@@ -865,7 +869,7 @@ import XCTest
             let frame = issue.element?.frame ?? .zero
             // The names inside the map picture are read out by the map's own label and by the list under it.
             // Behind the About sheet the page and its map are dimmed on an iPad, and not for reading.
-            if name.contains("draw") || name == "similar round" || name.hasPrefix("about"), issue.element == nil, issue.auditType == .elementDetection { return true }
+            if name.contains("draw") || ["start", "similar round"].contains(name) || name.hasPrefix("about"), issue.element == nil, issue.auditType == .elementDetection { return true }
             // The name above a box is hidden from VoiceOver, because the box says it.
             if ["change the words", "last line"].contains(name), issue.element == nil, issue.auditType == .elementDetection { return true }
             // Text that is half under the bottom buttons is measured against them. It scrolls clear of them.

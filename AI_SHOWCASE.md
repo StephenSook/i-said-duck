@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **22 tasks**, all since Dec 27, 2026. Tasks vary in size.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **23 tasks**, all since Dec 27, 2026.
 
 ## Could a phone reconnect and keep its seat?
 
@@ -22,7 +22,7 @@ No person has reviewed this task or played live on phones.
 
 The same agent drew 40 made-up cases and marked each from its picture. Ten were for tuning. The other thirty were sealed, but the marker's first report gave away some answers. All were drawn, marked and scored on Dec 26, 2026. We left the reader unchanged from drawing to scoring.
 
-We added words to two questions that the page does not have. We asked again. Four of the marker's answers changed. [First answers and method](docs/METHOD.md#does-the-reader-agree-with-somebody-who-only-sees-the-picture). We need people to draw and mark fresh cases.
+We added words to two questions that the page does not have. We asked again. Four of the marker's answers changed. [First answers and method](docs/METHOD.md#does-the-reader-agree-with-somebody-who-only-sees-the-picture).
 
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
@@ -42,7 +42,7 @@ Claude Code opened it in three editors and pressed Run. PyCharm passed 47 tests 
 
 ## Feedback for JetBrains
 
-- Please let Air run local tests on the same computer.
+- Please let Air run local tests on one computer.
 - An agent does not know that Air started it. We corrected its [Outside Air entry](docs/agent-tasks/2026-12-27-how-number.md).
 - Keep Junie's warnings. It reported its own failed tests and unsaved edits without prompting.
 
@@ -75,6 +75,7 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Her hand clear of the round clock | Junie [`38364f8fb4a0`](https://github.com/StephenSook/i-said-duck/commit/38364f8fb4a0) | `web/src/reveal/Compare.tsx` | [`web/e2e/slider.spec.ts`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
 | A link by hand when copying fails | Junie [`1a4362196f4a`](https://github.com/StephenSook/i-said-duck/commit/1a4362196f4a) | `web/src/local/CopyRound.tsx` | `web/e2e/round-link.spec.ts` |
 | Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | [`data-build/tests/test_depth.py`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
+| Notes from Qodana in our Android app | Junie [`0a09e2be5758`](https://github.com/StephenSook/i-said-duck/commit/0a09e2be5758) | `apps/android/room/src/main/kotlin/com/stephensookra/isaidduck/room/live/Invite.kt` | [`apps/android/room/src/test/kotlin/com/stephensookra/isaidduck/room/live/InviteTest.kt`](https://github.com/StephenSook/i-said-duck/commit/536ec4433328) |
 
 See **What attackers used nearby** at `/habits`.
 
@@ -110,7 +111,7 @@ After [fixes](https://github.com/StephenSook/i-said-duck/commit/459ffc41e4) and 
     cd data-build
     uv run python -m second.compare
 
-- **A test that could not fail.** A test with random orders was never waited for. It happened again elsewhere. A [rule](eslint.config.js) catches this now.
+- **A test that could not fail.** A test with random orders was never waited for. A [rule](eslint.config.js) catches this now.
 - An agent approved some round pairs. An automatic review found one click could turn its yes into a person's yes. Fixed and tested.
 - iPhone allowed impossible walks. Tests missed it. Outside reviews found it. After the fix, web and app gave the same answer for 40,000 made-up drawings.
 

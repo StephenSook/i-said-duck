@@ -17,6 +17,7 @@ import XCTest
         app.terminate()
         app.launchEnvironment["DUCK_FRESH"] = "0"
         app.launch()
+        if app.launchArguments.contains("-joinRoom") { press(app.buttons["Join"]) }
     }
 
     private func reach(_ item: XCUIElement, back: Bool = false) {
@@ -125,6 +126,10 @@ import XCTest
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", phrase)).firstMatch.waitForExistence(timeout: 3), phrase)
         }
         XCTAssertFalse(app.links["Privacy policy"].exists)
+        XCTAssertTrue(app.staticTexts["Be kind"].exists)
+        XCTAssertTrue(app.staticTexts["Words in a room come from people you know. If somebody writes something bad, leave the room and tell us."].exists)
+        reach(app.links["Report a problem"])
+        reach(app.staticTexts["Version 0.1.0 (1)"])
     }
 
     func testSiteOffersJoinAndPrivacy() {
@@ -163,6 +168,7 @@ import XCTest
     func testLiveDraftSurvivesRelaunchUntilLeave() {
         live()
         app.launch()
+        press(app.buttons["Join"])
         XCTAssertTrue(map.waitForExistence(timeout: 5))
         XCTAssertFalse(map.label.contains("opponent"))
         press(app.switches["Stay here"].firstMatch)
@@ -179,6 +185,7 @@ import XCTest
     func testServerLockClearsDraft() {
         live()
         app.launch()
+        press(app.buttons["Join"])
         press(app.switches["Stay here"].firstMatch)
         XCTAssertTrue(app.staticTexts["You stay on your dot."].waitForExistence(timeout: 3))
         live("locked")
@@ -190,10 +197,42 @@ import XCTest
         XCTAssertEqual(app.switches["Stay here"].firstMatch.value as? String, "0")
     }
 
+    func testLargestOptionalChoiceWithWord() {
+        app.launchArguments = large
+        live("locked")
+        app.launch()
+        press(app.buttons["Join"])
+        choose("Word", "go")
+        reach(app.staticTexts["Were you sure?"])
+        let sure = app.switches["Sure"].firstMatch
+        let guessing = app.switches["Guessing"].firstMatch
+        for item in [sure, guessing] {
+            reach(item)
+            XCTAssertEqual(item.value as? String, "0")
+            XCTAssertGreaterThanOrEqual(item.frame.height, 48)
+            XCTAssertGreaterThanOrEqual(item.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(item.frame.maxX, app.frame.maxX)
+        }
+        press(sure, back: true)
+        XCTAssertEqual(sure.value as? String, "1")
+        press(guessing)
+        XCTAssertEqual(sure.value as? String, "0")
+        XCTAssertEqual(guessing.value as? String, "1")
+        press(guessing)
+        XCTAssertEqual(guessing.value as? String, "0")
+        let send = app.buttons["I chose this"]
+        reach(send)
+        XCTAssertTrue(send.isEnabled)
+        press(send)
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertFalse(guessing.isEnabled)
+    }
+
     func testLargestLiveHeaderScrollsWithPage() {
         app.launchArguments = large
         live()
         app.launch()
+        press(app.buttons["Join"])
         let status = app.staticTexts["Connected"]
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         XCTAssertTrue(status.isHittable)
@@ -208,6 +247,7 @@ import XCTest
     func testLiveTableLeavesFourSeatsEmpty() {
         live("revealed")
         app.launch()
+        press(app.buttons["Join"])
         press(app.buttons["Open table"])
         let slider = app.sliders["Time"]
         reach(slider)

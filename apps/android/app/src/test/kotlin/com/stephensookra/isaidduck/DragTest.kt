@@ -21,6 +21,24 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DragTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    @Test fun pickingAPlaceSendsItsLevelAndDrawingAgainClearsIt() {
+        val game = Game(page.activity.bundled())
+        assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, Sentences.FIRST, listOf(Goal.OneClears)) })
+        val (seat, view) = checkNotNull(game.player)
+        val place = game.content.places.getValue(view.round.scene.id).first().copy(level = 2)
+        val levels = mutableListOf<Int>()
+        page.setContent {
+            Look {
+                Draw(game, seat, view, 0, listOf(place)) { levels.add(game.desk.sketch.liveMove(it).endLevel) }
+            }
+        }
+        pick("Go to", place.name)
+        press("Lock my arrow")
+        page.runOnIdle { game.sketch { walk(requireNotNull(stroke)) } }
+        press("Lock my arrow")
+        assertEquals(listOf(2, 0), levels)
+    }
+
     @Test fun sixtyMovesReuseTheBoardAndAllItsText() {
         val game = Game(page.activity.bundled())
         assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, Sentences.FIRST, listOf(Goal.OneClears)) })

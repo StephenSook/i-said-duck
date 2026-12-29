@@ -12,6 +12,17 @@ class SeatSaveTest {
     private val site = "https://duck.example"
     private val link = "$site/play#aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb"
 
+    @Test fun seasonRequestsHaveNoCookiesCacheOrRedirects() {
+        val request = seasonRequest("$site/solo/toy/maps.json")
+        assertEquals("GET", request.method)
+        assertEquals("no-store", request.header("Cache-Control"))
+        assertNull(request.header("Cookie"))
+        assertSame(okhttp3.CookieJar.NO_COOKIES, roomClient.cookieJar)
+        assertNull(roomClient.cache)
+        assertFalse(roomClient.followRedirects)
+        assertFalse(roomClient.followSslRedirects)
+    }
+
     @Test fun requestContainsOnlyTheRoomAddress() {
         val ticket = requireNotNull(invite(link, site, false))
         val request = roomRequest(ticket)

@@ -1,7 +1,7 @@
 import type { Draft, Shown } from '@duck/contracts'
 import type { ReactNode } from 'react'
 import type { World } from '../map/route.ts'
-import { Paths } from '../reveal/Paths.tsx'
+import { FeelLine, Paths } from '../reveal/Paths.tsx'
 import { Picture, RecordedSummary } from '../reveal/Picture.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { KIND } from '../reveal/say.ts'
@@ -34,6 +34,7 @@ export function RecordedResult({ world, shown: practice, source, mine, together,
               <section key={round.shown.id} className="card grid content-start gap-3">
                 <h3 className="m-0 text-2xl font-black">{KIND[round.shown.kind]}</h3>
                 <p className="compare-words m-0">"{round.shown.wording}"</p>
+                <FeelLine shown={round.shown} />
                 <Picture world={world} shown={round.shown} />
                 <PickedBecause sceneId={round.shown.scene.id} />
                 <Paths world={world} shown={round.shown} />

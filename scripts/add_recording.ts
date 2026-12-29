@@ -48,7 +48,7 @@ function clean(round: Shown, earlier: RecordedRound[], extra: Released): Recorde
       stamp: stamp && { ability: stamp.ability, at: stamp.at },
     }
   })
-  const reasons = round.reasons.map(({ seat, reason: { word, basis } }) => ({ seat, reason: { word, basis } }))
+  const reasons = round.reasons.map(({ seat, reason: { word, basis, feel } }) => ({ seat, reason: { word, basis, ...(feel && { feel }) } }))
   const goals = round.goals.map(({ who, how, grade }) => ({ who, how, grade }))
   const result: RecordedRound = {
     madeUp: true, scene, recordedOn: round.sealedAt.slice(0, 10), wording: round.wording, kind: round.kind,

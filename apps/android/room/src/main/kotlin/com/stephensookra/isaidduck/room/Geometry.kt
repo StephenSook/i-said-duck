@@ -44,7 +44,7 @@ fun List<Point>.arrowhead(long: Double): List<Point> {
     val tip = last()
     val back = last { metres(it, tip) > 2 || it == this[0] }
     val away = metres(back, tip).takeIf { it > 0 } ?: return listOf(tip, tip, tip)
-    val (x, y) = Point((tip.x - back.x) / away, (tip.y - back.y) / away)
+    val [x, y] = Point((tip.x - back.x) / away, (tip.y - back.y) / away)
     fun corner(side: Double) = Point(tip.x - long * 1.8 * x - side * y, tip.y - long * 1.8 * y + side * x)
     return listOf(tip, corner(long), corner(-long))
 }
@@ -93,14 +93,14 @@ data class ShortMove(val number: Point, val mark: List<Point>, val tick: Boolean
  * The dot stays on the start and the tip on the true end. Only the number moves a little inside the dot, to the side the tick leaves free.
  */
 fun shortMove(start: Point, head: List<Point>, text: Double, name: Point): ShortMove? {
-    val (tip, left, right) = head
+    val [tip, left, right] = head
     val neck = Point((left.x + right.x) / 2, (left.y + right.y) / 2)
     val long = metres(neck, tip).takeIf { it > 0 } ?: return null
     val half = metres(left, right) / 2
-    val (x, y) = Point((tip.x - neck.x) / long, (tip.y - neck.y) / long)
+    val [x, y] = Point((tip.x - neck.x) / long, (tip.y - neck.y) / long)
     fun place(ahead: Double, side: Double) = Point(tip.x + ahead * x - side * y, tip.y + ahead * y + side * x)
     val gap = text * 0.15
-    val under = listOf(0.0 to 0.0, -long to 0.0, -long to half, -long to -half, -long / 2 to half / 2, -long / 2 to -half / 2).any { (a, b) ->
+    val under = listOf(0.0 to 0.0, -long to 0.0, -long to half, -long to -half, -long / 2 to half / 2, -long / 2 to -half / 2).any { [a, b] ->
         val p = place(a, b)
         abs(p.x - start.x) < name.x / 2 + gap && abs(p.y - start.y) < name.y / 2 + gap
     }
@@ -112,7 +112,7 @@ fun shortMove(start: Point, head: List<Point>, text: Double, name: Point): Short
     }
     val tick = (tip.x - start.x) * x + (tip.y - start.y) * y - text * 0.22
     val back = (if (tick < 0) -tick - text * 0.55 else text * 0.55 - tick).coerceIn(-text * 0.35, text * 0.35)
-    val (arm, side, thick) = Triple(text * 0.28, text * 0.5, text * 0.17)
+    val [arm, side, thick] = Triple(text * 0.28, text * 0.5, text * 0.17)
     val mark = listOf(place(0.0, 0.0), place(-arm, side), place(-arm - thick, side), place(-thick, 0.0), place(-arm - thick, -side), place(-arm, -side))
     return ShortMove(Point(start.x - x * back, start.y - y * back), mark, true)
 }

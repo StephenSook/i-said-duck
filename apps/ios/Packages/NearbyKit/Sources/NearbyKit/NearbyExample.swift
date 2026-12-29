@@ -29,7 +29,8 @@ public struct NearbyExample {
 
     public init(content: Content, scenes: Data) throws {
         self.content = content
-        guard let records = try JSONSerialization.jsonObject(with: scenes) as? [Fields] else { throw RoomFault.unreadable }
+        let file = try JSONSerialization.jsonObject(with: scenes)
+        guard let records = (file as? [Fields]) ?? ((file as? Fields)?["scenes"] as? [Fields]) else { throw RoomFault.unreadable }
         var rounds: [String: Fields] = [:]
         for record in content.scenes {
             let id = record.scene.id
@@ -43,18 +44,59 @@ public struct NearbyExample {
         self.rounds = rounds
     }
 
-    public func scene(after previous: LiveRound?) -> SceneRecord {
-        guard let previous, let first = content.scenes.first(where: { $0.scene.id == previous.round.scene.id }),
-              let next = content.scenes.first(where: { $0.scene.id == first.similarId }) else { return content.scenes[0] }
-        return next
+    public func choices(_ state: DeskState) -> [SceneRecord] {
+        content.choices(played: state.played, after: state.round?.round.scene.id)
     }
 
-    @MainActor public func start(_ desk: CoachDesk, sentence: String, goals: [Goal]) throws {
-        guard desk.state.page == .writing else { throw RoomFault.unreadable }
+    private func publicWords(_ round: Round, digits: String?, codes: [String]) -> String? {
+        // A coach can paste a code into the sentence. Keep the signed words intact in the room.
+        var words = round.wording
+        var privateText = [round.id] + [digits].compactMap { $0 }
+        for code in codes {
+            guard let invite = try? SeatInvite.parse(NearbyWire.read(code)) else { return nil }
+            privateText += [code, invite.seatCode, invite.roomKey, invite.room]
+        }
+        for value in privateText where !value.isEmpty {
+            words = words.replacingOccurrences(of: value, with: "[removed]")
+        }
+        return words
+    }
+
+    func card(_ state: DeskState, codes: [String]) -> CardSheet? {
+        guard let round = state.round?.round,
+              let record = content.scenes.first(where: { $0.scene.id == round.scene.id }),
+              let habit = content.habits.first(where: { $0.id == record.habitId }),
+              let words = publicWords(round, digits: state.digits, codes: codes) else { return nil }
+        return CardSheet(nearby: words, habit: habit, shown: words == round.wording ? read(state) : nil)
+    }
+
+    @MainActor public func bigScreen(_ desk: CoachDesk, visibleRound: String? = nil) -> BigScreen {
+        let state = desk.state
+        switch state.page {
+        case .codes, .digits, .writing, .mismatch: return .ready
+        // Answers can arrive before the coach's countdown ends.
+        case .reveal where visibleRound == nil || visibleRound != state.round?.round.id:
+            fallthrough
+        case .waiting:
+            let sentence = state.round.flatMap { BuiltInSentence($0.round.wording, content: content) }
+            return .waiting(sentence, locked: Int(state.lockedCount), total: Int(state.phonesIn))
+        case .reveal:
+            guard let round = state.round?.round,
+                  let words = publicWords(round, digits: state.digits, codes: desk.codes) else { return .ready }
+            if let shown = read(state) { return .open(.init(shown, words: words, world: content.world)) }
+            return .open(.init(state.answers, round: round, words: words, world: content.world, emptyTitle: state.emptyTitle))
+        case .finished:
+            return state.card.map(BigScreen.finishedCard) ?? .ready
+        }
+    }
+
+    public func clock(_ shown: Shown) -> TableModel { TableModel(content: content, shown: shown) }
+
+    @MainActor public func start(_ desk: CoachDesk, sentence: String, goals: [Goal], sceneID: String? = nil) throws {
+        guard desk.state.page == .writing, let scene = choices(desk.state).first(where: { sceneID == nil || $0.scene.id == sceneID }),
+              var check = Room(content: content, sceneID: scene.scene.id) else { throw RoomFault.unreadable }
         guard desk.canStart() else { return }
-        var check = Room(content: content)
         try check.send(sentence, goals: goals)
-        let scene = scene(after: desk.state.round)
         guard case .drawing(let draw) = check.view, var round = rounds[scene.scene.id] else { throw RoomFault.unreadable }
         round["id"] = UUID().uuidString
         round["wording"] = draw.round.wording
@@ -99,5 +141,13 @@ public struct NearbyExample {
             if case .revealed(let shown, _) = room.view { return shown }
         } catch { return nil }
         return nil
+    }
+}
+
+extension PlayerState {
+    public func notice(visibleRound: String?) -> LockNotice? {
+        guard seat != nil, page != .reopen, radio != .closed else { return nil }
+        guard page == .reveal, let visibleRound, visibleRound == round?.round.id else { return .room }
+        return radio == .retrying ? nil : .opened
     }
 }

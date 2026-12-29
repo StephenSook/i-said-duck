@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck.room
 
+import com.stephensookra.isaidduck.room.live.LiveShown
 import com.stephensookra.isaidduck.room.live.wordKeys
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -24,7 +25,9 @@ sealed interface ClientMsg {
 /** What one screen may see. */
 sealed interface View {
     /** `before` is the last round, when these are new words for a similar one. */
-    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?, val firstWords: String, val estimate: String?) : View
+    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?, val opening: Opening, val estimate: String?) : View {
+        val firstWords get() = opening.words
+    }
     data object WaitingForCoach : View
     data class Drawing(val round: Round, val mine: Draft?) : View
     data class CoachWaiting(val round: Round, val lockedCount: Int, val goals: List<Goal>) : View
@@ -66,7 +69,7 @@ data class CoachReading(val seats: List<Seat>?) {
         if (seats == null) return original.copy(result = GoalResult.Uncertain, reason = Sentences.CANNOT_TELL,
             canAssign = false, goalsMet = goals.map { false })
         val met = goalsMet(goals, original.goalsMet)
-        val (result, reason) = goalResult(goals, met, true, arrows)
+        val [result, reason] = goalResult(goals, met, true, arrows)
         return original.copy(result = result, reason = reason, canAssign = result != GoalResult.Missed && met.any { it }, goalsMet = met)
     }
 }
@@ -75,7 +78,7 @@ data class CoachReading(val seats: List<Seat>?) {
 data class Shown(
     val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String,
     val goals: List<Goal>, private val paths: List<Arrow>, private val original: SpotReading, private val content: Content,
-    val coachReading: CoachReading? = null,
+    val coachReading: CoachReading? = null, val reasons: List<LiveShown.Why> = emptyList(),
 ) {
     private val record = content.record(scene.id)
     private val habit = content.habit(record.habitId)
@@ -114,7 +117,7 @@ data class Shown(
     val details = RevealDetails(
         wording, arrows, goals, result, reading.owners, spot = notes.spot,
         closeCall = if (result == GoalResult.Uncertain && reading.reason == null) {
-            val times = arrows.zip(reading.visits).mapNotNull { (arrow, visit) -> visit.arrival?.let { arrow.seat to it } }.toMap()
+            val times = arrows.zip(reading.visits).mapNotNull { [arrow, visit] -> visit.arrival?.let { arrow.seat to it } }.toMap()
             closeCall(arrows, notes.spot, record.spotLevel, record.entryAt, goals, reading.owners, times, content.constants)
         } else null,
         arrivals = seatsWhere { it.arrival != null },
@@ -122,20 +125,21 @@ data class Shown(
         clears = clears, used = used, reason = reading.reason,
         goalsMet = reading.goalsMet, plans = content.plans(arrows, used, corrected = coachReading != null),
         coachReading = coachReading, original = if (coachReading != null && original.sure) originalClears else null,
+        reasons = reasons,
     )
     val missing get() = details.missing
 }
 
-internal fun Content.arrow(seat: Seat, draft: Draft) =
+internal fun Floor.arrow(seat: Seat, draft: Draft) =
     Shown.Arrow(seat, draft, draft.thereAt(constants.runSpeed), world.nearby(draft.path.last()))
 
-fun Content.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? {
+fun Floor.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? {
     val start = draft.path.firstOrNull()
     if (start != null && metres(start, dot) > constants.tolerance) {
         return Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
     }
     faultIn(draft, Limits(constants, endsAt))?.let { return Step.Refused("path", it.why, it.fix) }
-    if (draft.path.zipWithNext().any { (a, b) -> world.blocks(a, b) }) {
+    if (draft.path.zipWithNext().any { [a, b] -> world.blocks(a, b) }) {
         return Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
     }
     return null
@@ -185,7 +189,7 @@ data class LastLine(
         }
         // Older phone saves allowed longer text. Keep them readable.
         if (newPlan) {
-            for ((field, value) in listOf("withWhat" to withWhat, "when" to `when`, "skipIf" to skipIf)) {
+            for ([field, value] in listOf("withWhat" to withWhat, "when" to `when`, "skipIf" to skipIf)) {
                 if (value.length > 140) return Step.Refused(field, "This is too long.", "Use up to 140 characters.")
             }
         }
@@ -218,10 +222,14 @@ fun Content.notes(record: SceneRecord): Notes {
     return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot)
 }
 
-fun Content.shown(id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>): Shown {
+fun Content.shown(
+    id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>,
+    reasons: List<LiveShown.Why> = emptyList(),
+): Shown {
     val record = record(sceneId)
     val arrows = answers.map { arrow(it.seat, it.draft) }
-    return Shown(id, kind, record.scene, notes(record), wording, goals, arrows, readSpot(record, constants, arrows, goals), this)
+    return Shown(id, kind, record.scene, notes(record), wording, goals, arrows, readSpot(record, constants, arrows, goals), this,
+        reasons = reasons)
 }
 
 /** Reveals are kept in memory. Opening a save rebuilds them from the locked answers. */
@@ -239,7 +247,8 @@ class Room private constructor(private val content: Content, private val state: 
     @Serializable
     private data class State(val phase: Phase, val plays: List<Play>, val line: LastLine? = null, val coachReads: Int = 0)
 
-    constructor(content: Content) : this(content, State(Phase.Writing, listOf(Play("round-1", content.scenes.first().scene.id))))
+    constructor(content: Content, sceneId: String = content.scenes.first().scene.id) :
+        this(content, State(Phase.Writing, listOf(Play("round-1", content.record(sceneId).scene.id))))
 
     private val now get() = state.plays.last()
     val roundId get() = now.id
@@ -348,7 +357,7 @@ class Room private constructor(private val content: Content, private val state: 
     /** The only code that decides what a screen may see. */
     fun viewFor(role: Role): View = when (state.phase) {
         Phase.Writing -> if (role == Role.Coach) round().run {
-            View.Writing(id, scene, notes, before, Sentences.firstWords(habit.ability), habit.estimate)
+            View.Writing(id, scene, notes, before, content.opening(scene.id), habit.estimate)
         } else View.WaitingForCoach
         Phase.Drawing -> when (role) {
             is Role.Coach -> View.CoachWaiting(round(), now.answers.size, now.goals)
@@ -368,11 +377,11 @@ class Room private constructor(private val content: Content, private val state: 
         fun open(content: Content, saved: String): Room {
             val state = Json.decodeFromString<State>(saved)
             require(state.plays.size in 1..MAX_ROUNDS)
-            var room = Room(content)
+            var room = Room(content, state.plays.first().sceneId)
             fun send(msg: ClientMsg, role: Role = Role.Coach) {
                 room = (room.apply(role, msg) as? Step.Done)?.room ?: error("Invalid saved turn")
             }
-            for ((index, play) in state.plays.withIndex()) {
+            for ([index, play] in state.plays.withIndex()) {
                 if (index > 0) send(ClientMsg.Next(room.roundId))
                 val last = index == state.plays.lastIndex
                 if (last && state.phase == Phase.Writing) break

@@ -23,7 +23,8 @@ public struct Room: Sendable {
         public let goals: [Goal]
         /// The newest round that introduced its own words.
         public let before: Shown?
-        public let firstWords: String
+        public let opening: Opening
+        public var firstWords: String { opening.words }
         public let estimate: String?
     }
     public struct Drawing: Sendable {
@@ -39,21 +40,22 @@ public struct Room: Sendable {
     private var record: SceneRecord
     private var wording = ""
     private var lockedAt: Date?
-    private var goals: [Goal] = [.oneClears]
+    private var goals: [Goal]
     private var answers: [Answer] = []
+    private var reasons: [LiveShown.Why] = []
     private var shown: [Shown] = []
     public private(set) var needsNewCard = false
     public private(set) var coachReads = 0
 
     public init(content: Content) {
-        self.content = content
-        record = content.scenes[0]
+        self.init(content: content, sceneID: content.scenes[0].scene.id)!
     }
 
     public init?(content: Content, sceneID: String) {
         guard let scene = content.scenes.first(where: { $0.scene.id == sceneID }) else { return nil }
         self.content = content
         record = scene
+        goals = [content.opening(sceneID).goal]
     }
 
     public func nextPractice(in first: Content) -> Room? {
@@ -87,7 +89,7 @@ public struct Room: Sendable {
     public var view: View {
         switch phase {
         case .writing: .writing(Writing(scene: record.scene, notes: round.notes, goals: goals, before: baseline,
-                                        firstWords: Sentences.firstWords(content.habit(record.habitId).ability),
+                                        opening: content.opening(record.scene.id),
                                         estimate: content.habit(record.habitId).estimate))
         case .drawing: .drawing(Drawing(round: round, locked: answers.map(\.seat), next: Seat.allCases.first { seat in !answers.contains { $0.seat == seat } }))
         case .revealed: .revealed(now: shown[shown.count - 1], before: shown.dropLast().last { $0.kind != .sameWords })
@@ -121,12 +123,13 @@ public struct Room: Sendable {
         phase = .drawing
     }
 
-    public mutating func lock(_ draft: Draft, seat: Seat, round id: String) throws(Refusal) {
+    public mutating func lock(_ draft: Draft, seat: Seat, round id: String, reason: Reason? = nil) throws(Refusal) {
         guard id == roundID else { throw Refusal(field: "roundId", why: "The words changed while you were drawing.", fix: "Look at the new sentence and draw again.") }
         guard case .drawing = phase else { throw Refusal(field: "phase", why: "The coach has not sent the words yet.", fix: "Wait for the sentence.") }
         // The first lock stands. A second one changes nothing.
         guard !answers.contains(where: { $0.seat == seat }) else { return }
         try content.check(draft, start: record.scene.start(of: seat), endsAt: endsAt)
+        if let reason, round.choices.contains(reason.word) { reasons.append(.init(seat: seat, reason: reason)) }
         answers.append(Answer(seat: seat, draft: draft))
         answers.sort { $0.seat < $1.seat }
     }
@@ -135,7 +138,7 @@ public struct Room: Sendable {
         guard case .drawing = phase else { throw Refusal(field: "phase", why: "There is nothing to reveal yet.", fix: "Send the words first.") }
         guard !answers.isEmpty else { throw Refusal(field: "time", why: "Nobody has drawn yet.", fix: "Lock one arrow first.") }
         let kind: Shown.Kind = baseline.map { words($0.round.wording) == words(wording) ? .sameWords : .newWords } ?? .first
-        shown.append(Shown(round: round, kind: kind, answers: answers, goals: goals, content: content))
+        shown.append(Shown(round: round, kind: kind, answers: answers, goals: goals, content: content, reasons: reasons))
         phase = .revealed
     }
 
@@ -166,6 +169,7 @@ public struct Room: Sendable {
         record = content.record(record.similarId)
         wording = ""
         answers = []
+        reasons = []
         phase = .writing
     }
 
@@ -268,6 +272,7 @@ public struct Shown: Sendable, Identifiable {
     public let round: Round
     public let kind: Kind
     public let answers: [Answer]
+    let reasons: [LiveShown.Why]
     public let goals: [Goal]
     let reading: SpotReading
     let sure: Bool
@@ -303,10 +308,11 @@ public struct Shown: Sendable, Identifiable {
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
 
-    init(round: Round, kind: Kind, answers: [Answer], goals: [Goal], content: Content) {
+    init(round: Round, kind: Kind, answers: [Answer], goals: [Goal], content: Content, reasons: [LiveShown.Why] = []) {
         self.round = round
         self.kind = kind
         self.answers = answers
+        self.reasons = reasons
         self.goals = goals
         let record = content.record(round.scene.id)
         let reading = SpotReading(record: record, constants: content.constants, answers: answers, goals: goals)
@@ -328,7 +334,7 @@ public struct Shown: Sendable, Identifiable {
     }
 }
 
-extension Content {
+extension PlayingMap {
     public func arrow(seat: Seat, draft: Draft, arrival: Double? = nil, spot: [Point] = []) -> Shown.Arrow? {
         guard let end = draft.path.last else { return nil }
         let stop = draft.thereAt(running: constants.runSpeed)
@@ -462,10 +468,12 @@ extension Room {
             let words: String
             let goals: [String]
             let answers: [Seat: Draft]
+            let reasons: [LiveShown.Why]?
             let coachReading: CoachReading?
 
-            init(_ round: Round, _ goals: [Goal], _ answers: [Answer], _ choice: CoachReading? = nil) {
+            init(_ round: Round, _ goals: [Goal], _ answers: [Answer], _ reasons: [LiveShown.Why], _ choice: CoachReading? = nil) {
                 coachReading = choice
+                self.reasons = reasons.isEmpty ? nil : reasons
                 scene = round.scene.id
                 words = round.wording
                 self.goals = goals.map(\.rawValue)
@@ -473,6 +481,7 @@ extension Room {
             }
         }
 
+        let firstScene: String?
         let revealed: [Turn]
         let drawing: Turn?
         let writing: Bool
@@ -482,24 +491,29 @@ extension Room {
         let coachReads: Int?
 
         init(_ room: Room) {
+            firstScene = room.shown.first?.round.scene.id ?? room.scene.id
             needsNewCard = room.needsNewCard
             coachReads = room.coachReads == 0 ? nil : room.coachReads
-            revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers, $0.coachReading) }
-            if case .drawing = room.phase { drawing = Turn(room.round, room.goals, room.answers) } else { drawing = nil }
+            revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers, $0.reasons, $0.coachReading) }
+            if case .drawing = room.phase { drawing = Turn(room.round, room.goals, room.answers, room.reasons) } else { drawing = nil }
             if case .writing = room.phase { writing = true } else { writing = false }
             draftGoals = writing ? room.goals.map(\.rawValue) : nil
             if case .finished(let done) = room.phase { card = done.line } else { card = nil }
         }
 
         func restore(_ content: Content) throws -> Room {
-            var room = Room(content: content)
+            guard var room = Room(content: content, sceneID: firstScene ?? content.scenes[0].scene.id)
+            else { throw CocoaError(.fileReadCorruptFile) }
             func play(_ turn: Turn) throws {
                 if case .revealed = room.phase { try room.next() }
                 let goals = turn.goals.compactMap(Goal.init(rawValue:))
                 guard turn.scene == room.scene.id, goals.count == turn.goals.count else { throw CocoaError(.fileReadCorruptFile) }
                 try room.send(turn.words, goals: goals)
                 room.lockedAt = nil // Replaying a save is not a new lock.
-                for (seat, draft) in turn.answers { try room.lock(draft, seat: seat, round: room.roundID) }
+                for (seat, draft) in turn.answers {
+                    let reason = turn.reasons?.first { $0.seat == seat }?.reason
+                    try room.lock(draft, seat: seat, round: room.roundID, reason: reason)
+                }
             }
             for turn in revealed {
                 try play(turn)

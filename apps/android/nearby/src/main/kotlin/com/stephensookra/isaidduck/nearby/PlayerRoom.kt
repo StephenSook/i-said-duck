@@ -40,7 +40,9 @@ internal fun DuckException.words(): String = when (this) {
 
 internal fun inviteDetails(invite: String): Pair<String, Int> {
     val data = Json.parseToJsonElement(invite).jsonObject
-    return data.getValue("room").jsonPrimitive.content to data.getValue("seat").jsonPrimitive.int
+    val seat = data.getValue("seat").jsonPrimitive
+    require(!seat.isString && seat.int in 1..5)
+    return data.getValue("room").jsonPrimitive.content to seat.int
 }
 
 private class Progress(val closed: Boolean, val shown: Boolean)
@@ -107,7 +109,7 @@ class PlayerRoom(
         }
         try {
             val invite = code?.let(::readCode) ?: saved?.invite ?: throw BadCode("Scan your seat code to join.")
-            val (room, place) = inviteDetails(invite)
+            val [room, place] = inviteDetails(invite)
             if (saved != null && code != null && saved.invite != invite) {
                 savedConflict = true
                 fault = "This phone has a different room or seat saved."

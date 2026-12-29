@@ -110,7 +110,7 @@ const seats = list(seat, 5)
 /** Who the coach says cleared the spot. Each seat once. The room checks that they answered. */
 const coachReading: Check<Seat[] | 'unsure'> = (raw, at) =>
   raw === 'unsure' ? raw : new Set(seats(raw, at)).size < (raw as Seat[]).length ? fail(at, 'has a seat twice') : (raw as Seat[])
-const reason = obj<Reason>({ word: text(MAX.short, 1), basis: oneOf('took-it-this-way', 'chose-it') })
+const reason = obj<Reason>({ word: text(MAX.short, 1), basis: oneOf('took-it-this-way', 'chose-it'), feel: maybe(oneOf('sure', 'guessing')) })
 
 type Msg<K extends ClientMsg['type']> = Extract<ClientMsg, { type: K }>
 type HelloSeat = Extract<ClientMsg, { seatCode: string }>
