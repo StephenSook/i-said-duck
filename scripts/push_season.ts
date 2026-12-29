@@ -1,23 +1,40 @@
-// pnpm data:push --from FOLDER --bucket NAME --dry-run. Only --send can start Wrangler.
-import { spawnSync } from 'node:child_process'
+// pnpm data:push --from FOLDER [--rooms FILE] [--names LIST] and one of --dry-run, --local (made-up files, this computer) or --send.
 import { lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { privateNames, roomRounds, scanText } from './leak_scan.ts'
+import { database, quote, set, type Database } from './match_db.ts'
+import { checkedRounds, textFaults } from './match_rounds.ts'
 import { checkedSeason, insideRepo, Refusal } from './pack_season.ts'
 
-type Commands = { run(args: string[], input: Buffer): void; say(line: string): void }
+type Commands = { db: Database; say(line: string): void }
+/** One SQL statement may hold 100,000 bytes. A quote doubles, so a part stays under half of that. */
+const PART = 45_000
+
+/** Parts of at most PART bytes that never cut a character in two. */
+export function partsOf(text: string): string[] {
+  const parts: string[] = []
+  let part = ''
+  let size = 0
+  for (const letter of text) {
+    const bytes = Buffer.byteLength(letter)
+    if (size + bytes > PART) { parts.push(part); part = ''; size = 0 }
+    part += letter
+    size += bytes
+  }
+  return [...parts, part]
+}
 
 function prepare(args: string[]) {
-  const { values: { from, bucket, names, 'dry-run': dry, send } } = parseArgs({
+  const { values: { from, rooms, names, 'dry-run': dry, local, send } } = parseArgs({
     args, options: {
-      from: { type: 'string' }, bucket: { type: 'string' }, names: { type: 'string' },
-      'dry-run': { type: 'boolean' }, send: { type: 'boolean' },
+      from: { type: 'string' }, rooms: { type: 'string' }, names: { type: 'string' },
+      'dry-run': { type: 'boolean' }, local: { type: 'boolean' }, send: { type: 'boolean' },
     },
   })
-  if (!from || !bucket || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) || !!dry === !!send)
-    throw new Refusal('Use --from FOLDER --bucket NAME and either --dry-run or --send.')
+  if (!from || [dry, local, send].filter(Boolean).length !== 1)
+    throw new Refusal('Use --from FOLDER and one of --dry-run, --local or --send.')
 
   const version = basename(resolve(from))
   const nested = join(from, 'season')
@@ -27,55 +44,72 @@ function prepare(args: string[]) {
   if (paths.length !== files.size || paths.some(path => !files.has(path)))
     throw new Refusal('Choose a folder with only the nine season files.')
   if (!madeUp && insideRepo(realpathSync(from))) throw new Refusal('Keep match files outside the repo.')
+  if (!madeUp && local) throw new Refusal('Only a made-up season can go into the database on this computer.')
   const list = madeUp && names === undefined ? [] : privateNames(names)
   if (typeof list === 'string') throw new Refusal('Use --names with a nonempty list outside the repo.')
-  const rounds = roomRounds()
+  const known = roomRounds()
   // The folder name becomes part of a public address. Read it with its joins open too, the way the leak scan reads a file name.
-  if ([version, version.replace(/[_-]/g, ' ')].some(name => scanText('version', name, list).length) || rounds.some(id => version.includes(id)))
+  if ([version, version.replace(/[_-]/g, ' ')].some(name => scanText('version', name, list).length) || known.some(id => version.includes(id)))
     throw new Refusal('Choose a neutral version name.')
+
+  const upload = new Map<string, string>()
+  const solo = new Set<string>()
+  const clean = (name: string, text: string) => {
+    // The match flag itself is allowed here and nowhere else. Repo and app scans still forbid it.
+    if (scanText(name, text, list).some(f => madeUp || f.rule !== 'answers not marked made up') || textFaults(JSON.parse(text)).length)
+      throw new Refusal('Check ' + name + ' for private data.')
+  }
   for (const [name, bytes] of files) {
     const raw = new TextDecoder().decode(bytes)
     // Check both the uploaded text and what a browser reads after decoding escapes.
-    const text = raw + '\n' + JSON.stringify(JSON.parse(raw))
-    // Only the public season can carry a checked match flag. Repo and app scans still forbid it.
-    const faults = scanText(name, text, list)
-    if (faults.some(f => madeUp || f.rule !== 'answers not marked made up') || rounds.some(id => text.includes(id)))
-      throw new Refusal('Check ' + name + ' for private data.')
+    clean(name, raw)
+    const text = JSON.stringify(JSON.parse(raw))
+    clean(name, text)
+    if (known.some(id => text.includes(id))) throw new Refusal('Check ' + name + ' for private data.')
+    upload.set('solo/' + name.replace(/\.json$/, ''), text)
+    if (/habits\.json$/.test(name)) for (const h of JSON.parse(raw).habits as { id: string }[]) solo.add(h.id)
+    if (name === 'scenes.json') for (const s of JSON.parse(raw) as { scene: { id: string } }[]) solo.add(s.scene.id)
   }
-  return { files, version, bucket, dry }
+  if (rooms) {
+    if (!madeUp && insideRepo(realpathSync(join(rooms, '..')))) throw new Refusal('Keep match files outside the repo.')
+    const { text } = checkedRounds(rooms, solo, madeUp)
+    clean('rooms.json', text)
+    upload.set('rooms', text)
+  }
+  return { upload, version, dry, place: local ? '--local' as const : '--remote' as const }
 }
 
-export function pushSeason(args: string[], { run, say }: Commands) {
+export function pushSeason(args: string[], { db, say }: Commands) {
   let plan
   try { plan = prepare(args) } catch (error) {
     say(error instanceof Refusal ? error.message : 'Check the season folder and command options.')
     return 1
   }
-  const { files, version, bucket, dry } = plan
-  for (const [name, bytes] of files) {
-    const path = 'solo/' + version + '/' + name
-    say(path + ' ' + bytes.length + ' bytes')
-    if (dry) continue
-    try {
-      run(['pnpm', '--filter', 'server', 'exec', 'wrangler', 'r2', 'object', 'put', bucket + '/' + path,
-        '--remote', '--pipe', '--content-type', 'application/json', '--cache-control', 'no-store'], bytes)
-    } catch {
-      say('Upload stopped at ' + name + '. Check the bucket before retrying. Keep this version off.')
+  const { upload, version, dry, place } = plan
+  for (const [name, text] of upload) say(version + ' ' + name + ' ' + Buffer.byteLength(text) + ' bytes')
+  if (!upload.has('rooms')) say('No rooms file. Live rooms will use made-up rounds with this version.')
+  if (dry) { say('Dry run complete. Nothing was sent.'); return 0 }
+  const v = quote(version)
+  // No REPLACE: a version that exists stops the upload, so its files can never change under somebody.
+  const rows = [...upload].flatMap(([name, text]) => partsOf(text).map((part, n) =>
+    `INSERT INTO match_files (version, name, n, body) VALUES (${v}, ${quote(name)}, ${n}, ${quote(part)});`))
+  try {
+    if (Number(db(`SELECT count(*) AS n FROM match_files WHERE version = ${v}`, place)[0]?.n) !== 0) {
+      say('This version name was used before. Choose a new folder name.')
       return 1
     }
+    db(rows.join('\n'), place)
+    const there = new Map(db(`SELECT name, sum(length(CAST(body AS BLOB))) AS size FROM match_files WHERE version = ${v} GROUP BY name`, place).map(r => [r.name, r.size]))
+    if (there.size !== upload.size || [...upload].some(([name, text]) => there.get(name) !== Buffer.byteLength(text))) throw Error()
+    // Only now does the site use it. Until this line, everybody still gets the version from before.
+    db(set('MATCH_VERSION', version), place)
+  } catch {
+    say('The upload stopped. The site still uses what it used before. Try again with a new folder name.')
+    return 1
   }
-  say(dry ? 'Dry run complete. Nothing was sent.' : 'Season files sent.')
+  say('Sent and checked. Version ' + version + ' is in use when the switch is on.')
   return 0
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  process.exitCode = pushSeason(process.argv.slice(2), {
-    say: console.log,
-    run(args, input) {
-      const result = spawnSync(args[0]!, args.slice(1), {
-        input, stdio: ['pipe', 'ignore', 'ignore'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-      })
-      if (result.error || result.status !== 0) throw Error()
-    },
-  })
-}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
+  process.exitCode = pushSeason(process.argv.slice(2), { say: console.log, db: database })

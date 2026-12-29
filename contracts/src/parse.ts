@@ -4,7 +4,7 @@
 import constants from '../constants.json' with { type: 'json' }
 import type {
   Answer, Card, Cell, ClientMsg, Count, Draft, Goal, Habit, HabitEarly, NearbyMsg, Notes, Point, PublicScene, Reading,
-  Reason, Round, RoundBox, Seat, ServerMsg, Shown, Stamp, View,
+  Reason, Round, RoundBox, SceneRecord, Seat, ServerMsg, Shown, Stamp, View,
 } from './types.ts'
 
 export class ParseError extends Error {
@@ -231,6 +231,15 @@ const nearbyMsg = () => tagged<NearbyMsg, 'type'>('type', {
   }),
   'coach-open': obj<Near<'coach-open'>>({ type: oneOf('coach-open'), roundId: any, goals: list(goal), salt: any }),
 })
+
+// The rounds that live rooms play, as they are uploaded. An unknown field is refused, so nothing can ride along.
+const sceneRecord = obj<SceneRecord>({
+  schema: oneOf(1), scene, habitId: id, spot: list(point, MAX.points, 3), spotLevel: level, similarId: id, entryAt: num(0, MAX.seconds),
+  roundEndsAt: num(0, MAX.seconds), pickedBecause: text(256, 1), approvedBy: oneOf('coach', 'us'), approvedAt: any, use: oneOf('solo', 'room'),
+})
+export type RoundsFile = { madeUp: boolean; habits: Habit[]; scenes: SceneRecord[] }
+const roundsFile = obj<RoundsFile>({ madeUp: flag, habits: list(habit, 500, 1), scenes: list(sceneRecord, 500, 2) })
+export const parseRounds = (raw: unknown): RoundsFile => roundsFile(raw, '')
 
 export const parseNearbyMsg = (raw: unknown): NearbyMsg => nearbyMsg()(raw, '')
 export const parseClientMsg = (raw: unknown): ClientMsg => clientMsg(raw, '')

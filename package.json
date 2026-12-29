@@ -26,6 +26,7 @@
     "film": "node --experimental-strip-types web/e2e/film/run.ts",
     "season:pack": "node --import tsx scripts/pack_season.ts",
     "data:push": "node --import tsx scripts/push_season.ts",
+    "data:switch": "node --import tsx scripts/match_switch.ts",
     "habits:count": "node --experimental-strip-types scripts/count_habits.ts",
     "reader:count": "node --import tsx scripts/count_reader.ts",
     "leaks:plant": "node --experimental-strip-types server/plants/run.ts",
