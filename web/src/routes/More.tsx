@@ -40,7 +40,9 @@ const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: s
 function score(text: string) {
   const count = text.match(/\d+ (?:(?:out )?of \d+|screens)/)?.[0]
   const dates = text.match(/(?: on |matches, )([^.]+)/)?.[1]
-  return count ? count.replace('out of', 'of') + (dates ? ', ' + dates : '') : text
+  const goal = text.match(/We aimed for (\d+) and missed it/)?.[1]
+  if (!count) return text
+  return count.replace('out of', 'of') + (dates ? ', ' + dates : '') + (goal ? `. We missed our goal of ${goal}.` : '')
 }
 
 export function How() {

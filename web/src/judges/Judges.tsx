@@ -13,6 +13,13 @@ const repo = 'https://github.com/StephenSook/i-said-duck'
 const date = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 const { tasks, total, dates, missing } = guide
 
+const examples = [
+  ['/habits', 'Habit map', 'See where a team sets traps and how often.'],
+  ['/?example=reveal', 'Finished round', 'See five paths and the box nobody cleared.'],
+  ['/peek', 'Try to peek', "Try to see another seat's arrow before the reveal."],
+  ['/together', 'Play together', 'Play two rounds, then compare them side by side.'],
+] as const
+
 const points = [
   [1, 'Use of JetBrains tools', `Air or Junie ran ${tasks.length} of ${total} tasks logged from ${date(dates[0]!)} to ${date(dates.at(-1)!)}.`, '/judges#built', 'See the tasks'],
   [2, 'Product experience', 'You can play a whole round alone.', '/', 'Play a round'],
@@ -26,7 +33,18 @@ export function Judges() {
   return (
     <Shell tone="paper" title="For judges" className="judges">
       <Title lines={['For judges']} size="xl" />
-      <p>I Said Duck lets a VALORANT coach and their five players test one sentence by drawing their moves.</p>
+      <p>
+        <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
+        I Said Duck lets a VALORANT coach and their five players test one sentence. These rounds are made up.
+      </p>
+      <nav aria-label="Made-up examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {examples.map(([path, label, line]) => (
+          <div key={path} className="card content-start">
+            <Link className="button" to={path}>{label}</Link>
+            <p className="m-0">{line}</p>
+          </div>
+        ))}
+      </nav>
       <ol className="card">
         {points.map(([seat, title, claim, path, action]) => (
           <li key={path}>

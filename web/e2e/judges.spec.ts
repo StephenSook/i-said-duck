@@ -44,6 +44,24 @@ test('the footer opens the five judging points by keyboard and only then loads t
   }
 })
 
+for (const [path, title] of [
+  ['/habits', 'Habit map'], ['/?example=reveal', 'Made-up example'],
+  ['/peek', 'Try to peek'], ['/together', 'Together'],
+] as const) {
+  test(`a new judge can open ${path} by keyboard`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/judges')
+    const link = page.locator(`main a[href="${path}"]`)
+    await expect(link).toBeVisible()
+    await enter(link)
+    await expect(page).toHaveTitle(title + ' | I Said Duck')
+    if (path === '/habits') await expect(page.locator('[data-seen="habit"]')).toBeVisible()
+    if (path === '/?example=reveal') await expect(page.getByRole('link', { name: 'Try it yourself' })).toBeVisible()
+    if (path === '/peek') await expect(page.getByRole('button', { name: 'Open a practice room' })).toBeVisible()
+    if (path === '/together') await expect(page.getByRole('button', { name: /Lock the words/ })).toBeVisible()
+  })
+}
+
 test('every record and open item stays visible from phone to desktop', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/judges')
