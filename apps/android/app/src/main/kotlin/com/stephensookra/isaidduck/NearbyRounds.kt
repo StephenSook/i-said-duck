@@ -12,14 +12,25 @@ import kotlinx.serialization.json.*
 
 internal val nearbyJson = Json { ignoreUnknownKeys = true }
 
+internal fun nearbyRound(text: String?): LiveRound? = try {
+    text?.let { nearbyJson.decodeFromString<LiveRound>(it) }?.takeIf { it.scene.madeUp }
+} catch (_: IllegalArgumentException) {
+    null
+}
+
 internal fun draftText(draft: Draft) = Json.encodeToString(Move(draft))
 
 internal fun savedSketch(text: String?): Sketch {
-    val move = text?.let { nearbyJson.decodeFromString<Move>(it) } ?: return Sketch()
+    if (text == null) return Sketch()
+    val move = try {
+        nearbyJson.decodeFromString<Move>(text).also { it.checkBounds() }
+    } catch (_: IllegalArgumentException) {
+        return Sketch()
+    }
     return Sketch(
         stroke = if (move.hold) null else Stroke(move.path),
         hold = move.hold, leaveAt = move.leaveAt.toInt(), ability = move.stamp?.ability,
-        useAt = if (move.hold) 1.0 else move.stamp?.at ?: 1.0,
+        useAt = if (move.hold) 1.0 else move.stamp?.at ?: 1.0, endLevel = move.endLevel,
     )
 }
 
@@ -44,7 +55,13 @@ internal fun openedGoals(text: String): List<Goal> {
 }
 
 internal fun openedMoves(id: String, answers: String, seats: List<SeatState>) =
-    nearbyJson.decodeFromString<List<LiveAnswer>>(answers).filter {
+    nearbyJson.parseToJsonElement(answers).jsonArray.mapNotNull { row ->
+        try {
+            nearbyJson.decodeFromJsonElement<LiveAnswer>(row)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }.filter {
         val state = seats.getOrNull(it.seat.number - 1)
         it.roundId == id && (state == SeatState.ANSWERED || state == SeatState.OPENED_LATE)
     }.distinctBy { it.seat }.sortedBy { it.seat.number }
@@ -55,19 +72,17 @@ internal fun countTogether(phones: Int, seats: List<SeatState>, moves: List<Live
 internal fun countNumber(elapsedMs: Long) = (3 - elapsedMs / 600).coerceAtLeast(0).toInt()
 
 /** Keep all the scene fields. The drawing pad reads only some of them. */
-internal class NearbyRounds(val content: Content, scenes: String) {
-    private val records = Json.parseToJsonElement(scenes).jsonArray.associateBy {
+internal class NearbyRounds(val content: Content, scenes: String, selected: String? = null) {
+    private val file = Json.parseToJsonElement(scenes)
+    private val records = (if (file is JsonObject) file.getValue("scenes") else file).jsonArray.associateBy {
         it.jsonObject.getValue("scene").jsonObject.getValue("id").jsonPrimitive.content
     }
-    val first get() = content.scenes.first()
-    val firstWords = Sentences.firstWords(habit(first).ability)
+    val first = content.scenes.firstOrNull { it.scene.id == selected } ?: content.scenes.first()
+    val firstWords = content.opening(first.scene.id).words
 
     fun habit(record: SceneRecord) = content.habits.first { it.id == record.habitId }
 
-    fun remaining(played: Set<String>, after: SceneRecord? = null) = content.scenes
-        .filter { it.scene.id !in played }
-        .sortedByDescending { it.scene.id == after?.similarId }
-        .distinctBy { it.habitId }
+    fun remaining(played: Set<String>, after: SceneRecord? = null) = content.choices(played, after)
 
     fun checkWords(words: String, goals: List<Goal>, digits: String? = null): Step.Refused? {
         if ("isaidduck-nearby:" in words || (!digits.isNullOrEmpty() && digits in words.filterNot { it.isWhitespace() })) {
@@ -101,11 +116,7 @@ internal class NearbyRounds(val content: Content, scenes: String) {
         put("sealedAt", Instant.now().toString())
     }.toString()
 
-    fun read(text: String?): LiveRound? = try {
-        text?.let { nearbyJson.decodeFromString<LiveRound>(it) }
-    } catch (_: IllegalArgumentException) {
-        null
-    }
+    fun read(text: String?) = nearbyRound(text)
 
     fun verdict(text: String?, round: LiveRound, goals: List<Goal>, answers: List<LiveAnswer>): Shown? {
         val record = content.scenes.firstOrNull { it.scene.id == round.scene.id } ?: return null

@@ -8,6 +8,15 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ContentTest {
+    @Test fun packedRoundsMustFitThePicker() {
+        val file = shared("scenes.json")
+        val changed = Regex(""""roundEndsAt":\s*[0-9]+""").replaceFirst(file, """"roundEndsAt":1e300""")
+        assertNotEquals(file, changed)
+        assertFailsWith<IllegalArgumentException> {
+            Content.read { if (it == "scenes.json") changed else shared(it) }
+        }
+    }
+
     @Test fun `every shared file is read`() {
         assertEquals("Pondside", madeUp.world.name)
         assertEquals(8, madeUp.world.walls.size)

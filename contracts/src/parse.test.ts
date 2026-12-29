@@ -119,6 +119,11 @@ describe('refuses input that is not a message', () => {
     }
     expect(refusal(() => parseClientMsg({ ...msg, reading: {} })).field).toBe('reading')
   })
+  it('how sure a player was is sure, guessing or left out, and nothing else', () => {
+    const say = (more: object) => parseClientMsg({ type: 'reason', roundId: 'made-up-round-1', reason: { word: 'low', basis: 'chose-it', ...more } })
+    for (const more of [{}, { feel: 'sure' }, { feel: 'guessing' }]) expect(say(more)).toEqual({ type: 'reason', roundId: 'made-up-round-1', reason: { word: 'low', basis: 'chose-it', ...more } })
+    for (const feel of ['Sure', '', null, true, 3, 'very sure']) expect(refusal(() => say({ feel })).field).toBe('reason.feel')
+  })
   it('a seal with no words or no good answers', () => {
     const seal = client.find((e) => e.name === 'seal.json')!.msg
     expect(refusal(() => parseClientMsg({ ...seal, wording: '  ' })).field).toBe('wording')

@@ -5,13 +5,12 @@ struct Reveal: View {
     let now: Shown
     let before: Shown?
     @Environment(Game.self) private var game
-    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var drawn = 0.0
+    @State private var position: Double?
 
     var body: some View {
         Page(tone: Look.paleSky) {
-            RevealBoard(now: now.reveal, drawn: drawn) {
+            RevealBoard(now: now.reveal, clock: TableModel(content: game.room.content, shown: now), position: $position) {
                 CoachRead(now: now).id(now.id)
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
                 side {
@@ -34,10 +33,6 @@ struct Reveal: View {
             } else {
                 Button("Put both side by side") { game.open(.compare) }.buttonStyle(.main)
             }
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: drawn)
-        .onAppear {
-            if still { drawn = 1 } else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }
         }
     }
 }
@@ -130,21 +125,19 @@ struct ResultHeading: View {
 
 struct RevealBoard<Actions: View>: View {
     let now: RevealFacts
-    var drawn = 1.0
     var me: Seat?
-    var reasons: [LiveShown.Why] = []
-    var clock: TableModel?
-    var position: Binding<Double?> = .constant(nil)
+    let clock: TableModel
+    let position: Binding<Double?>
     @ViewBuilder let actions: Actions
 
     var body: some View {
         ResultHeading(facts: now)
         SideBySide(share: 0.62) {
             VStack(alignment: .leading, spacing: 12) {
-                if let clock, !now.arrows.isEmpty {
+                if !now.arrows.isEmpty {
                     Replay(shown: now, me: me, clock: clock, position: position)
                 } else {
-                    ShownMap(shown: now, me: me, drawn: drawn)
+                    ShownMap(shown: now, me: me)
                 }
                 Text("\"\(me == nil ? now.round.wording : readable(now.round.wording))\"").font(.strong)
             }
@@ -163,13 +156,24 @@ struct RevealBoard<Actions: View>: View {
                     if let original = now.ourLine { Text(original).font(.small) }
                 }
                 if let line = now.missingLine { Text(line) }
-                if !reasons.isEmpty { Text(Sentences.playersSaid).font(.strong) }
-                ForEach(reasons, id: \.seat) { choice in
-                    let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
-                    Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")
-                }
+                PlayersSaid(facts: now)
             }.card()
             actions
+        }
+    }
+}
+
+struct PlayersSaid: View {
+    let facts: RevealFacts
+
+    var body: some View {
+        if !facts.reasons.isEmpty {
+            Text(Sentences.playersSaid).font(.strong)
+            if let line = facts.feelLine { Text(line) }
+            ForEach(facts.reasons, id: \.seat) { choice in
+                let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
+                Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")
+            }
         }
     }
 }
@@ -180,11 +184,12 @@ struct ShownMap: View {
     var drawn = 1.0
     var playback: TableModel.Playback?
     var spotWord: String?
+    @Environment(RoomLine.self) private var live: RoomLine?
     @Environment(Game.self) private var game
 
     var body: some View {
         MapPicture(
-            world: game.content.examples.first { $0.places[shown.round.scene.id] != nil }?.world ?? game.content.world,
+            world: live?.maps.map(for: shown.round)?.world ?? game.map(for: shown.round.scene).world,
             scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: spotWord ?? playback?.status.rawValue ?? shown.spotWord,
             me: me, arrows: shown.arrows.map {
                 MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.headAt,
@@ -194,6 +199,7 @@ struct ShownMap: View {
         .accessibilityElement()
         .accessibilityLabel(readable(shown.spoken))
         .accessibilityAddTraits(.isImage)
+        MapSource(madeUp: shown.round.scene.madeUp)
     }
 }
 
@@ -241,13 +247,16 @@ private struct PlanTable: View {
     }
 }
 
-private struct Replay: View {
+struct Replay: View {
     let shown: RevealFacts
     let me: Seat?
     let clock: TableModel
     /// Kept by the page around it, so a look at the table does not lose the place.
     @Binding var position: Double?
+    var rows: [String] = []
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(CoachBoard.self) private var board: CoachBoard?
     @Environment(\.scenePhase) private var phase
     @State private var drawn = 0.0
     @State private var playing = false
@@ -265,14 +274,17 @@ private struct Replay: View {
 
     var body: some View {
         ShownMap(shown: shown, me: me, drawn: position == nil ? drawn : 1, playback: position == nil ? nil : frame)
+            .accessibilityLabel(rows.joined(separator: " "), isEnabled: !rows.isEmpty)
+            .modifier(PencilMarks())
+            .onChange(of: position, initial: true) { board?.playback = position == nil ? nil : frame }
+            .onChange(of: clock.coachWord) { board?.playback = position == nil ? nil : frame }
+            .sensoryFeedback(.impact(weight: .light), trigger: drawn) { _, _ in me == nil && rows.isEmpty }
             .onAppear {
-                if still { drawn = 1 }
+                if still || !rows.isEmpty { drawn = 1 }
                 else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }
             }
-        ViewThatFits(in: .horizontal) {
-            HStack { controls }
-            VStack(alignment: .leading) { controls }
-        }
+        // One row or one column of the same three things, so the button stays the same button when the text grows.
+        (textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())) { controls }
         Slider(value: Binding(get: { second }, set: seek), in: 0...clock.end)
             .frame(minHeight: 48)
             .accessibilityLabel("Replay time")
@@ -282,7 +294,7 @@ private struct Replay: View {
             .onChange(of: reduceMotion) { if reduceMotion { playing = false } }
             .onDisappear { playing = false }
             // A running task holds the old clock. Resume at the same second with the new tick rules.
-            .task(id: playing ? (clock.coachWord ?? "") : nil) { if playing { await run() } }
+            .task(id: playing ? [clock.coachWord ?? ""] + rows : nil) { if playing { await run() } }
             .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.35), trigger: pulse)
     }
 

@@ -3,13 +3,44 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
+/// Only display fields go to the share and print controls.
+public struct CardSheet: Sendable {
+    public let title, text, shareText: String
+    public let habit: Habit
+    public let shown: Shown?
+    public let caption, playerLines: [String]
+    public let lockLine: String?
+
+    public init(_ card: Card, world: World) {
+        title = card.title
+        text = card.text
+        shareText = card.shareText
+        habit = card.habit
+        shown = card.shown
+        caption = card.caption + [card.oldPlan].compactMap { $0 }
+        playerLines = card.playerLines(in: world)
+        lockLine = card.lockLine
+    }
+
+    public init(nearby words: String, habit: Habit, shown: Shown?) {
+        title = "Room with no internet"
+        text = words
+        self.habit = habit
+        self.shown = shown
+        caption = []
+        playerLines = []
+        lockLine = nil
+        shareText = ([title, text, Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp])
+            .joined(separator: "\n")
+    }
+}
+
 /// Use the same page as Print, at two pixels per point.
-public func cardPicture(_ card: Card, world: World) throws -> Data {
+public func cardPicture(_ card: CardSheet, world: World) throws -> Data {
     let paper = CGRect(x: 0, y: 0, width: 612, height: 792)
     let data = NSMutableData()
-    guard card.shown != nil,
-          let context = CGContext(data: nil, width: 1224, height: 1584, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+    guard let context = CGContext(data: nil, width: 1224, height: 1584, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
           let output = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
     else { throw CocoaError(.fileWriteUnknown) }
     context.scaleBy(x: 2, y: 2)
@@ -26,12 +57,11 @@ public func cardPicture(_ card: Card, world: World) throws -> Data {
 }
 
 /// Draw in paper points, with the origin at the top left, just like UIKit.
-public func drawCard(_ card: Card, world: World, in context: CGContext, paper: CGRect, printable: CGRect) {
+public func drawCard(_ card: CardSheet, world: World, in context: CGContext, paper: CGRect, printable: CGRect) {
     let area = printable.intersection(paper.insetBy(dx: 36, dy: 36)).insetBy(dx: 3, dy: 3)
-    guard let shown = card.shown, !area.isEmpty else { return }
+    guard !area.isEmpty else { return }
     let width = max(520, area.width)
     let habit = card.habit
-    let playerLines = card.playerLines(in: world)
 
     // Measure first. Keep the map and small type readable when the plan is long.
     var lines: [(CTLine, CGFloat)] = []
@@ -59,20 +89,23 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
         add("I Said Duck   /   \(world.name)   /   \(card.title)", 12, bold: true, gap: 10)
         add(card.text, size, bold: true, gap: 10)
         for line in card.caption { add(line) }
-        if let old = card.oldPlan { add(old) }
-        add("Coach: \(shown.round.wording)", 14, gap: 10)
-        let wide: CGFloat = size >= 20 ? 300 : 240
-        map = CGRect(x: (width - wide) / 2, y: height + 8, width: wide, height: wide * world.size.h / world.size.w)
-        height = map.maxY + 12
+        if let shown = card.shown {
+            if !card.playerLines.isEmpty { add("Coach: \(shown.round.wording)", 14, gap: 10) }
+            let wide: CGFloat = size >= 20 ? 300 : 240
+            map = CGRect(x: (width - wide) / 2, y: height + 8, width: wide, height: wide * world.size.h / world.size.w)
+            height = map.maxY + 12
+        }
         add(Sentences.counts, 12, bold: true)
         add(habit.stillTrue)
         for line in habit.countLines { add(line) }
         height += 10
-        add(Sentences.players, 12, bold: true)
-        for row in playerLines { add(row) }
-        height += 10
+        if !card.playerLines.isEmpty {
+            add(Sentences.players, 12, bold: true)
+            for row in card.playerLines { add(row) }
+            height += 10
+        }
         add(Sentences.cardGuide, 11)
-        add(card.lockLine, 10)
+        if let lock = card.lockLine { add(lock, 10) }
         add(Sentences.madeUp, 10)
         if height <= area.height { break }
     }
@@ -86,6 +119,7 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
         context.textPosition = CGPoint(x: 0, y: y)
         CTLineDraw(line, context)
     }
+    guard let shown = card.shown else { return }
     context.translateBy(x: map.minX, y: map.minY)
     drawMap(shown, world, context, map.width / world.size.w)
 }

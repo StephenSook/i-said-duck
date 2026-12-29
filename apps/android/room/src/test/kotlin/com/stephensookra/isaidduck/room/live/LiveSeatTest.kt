@@ -128,16 +128,32 @@ class LiveSeatTest {
     private val guess = assertIs<ClientMsg.Guess>(Json.decodeFromString<ClientMsg>(fixture("guess", "client")))
     private val skip = ClientMsg.Skip(guess.roundId)
 
+    @Test fun unreadableUpdateGetsAFreshViewWithTheSameKey() {
+        seat.start()
+        line.welcome()
+        line.page()
+        val old = line
+        old.events.message("bad")
+        old.events.message("pong")
+        assertTrue(old.closed)
+        assertEquals(Status.Retrying, seat.state.status)
+        assertEquals(2, lines.size)
+        line.welcome()
+        assertEquals(fixture("hello-token", "client"), line.sent.first())
+        line.page("revealed")
+        assertIs<View.Revealed>(seat.state.view)
+        assertEquals(Status.Online, seat.state.status)
+    }
+
     @Test fun unreadableRoomKeepsTheSeatForRetry() {
         seat.start()
         line.welcome()
-        line.events.message("bad")
         line.page()
         repeat(2) { line.events.message("""{"type":"new"}""") }
         assertEquals(Status.Online, seat.state.status)
         line.events.message("bad")
+        line.welcome()
         line.events.message("pong")
-        assertEquals(Status.Online, seat.state.status)
         line.events.message("""{"type":"view"}""")
         assertTrue(line.closed)
         assertEquals("Could not read the room.", seat.state.fault?.why)
@@ -178,11 +194,18 @@ class LiveSeatTest {
         assertNull(seat.state.guess)
     }
 
-    @Test fun anEmptyPathCannotBecomeAnArrowAtReveal() {
+    @Test fun anEmptyPathIsRefusedBeforeItCanBecomeAnArrow() {
         seat.start()
         line.welcome()
         line.page("guessing")
-        kept(guess.draft.copy(path = emptyList()))
+        val view = assertIs<View.Guessing>(seat.state.view)
+        val good = Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = guess.draft)))
+        val path = Json.encodeToString(guess.draft.path)
+        assertTrue(path in good)
+        line.events.message(good.replace(path, "[]"))
+        assertEquals(Status.Retrying, seat.state.status)
+        line.welcome()
+        assertNull(assertIs<View.Guessing>(seat.state.view).myGuess)
         line.page("revealed")
         assertNull(seat.state.guess)
     }
@@ -243,7 +266,7 @@ class LiveSeatTest {
         assertTrue(tasks.isEmpty())
     }
 
-    @Test fun unansweredPingAndBadInput() {
+    @Test fun unansweredPing() {
         seat.start()
         line.welcome()
         line.page()
@@ -255,7 +278,6 @@ class LiveSeatTest {
         line.events.message("pong")
         advance(10001)
         assertEquals(2, line.sent.count { it == "ping" })
-        line.events.message("bad")
         advance(4999)
         assertFalse(line.closed)
         advance(1)

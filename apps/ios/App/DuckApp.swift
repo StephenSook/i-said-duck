@@ -42,13 +42,28 @@ extension Content {
     private(set) var page = Page.arrows
     var lastLine = LastLine()
     var sentence: String?
+    // A restored draft has no record of which words the coach typed.
+    var editedSentence = true
     var line: RoomLine?
     var hosting = false
     var nearby: PlayerRoom?
-    @ObservationIgnored lazy var nearbyExample: NearbyExample? = {
-        guard let file = Bundle.main.url(forResource: "scenes", withExtension: "json") else { return nil }
-        return try? NearbyExample(content: content, scenes: Data(contentsOf: file))
+    @ObservationIgnored private lazy var nearbyMaps: [String: NearbyExample] = {
+        guard let folder = Bundle.main.resourceURL else { return [:] }
+        var maps: [String: NearbyExample] = [:]
+        for map in content.examples {
+            let file = folder.appending(path: map.sceneFile)
+            maps[map.world.name] = try? NearbyExample(content: map, scenes: Data(contentsOf: file))
+        }
+        return maps
     }()
+
+    func map(for scene: PublicScene) -> Content {
+        content.examples.first { $0.places[scene.id] != nil } ?? content
+    }
+
+    func nearbyExample(for scene: PublicScene) -> NearbyExample? {
+        nearbyMaps[map(for: scene).world.name]
+    }
 
     /// An open room would save its key again, so leave it first.
     func forgetRooms() {
@@ -65,6 +80,8 @@ extension Content {
     #endif
 
     init(content: Content) {
+        RoomActivityControl.clearPreviousSession()
+        if let line = LastCardFile.current, !line.visible(at: Date()) { LastCardFile.save(nil) }
         self.content = content
         var folder = URL.applicationSupportDirectory.appending(path: "Play")
         let address = Bundle.main.object(forInfoDictionaryKey: "DuckSite") as? String ?? ""
@@ -94,6 +111,7 @@ extension Content {
     }
 
     func edit(_ words: String, goals: [Goal]? = nil) {
+        guard case .writing = room.view else { return }
         sentence = words
         if let goals { room.markGoals(goals) }
         saved.saveDraft(room, sentence: words)
@@ -102,7 +120,11 @@ extension Content {
     /// Every button goes through here. A refused action leaves the room as it was and says why.
     func act(_ change: (inout Room) throws(Refusal) -> Void) {
         do {
-            try change(&room)
+            // Change a copy. A button may read the game while it acts, and Swift stops the app if the room is open for change.
+            var next = room
+            try change(&next)
+            room = next
+            if let line = room.bigScreen.finishedLine { LastCardFile.save(line) }
             sentence = nil
             if case .revealed(let shown, _) = room.view {
                 lastLine = shown.suggestedLine
@@ -124,10 +146,12 @@ extension Content {
 
     func forgetRefusal() { refusal = nil }
 
+    /// Another opening keeps the words typed for it. Starting over keeps nothing.
     func startAgain(_ next: Room? = nil) {
+        if next == nil { saved.clearSolo() }
         room = next ?? Room(content: room.content)
         lastLine = LastLine()
-        sentence = nil
+        sentence = saved.restoreOpening(&room)
         open(.arrows)
     }
 }
@@ -143,6 +167,7 @@ final class Sides: NSObject, UIApplicationDelegate {
     }
 
     func application(_ app: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        if window?.windowScene?.session.role == .windowExternalDisplayNonInteractive { return .all }
         if UIDevice.current.userInterfaceIdiom == .pad { return .all }
         return Self.mayTurn ? .allButUpsideDown : .portrait
     }
@@ -167,6 +192,8 @@ private struct SaveNotice: View {
 /// One page at a time, in the order of the loop.
 struct Loop: View {
     @State var game: Game
+    private let practice = PracticeRequest.shared
+    @State private var replacePractice = false
     @State private var prompt: LinkPrompt?
     @State private var roomPrompt: LinkPrompt?
     @Environment(\.scenePhase) private var phase
@@ -175,6 +202,12 @@ struct Loop: View {
     var body: some View {
         GeometryReader { window in
             ZStack { page.id(key).transition(.opacity) }
+                .modifier(RoomExtras(screen: game.joining ? nil : game.room.bigScreen.hidingEdits(game.editedSentence),
+                                     firstPage: firstPage))
+                .alert("Start over and replace this practice?", isPresented: $replacePractice) {
+                    Button("Keep playing", role: .cancel) {}
+                    Button("Start again", role: .destructive) { game.startAgain() }
+                }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if !game.joining { SaveNotice(saved: game.saved) }
                 }
@@ -194,6 +227,20 @@ struct Loop: View {
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
         .onOpenURL(perform: receive)
+        .onChange(of: practice.pending, initial: true) {
+            guard practice.pending else { return }
+            practice.pending = false
+            if game.hosting || game.line != nil || game.nearby != nil {
+                roomPrompt = LinkPrompt(title: "Leave this room first.", next: nil)
+                return
+            }
+            game.joining = false
+            switch game.room.view {
+            case .writing(let form) where form.before == nil: break
+            case .finished: game.startAgain()
+            default: replacePractice = true
+            }
+        }
         .onChange(of: phase) { if phase != .active { game.saved.flushDrafts() } }
         #if DEBUG
         .onAppear { testLink("DUCK_TEST_OPEN") }
@@ -222,7 +269,7 @@ struct Loop: View {
     private struct LinkPrompt: Identifiable {
         let id = UUID()
         let title: String
-        let next: RoomLine?
+        let next: URL?
     }
 
     #if DEBUG
@@ -236,7 +283,7 @@ struct Loop: View {
         do {
             let invite = try game.site.universalLink(url)
             if let current = game.line?.invite, current.socket == invite.socket, current.code == invite.code { return }
-            let next = RoomLine(invite, link: url.absoluteString, saved: game.saved, content: game.content)
+            let next = url
             if game.hosting || game.nearby != nil {
                 incoming = LinkPrompt(title: "Leave the room with no internet first.", next: nil)
             } else if game.line != nil {
@@ -244,8 +291,7 @@ struct Loop: View {
             } else if case .drawing = game.room.view {
                 incoming = LinkPrompt(title: "Leave your drawing and join the room?", next: next)
             } else {
-                join(next)
-                return
+                incoming = LinkPrompt(title: "Join this room?", next: next)
             }
         } catch {
             incoming = LinkPrompt(title: error.rawValue, next: nil)
@@ -259,10 +305,16 @@ struct Loop: View {
                      secondaryButton: .default(Text("Join")) { join(next) })
     }
 
-    private func join(_ next: RoomLine) {
+    private func join(_ url: URL) {
+        guard !game.hosting, game.nearby == nil, let invite = try? game.site.universalLink(url) else { return }
+        let next = RoomLine(invite, link: url.absoluteString, saved: game.saved, content: game.content)
         game.line?.leave()
         game.line = next
         game.joining = true
+    }
+
+    private var firstPage: Bool {
+        if case .writing(let writing) = game.room.view { writing.before == nil } else { false }
     }
 
     private var locked: Int {
@@ -284,7 +336,7 @@ struct Loop: View {
             case .compare: Compare(before: before ?? now, now: now)
             case .lastLine: WriteLastLine(shown: now, line: $game.lastLine)
             }
-        case .finished(let card): CardPage(card: card)
+        case .finished(let card): CardPage(card: card, world: game.room.content.world)
         }
     }
 

@@ -21,6 +21,16 @@ export function unpackRoom(room: PackedRoom, content: Content): Room {
     parseClientMsg({ type: 'lock', roundId, draft })
     answered.add(seat)
   }
+  // Before reveal the coach view contains only a count, so parse each saved reason here.
+  for (const { seat, reason } of now.reasons) {
+    if (!answered.has(seat)) throw Error('Reason without a saved answer')
+    parseClientMsg({ type: 'reason', roundId: now.id, reason })
+  }
+  for (const recording of Object.values(saved.recordings ?? {})) {
+    for (const { shown: now } of recording.rounds ?? []) {
+      parseServerMsg({ type: 'view', view: { phase: 'revealed', now, before: null, control: null } })
+    }
+  }
   // Validate the original view against the live format before adding local choices.
   const restored: Room = { ...saved, content, shown: shown.map(({ coachReading, ...s }, i) => {
     const habit = content.habits.find(h => h.id === s.notes.habitId)

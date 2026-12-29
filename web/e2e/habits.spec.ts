@@ -657,3 +657,29 @@ test('same-count: a No box explains an ability used outside the chosen time', as
   await rounds.getByRole('button', { name: 'Show as a table' }).click()
   await expect(rounds.locator('tbody tr').nth(index).locator('td').nth(2)).toContainText('No')
 })
+
+// The page measures its words with a range. One living range for every word once made each press on a habit wait, up to a second on a slow phone.
+test('a press on a habit does not leave a range behind for every word', async ({ page }) => {
+  await page.addInitScript(() => {
+    const make = Document.prototype.createRange
+    const count = window as unknown as { ranges: number }
+    count.ranges = 0
+    Document.prototype.createRange = function () { count.ranges++; return make.call(this) }
+  })
+  await page.goto('/habits')
+  const fold = page.locator('main details.hb-fold', { has: page.locator('.hb-all button') })
+  await fold.locator('summary').first().click()
+  const more = page.getByRole('button', { name: /^Show all \d+ habits/ })
+  if (await more.isVisible()) await more.click()
+  const all = page.locator('.hb-all button')
+  await expect(all.nth(3)).toBeVisible()
+  for (const i of [1, 3]) {
+    await all.nth(i).click()
+    await expect(all.nth(i)).toHaveAttribute('aria-current', 'true')
+  }
+  const ranges = () => page.evaluate(() => (window as unknown as { ranges: number }).ranges)
+  await expect.poll(ranges, 'the words were measured').toBeGreaterThan(0)
+  const words = await page.evaluate(() => document.body.innerText.split(/\s+/).length)
+  expect(words).toBeGreaterThan(200)
+  expect(await ranges(), 'one for each time the page is measured, not one for each word').toBeLessThan(100)
+})

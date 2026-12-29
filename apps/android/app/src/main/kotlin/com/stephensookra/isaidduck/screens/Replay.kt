@@ -36,7 +36,7 @@ internal fun motionEnabled(activity: ComponentActivity) = ValueAnimator.areAnima
 
 @Composable
 internal fun Replay(
-    content: Content, shown: LiveShown, details: RevealDetails, seat: Seat?, guess: MapArrow?, position: MutableDoubleState,
+    content: Floor, shown: LiveShown, details: RevealDetails, seat: Seat?, guess: MapArrow?, position: MutableDoubleState,
 ) {
     val table = remember(content, shown) { Table(content, shown, details) }
     Replay(table, shown.id, shown.scene, details, seat, guess, position)

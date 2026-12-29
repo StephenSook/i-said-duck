@@ -2,7 +2,7 @@ import { createServer, get } from 'node:http'
 import { duplexPair } from 'node:stream'
 import { afterEach, expect, it, vi } from 'vitest'
 import { routes } from '../web/e2e/robot/audit.ts'
-import { checkLive, main } from './check_live.ts'
+import { checkLive, checkSteady, main } from './check_live.ts'
 
 const build = 'abcdef012345'
 const page = `<!doctype html><title>I Said Duck</title><meta name="build" content="${build}">
@@ -125,6 +125,56 @@ it('waits when a build from before the list of files still answers', async () =>
   expect(await result).toBe(true)
   expect(visits).toBe(2)
 })
+it('waits when a file of the new build is still answered with the old page', async () => {
+  vi.useFakeTimers()
+  let visits = 0
+  inMemory(path => {
+    if (path === '/assets/main.js' && ++visits === 1) return [200, 'text/html', page.replace(build, 'feedabcdefff')]
+    return answer(path, {})
+  })
+  const done = checkLive('http://127.0.0.1', build, undefined, 10_000)
+  await vi.runAllTimersAsync()
+  await expect(done).resolves.toBeUndefined()
+  expect(visits).toBe(2)
+})
+
+it('one good answer is not enough while old servers still answer now and then', async () => {
+  vi.useFakeTimers()
+  const start = performance.now()
+  // Good for a moment after 10 seconds, old again until 30, then good for ever.
+  inMemory(path => {
+    const at = performance.now() - start
+    const now = at >= 30_000 || (at >= 10_000 && at < 14_000)
+    return path === '/' && !now ? [200, 'text/html', page.replace(build, 'feedabcdefff')] : answer(path, {})
+  })
+  const done = checkSteady('http://127.0.0.1', build).then(() => performance.now() - start)
+  await vi.runAllTimersAsync()
+  expect(await done).toBeGreaterThanOrEqual(50_000)
+  expect(await done).toBeLessThan(60_000)
+})
+
+it('gives up when two builds keep taking turns, and at once on a real fault', async () => {
+  vi.useFakeTimers()
+  const start = performance.now()
+  inMemory(path => path === '/' && (performance.now() - start) % 16_000 < 8000 ? [200, 'text/html', page.replace(build, 'feedabcdefff')] : answer(path, {}))
+  const turns = checkSteady('http://127.0.0.1', build).then(() => 'passed', () => performance.now() - start)
+  await vi.runAllTimersAsync()
+  expect(await turns).toBeGreaterThanOrEqual(120_000)
+  expect(await turns).toBeLessThan(130_000)
+  inMemory(path => path === '/duck.svg' ? [200, 'text/html', page] : answer(path, {}))
+  await expect(checkSteady('http://127.0.0.1', build)).rejects.toThrow('duck icon')
+})
+
+it('does not wait when the new build itself has no such file', async () => {
+  let visits = 0
+  inMemory(path => {
+    if (path === '/assets/main.js') { visits++; return [200, 'text/html', page] }
+    return answer(path, {})
+  })
+  await expect(checkLive('http://127.0.0.1', build, undefined, 10_000)).rejects.toThrow('wrong type')
+  expect(visits).toBe(1)
+})
+
 it('needs a target build and keeps private text out of faults', async () => {
   const hidden = ['test', 'example.invalid'].join('@')
   const result = await probe({}, ['--build', build, '--text', hidden])

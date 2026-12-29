@@ -1,6 +1,6 @@
 import { runFacts } from '../local/recorded.ts'
 import { goalResult } from '../local/lines.ts'
-import { Paths } from './Paths.tsx'
+import { FeelLine, Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
 import { createContext, Fragment, useContext, type ReactNode } from 'react'
 import type { LocalShown, Room } from '../local/room.ts'
@@ -94,6 +94,7 @@ export function Compare({ world, beforeWorld = world, controlWorld = world, now,
             <section key={attempt.id} className="card relative grid content-start gap-3">
               <h2 className="m-0 text-2xl font-black">{attempt === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[attempt.kind]}</h2>
               <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
+              <FeelLine shown={s} />
               <RoundMap world={floor} shown={s} end={ends[i]!} />
               <PickedBecause sceneId={s.scene.id} />
               <Paths world={floor} shown={s} />

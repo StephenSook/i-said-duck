@@ -33,15 +33,67 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals(content.world.name, old.content.world.name)
     }
 
+    @Test fun switchingOpeningsAndMapsKeepsEachDraftAcrossLaunches() {
+        val first = page.activity.bundled()
+        fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }
+        val other = first.examples.last()
+        val second = other.choices()[1].scene.id
+        val game = launch()
+        game.editWords("Wait by the door.")
+        game.editGoals(listOf(Goal.Ignore))
+        game.choose(other)
+        assertNull(game.desk.sentence)
+        game.editWords("Go around.")
+        game.editGoals(emptyList())
+        game.choose(other, second)
+        assertNull(game.desk.sentence)
+        game.editWords("Stay.")
+        val back = launch()
+        back.choose(first)
+        assertEquals("Wait by the door.", back.desk.sentence)
+        assertEquals(listOf(Goal.Ignore), back.desk.goals)
+        val again = launch()
+        again.choose(other)
+        assertEquals("Go around.", again.desk.sentence)
+        assertTrue(again.desk.goals.isEmpty())
+        again.choose(other, second)
+        assertEquals("Stay.", again.desk.sentence)
+        again.startAgain()
+        val reset = launch()
+        reset.choose(first)
+        assertNull(reset.desk.sentence)
+    }
+
+    @Test fun everyPairRestoresItsOpeningAndCoachEdits() {
+        val first = page.activity.bundled()
+        fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }
+        for (map in first.examples) for (choice in map.choices()) {
+            val id = choice.scene.id
+            val opening = map.opening(id)
+            launch().choose(map, id)
+            val fresh = launch()
+            assertEquals(id, (fresh.coach as View.Writing).scene.id)
+            assertEquals(listOf(opening.goal), fresh.desk.goals)
+            assertNull(fresh.desk.sentence)
+            fresh.editWords("Wait.")
+            val picked = Goal.entries.filter { it != opening.goal }
+            fresh.editGoals(picked)
+            val edited = launch()
+            assertEquals(id, (edited.coach as View.Writing).scene.id)
+            assertEquals(picked, edited.desk.goals)
+            assertEquals("Wait.", edited.desk.sentence)
+        }
+    }
+
     @Test fun anotherTeamStartsFreshAndRestoresTheDrawing() {
         val first = page.activity.bundled()
         fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }
-        assertEquals(2, first.examples.size)
+        assertEquals(3, first.examples.size)
         for (example in first.examples) {
             val game = launch()
             assertFalse(game.canSwitch)
             assertEquals(example.world.name, game.content.world.name)
-            assertEquals(Desk(), game.desk)
+            assertEquals(Desk(goals = listOf((game.coach as View.Writing).opening.goal)), game.desk)
             game.editWords("Wait.")
             assertEquals("Wait.", launch().desk.sentence)
             assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Wait.", game.desk.goals) })
@@ -63,7 +115,7 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
             assertTrue(resumed.canSwitch)
             resumed.anotherTeam()
             assertNull((resumed.coach as View.Writing).before)
-            assertEquals(Desk(), resumed.desk)
+            assertEquals(Desk(goals = listOf((resumed.coach as View.Writing).opening.goal)), resumed.desk)
         }
         assertEquals(first.world.name, launch().content.world.name)
     }
@@ -404,6 +456,13 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         val clean = requireNotNull(with(saver) { scope.save(back) })
         assertFalse("broken" in clean)
         assertNull(open(clean).notices.line)
+    }
+
+    @Test fun aNewLineTakesTheLevelOfThePlayer() {
+        val line = Stroke(listOf(Point(2.0, 2.0), Point(3.0, 2.0)))
+        val saved = Sketch(endLevel = 2)
+        assertEquals(1, saved.tap(line, 1).endLevel)
+        assertEquals(1, saved.walk(line, level = 1).endLevel)
     }
 
     @Test fun aBlockedTapDoesNotAddAWalkToStay() {

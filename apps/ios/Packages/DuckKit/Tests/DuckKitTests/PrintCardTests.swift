@@ -10,6 +10,21 @@ import Testing
     private let a4 = CGRect(x: 0, y: 0, width: 595, height: 842)
 
     private func printPage(_ card: Card, on paper: CGRect) throws -> String {
+        try printPage(CardSheet(card, world: content.world), on: paper)
+    }
+
+    @Test func nearbyPrintUsesOnlyTheLastLineAndItsExample() throws {
+        let habit = content.habits[0]
+        let sheet = CardSheet(nearby: "Wait here.", habit: habit, shown: nil)
+        let page = try printPage(sheet, on: a4)
+        for line in ["Room with no internet", "Wait here.", Sentences.madeUp] + habit.countLines {
+            #expect(page.contains(line.filter { !$0.isWhitespace }))
+        }
+        #expect(!page.contains("alone"))
+        #expect(try !cardPicture(sheet, world: content.world).isEmpty)
+    }
+
+    private func printPage(_ card: CardSheet, on paper: CGRect) throws -> String {
         var box = paper
         let data = NSMutableData()
         let consumer = try #require(CGDataConsumer(data: data))
@@ -27,7 +42,7 @@ import Testing
         let words = try #require(page.string)
         // Only the map puts a digit on a line by itself.
         let labels = words.components(separatedBy: .newlines).compactMap(Int.init).sorted()
-        #expect(labels == card.shown?.arrows.map { $0.seat.rawValue })
+        #expect(labels == (card.shown?.arrows.map { $0.seat.rawValue } ?? []))
         for i in 0..<page.numberOfCharacters {
             let bounds = page.characterBounds(at: i)
             if !bounds.isEmpty { #expect(paper.insetBy(dx: 28, dy: 28).contains(bounds)) }
@@ -61,7 +76,7 @@ import Testing
             let draft = LastLine(who: "seat 2", withWhat: "a drone", when: "now", skipIf: "they move it")
             try room.finish(draft.cardJob(.ignore, pick: pick))
             guard case .finished(let card) = room.view else { Issue.record("Missing card"); return }
-            let png = try cardPicture(card, world: content.world)
+            let png = try cardPicture(CardSheet(card, world: content.world), world: content.world)
             let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
             let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
             #expect(image.width == 1224 && image.height == 1584)

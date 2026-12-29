@@ -1,5 +1,4 @@
 import type { Seat, View } from '@duck/contracts'
-import { parseClientMsg } from '@duck/contracts/parse'
 import { madeUp } from '../content.ts'
 import { seasonId } from '../source/index.ts'
 import { forgetMatching, keep, kept } from './keep.ts'
@@ -52,7 +51,7 @@ function restore({ season, room: packed, turn, pastGuess }: Saved) {
     if ('refused' in apply(empty, seat, { type: 'lock', roundId, draft }, { now: now.sealedAt })) throw Error('Invalid arrow')
   }
   for (const { seat, reason } of now.reasons) {
-    const msg = parseClientMsg({ type: 'reason', roundId: now.id, reason })
+    const msg = { type: 'reason', roundId: now.id, reason } as const
     if ('refused' in apply({ ...room, phase: 'drawing' }, seat, msg, { now: now.sealedAt })) throw Error('Invalid reason')
   }
   now.guesses = pastGuess.map(seat => ({ seat, draft: null }))

@@ -5,7 +5,6 @@ struct LiveRoom: View {
     let line: RoomLine
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.scenePhase) private var phase
-    @Environment(Game.self) private var game
     private var player: LiveSeat { line.player }
 
     var body: some View {
@@ -24,7 +23,17 @@ struct LiveRoom: View {
                 } footer: {
                     if player.canRejoin { Button("Join again") { line.handle(.rejoin) }.buttonStyle(.main) }
                 }
-            } else if let seat = player.seat, let view = player.display(in: game.content) {
+            } else if line.maps.state == .loading {
+                Page(tone: Look.sun) {
+                    ProgressView("Getting the map.").frame(maxWidth: .infinity)
+                } footer: { EmptyView() }
+            } else if line.maps.state == .failed {
+                Page(tone: Look.sun) {
+                    Text("This app cannot show this map.").font(.quote)
+                    Button("Try again") { line.maps.retry() }.buttonStyle(.main)
+                    Text("If it fails again, ask the coach to open a new room.")
+                } footer: { EmptyView() }
+            } else if let seat = player.seat, let view = player.view {
                 screen(view, seat: seat)
             } else {
                 Page(tone: Look.sun) {
@@ -32,7 +41,9 @@ struct LiveRoom: View {
                 } footer: { EmptyView() }
             }
         }
+        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice))
         .environment(line)
+        .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
         .onChange(of: phase, initial: true) { _, next in
             if next == .background { line.handle(.pause) }
@@ -53,7 +64,7 @@ struct LiveRoom: View {
         case .drawing(let current, let mine, let reason):
             if let mine {
                 if reason == nil {
-                    OneWord(current: current, busy: line.player.held || line.player.waiting) {
+                    OneWord(round: current.round, busy: line.player.held || line.player.waiting) {
                         line.handle(.submit(.reason(current.round.id, $0)))
                     }.id(current.round.id)
                 } else {
@@ -70,19 +81,28 @@ struct LiveRoom: View {
                     .id(current.round.id)
             }
         case .revealed(let now, let before, let control):
-            LiveReveal(now: now, before: before, control: control, seat: seat).id(now.round.id)
-        case .finished(let all, _, let mine):
+            if let floor = line.maps.current {
+                LiveReveal(now: now, before: before, control: control, seat: seat, floor: floor).id(now.round.id)
+            }
+        case .finished(let all, let card, let mine):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
-                     detail: mine != nil ? "For everyone: \(all)" : nil, seat: seat)
+                     detail: mine != nil ? "For everyone: \(all)" : nil, feelLine: card.feelLine, seat: seat)
         }
+    }
+}
+
+struct MapSource: View {
+    let madeUp: Bool
+
+    var body: some View {
+        if !madeUp { Text("From public match data.").font(.small) }
     }
 }
 
 struct RoomCard: View {
     let title, words: String
-    var detail: String?
+    var detail, feelLine: String?
     var seat: Seat?
-    var done: (() -> Void)?
 
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
@@ -90,11 +110,10 @@ struct RoomCard: View {
                 Title(text: title)
                 Text(words).font(.quote).fixedSize(horizontal: false, vertical: true)
                 if let detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
+                if let feelLine { Text(feelLine) }
                 Text(Sentences.cardGuide).font(.small)
             }.card().lookedOver(by: seat)
-        } footer: {
-            if let done { Button("Done", action: done).buttonStyle(.mainOnNight) }
-        }
+        } footer: { EmptyView() }
     }
 }
 
@@ -103,6 +122,7 @@ struct LockedArrow: View {
     let seat: Seat
     let draft: Draft?
     var locked = true
+    @Environment(RoomLine.self) private var live: RoomLine?
     @Environment(Game.self) private var game
 
     var body: some View {
@@ -110,10 +130,12 @@ struct LockedArrow: View {
             Title(text: locked ? "Locked in" : "Round closed")
             Text("Waiting for the others.").font(.quote)
             if let draft {
-                MapPicture(world: game.content.world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
+                MapPicture(world: live?.maps.map(for: round)?.world ?? game.map(for: round.scene).world,
+                           scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
                            me: seat, arrows: [MapArrow(seat: seat, path: draft.path,
                                                           stamp: draft.stamp, mine: true, hold: draft.hold)])
                     .accessibilityElement().accessibilityLabel("Your own arrow")
+                MapSource(madeUp: round.scene.madeUp)
             }
             Text(readable(round.wording))
         } footer: { EmptyView() }
@@ -151,22 +173,27 @@ private struct LiveReveal: View {
     let now: LiveShown
     let before, control: LiveShown?
     let seat: Seat
-    @Environment(Game.self) private var game
+    let floor: LiveMap
+    @Environment(RoomLine.self) private var line
     @State private var table = false
     @State private var position: Double?
 
+    private func earlierFacts(_ shown: LiveShown) -> RevealFacts? {
+        line.maps.map(for: shown.round).map { shown.reveal(in: $0) }
+    }
+
     var body: some View {
-        let clock = TableModel(content: game.content, live: now)
-        let facts = now.reveal(in: game.content)
-        let first = before?.reveal(in: game.content)
-        let same = control?.reveal(in: game.content)
+        let clock = TableModel(content: floor, live: now)
+        let facts = now.reveal(in: floor)
+        let first = before.flatMap(earlierFacts)
+        let same = control.flatMap(earlierFacts)
         let change = first.map { jobChange($0, facts, control: same) }
         Group {
             if table {
                 TableScreen(table: clock, solo: false) { table = false }
             } else {
                 Page(tone: Look.paleSky) {
-                    RevealBoard(now: facts, me: seat, reasons: now.reasons, clock: clock, position: $position) {
+                    RevealBoard(now: facts, me: seat, clock: clock, position: $position) {
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }
@@ -188,6 +215,7 @@ private struct LiveReveal: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(label). \"\(readable(facts.round.wording))\"").font(.strong).accessibilityAddTraits(.isHeader)
             ShownMap(shown: facts, me: seat)
+            if let line = facts.feelLine { Text(line) }
             if let original = facts.ourLine { Text(original).font(.small) }
             if let missing = facts.missingLine { Text(missing) }
         }.card()
@@ -195,21 +223,37 @@ private struct LiveReveal: View {
 }
 
 struct OneWord: View {
-    let current: LiveRound
+    let round: Round
     var busy = false
+    var allowsFeel = true
     var beforeLock: (skip: () -> Void, back: () -> Void)?
     let submit: (Reason) -> Void
     @State private var word: String?
+    @State private var feel: Reason.Feel?
 
     var body: some View {
         Page(tone: Look.sun, maxWidth: 640) {
-            Title(text: beforeLock == nil ? "Locked in" : "One question, then it locks")
+            Title(text: beforeLock == nil ? "Locked in" : allowsFeel ? "Lock with a reason" : "One question, then it locks")
             Text("Which word did you act on?").font(.quote)
-            Text(readable(current.round.wording))
+            Text(readable(round.wording))
             Choice(name: "Word", value: word.map(readable) ?? "Choose a word") {
-                ForEach(Array(current.choices.enumerated()), id: \.offset) { _, choice in
+                ForEach(Array(round.choices.enumerated()), id: \.offset) { _, choice in
                     Button(readable(choice)) { word = choice }
                 }
+            }
+            .disabled(busy)
+            if allowsFeel {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Were you sure?").font(.strong).accessibilityAddTraits(.isHeader)
+                    ForEach(Reason.Feel.allCases, id: \.self) { choice in
+                        Toggle(choice == .sure ? "Sure" : "Guessing", isOn: Binding(
+                            get: { feel == choice },
+                            set: { feel = $0 ? choice : nil }
+                        ))
+                    }
+                }
+                .toggleStyle(CheckStyle())
+                .disabled(busy)
             }
             VStack(spacing: 8) {
                 reason("I took it this way", "I thought the words meant this.", .took)
@@ -238,6 +282,6 @@ struct OneWord: View {
     }
 
     private func say(_ basis: Reason.Basis) {
-        if let word { submit(Reason(word: word, basis: basis)) }
+        if let word, !busy { submit(Reason(word: word, basis: basis, feel: allowsFeel ? feel : nil)) }
     }
 }

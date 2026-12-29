@@ -89,11 +89,7 @@ private struct PlayRecording: View {
             Text(line)
             if facts.showVerdict && line != facts.goalLine { Text(facts.goalLine) }
             if part.seen { Text("They saw this round before.") }
-            if !part.reasons.isEmpty { Text(Sentences.playersSaid).font(.strong) }
-            ForEach(part.reasons, id: \.seat) { choice in
-                let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
-                Text("Seat \(choice.seat.rawValue), \"\(choice.reason.word)\". \(why).").font(.small)
-            }
+            PlayersSaid(facts: facts).font(.small)
         }
         .card()
         .accessibilityElement(children: .contain)

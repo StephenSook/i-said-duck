@@ -113,25 +113,31 @@ internal class WordStore(private val context: Context) {
 
 /** The arrow a player is drawing now. It is not in the room until it is locked. */
 @Serializable
-data class Sketch(val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null, val useAt: Double = 1.0, val hold: Boolean = false) {
+data class Sketch(
+    val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null,
+    val useAt: Double = 1.0, val hold: Boolean = false, val endLevel: Int = 0,
+) {
     internal fun fits(content: Content, dot: Point?): Boolean {
         if (this == Sketch()) return true
-        if (dot == null || leaveAt !in 0..60 || useAt !in listOf(0.0, 0.5, 0.8, 1.0)) return false
-        if (ability != null && ability !in Sentences.abilities) return false
+        if (dot == null || leaveAt !in 0..600 || useAt !in listOf(0.0, 0.5, 0.8, 1.0)) return false
+        if (endLevel !in -9..9 || (ability != null && ability !in Sentences.abilities)) return false
         val line = stroke ?: return true
         return !hold && line.path.size in 1..content.constants.maxPoints && line.path.first() == dot &&
             line.strokes.size == line.path.size && line.path.all { it in content.world }
     }
 
-    fun draft(dot: Point) = if (hold) stayOn(dot, ability) else Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), ability?.let { Stamp(it, useAt) })
+    fun draft(dot: Point) = if (hold) stayOn(dot, ability, endLevel)
+        else Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), ability?.let { Stamp(it, useAt) }, endLevel = endLevel)
 
     /** Staying and walking are two answers, so one takes the place of the other. The ability is kept. */
-    fun stay(on: Boolean) = Sketch(ability = ability, useAt = useAt, hold = on)
-    fun walk(line: Stroke, to: String? = null) = copy(stroke = line, place = to, hold = false)
-    fun tap(line: Stroke) = when {
+    fun stay(on: Boolean, level: Int = 0) =
+        Sketch(ability = ability, useAt = useAt, hold = on, endLevel = if (on) level else 0)
+    fun walk(line: Stroke, to: String? = null, level: Int = 0) =
+        copy(stroke = line, place = to, hold = false, endLevel = level)
+    fun tap(line: Stroke, level: Int = 0) = when {
         hold && line.touchedWall -> this
         line.touchedWall -> copy(stroke = line)
-        else -> walk(line)
+        else -> walk(line, level = level)
     }
 }
 
@@ -158,6 +164,7 @@ class Game private constructor(val first: Content, private var pending: String?,
     private data class Saved(
         val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false,
         val damaged: String? = null, val drawingLost: Boolean = false, val map: String? = null,
+        val drafts: Map<String, Desk> = emptyMap(),
     )
 
     internal constructor(content: Content, words: WordStore? = null) : this(content, runCatching { words?.session() }.getOrElse { SAVE_FAILED }, words)
@@ -165,6 +172,7 @@ class Game private constructor(val first: Content, private var pending: String?,
     internal val notices = Notices()
     private var damaged: String? = null
     private var drawingLost = false
+    private val drafts = mutableMapOf<String, Desk>()
 
     var content by mutableStateOf(first)
         private set
@@ -174,7 +182,7 @@ class Game private constructor(val first: Content, private var pending: String?,
         if (words == null || pending != null) return
         val writing = coach as? View.Writing
         val fresh = writing != null && writing.before == null && open.isEmpty() && damaged == null
-        val opening = content === first && fresh
+        val opening = drafts.isEmpty() && content === first && writing?.scene?.id == first.scenes.first().scene.id && fresh
         val draft = desk.takeIf { opening && it.sentence != null }
         val session = if (opening) null else snapshot()
         if (session != SAVE_FAILED) words.write(draft, session, reset = fresh && desk == Desk()) { notices.show(SAVE_FAILED) }
@@ -210,7 +218,7 @@ class Game private constructor(val first: Content, private var pending: String?,
     }
 
     var desk by mutableStateOf(runCatching { if (pending == null) words?.read() else null }
-        .onFailure { notices.show(ROUND_LOST) }.getOrNull() ?: Desk())
+        .onFailure { notices.show(ROUND_LOST) }.getOrNull() ?: Desk(goals = listOf(first.opening(first.scenes.first().scene.id).goal)))
     var open by mutableStateOf(emptyList<Extra>())
         private set
     var refusal by mutableStateOf<Step.Refused?>(null)
@@ -281,15 +289,30 @@ class Game private constructor(val first: Content, private var pending: String?,
     fun anotherTeam() {
         if (!canSwitch) return
         val examples = first.examples
-        content = examples[(examples.indexOf(content) + 1) % examples.size]
-        startAgain()
+        start(examples[(examples.indexOf(content) + 1) % examples.size])
     }
 
     fun startAgain() {
+        drafts.clear()
+        start(content)
+    }
+
+    fun choose(map: Content, id: String = map.scenes.first().scene.id) {
+        val writing = coach as? View.Writing ?: return
+        if (busy || writing.before != null || id == writing.scene.id) return
+        if (desk.sentence != null || desk.goals != listOf(writing.opening.goal)) {
+            drafts[writing.opening.first] = desk
+        }
+        start(map, id)
+    }
+
+    private fun start(map: Content, id: String = map.scenes.first().scene.id) {
+        content = map
         damaged = null
         drawingLost = false
-        room = Room(content)
-        show(emptyList(), Desk())
+        room = Room(content, id)
+        val opening = map.opening(id)
+        show(emptyList(), drafts.remove(opening.first) ?: Desk(goals = listOf(opening.goal)))
     }
 
     private fun show(pages: List<Extra>, newDesk: Desk = desk) {
@@ -301,7 +324,7 @@ class Game private constructor(val first: Content, private var pending: String?,
 
     /** Replay saved answers off the UI thread too. A second rotation keeps the original save until replay finishes. */
     private suspend fun restoreAndCheckForReveal(text: String): Boolean {
-        val (saved, example, restored) = withContext(Dispatchers.Default) {
+        val [saved, example, restored] = withContext(Dispatchers.Default) {
             runCatching {
                 val saved = Json.decodeFromString<Saved>(text)
                 val example = first.examples.single { it.world.name == (saved.map ?: first.world.name) }
@@ -322,8 +345,9 @@ class Game private constructor(val first: Content, private var pending: String?,
             room = Room(content)
             return lost(text, ROUND_LOST)
         }
+        drafts.putAll(saved.drafts)
         saved.damaged?.let { lost(it, if (saved.drawingLost) DRAWING_LOST else ROUND_LOST) }
-        val dot = player?.let { (seat, page) -> page.round.scene.dot(seat) }
+        val dot = player?.let { [seat, page] -> page.round.scene.dot(seat) }
         val restoredDesk = if (saved.desk.sketch.fits(content, dot)) saved.desk else {
             lost(text, DRAWING_LOST)
             saved.desk.copy(sketch = Sketch())
@@ -346,7 +370,9 @@ class Game private constructor(val first: Content, private var pending: String?,
 
     private fun snapshot(): String {
         pending?.let { return it }
-        return runCatching { Json.encodeToString(Saved(room.save(), desk, open, busy, damaged, drawingLost, content.world.name)) }.getOrElse {
+        return runCatching {
+            Json.encodeToString(Saved(room.save(), desk, open, busy, damaged, drawingLost, content.world.name, drafts))
+        }.getOrElse {
             notices.show(SAVE_FAILED)
             SAVE_FAILED
         }

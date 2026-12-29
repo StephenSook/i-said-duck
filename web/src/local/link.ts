@@ -127,6 +127,8 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
             fault = LATE_LOCK
           } else if (saved && !same) keep(lockSlot, null)
         }
+        // Another page of this seat may have said why already. The first answer stays.
+        if (view.phase === 'guessing' || (view.phase === 'drawing' && view.myReason)) outbox = outbox.filter(m => m.type !== 'reason')
         if (greeting && state.role === 'coach' && outbox.length && basis !== decisionFor(view)) {
           outbox = []
           fault = CHANGED

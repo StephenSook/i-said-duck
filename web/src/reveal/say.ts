@@ -241,7 +241,28 @@ export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pi
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
   rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
 
-type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading' | 'goals' | 'wording'>>
+type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading' | 'goals' | 'wording' | 'reasons'>>
+
+export function feelLine(round: CardRound) {
+  const { answers, reasons, reading, goals } = round
+  const guessing: Seat[] = []
+  let sure = 0
+  for (const { seat } of answers) {
+    const feel = reasons?.find(r => r.seat === seat)?.reason.feel
+    if (feel === 'guessing') guessing.push(seat)
+    if (feel === 'sure') sure++
+  }
+  if (!guessing.length && !sure) return ''
+  const missing = answers.length - guessing.length - sure
+  const count = guessing.length || sure
+  const what = guessing.length ? 'guessing: ' + seatsSay(guessing.sort()).toLowerCase() : 'sure'
+  const match = guessing.length && reading && goals && goalResult({ ...round, reading, goals }).status === 'met'
+  return [
+    `${count} of ${answers.length} ${count === 1 ? 'was' : 'were'} ${what}.`,
+    missing && `${missing} did not say.`,
+    match && 'The arrows match, but not everyone was sure.',
+  ].filter(Boolean).join(' ')
+}
 
 export type CardRecording = RunSource & { wording: string; comparison?: string | null }
 
@@ -249,12 +270,12 @@ export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, r
   const round = recording?.rounds?.[0]?.shown ?? s
   const call = round.reading && round.goals ? callLine({ ...round, reading: round.reading, goals: round.goals }) : ''
   if (!recording) {
-    const group = [call, groupLine(s, alone, sawBefore)].filter(Boolean).join('\n')
+    const group = [call, feelLine(s), groupLine(s, alone, sawBefore)].filter(Boolean).join('\n')
     if (!s.coachReading || !s.reading || line.startsWith(coachCredit)) return group
     return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading), group].join('\n')
   }
   const visitor = recording.comparison === null ? SKIPPED : recording.comparison ? `You\n${recording.comparison}` : ''
-  return [call, `${runFacts(recording)} "${recording.wording}"`, visitor].filter(Boolean).join('\n')
+  return [call, `${runFacts(recording)} "${recording.wording}"`, feelLine(round), visitor].filter(Boolean).join('\n')
 }
 
 export function lineSource({ habit, scene, answers }: CardRound, alone: boolean, card: Card): Source {

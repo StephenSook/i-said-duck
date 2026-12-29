@@ -38,6 +38,9 @@ class RoomRulesTest {
             SeatState.DID_NOT_MATCH, SeatState.REFUSED)
         val opened = openedMoves("made-up", Json.encodeToString(moves + moves.first().copy(roundId = "old")), states)
         assertEquals(moves.take(2), opened)
+        val bad = Json.encodeToString(moves).replaceFirst("\"x\":2.0", "\"x\":1e300")
+        assertEquals(listOf(moves[1]), openedMoves("made-up", bad, states))
+        assertEquals(Sketch(), savedSketch("""{"madeUp":true,"path":[{"x":0,"y":0}],"leaveAt":1e300,"stamp":null,"endLevel":0}"""))
         assertFalse(countTogether(2, states, opened))
         val three = List(3) { SeatState.ANSWERED } + List(2) { SeatState.NO_ANSWER }
         assertTrue(countTogether(3, three, moves.take(3)))

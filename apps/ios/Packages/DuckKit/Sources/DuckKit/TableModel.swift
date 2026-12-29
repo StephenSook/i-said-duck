@@ -80,7 +80,7 @@ public struct TableModel: Sendable {
                   covered: shown.reading.covered, visits: shown.reading.visits)
     }
 
-    public init(content: Content, live: LiveShown) {
+    public init(content: some PlayingMap, live: LiveShown) {
         // Live scene IDs need not exist in the solo files. Use the room's reading, matched by seat.
         let visits = live.answers.sorted { $0.seat < $1.seat }.map { answer in
             let arrival = live.reading.arrivals.first { $0.seat == answer.seat }?.at
@@ -91,7 +91,7 @@ public struct TableModel: Sendable {
                   covered: live.entryAt + live.reading.uncoveredFor, visits: visits)
     }
 
-    private init(content: Content, reveal: RevealFacts, entry: Double, covered: Double, visits: [SpotReading.Visit]) {
+    private init(content: some PlayingMap, reveal: RevealFacts, entry: Double, covered: Double, visits: [SpotReading.Visit]) {
         world = content.world
         spot = reveal.round.notes.spot
         start = entry

@@ -236,5 +236,6 @@ export function viewFor(role: Role, room: Room): View {
   const guess = now.guesses.find((g) => g.seat === role)
   // The guess opens once a player has locked and said why. Skipping it brings back the plain waiting page.
   if (typeof role === 'number' && mine && myReason && (!guess || guess.draft)) return { phase: 'guessing', round, aboutSeat: guessAbout(role), myGuess: guess?.draft ?? null }
-  return { phase: 'drawing', round, mine, myReason }
+  // The waiting screen needs the word and basis only. Keep feel in the room until reveal.
+  return { phase: 'drawing', round, mine, myReason: myReason && { word: myReason.word, basis: myReason.basis } }
 }

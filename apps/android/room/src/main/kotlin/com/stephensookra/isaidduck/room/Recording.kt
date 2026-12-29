@@ -46,7 +46,9 @@ private data class Session(
 }
 
 data class RecordedResult(val heading: String, val rounds: List<Part>, val mine: Draft?) {
-    data class Part(val shown: Shown, val title: String, val label: String, val seen: Boolean, val reasons: List<LiveShown.Why>)
+    data class Part(val shown: Shown, val title: String, val label: String, val seen: Boolean) {
+        val reasons get() = shown.reasons
+    }
 
     val comparison: String? get() {
         val older = rounds.dropLast(1)
@@ -117,12 +119,12 @@ class Recording private constructor(
         val keys = wordKeys(part.wording).filter { it.isNotEmpty() }
         require(part.reasons.distinctBy { it.seat }.size == part.reasons.size)
         require(part.reasons.all { it.reason.word.lowercase() in keys })
-        for ((seat, draft) in answers) {
+        for ([seat, draft] in answers) {
             require(content.drawingFault(draft, record.scene.dot(seat), record.roundEndsAt) == null)
             require(draft.endLevel == 0 && draft.path.all { it in content.world })
             require(draft.stamp == null || draft.stamp.ability in Sentences.abilities)
         }
-        val shown = content.shown("round-${i + 1}", record.scene.id, part.wording, kind, goals, answers)
-        return RecordedResult.Part(shown, title, "Recorded run, ${header.people} people, ${readable(part.recordedOn)}.", part.sawRoundBefore, part.reasons)
+        val shown = content.shown("round-${i + 1}", record.scene.id, part.wording, kind, goals, answers, part.reasons)
+        return RecordedResult.Part(shown, title, "Recorded run, ${header.people} people, ${readable(part.recordedOn)}.", part.sawRoundBefore)
     }
 }

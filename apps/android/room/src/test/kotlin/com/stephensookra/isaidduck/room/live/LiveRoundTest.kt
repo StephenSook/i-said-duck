@@ -142,7 +142,7 @@ class LiveRoundTest {
                 answers = solo.arrows.reversed().map { (who, d) ->
                     LiveAnswer(who, now.id, d.path, d.leaveAt, d.stamp, d.endLevel, d.hold)
                 },
-                goals = now.goals.take(1),
+                goals = now.goals.take(1), reasons = emptyList(),
                 reading = LiveShown.Reading(
                     solo.reading.owners, solo.arrows.zip(solo.reading.visits) { arrow, visit -> LiveShown.Arrival(visit.arrival, arrow.seat, visit.clears) },
                     solo.result != GoalResult.Uncertain, listOf(solo.result == GoalResult.Met),

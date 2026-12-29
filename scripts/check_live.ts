@@ -49,6 +49,12 @@ const attr = (tag: string, key: string) => tag.match(new RegExp('\\s' + key + '\
 const buildTags = (html: string) => (html.replace(/<!--[\s\S]*?-->/g, '').match(/<meta\b[^>]*>/gi) ?? [])
   .filter(tag => attr(tag, 'name') === 'build').map(tag => attr(tag, 'content'))
 
+/** While a new build spreads, the one before it can answer. A file that it does not have, it answers with its page. */
+function spreading(type: string | undefined, body: string, build: string) {
+  const other = type === 'text/html' ? buildTags(body)[0] : undefined
+  if (other && other !== build) throw new Late('A file has a different build.')
+}
+
 async function inspect(site: string, build: string, until: number, text?: string) {
   const assets = new Map<string, string>()
   const parts: string[] = []
@@ -79,11 +85,7 @@ async function inspect(site: string, build: string, until: number, text?: string
   })
   // Scripts for pages opened later have no script tag in index.html.
   const list = get(site, '/files.json', until).then(({ type, body }) => {
-    // While a new build spreads, the one before it can answer. A build without this list answers with its page.
-    if (type === 'text/html') {
-      const other = buildTags(body)[0]
-      if (other && other !== build) throw new Late('The list of files has a different build.')
-    }
+    spreading(type, body, build)
     const { build: id, files } = parse('/files.json', type, body) ?? {}
     if (id !== build) throw new Late('The list of files has a different build.')
     if (!Array.isArray(files) || !files.length || !files.every(f => typeof f === 'string')) throw new Fault('The list of files is empty.')
@@ -92,6 +94,7 @@ async function inspect(site: string, build: string, until: number, text?: string
   await together([...pages, api, icon, list, json(site, '/api/no-such-route', until, 404)])
   await together([...assets].map(async ([path, kind]) => {
     const { type, body } = await get(site, path, until)
+    spreading(type, body, build)
     const correct = kind === 'style' ? type === 'text/css' : type === 'text/javascript' || type === 'application/javascript'
     if (!correct || !body.trim() || body.trimStart().startsWith('<')) throw new Fault('A ' + kind + ' file is empty, HTML or the wrong type.')
     parts.push(body)
@@ -114,6 +117,24 @@ export async function checkLive(site: string, build: string, text?: string, wait
       await new Promise(resolve => setTimeout(resolve, Math.min(3000, Math.ceil(left))))
       if (performance.now() >= until) throw error
     }
+  }
+}
+
+/** After a deploy, old servers still answer now and then for about a quarter of a minute. The site must give the new build for 20 seconds without a break. */
+export async function checkSteady(site: string, build: string, waitMs = 120_000, steadyMs = 20_000) {
+  const until = performance.now() + waitMs
+  let since: number | undefined
+  for (;;) {
+    try {
+      await inspect(site, build, performance.now() + 15_000)
+      since ??= performance.now()
+      if (performance.now() - since >= steadyMs) return
+    } catch (error) {
+      if (!(error instanceof Late) || performance.now() >= until) throw error
+      since = undefined
+    }
+    if (performance.now() >= until) throw new Late('Two builds keep taking turns.')
+    await new Promise(resolve => setTimeout(resolve, 2000))
   }
 }
 

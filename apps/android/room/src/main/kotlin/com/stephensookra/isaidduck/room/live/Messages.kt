@@ -1,16 +1,51 @@
 package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.*
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.json.*
 import java.text.BreakIterator
 import java.util.Locale
 
+private val feelings = setOf("sure", "guessing")
+
+// A new or malformed choice must not cost the player the saved round.
+private object OptionalFeel : KSerializer<String?> by String.serializer().nullable {
+    override fun deserialize(decoder: Decoder): String? {
+        val value = (decoder as JsonDecoder).decodeJsonElement() as? JsonPrimitive ?: return null
+        return value.content.takeIf { value.isString && it in feelings }
+    }
+}
+
 @Serializable
-data class Reason(val word: String, val basis: String) {
-    init { require(basis == "took-it-this-way" || basis == "chose-it") }
+data class Reason(
+    val word: String, val basis: String,
+    @Serializable(with = OptionalFeel::class) val feel: String? = null,
+) {
+    init {
+        require(basis == "took-it-this-way" || basis == "chose-it")
+        require(feel == null || feel in feelings)
+    }
+}
+
+// The nearby core still accepts only word and basis.
+enum class ReasonRoom(val askFeel: Boolean) {
+    Live(true), Nearby(false);
+
+    fun reason(word: String, basis: String, feel: String?) =
+        Reason(word, basis, if (askFeel) feel else null)
+}
+
+private fun checkMove(path: List<Point>, leaveAt: Double, stamp: Stamp?, endLevel: Int, hold: Boolean) {
+    require(path.size in 1..600 && path.all { it.inBounds })
+    require(leaveAt in 0.0..600.0 && endLevel in -9..9)
+    require(stamp == null || stamp.at in 0.0..1.0 && stamp.ability.length <= 256)
+    require(!hold || path.size == 1 && leaveAt == 0.0)
 }
 
 /** Required zeroes and nulls go over the line. A false hold must be absent. */
@@ -19,6 +54,10 @@ data class Move(
     val path: List<Point>, val leaveAt: Double, val stamp: Stamp?, val endLevel: Int,
     val strokeMs: List<Double>? = null, val hold: Boolean = false,
 ) {
+    fun checkBounds() {
+        checkMove(path, leaveAt, stamp, endLevel, hold)
+        require(strokeMs == null || strokeMs.size == path.size && strokeMs.all { it in 0.0..600_000.0 })
+    }
     constructor(d: Draft) : this(d.path, d.leaveAt, d.stamp, d.endLevel, hold = d.hold)
 }
 
@@ -64,7 +103,7 @@ sealed interface ServerMsg {
 sealed interface View {
     @Serializable @SerialName("lobby")
     data class Lobby(val seats: List<Place>, val habits: JsonElement?) : View {
-        init { require(habits == null && seats.size == 5 && seats.all { it.code == null }) }
+        init { require(habits == null && seats.size == 5 && seats.distinctBy { it.seat }.size == 5 && seats.all { it.code == null }) }
         @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?)
     }
 
@@ -73,26 +112,39 @@ sealed interface View {
 
     @Serializable @SerialName("drawing")
     data class Drawing(val round: LiveRound, val mine: LiveAnswer?, val myReason: Reason?) : View {
-        init { require(mine == null || mine.roundId == round.id) }
+        init { require(mine == null || mine.roundId == round.id && mine.leaveAt <= round.roundEndsAt) }
     }
 
     @Serializable @SerialName("guessing")
-    data class Guessing(val round: LiveRound, val aboutSeat: Seat, val myGuess: Move?) : View
+    data class Guessing(val round: LiveRound, val aboutSeat: Seat, val myGuess: Move?) : View {
+        init {
+            myGuess?.checkBounds()
+            require(myGuess == null || myGuess.leaveAt <= round.roundEndsAt)
+        }
+    }
 
     @Serializable @SerialName("revealed")
     data class Revealed(val now: LiveShown, val before: LiveShown?, val control: LiveShown?) : View
 
     @Serializable @SerialName("finished")
-    data class Finished(val line: String, val card: LastLine, val mine: String?) : View
+    data class Finished(
+        val line: String, val card: LastLine, val mine: String?, @Transient val feelLine: String? = null,
+    ) : View {
+        val shareText get() = listOfNotNull(line, feelLine, Sentences.CARD_GUIDE).joinToString("\n")
+    }
 }
 
 @Serializable
 data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
-    init { require(spot.size >= 3) }
+    init {
+        require(text.length <= 2048 && spotLevel in -9..9)
+        require(spot.size in 3..512 && spot.all { it.inBounds })
+    }
 }
 
 private fun PublicScene.checkSeats() {
-    require(madeUp)
+    require(!map.isNullOrBlank() && map.length <= 256 && id.length <= 256)
+    require(players.size <= 10 && players.all { it.at.inBounds && it.level in -9..9 })
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)
 }
 
@@ -121,7 +173,10 @@ internal fun wordKeys(wording: String) = wording.split(spaces).flatMap(::pieces)
 
 @Serializable
 data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
-    init { scene.checkSeats(); require(roundEndsAt >= 0) }
+    init {
+        scene.checkSeats()
+        require(roundEndsAt in 0.0..600.0 && id.length <= 256 && wording.length <= 200)
+    }
     fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot), readable(wording), roundEndsAt)
     val choices get() = wordKeys(wording).filter { it.length in 1..140 }.distinct()
 }
@@ -131,7 +186,7 @@ data class LiveAnswer(
     val seat: Seat, val roundId: String, val path: List<Point>, val leaveAt: Double, val stamp: Stamp?,
     val endLevel: Int, val hold: Boolean = false,
 ) {
-    init { require(path.isNotEmpty() && (!hold || path.size == 1 && leaveAt == 0.0)) }
+    init { checkMove(path, leaveAt, stamp, endLevel, hold) }
     val draft get() = Draft(path, leaveAt, stamp, hold, endLevel)
 }
 
@@ -142,6 +197,7 @@ data class LiveShown(
     val goals: List<Mark>, val entryAt: Double, val seats: List<Status> = emptyList(),
     val habit: Habit? = null,
     @SerialName("coachReading") private val choice: JsonElement? = null,
+    val roundEndsAt: Double = 600.0,
 ) {
     @Transient val coachReading = when (choice) {
         null -> null
@@ -159,7 +215,14 @@ data class LiveShown(
 
     init {
         scene.checkSeats()
-        require(answers.all { it.roundId == id } && answers.distinctBy { it.seat }.size == answers.size)
+        require(roundEndsAt in 0.0..600.0 && entryAt in 0.0..roundEndsAt)
+        require(id.length <= 256 && wording.length <= 200)
+        require(seats.size <= 5 && reasons.size <= 5)
+        require(goals.size <= 8 && reading.goalsMet.size <= 8)
+        require(reading.seats.size <= 5 && reading.usedAbility.size <= 5 && reading.arrivals.size <= 5)
+        require(reading.arrivals.all { (it.at ?: 0.0) in 0.0..600.0 })
+        require(reading.groups.size <= 5 && reading.groups.all { it.size <= 5 })
+        require(answers.size <= 5 && answers.all { it.roundId == id && it.leaveAt <= roundEndsAt } && answers.distinctBy { it.seat }.size == answers.size)
     }
     @Serializable data class Reading(
         val seats: List<Seat>, val arrivals: List<Arrival>, val sure: Boolean, val goalsMet: List<Boolean>,
@@ -177,7 +240,7 @@ data class LiveShown(
     }
     @Serializable data class Why(val seat: Seat, val reason: Reason)
 
-    fun details(content: Content): RevealDetails {
+    fun details(content: Floor): RevealDetails {
         val arrows = answers.sortedBy { it.seat.number }.map { answer ->
             val at = reading.arrivals.firstOrNull { it.seat == answer.seat }?.at
             content.arrow(answer.seat, answer.draft).timed(at, notes.spot)
@@ -185,7 +248,7 @@ data class LiveShown(
         val marked = goals.map { it.goal }
         val clearOne = goals.map { it.who == "one" }
         val met = coachReading?.goalsMet(marked, reading.goalsMet, clearOne) ?: reading.goalsMet
-        val (result, reason) = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
+        val [result, reason] = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
             else goalResult(marked, met, coachReading != null || reading.sure, arrows)
         val answered = arrows.map { it.seat }
         val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }
@@ -203,7 +266,7 @@ data class LiveShown(
             clears = if (coachReading == null) original else coachReading.seats.orEmpty(),
             used = used, goalsMet = met, clearOne = clearOne,
             plans = content.plans(arrows, used, reading.groups, corrected = coachReading != null),
-            states = seats.associate { it.seat to it.state },
+            states = seats.associate { it.seat to it.state }, reasons = reasons,
             coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure },
         )
     }
@@ -213,6 +276,7 @@ data class LiveShown(
 private val wire = Json { ignoreUnknownKeys = true }
 
 fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatching {
+    require(text.length <= 2_000_000)
     val raw = Json.parseToJsonElement(text).jsonObject
     val type = raw.getValue("type").jsonPrimitive
     require(type.isString && type.content.isNotEmpty())
@@ -223,7 +287,7 @@ fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatchi
             val record = view[field] as? JsonObject ?: continue
             require(record["coachReading"] != JsonNull)
             val scene = record["scene"] as? JsonObject ?: continue
-            if (scene["madeUp"] != JsonPrimitive(true)) {
+            if (scene["madeUp"] !in listOf(JsonPrimitive(true), JsonPrimitive(false))) {
                 return ServerMsg.Refused("scene.madeUp", "This round is not marked as made up.", "Ask the coach for another round.")
             }
         }
@@ -239,6 +303,10 @@ fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatchi
             is View.Finished -> setOf("line", "card", "mine")
         }
         require(raw.getValue("view").jsonObject.keys == fields + "phase")
+        val drawing = msg.view as? View.Drawing
+        if (drawing?.myReason?.feel != null) {
+            return ServerMsg.Page(drawing.copy(myReason = drawing.myReason.copy(feel = null)))
+        }
     }
     msg
 }.getOrElse {

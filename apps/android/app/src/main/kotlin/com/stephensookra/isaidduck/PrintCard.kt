@@ -124,7 +124,7 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: CardCopy, world: World)
     with(canvas) {
         translate(left, area.top)
         scale(scale, scale)
-        for ((block, y) in blocks) withTranslation(0f, y) { block.draw(this) }
+        for ([block, y] in blocks) withTranslation(0f, y) { block.draw(this) }
         if (shown != null) {
             translate(map.left, map.top)
             drawCardMap(shown, map.width() / world.size.w, world)

@@ -9,6 +9,6 @@ DUCK_SITE =
 DUCK_HOST = $(DUCK_SITE:file)
 // Only the empty site matches this setting. Other names expand to an empty suffix.
 DUCK_EMPTY_ = YES
-DUCK_LINKS_YES =
+// DUCK_LINKS_YES comes from project.yml, beside the widget's group.
 DUCK_LINKS_ = Config/Links.entitlements
 DUCK_ENTITLEMENTS = $(DUCK_LINKS_$(DUCK_EMPTY_$(DUCK_SITE:identifier)))
