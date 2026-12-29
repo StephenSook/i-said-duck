@@ -225,7 +225,7 @@ export const PLANTS: Plant[] = [
   { id: 'SG8', where: 'sure or guessing', what: 'A session that the older build saved still says who was guessing',
     edits: [[saved, 'feelCounted(JSON.parse(r.shown) as Shown)', 'JSON.parse(r.shown) as Shown']] },
   { id: 'SG9', where: 'sure or guessing', what: 'An open room from the older build still says who was guessing',
-    edits: [[view, 'shown: kept.map(feelCounted)', 'shown: kept']] },
+    edits: [[view, 'shown: kept.map(feelCounted)', 'shown: kept.map((s) => (s.id ? s : feelCounted(s)))']] },
   { id: 'SG10', where: 'sure or guessing', what: 'A player who taps a wrong word is told how many were guessing',
     edits: [[rules, "'That word is not in the sentence.', 'Tap a word in the sentence.'", "'That word is not in the sentence.', `Tap a word in the sentence. ${now.reasons.filter((r) => r.reason.feel === 'guessing').length} were guessing.`"]] },
   { id: 'SG11', where: 'sure or guessing', what: 'The room keeps who was guessing with the finished round',
