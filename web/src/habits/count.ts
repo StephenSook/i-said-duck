@@ -28,7 +28,7 @@ const FIRST_AGENTS = ['cypher', 'killjoy', 'vyse', 'chamber']
 export const isWeapon = (ability: string) => (WEAPONS as readonly string[]).includes(ability)
 export const compKey = (comp: string[]) => [...comp].sort().join(',')
 const unique = <T>(list: T[]) => [...new Set(list)]
-const fits = (a: Record<Pick4, string>, b: Partial<Record<Pick4, string>>) => PICKS.every((k) => b[k] === undefined || a[k] === b[k])
+export const fits = (a: Record<Pick4, string>, b: Partial<Record<Pick4, string>>) => PICKS.every((k) => b[k] === undefined || a[k] === b[k])
 
 export function countOf(boxes: RoundBox[], part?: Part): Count {
   const mine = part ? boxes.filter((b) => b.part === part) : boxes
@@ -78,6 +78,32 @@ export function find(look: Look, data: HabitData): Seen {
   // Nobody looked for one spot here, so we may not say that there is none. Only devices are searched for a spot.
   const device = data.abilities.find((a) => a.ability === look.ability)?.kind === 'device'
   return { kind: 'empty', why: device ? 'few' : 'unsearched', count: used }
+}
+
+/** Fewest changes first. Keep the ability on a tie, then use the usual habit order. */
+export function nearest(look: Look, data: HabitData) {
+  // At most four extra filters. Try dropping the fewest first.
+  const drops: Extra[][] = [[]]
+  for (const key of EXTRAS) if (look[key]) drops.push(...drops.map(keys => [...keys, key]))
+  drops.sort((a, b) => a.length - b.length)
+  let best
+  let cost = Infinity
+  for (const h of strongest(data.habits.filter(h => h.team === look.team && h.early.hits))) {
+    const changes = PICKS.filter(k => h[k] !== look[k]).map(k => h[k])
+    const agent = look.agent && look.agent !== h.agent
+    for (const drop of drops) {
+      const clear = agent ? [...drop, 'agent' as const] : drop
+      const score = 2 * (changes.length + clear.length) + Number(h.ability !== look.ability)
+      if (score >= cost) break
+      const next = { ...look, ...pick4(h) }
+      for (const key of clear) next[key] = ''
+      if (find(next, data).kind !== 'habit') continue
+      cost = score
+      best = { look: next, changes, clear }
+      break
+    }
+  }
+  return best
 }
 
 export type Group = { kind: Kind | 'weapon'; list: Pick<AbilityInfo, 'ability' | 'agent'>[] }
