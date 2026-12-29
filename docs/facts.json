@@ -121,7 +121,7 @@
     {"id": "leaks-planted", "kind": "number", "say": "We planted 30 ways to leak an arrow or a key", "proof": [{"file": "server/plants/README.md", "find": "Thirty leaks were written down in `list.ts` before any was run"}, {"file": "docs/JETBRAINS-LOG.md", "find": "First count 17 of 30 planted leaks caught"}]},
     {"id": "leaks-first", "kind": "number", "say": "Our checks caught **17 of 30**", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "First count 17 of 30 planted leaks caught"}, {"file": "server/plants/README.md", "find": "9 of 20 leaks caught, 8 of 10 ways to break `viewFor` caught"}]},
     {"id": "leaks-after", "kind": "number", "say": "Then they caught all 30", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "second count 30 of 30"}, {"file": "server/plants/README.md", "find": "20 of 20 and 10 of 10"}]},
-    {"id": "tool-webstorm", "kind": "tool", "say": "WebStorm", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| WebStorm, outside Air | Claude Code |"}, {"file": ".idea/inspectionProfiles/Project_Default.xml", "find": "RateWithoutCount"}]},
+    {"id": "tool-webstorm", "kind": "tool", "say": "WebStorm", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "WebStorm inspector from the command line"}, {"file": ".idea/inspectionProfiles/Project_Default.xml", "find": "RateWithoutCount"}]},
     {"id": "webstorm-rule", "kind": "number", "say": "plants six mistakes, and WebStorm marks all 6", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "It caught 6 of 6 planted mistakes"}]}
   ],
   "missing": [
