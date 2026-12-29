@@ -3,7 +3,7 @@ import { endLine } from '@duck/contracts/lines'
 import { describe, expect, it } from 'vitest'
 import { MADE_UP } from '../src/rounds.ts'
 import type { viewFor } from '../src/view.ts'
-import { Phone, SEATS, type Table, inside, lock, mark, sitDown, startRound, web } from './help.ts'
+import { GOALS, Phone, SEATS, type Table, WORDS, inside, lock, mark, sitDown, startRound, web } from './help.ts'
 
 /** Everything this screen was sent that it should not have before the reveal. */
 function leaks(role: Role | null, text: string): string[] {
@@ -14,6 +14,7 @@ function leaks(role: Role | null, text: string): string[] {
   if (/"later"|"state":"(alive|unclear|dead)"/.test(text)) found.push('later count')
   if (/2 of 21|Skip this check|checks it with/.test(text)) found.push('the last line')
   if (/coachReading|read it this way/.test(text)) found.push('a correction')
+  if (/"feel/.test(text)) found.push('who was sure')
   if (/"(entryAt|similarId|pickedBecause|approvedBy)"/.test(text)) found.push('the saved scene')
   if (role !== 'coach' && /took-it-this-way/.test(text) && role !== 1) found.push('a reason')
   return found
@@ -24,7 +25,7 @@ async function attack(t: Table): Promise<string[]> {
   await startRound(t)
   const stranger = await Phone.open(t.room.roomId)
   for (const seat of [1, 2, 3, 4] as Seat[]) await lock(t, seat)
-  await t.players[0]!.ask({ type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'took-it-this-way' } })
+  await t.players[0]!.ask({ type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'took-it-this-way', feel: 'guessing' } })
   const again: Phone[] = []
   for (const phone of [t.coach, t.screen, ...t.players]) {
     const fresh = await Phone.join(t.room.roomId, { token: phone.token })
@@ -70,6 +71,17 @@ describe('no_early_answers', () => {
       return view.phase === 'drawing' ? { ...view, round: { ...view.round, notes: { ...view.round.notes, text: line } } } : view
     })
     expect(await attack(t)).toContain('screen got the last line')
+  })
+  it('catches a count of who was sure if the coach gets it too soon', async () => {
+    const t = await sitDown()
+    await plant(t, (real) => (role, state, rounds) => {
+      const view = real(role, state, rounds)
+      return view.phase === 'coach-waiting' ? { ...view, feelCount: { sure: 0, guessing: 1 } } as never : view
+    })
+    t.coach.send({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+    t.coach.send({ type: 'seal', roundId: 'round-1', wording: WORDS, goals: GOALS })
+    // The phone in help.ts refuses the field, so this only looks at what was sent.
+    await expect.poll(() => leaks('coach', t.coach.heard.join())).toEqual(['who was sure'])
   })
   it('finds nothing in the real room', async () => expect(await attack(await sitDown())).toEqual([]))
 })

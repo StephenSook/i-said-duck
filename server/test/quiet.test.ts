@@ -57,8 +57,8 @@ it('in the lobby only the coach gets the unused seat codes and the habits', asyn
 })
 
 it('no refusal depends on what the others did', async () => {
-  const one = await everyRefusal(await drawing([1], { word: 'low', basis: 'chose-it' }))
-  const two = await everyRefusal(await drawing([1, 2, 3], { word: 'clear', basis: 'took-it-this-way' }))
+  const one = await everyRefusal(await drawing([1], { word: 'low', basis: 'chose-it', feel: 'sure' }))
+  const two = await everyRefusal(await drawing([1, 2, 3], { word: 'clear', basis: 'took-it-this-way', feel: 'guessing' }))
   expect(two).toEqual(one)
 })
 
