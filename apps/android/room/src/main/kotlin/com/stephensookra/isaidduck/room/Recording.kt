@@ -13,7 +13,13 @@ private fun dayIsValid(day: String) = day.length == 10 && LocalDate.parse(day).y
 private data class Header(
     val madeUp: Boolean, val group: String, val consent: String, val people: Int,
     val scene: Int, val recordedOn: String, val wording: String, val kind: String, val sawRoundBefore: Boolean,
-)
+    val later: List<Later> = emptyList(),
+) {
+    @Serializable
+    class Later(
+        val madeUp: Boolean, val scene: Int, val recordedOn: String, val wording: String, val kind: String, val sawRoundBefore: Boolean,
+    )
+}
 
 @Serializable
 private data class Session(
@@ -67,15 +73,20 @@ class Recording private constructor(
 ) {
     val label = "${header.group}. Recorded run, ${header.people} people, ${readable(header.recordedOn)}."
 
+    val places get() = content.places.getValue(round.scene.id)
+
     companion object {
         const val REFUSAL = "We could not read this recording."
 
-        fun list(content: Content, index: String): List<Recording> {
+        fun list(base: Content, index: String, released: String? = null): List<Recording> {
+            val content = released?.let { runCatching { base.withRecordings(it) }.getOrNull() } ?: base
             val list = Json.decodeFromString<List<Header>>(index)
-            return list.mapIndexed { i, h ->
+            return list.mapIndexedNotNull { i, h ->
                 require(h.madeUp && h.people == Seat.all.size && h.group.matches(Regex("Group [1-9][0-9]*")))
                 require(dayIsValid(h.consent) && dayIsValid(h.recordedOn) && h.kind == "first")
-                val record = content.scenes[h.scene]
+                // Keep the original answer index when another recording needs a missing scene.
+                val record = content.scenes.getOrNull(h.scene) ?: return@mapIndexedNotNull null
+                if (h.later.any { !it.madeUp || it.scene !in content.scenes.indices }) return@mapIndexedNotNull null
                 checkWords(h.wording)
                 val round = Round("round-1", record.scene, content.notes(record), h.wording, record.roundEndsAt)
                 Recording(content, h, list.size, i, round)

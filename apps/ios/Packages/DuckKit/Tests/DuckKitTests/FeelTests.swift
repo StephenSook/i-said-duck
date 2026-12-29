@@ -48,7 +48,7 @@ import Testing
         #expect(partial.reveal.feelLine == "1 of 2 was sure. 1 did not say.")
         room = try restore(room)
         #expect(!String(reflecting: room.view).contains("guessing"))
-        #expect(room.bigScreen == .waiting(nil, locked: 2, total: 5))
+        #expect(room.bigScreen == .waiting(nil))
         try room.reveal()
         let first = try restore(room)
         let json = String(decoding: try JSONEncoder().encode(Room.Snapshot(first)), as: UTF8.self)

@@ -29,9 +29,9 @@ data class Opening(
 class Content private constructor(
     override val world: World, val habits: List<Habit>, val scenes: List<SceneRecord>,
     override val places: Map<String, List<Place>>, override val constants: Constants,
-    private val openings: Openings, val sceneFile: String,
+    private val openings: Openings, val sceneFile: String, practiceCount: Int = scenes.size,
 ) : Floor {
-    private val byScene = scenes.associate { record ->
+    private val byScene = scenes.take(practiceCount).associate { record ->
         val id = record.scene.id
         val pair = openings.pairs.single { id in it.rounds }
         require(pair.rounds.size == 2 && record.similarId in pair.rounds && pair.why.isNotBlank())
@@ -86,8 +86,11 @@ class Content private constructor(
             require(scene.players.size <= 10 && scene.players.mapNotNull { it.seat } == Seat.all)
             require(scene.players.all { it.at in world && it.ours == (it.seat != null) })
             require(round.entryAt > 0 && round.entryAt < round.roundEndsAt && round.roundEndsAt <= 600.0)
-            val pair = record(round.similarId)
-            require(pair !== round && pair.similarId == scene.id && pair.habitId == round.habitId)
+            // A released round can stand alone. Only practice needs a pair.
+            if (scene.id in byScene) {
+                val pair = record(round.similarId)
+                require(pair !== round && pair.similarId == scene.id && pair.habitId == round.habitId)
+            }
             val h = habit(round.habitId)
             require(h.map == world.name && h.spot == round.spot && h.spotLevel == round.spotLevel)
             require(round.spot.size in 3..512 && round.spot.all { it in world })
@@ -103,6 +106,19 @@ class Content private constructor(
                 }
             }
         }
+    }
+
+    @Serializable
+    private class Released(
+        val madeUp: Boolean, val habits: List<Habit>, val scenes: List<SceneRecord>, val places: Map<String, List<Place>>,
+    )
+
+    internal fun withRecordings(data: String): Content {
+        val file = json.decodeFromString<Released>(data)
+        require(file.madeUp && file.places.keys.none { it in places })
+        if (file.scenes.isEmpty()) return this
+        return Content(world, habits + file.habits, scenes + file.scenes, places + file.places,
+            constants, openings, sceneFile, practiceCount = scenes.size)
     }
 
     private fun additional(file: (String) -> String): List<Content> {

@@ -203,7 +203,7 @@ struct Loop: View {
         GeometryReader { window in
             ZStack { page.id(key).transition(.opacity) }
                 .modifier(RoomExtras(screen: game.joining ? nil : game.room.bigScreen.hidingEdits(game.editedSentence),
-                                     firstPage: firstPage))
+                                     locked: locked, firstPage: firstPage))
                 .alert("Start over and replace this practice?", isPresented: $replacePractice) {
                     Button("Keep playing", role: .cancel) {}
                     Button("Start again", role: .destructive) { game.startAgain() }

@@ -563,7 +563,7 @@ private final class Changed: @unchecked Sendable { var yes = false }
     let invite = try SeatInvite.parse(NearbyWire.read(t.desk.codes[0]))
     let words = "Stay here. \(digits) \(invite.seatCode)"
     try t.example.start(t.desk, sentence: words, goals: [.ignore])
-    #expect(t.example.bigScreen(t.desk) == .waiting(nil, locked: 0, total: 3))
+    #expect(t.example.bigScreen(t.desk) == .waiting(nil))
     t.air.run()
     t.players.forEach { $0.sameDigits() }
     try t.lockAll()
@@ -585,18 +585,23 @@ private final class Changed: @unchecked Sendable { var yes = false }
     #expect(t.example.bigScreen(t.desk) == .ready)
     try t.start()
     let screen = t.example.bigScreen(t.desk)
-    #expect(screen.notice?.text == "Room open. 0 of 3 locked.")
+    func notice(_ page: BigScreen) -> LockNotice? {
+        page.coachNotice(locked: Int(t.desk.state.lockedCount), total: Int(t.desk.state.phonesIn))
+    }
+    #expect(notice(screen)?.text == "Room open. 0 of 3 locked.")
     #expect(screen.finishedLine == nil)
     #expect(t.players.first?.state.notice(visibleRound: nil)?.text == "Room open.")
     try t.lockAll()
     let id = try #require(t.desk.state.round?.round.id)
     #expect(t.players.first?.state.notice(visibleRound: nil) == .room)
     #expect(t.players.first?.state.notice(visibleRound: id) == .opened)
-    #expect(t.example.bigScreen(t.desk, visibleRound: "previous").notice == .locked(3, 3))
-    #expect(t.example.bigScreen(t.desk, visibleRound: id).notice == .opened)
+    let waiting = t.example.bigScreen(t.desk, visibleRound: "previous")
+    #expect(waiting == screen)
+    #expect(notice(waiting) == .locked(3, 3))
+    #expect(notice(t.example.bigScreen(t.desk, visibleRound: id)) == .opened)
     t.desk.finish(t.example)
     let card = t.example.bigScreen(t.desk)
-    #expect(card.notice == nil)
+    #expect(notice(card) == nil)
     #expect(card.finishedLine?.text == Sentences.first)
 }
 

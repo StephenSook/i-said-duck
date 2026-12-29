@@ -57,6 +57,9 @@ abstract class CopyShared : DefaultTask() {
         check("world.json", json("world.json"))
         check("habits.json", json("habits.json"))
         check("example.json", json("example.json"))
+        val released = json("released.json") as Map<*, *>
+        check("released.json", released)
+        (released["scenes"] as List<*>).forEach { check("released.json", (it as Map<*, *>)["scene"]) }
         for (name in listOf("recordings.json", "recorded-answers.json")) {
             for (run in json(name) as List<*>) {
                 check(name, run)
@@ -172,6 +175,7 @@ androidComponents.onVariants { variant ->
         texts.from(listOf("world", "habits", "scenes", "places", "practices", "maps", "openings").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("content/made-up/example.json"))
         texts.from(repo.resolve("web/src/source/recordings.json"), repo.resolve("web/src/source/recorded-answers.json"))
+        texts.from(repo.resolve("web/src/source/released.json"))
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
         texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
     }

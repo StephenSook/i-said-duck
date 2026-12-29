@@ -3,7 +3,11 @@ import SwiftUI
 
 func recordingFile(_ name: String) throws -> Data {
     #if DEBUG
-    let key = name == "recordings" ? "DUCK_TEST_INDEX" : "DUCK_TEST_ANSWERS"
+    let key = switch name {
+    case "recordings": "DUCK_TEST_INDEX"
+    case "released": "DUCK_TEST_RELEASED"
+    default: "DUCK_TEST_ANSWERS"
+    }
     if let text = ProcessInfo.processInfo.environment[key] { return Data(text.utf8) }
     #endif
     guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw ContentFault.notComplete(name) }

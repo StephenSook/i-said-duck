@@ -52,7 +52,7 @@ struct Start: View {
         .task(id: writing.scene.id) {
             recordings = []
             if writing.scene.id == game.content.scenes.first?.scene.id {
-                recordings = try? Recording.list(game.content, recordingFile("recordings"))
+                recordings = try? Recording.list(game.content, recordingFile("recordings"), released: try? recordingFile("released"))
             }
         }
         .sheet(isPresented: $playing, onDismiss: {

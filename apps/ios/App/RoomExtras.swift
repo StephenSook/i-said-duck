@@ -76,6 +76,8 @@ extension LastCardFile {
 struct RoomExtras: ViewModifier {
     var screen: BigScreen?
     var player: LockNotice?
+    var locked = 0
+    var total = Seat.allCases.count
     var firstPage = false
     @State private var board = CoachBoard()
     @Environment(\.scenePhase) private var phase
@@ -89,7 +91,7 @@ struct RoomExtras: ViewModifier {
                 board.show(screen ?? .ready)
                 if screen == nil || firstPage { board.stop() }
             }
-            .onChange(of: firstPage ? nil : screen?.notice ?? player, initial: true) { _, next in
+            .onChange(of: firstPage ? nil : screen?.coachNotice(locked: locked, total: total) ?? player, initial: true) { _, next in
                 control.show(next)
             }
             .onChange(of: phase) { _, next in
