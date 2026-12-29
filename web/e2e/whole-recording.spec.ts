@@ -7,7 +7,8 @@ import { fits, pick, press, tab, watch } from './help.ts'
 const retry = 'Seat 3, clear the alarm box now.'
 const rounds = sample.scenes.slice(0, 2).map(({ scene }, i) => ({
   madeUp: true, scene: i, wording: i ? retry : FIRST_WORDS, kind: i ? 'new-words' : 'first',
-  recordedOn: '2030-01-02', sawRoundBefore: false, goals: [GOALS[i ? 0 : 2]!.goal], reasons: [],
+  recordedOn: '2030-01-02', sawRoundBefore: false, goals: [GOALS[i ? 0 : 2]!.goal],
+  reasons: [{ seat: 2, reason: { word: 'clear', basis: 'chose-it' } }],
   answers: scene.players.filter(p => p.seat).map(({ seat, x, y, level }) => ({
     seat, path: [{ x, y }], hold: true, endLevel: level, leaveAt: 0, stamp: null,
   })),
@@ -40,7 +41,19 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
     await press('Lock my arrow')
     await expect(page.locator('h1')).toHaveText('Nobody moved.')
     await expect(page.getByText('None of the five went this way.')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'You', exact: true })).toBeVisible()
+    const map = page.locator('.reveal-map svg.map')
+    await expect(map.locator('[data-arrow]')).toHaveCount(6)
+    await expect(map.locator('[data-dot="You"]')).toHaveCount(1)
+    await expect(page.locator('[data-said] u')).toHaveText('clear')
+    await expect(page.locator('.reveal')).toContainText('Players said')
+    await press('Play it back')
+    const slider = page.getByRole('slider')
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveValue('0.5')
+    await expect(map.locator('[data-dot="You"]')).toHaveCount(1)
+    await press('Where the player stood')
+    await expect(page.locator('[data-stood-note]')).toContainText('The player stood here in these rounds.')
+    await press('Where the player stood')
     // The big title keeps clear of the menu button above it.
     const top = (await page.locator('h1').boundingBox())!.y - (await page.locator('main').boundingBox())!.y
     expect(top, `title at ${width}`).toBeGreaterThanOrEqual(16)
@@ -176,4 +189,30 @@ test('without a recording one person can draw all five side by side', async ({ p
     await expect(fresh.getByLabel('Phone', { exact: true })).toContainText('Seat 1 of 5')
     await expect(fresh.locator('[data-arrow]')).toHaveCount(0)
   } finally { await fresh.close() }
+})
+
+test('a shared recording plays from the dots and skips to the end without a visitor', async ({ page }) => {
+  await withRecording(page)
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(10_000)
+  const link = '/#' + new URLSearchParams({ round: run.sceneId, step: 'reveal', words: FIRST_WORDS })
+  await page.goto(link)
+  const reveal = page.locator('.reveal')
+  await expect(reveal.locator('.reveal-said').locator('..')).toHaveAttribute('data-on', 'false')
+  await expect(reveal.locator('[data-dot="You"]')).toHaveCount(0)
+  await page.clock.runFor(1200)
+  await expect(reveal.locator('.reveal-map [data-arrow]')).toHaveCount(5)
+  await expect(reveal.locator('.reveal-said').locator('..')).toHaveAttribute('data-on', 'false')
+  await page.mouse.click(2, 2)
+  await expect(reveal.getByRole('button', { name: 'Change the words' })).toBeVisible()
+  await expect(reveal).toContainText('5 people, Jan 2, 2030')
+  await expect(reveal).not.toContainText('You skipped this one.')
+  await press(page, 'Change the words')
+  await expect(page).toHaveURL(/step=reword/)
+  const reword = page.url()
+  await page.goto('/')
+  await page.goto(reword)
+  await expect(page.getByRole('button', { name: 'Try it on a similar round' })).toBeVisible()
+  await page.goto(link.replace('step=reveal', 'step=last'))
+  await expect(page.getByRole('button', { name: 'Make the card' })).toBeVisible()
 })

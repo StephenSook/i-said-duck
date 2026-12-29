@@ -160,6 +160,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press('Lock my arrow')
     }
     if (all < 5) await press('Show it with ' + all + ' of 5')
+    else await press('Skip')
     await page.getByRole('button', { name: 'Play it back' }).waitFor()
     const said = page.locator('.reveal-said')
     const title = (await said.locator('h1').textContent())?.trim() ?? ''
@@ -198,7 +199,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await press('Copy for team chat')
     if (short) break
     await press('Another team')
-    await expect(page.getByLabel('Round filters').getByText('Kettles', { exact: true })).toBeVisible()
+    await expect(page.locator('.note')).toContainText(i === 0 ? 'The Swans' : 'Kettles')
     if (i + 1 < teams) await visit('/')
   }
   if (!short) {

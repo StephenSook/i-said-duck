@@ -85,7 +85,7 @@ export async function draw(page: Page, dx: number, dy: number) {
 type Activate = (control: Locator) => Promise<void>
 const click: Activate = control => control.click()
 
-/** One person, seat after seat. The last lock shows all five. */
+/** One person, seat after seat. Skip the optional reason after the fifth lock. */
 export async function answerAllFive(page: Page, places: string[], activate = click) {
   for (const [i, place] of places.entries()) {
     await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
@@ -93,6 +93,7 @@ export async function answerAllFive(page: Page, places: string[], activate = cli
     else await pick(page, place)
     await activate(lock(page))
   }
+  if (places.length === 5) await activate(page.getByRole('button', { name: 'Skip', exact: true }))
 }
 
 /** Writes the last line. Leaves the job open when nobody covered it. */

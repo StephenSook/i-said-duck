@@ -100,6 +100,7 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
     await pick(page, place)
     await lock(page).click()
   }
+  await press(page, /^Skip$/)
   await expect(page.locator('.reveal [data-arrow] [data-head]')).toHaveCount(5)
   await seats(numbers)
   // A displaced number has a line back to its start. Use that end, not the label centre.

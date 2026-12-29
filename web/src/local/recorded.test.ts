@@ -15,7 +15,7 @@ import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, SEATS, viewFor, type Room } from './room.ts'
 import { afterLock, recordingFor, validDates } from './recorded.ts'
-import { countLine, idleRun, recordedRoom } from './replay.ts'
+import { countLine, idleRun, recordedRoom, sharedStep } from './replay.ts'
 import { keep } from './keep.ts'
 import rows from '../source/recorded-answers.json' with { type: 'json' }
 import { packRoom, unpackRoom } from './pack.ts'
@@ -74,6 +74,26 @@ it('matches only this scene and sentence, never while passing or after a solo lo
   }
 })
 
+it('shares only a matching public recording and can move from it to a new sentence', async () => {
+  const room = drawing([run])
+  const link = { round: scene.id, words: FIRST_WORDS, step: 'reveal', goals: room.now.goals }
+  const revealed = await sharedStep(room, link)
+  expect(revealed.room.shown[0]?.answers).toHaveLength(5)
+  expect(revealed.mine).toBeUndefined()
+  expect((await sharedStep(room, { ...link, step: 'last' })).side).toBe('last')
+  const next = madeUp.scenes[0]!.similarId
+  const retry = await sharedStep({ ...room, now: { ...room.now, sceneId: next } }, { ...link, round: next, step: 'reword' })
+  expect(retry.room.phase).toBe('writing')
+  expect(retry.room.now.sceneId).toBe(next)
+  expect(retry.room.shown).toEqual(revealed.room.shown)
+  for (const step of ['compare', 'card', 'draw', 'unknown']) expect((await sharedStep(room, { ...link, step })).room).toBe(room)
+  const two = drawing([run, { ...run, id: 'other' }])
+  expect((await sharedStep(two, link)).room).toBe(two)
+  expect((await sharedStep(two, { ...link, run: 'other' })).room.phase).toBe('revealed')
+  expect((await sharedStep(room, { ...link, run: 'missing' })).room).toBe(room)
+  expect((await sharedStep(drawing(), link)).room.phase).toBe('drawing')
+})
+
 it('draw and skip leave exactly the same five recorded seats, reading and seal', async () => {
   const room = drawing([run])
   const copy = structuredClone(room)
@@ -119,9 +139,26 @@ vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
 const page = (room: Room, mine: Draft | null = null, together = false) => inRouter(createElement(Steps, {
-  together, room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
+  together, room, side: '', seat: room.phase === 'drawing' ? SEATS[room.now.answers.length] ?? null : null, coach: viewFor('coach', room), saved: true,
   fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), onRead: vi.fn(), chooseRecording: vi.fn(), mine,
 }))
+
+it('offers one reason for the final solo seat, including after a reload', () => {
+  const four = SEATS.slice(0, 4).reduce(lock, drawing())
+  const roundId = four.now.id
+  const fifth = apply(four, 5, { type: 'lock', roundId, draft: draft(5) }, { now: 2 })
+  if ('refused' in fifth) throw Error(fifth.refused.why)
+  const room = unpackRoom(packRoom(fifth.room), madeUp)
+  const ask = page(room)
+  expect(ask).toContain('Which word did you act on?')
+  expect(ask).toContain('Seat 5')
+  expect(ask).toContain('>Skip</button>')
+  expect(ask).not.toContain('data-arrow=')
+  const said = apply(room, 5, { type: 'reason', roundId, reason: { word: 'clear', basis: 'chose-it' } }, { now: 3 })
+  if ('refused' in said) throw Error(said.refused.why)
+  expect(afterLock(said.room).shown[0]!.reasons.map(r => r.seat)).toEqual([5])
+  expect(afterLock(room).shown[0]!.reasons).toEqual([])
+})
 
 it('shows the option to skip only with a recording', () => {
   expect(page(drawing()).includes('All five are you.')).toBe(true)
@@ -132,9 +169,13 @@ it('shows the option to skip only with a recording', () => {
   expect(html.includes('data-arrow=')).toBe(false)
 })
 
-it('labels both maps and never presents a recording as live', async () => {
+it('plays the recorded reveal with the visitor on the same map', async () => {
   const room = await recordedRoom(drawing([run]), run)
   const html = page(room, draft(1))
+  expect(html.includes('class="reveal"')).toBe(true)
+  expect(html.match(/<svg[^>]*class="map[ "]/g)).toHaveLength(1)
+  expect(html).toContain('Where the player stood')
+  expect(html).toContain(madeUp.scenes[0]!.pickedBecause)
   expect(html).not.toContain('I read it differently')
   expect(page(room)).not.toContain('I read it differently')
   expect(html.match(/data-arrow=/g)).toHaveLength(6)

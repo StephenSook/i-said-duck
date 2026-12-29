@@ -294,6 +294,7 @@ test.describe('double press', () => {
           await expect(button(page, 'Stay here')).toHaveAttribute('aria-pressed', 'true')
           await twice(page, 'Lock my arrow')
         }
+        await twice(page, 'Skip')
         await play(page)
         await correct(page)
         await twice(page, 'Change the words')

@@ -27,7 +27,9 @@ export const stayedPut = (s: Pick<Shown, 'answers'>) => s.answers.length > 0 && 
 /** Said beside the title when the call asked for a seat and other seats cleared it. */
 export function callLine(shown: Evidence) {
   const seat = calledNotClearing(shown)
-  return seat ? `The call named Seat ${seat}.` : ''
+  if (!seat) return ''
+  const did = clearedSeats(shown).filter(n => !shown.answers || shown.answers.some(a => a.seat === n))
+  return did.length ? `The words named seat ${seat}. ${seatsSay(did)} did it.` : ''
 }
 
 export const coachCredit = 'The coach read it this way.'
@@ -239,18 +241,20 @@ export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pi
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
   rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
 
-type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading'>>
+type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading' | 'goals' | 'wording'>>
 
-export type CardRecording = RunSource & { wording: string; comparison: string | null }
+export type CardRecording = RunSource & { wording: string; comparison?: string | null }
 
 export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, recording?: CardRecording, line = '') {
+  const round = recording?.rounds?.[0]?.shown ?? s
+  const call = round.reading && round.goals ? callLine({ ...round, reading: round.reading, goals: round.goals }) : ''
   if (!recording) {
-    const group = groupLine(s, alone, sawBefore)
+    const group = [call, groupLine(s, alone, sawBefore)].filter(Boolean).join('\n')
     if (!s.coachReading || !s.reading || line.startsWith(coachCredit)) return group
     return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading), group].join('\n')
   }
-  const visitor = recording.comparison ? `You\n${recording.comparison}` : SKIPPED
-  return `${runFacts(recording)} "${recording.wording}"\n${visitor}`
+  const visitor = recording.comparison === null ? SKIPPED : recording.comparison ? `You\n${recording.comparison}` : ''
+  return [call, `${runFacts(recording)} "${recording.wording}"`, visitor].filter(Boolean).join('\n')
 }
 
 export function lineSource({ habit, scene, answers }: CardRound, alone: boolean, card: Card): Source {

@@ -62,6 +62,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
             <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{period}</span></li>
           ))}
         </ul>
+        <a className="inline-flex min-h-12 items-center justify-self-start text-base font-bold text-deep-sky underline print:hidden" href={`/habits?habit=${encodeURIComponent(habit.id)}&later=1`}>See this habit on the map</a>
       </div>
       {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
       {!us && shown.scene.map === world.name && world.places.length > 0 && <section className="grid gap-1">

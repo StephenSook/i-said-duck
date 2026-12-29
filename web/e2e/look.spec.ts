@@ -19,7 +19,7 @@ async function toReveal(page: Page, { held = false, places = FIVE } = {}) {
   await page.goto('/')
   await press(page, START)
   await answerAllFive(page, places, async control => {
-    if (held && await page.getByRole('heading', { name: 'Seat 5 of 5' }).isVisible() && await control.evaluate(el => el.classList.contains('lock'))) {
+    if (held && await control.textContent() === 'Skip') {
       await page.clock.pauseAt(100_000)
     }
     await control.click()
@@ -131,6 +131,7 @@ test('a curved arrow starts and ends where the drawn one does', async ({ page })
     raw.push((await read())[0]!)
     await press(page, 'Lock my arrow')
   }
+  await press(page, /^Skip$/)
   await expect(page.locator('[data-spot="open"]')).toBeVisible()
   const drawn = await read()
   drawn.forEach((points, i) => expect([points[0], points.at(-1)], `seat ${i + 1}`).toEqual([raw[i]![0], raw[i]!.at(-1)]))

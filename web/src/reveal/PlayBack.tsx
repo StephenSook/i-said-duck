@@ -1,8 +1,9 @@
+import type { Draft } from '@duck/contracts'
 import { goalResult } from '../local/lines.ts'
 import type { LocalShown } from '../local/room.ts'
 import { spotResult } from './say.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Arrows, Dot, MapView, Spot } from '../map/MapView.tsx'
+import { Arrows, Dot, MapView, Spot, VISITOR } from '../map/MapView.tsx'
 import { curveOf, pointOn } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { coverageAt } from '../table/model.ts'
@@ -15,7 +16,7 @@ const STEPS = 24
 const KEYS: Record<string, number> = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }
 
 /** All five on one clock. The spot shows stripes and the word Open while nobody covers it. */
-export function PlayBack({ world, shown, still, alone }: { world: World; shown: LocalShown; still: boolean; alone: boolean }) {
+export function PlayBack({ world, shown, still, alone, visitor }: { visitor?: Draft | null; world: World; shown: LocalShown; still: boolean; alone: boolean }) {
   const id = useId()
   const end = clockEnd(shown)
   const [playing, setPlaying] = useState(!still)
@@ -44,8 +45,10 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
     return () => cancelAnimationFrame(frame)
   }, [playing, end, sound, shown])
 
-  const lines = useMemo(() => new Map(shown.answers.map((a) => [a.seat, curveOf(a.path, world, shown.notes.spot)])), [shown, world])
-  const dots = shown.answers.map(a => {
+  // The visitor moves on the same clock but never counts toward coverage.
+  const paths = useMemo(() => visitor ? [...shown.answers, { ...visitor, seat: VISITOR } as const] : shown.answers, [shown, visitor])
+  const lines = useMemo(() => new Map(paths.map((a) => [a.seat, curveOf(a.path, world, shown.notes.spot)])), [paths, shown, world])
+  const dots = paths.map(a => {
     const share = a.hold ? 1 : shareAt(a, reached(a.seat), at)
     return { seat: a.seat, share, ...(a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, share)) }
   })
@@ -53,14 +56,14 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
   const status = shown.coachReading ? spotResult(shown).word : !shown.answers.length ? 'Nobody answered.' : goalResult(shown).status === 'uncertain' ? 'Too close to call' : coverageAt(shown, at)
   const open = status === 'Open'
   // The dots move, so the word keeps clear of every place they pass.
-  const ways = useMemo(() => shown.answers.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointOn(lines.get(a.seat)!, i / STEPS)))), [shown, lines])
+  const ways = useMemo(() => paths.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointOn(lines.get(a.seat)!, i / STEPS)))), [paths, lines])
   return (
     <div className="grid gap-3">
-      <MapView world={world} markers={dots} showNames={false} label={`${second} seconds after the freeze`}>
+      <MapView world={world} markers={dots} me={visitor ? VISITOR : undefined} showNames={false} label={`${second} seconds after the freeze`}>
         <Spot part="ring" points={shown.notes.spot} word="" open={open} />
-        <Arrows arrows={shown.answers.map((a, i) => ({ ...a, curve: lines.get(a.seat)!, drawn: Math.max(0.001, dots[i]!.share) }))} />
+        <Arrows arrows={paths.map((a, i) => ({ ...a, mine: a.seat === VISITOR, curve: lines.get(a.seat)!, drawn: Math.max(0.001, dots[i]!.share) }))} />
         <Spot part="word" points={shown.notes.spot} word={status} room="After the check" open={open} avoid={ways} />
-        {dots.map(p => <Dot key={p.seat} at={p} seat={p.seat} name={String(p.seat)} />)}
+        {dots.map(p => <Dot key={p.seat} at={p} seat={p.seat} mine={p.seat === VISITOR} name={p.seat === VISITOR ? 'You' : String(p.seat)} />)}
       </MapView>
       <TimeStrip shown={shown} at={at} alone={alone} />
       <label className="grid" htmlFor={id}>

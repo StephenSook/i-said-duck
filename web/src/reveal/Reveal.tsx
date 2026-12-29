@@ -9,7 +9,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import { Crowd, Five } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { answerSource } from '../ui/source.ts'
-import { SourceTag } from '../ui/SourceTag.tsx'
+import { PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
@@ -35,11 +35,12 @@ const between = (t: number, from: number, to: number) => Math.max(0, Math.min(1,
  * `alone` means one person drew for all five. `big` is the screen everybody looks at: it never shows the good answers.
  * Everything keeps its place from the first frame, so nothing jumps when the words come in.
  */
-export function Reveal({ world, shown, onRead, busy = false, readNotice, action, children, mine, guess, alone = false, big = false, sawBefore = false }: {
+export function Reveal({ world, shown, onRead, busy = false, readNotice, action, children, group, below, visitor, phone, mine, guess, alone = false, big = false, sawBefore = false }: {
   world: World; shown: LocalShown; onRead?: ReadRound; busy?: boolean; readNotice?: ReactNode
+  group?: ReactNode; below?: ReactNode; phone?: boolean
   action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
 } & Omit<Extra, 'stood'>) {
-  const [keyboard] = useState(() => document.documentElement.hasAttribute('data-keyboard'))
+  const [keyboard] = useState(() => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-keyboard'))
   const still = useStill() || keyboard
   const [t, finish] = useClock(true, AT.next, still)
   const [skipped, setSkipped] = useState(false)
@@ -65,6 +66,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
   // The buttons sit below the map, so bring the map back into view.
   const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
+  const timing = { seen: between(t, 0, AT.dots), drawn: eased, settled: t >= AT.spot }
   const states = new Set(shown.seats.map(s => s.state).filter(state => state !== 'answered'))
   const { title, call, count } = resultLines(shown)
   const { status, reason } = goalResult(shown)
@@ -92,12 +94,16 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
     }} className="reveal" data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
       {shown.answers.length === 5 && (stayedPut(shown) ? <Five doing="sees" /> : <Crowd up={skipped ? 'still' : t >= AT.spot} />)}
       <div className="card reveal-card" ref={map}>
-        <div className="reveal-map result-options">
-          {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
-            : <div aria-hidden="true"><Picture world={world} shown={shown} places={places} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
+        <div className="reveal-map result-options" aria-label={phone ? 'Coach screen' : undefined} data-viewer={phone ? 'coach' : undefined}>
+          {phone && <b>Coach</b>}
+          {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} visitor={phone ? null : visitor} />
+            : <div aria-hidden="true"><Picture world={world} shown={shown} places={places} {...timing} visitor={phone ? null : visitor} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
+          <PickedBecause sceneId={shown.scene.id} />
+          {group && <div className="grid gap-1 text-base">{group}</div>}
           {side === 'stood' && <p className="m-0" data-stood-note="">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}{mixedPatches(shown.habit.boxes, 'early')}.</p>}
         </div>
-        <div className="reveal-facts">
+        <div className="reveal-facts" aria-label={phone ? 'Phone' : undefined} data-viewer={phone ? 'phone' : undefined}>
+          {phone && <div className="reveal-map"><b>Phone</b><Picture world={world} shown={shown} {...timing} visitor={visitor} /></div>}
           <div {...after(said)}>
             <div className="reveal-said">
               <div className="grid gap-1">
@@ -130,7 +136,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
               {[...states].map(state => <p key={state} className="m-0">
                 <b>{seatsSay(shown.seats.filter(s => s.state === state).map(s => s.seat))}:</b> {seatState[state]}.
               </p>)}
-              <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>
+              {!group && <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>}
             </div>
           </div>
           {action && <div {...after(!moving)}><div className="grid gap-3">{action}</div></div>}
@@ -166,6 +172,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
           {children && <div {...after(!moving)}><div className="mt-3 grid gap-3">{children}</div></div>}
         </div>
       </div>
+      {below && <div {...after(!moving)}>{below}</div>}
     </div>
   )
 }
