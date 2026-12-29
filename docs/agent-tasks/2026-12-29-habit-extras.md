@@ -29,7 +29,7 @@ The request was to add six answers to the habit map and keep the main view quiet
 
 ## After the agent
 
-Claude Code read every changed line and put two things back. A team with no habit at all had lost its button to another team's habit. And one pasted note got "could not match" while the menus beside it showed a whole choice. A test covers each now. In real browsers at three sizes, 136 tests passed at each size.
+Claude Code read every changed line and put two things back. A team with no habit at all had lost its button to another team's habit. And one pasted note got "could not match" while the menus beside it showed a whole choice. A test covers each now. In real browsers at three sizes, 137 tests passed on a laptop and 136 at each phone size.
 
 **Not checked:** No coach has pasted a real note sheet.
 
