@@ -27,7 +27,8 @@ describe('the judge guide', () => {
     const intro = readme.split('## Run it')[0]!
     expect(intro.split('![')[0]).toMatch(/VALORANT coach.*arrows.*goal/s)
     expect(intro).toMatch(/both-rounds\.png.*Five plans both times.*Nobody clears.*Seat 2 clears it in the second/s)
-    expect(readme.match(/(?<!!)\[[^\]]+\]\(/g)?.length).toBeLessThanOrEqual(3)
+    // Four doors: the site, the habit map, the full round and the AI story. More than that and nobody picks one.
+    expect(readme.match(/(?<!!)\[[^\]]+\]\(/g)?.length).toBeLessThanOrEqual(4)
     const guide = readFileSync('JUDGES.md', 'utf8')
     const start = guide.split('## Start here')[1]!.split('\n## ')[0]!
     expect(start).toMatch(/Play the example.*Draw what you would do.*Copy for team chat.*substitute/s)

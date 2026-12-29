@@ -8,7 +8,7 @@ Names only, never a key. Anything not checked by a person says so. Fill in by De
 | Cloudflare | Site, rooms and saved sessions | Stephen | No key in the repo. Stephen's computer is signed in and deploys by command | Stephen | pending | pending | Free plan: 100,000 room requests a day | none | Dec 28: live, by script |
 | Vercel | A second copy of the page for one person, if the main site is down | Stephen | No key yet | Stephen | pending | pending | not checked | not checked | not yet |
 | JetBrains | IDEs, Junie and Air | Each of us, own account | No key | Each of us, own account | pending | pending | Air had no AI credits left on Dec 27. Free Junie Lite ran tasks on Dec 29. | January 2027. Nothing a judge opens needs it | not yet |
-| Apple | TestFlight | Stephen | Upload key on Stephen's computer | Stephen | pending | pending | not checked | not checked | Dec 28: the app has an entry. No build is up yet |
+| Apple | TestFlight | Stephen | Upload key on Stephen's computer | Stephen | pending | pending | not checked | not checked | Dec 28: a test build is up, for Stephen only |
 | Google | not checked | not checked | not checked | not checked | pending | pending | not checked | not checked | not yet |
 | Greptile | Reviews pull requests | Stephen | No key | Both, through GitHub | pending | pending | not checked | not checked | Dec 28: it can see this repo, and reviews are on |
 | Socket | Checks packages in pull requests | Stephen | No key | Both, through GitHub | pending | pending | not checked | not checked | Dec 28: two checks ran on a pull request |
