@@ -1,0 +1,20 @@
+# JetBrains Qodana, the free Community linter for Android. One critical or high problem in our own Kotlin stops a pull request.
+version: "1.0"
+failureConditions:
+  severityThresholds:
+    critical: 0
+    high: 0
+exclude:
+  # The solo app takes the invite screen out on purpose, so its manifest names a screen that Qodana cannot find.
+  - name: AndroidDomInspection
+    paths:
+      - app/src/solo
+      - app/src/debugSolo
+  # Gradle and Android call these build settings unstable. There is no stable way to ask for them yet.
+  - name: UnstableApiUsage
+    paths:
+      - settings.gradle.kts
+      - app/build.gradle.kts
+  # A machine writes the Kotlin side of the shared core, and the core brings its own keep rules.
+  - name: EnumValuesSoftDeprecate
+  - name: ExpensiveKeepRuleInspection
