@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { judgeGuide, judgeTasks, unfinished } from './judges.ts'
 
+const { address } = JSON.parse(readFileSync('web/site.json', 'utf8'))
 const first = 'abcdef1'
 const second = 'bcd2345'
 const row = (tool: string, commit: string, change = 'Fixed the label.') =>
@@ -13,12 +14,21 @@ const showcase = [first, second].map(id =>
 const run = (source = log, files: Record<string, string> = records) => judgeTasks(source, files, showcase)
 
 describe('the judge guide', () => {
+  it('links the habit map from all three pages and puts the live site under the title', () => {
+    for (const file of ['README.md', 'JUDGES.md', 'AI_SHOWCASE.md']) {
+      const text = readFileSync(file, 'utf8')
+      expect.soft(text.includes('](' + address + '/habits)'), file).toBe(true)
+      if (file === 'README.md') expect(text.split('\n\n')[1]).toContain('](' + address + ')')
+    }
+  })
+
   it('pairs the box results before setup and puts playback before drawing', () => {
     const readme = readFileSync('README.md', 'utf8')
     const intro = readme.split('## Run it')[0]!
     expect(intro.split('![')[0]).toMatch(/VALORANT coach.*arrows.*goal/s)
     expect(intro).toMatch(/both-rounds\.png.*Five plans both times.*Nobody clears.*Seat 2 clears it in the second/s)
-    expect(readme.match(/(?<!!)\[[^\]]+\]\(/g)?.length).toBeLessThanOrEqual(3)
+    // Four doors: the site, the habit map, the full round and the AI story. More than that and nobody picks one.
+    expect(readme.match(/(?<!!)\[[^\]]+\]\(/g)?.length).toBeLessThanOrEqual(4)
     const guide = readFileSync('JUDGES.md', 'utf8')
     const start = guide.split('## Start here')[1]!.split('\n## ')[0]!
     expect(start).toMatch(/Play the example.*Draw what you would do.*Copy for team chat.*substitute/s)
@@ -34,6 +44,10 @@ describe('the judge guide', () => {
     const rows = table!.split('\n').filter(line => line.startsWith('"'))
     const counts = ['Works', 'Partly', 'Not done'].map(label => rows.filter(line => line.includes('| ' + label + '.')).length)
     expect(rows).toHaveLength(12)
+    for (const row of rows) {
+      if (row.includes('| Not done.')) expect(row).not.toContain('](')
+      else expect(row).toContain('](' + address + '/habits')
+    }
     expect(counts.reduce((sum, n) => sum + n)).toBe(rows.length)
     expect(table!.split('</summary>')[0]).toContain(`${counts[0]} work, ${counts[1]} partly work, ${counts[2]} not done`)
     expect(guide.trim().split(/\s+/).length).toBeLessThanOrEqual(850)
