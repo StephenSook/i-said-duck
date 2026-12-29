@@ -91,6 +91,20 @@ const main: Check = v => fields(holders)(v) || fields<MainPlayer>({ ...holders, 
 const maps = { madeUp: flag, maps: list(map) }
 type Example = Pick<Habit, 'map' | 'early' | 'later' | 'others'> & { habitId: string }
 const examples = list(fields<Example>({ map: text, habitId: id, early: count, later: count, others: count }), 2, 256)
+const span = { total: integer(1), from: day, to: day, countedBy: text }
+const score = number(-Number.MAX_VALUE, 0)
+const results: Record<string, Check> = {
+  habits: fields({ ...span, held: n }),
+  methods: fields({ ...span, simple: score, raw: score, model: score }),
+  luck: fields({ ...span, round: n, team: n, match: n }),
+  doorway: fields({ ...span, advice: n, metres: one(1, 2, 4) }),
+  arrows: fields({ ...span, agreed: n, target: integer(1) }),
+  words: fields({ ...span, sameWords: n, newWords: n }),
+}
+const tests: Check = v => object(v) && v.madeUp === false && Object.keys(v).length > 1 &&
+  Object.entries(v).every(([key, row]) => key === 'madeUp' || (Object.hasOwn(results, key) && results[key]!(row)
+    && object(row) && String(row.from) <= String(row.to)
+    && Object.entries(row).every(([k, value]) => k === 'metres' || typeof value !== 'number' || value <= Number(row.total))))
 const season = { madeUp: flag, habits: list(habit) }
 const practice = { madeUp: flag, habits: list(habit, 1) }
 const metre = fields<Point>({ x: n, y: n })
@@ -102,6 +116,7 @@ const opening = fields<OpeningData>({
 })
 
 export type Documents = Omit<Files, 'pond' | 'maps'> & {
+  season: Files['season'] & { tests?: Record<string, unknown> }
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: PracticeRecord[]
@@ -111,7 +126,8 @@ export type Documents = Omit<Files, 'pond' | 'maps'> & {
 const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 2, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
-  season: (v: unknown) => fields(season)(v) || fields({ ...season, ownTeam: text })(v),
+  season: (v: unknown) => fields(season)(v) || fields({ ...season, ownTeam: text })(v)
+    || fields({ ...season, tests })(v) || fields({ ...season, ownTeam: text, tests })(v),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: fields({ madeUp: flag, abilities: list(info, 1), tried: list(tried), oldNotes: list(note) }),

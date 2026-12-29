@@ -2,7 +2,9 @@ import { seasonId } from '../source/index.ts'
 import type { LocalShown } from './room.ts'
 import type { Card, Shown, View } from '@duck/contracts'
 import { roomEnd } from '@duck/contracts/lines'
-import { useEffect, useState } from 'react'
+import { InLiveRoom } from './inLiveRoom.ts'
+import { bundled } from '../source/pin.ts'
+import { useContext, useEffect, useState } from 'react'
 import { keep, kept } from './keep.ts'
 import { explainLine, lastLine } from './lines.ts'
 import { ourTurret } from '../us.ts'
@@ -14,7 +16,7 @@ export function roomLine(view: { line: string; card: Card }, shown?: Shown) {
 
 /** Every round this page has been shown, oldest first. The contract sends the newest one and the ones beside it, so the page remembers the rest. */
 export function useSeen(view: View | null, name: string): Shown[] {
-  const slot = name + '-' + seasonId
+  const slot = name + '-' + (useContext(InLiveRoom) ? bundled : seasonId)
   const [previous, setPrevious] = useState(slot)
   const [seen, setSeen] = useState<Shown[]>(() => kept<Shown[]>(slot) ?? [])
   if (previous !== slot) {

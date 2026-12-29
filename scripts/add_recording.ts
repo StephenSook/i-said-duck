@@ -3,8 +3,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import type { Shown } from '@duck/contracts'
-import { madeUp, type Header, type RecordedRound, type RecordedSession, type SavedArrows } from '../web/src/content.ts'
-import { ABILITIES } from '../web/src/ground.ts'
+import { MADE_UP } from '../server/src/rounds.ts'
+import { released, withRecordings } from '../web/src/local/recordingMaps.ts'
+import { sample, type Released, type Header, type RecordedRound, type RecordedSession, type SavedArrows } from '../web/src/content.ts'
+import { ABILITIES, placesFor } from '../web/src/ground.ts'
 import { validDates } from '../web/src/local/recorded.ts'
 import { replayRound } from '../web/src/local/replay.ts'
 import { SEATS } from '../web/src/local/room.ts'
@@ -16,15 +18,29 @@ const known = [FIRST_WORDS, 'Seat 2, clear the alarm box before we go in.', 'Som
 class Refusal extends Error {}
 const incomplete = 'Use a finished session with one answer from each of the same five seats in every round.'
 
-function clean(round: Shown, earlier: RecordedRound[]): RecordedRound {
+function release(round: Shown, extra: Released) {
+  const record = MADE_UP.scenes.find(r => r.scene.id === round.scene.id)
+  const habit = MADE_UP.habits.find(h => h.id === record?.habitId)
+  const walks = record && placesFor(record.scene)
+  if (!record || !habit || !walks || walks.length !== sample.world.places.length)
+    throw new Refusal('Use a known made-up room or practice round.')
+  if (!extra.habits.some(h => h.id === habit.id)) extra.habits.push(habit)
+  extra.places[record.scene.id] = walks
+  extra.scenes.push({ ...record, use: 'solo' })
+}
+
+function clean(round: Shown, earlier: RecordedRound[], extra: Released): RecordedRound {
   if (round.answers.length !== SEATS.length || round.seats.length !== SEATS.length ||
     !SEATS.every(s => round.answers.some(a => a.seat === s && a.roundId === round.id)
       && round.seats.some(a => a.seat === s && a.state === 'answered'))) throw new Refusal(incomplete)
-  // Live rooms may have a different label. Never move an arrow to a different start.
-  const scene = madeUp.scenes.findIndex(s => isDeepStrictEqual(s.scene, { ...round.scene, id: s.scene.id })
+  if (!sample.scenes.some(r => r.scene.id === round.scene.id) && !extra.scenes.some(r => r.scene.id === round.scene.id))
+    release(round, extra)
+  const content = withRecordings(extra, [])
+  const scene = content.scenes.findIndex(s => isDeepStrictEqual(s.scene, round.scene)
+    && s.habitId === round.notes.habitId && s.habitId === round.habit.id
     && isDeepStrictEqual(s.spot, round.notes.spot) && s.spotLevel === round.notes.spotLevel
     && s.entryAt === round.entryAt && s.roundEndsAt === round.roundEndsAt)
-  if (scene < 0 || !round.scene.madeUp) throw new Refusal('Use a session played on the public practice maps.')
+  if (scene < 0 || !round.scene.madeUp) throw new Refusal('The saved scene does not match this round.')
   const answers = round.answers.map(({ seat, path, leaveAt, stamp, endLevel, hold }) => {
     if (stamp && !ABILITIES.includes(stamp.ability)) throw new Refusal('Use a session with only the listed abilities.')
     return {
@@ -38,14 +54,15 @@ function clean(round: Shown, earlier: RecordedRound[]): RecordedRound {
     madeUp: true, scene, recordedOn: round.sealedAt.slice(0, 10), wording: round.wording, kind: round.kind,
     goals, answers, reasons, sawRoundBefore: earlier.some(r => r.scene === scene),
   }
-  try { replayRound(madeUp, result, earlier.length) }
+  try { replayRound(content, result, earlier.length) }
   catch { throw new Refusal('Check the date, goals, arrows and tapped words on the coach page.') }
   return result
 }
 
+type Import = RecordedSession & { released?: Released }
 type Options = { group: string; room?: string; approved?: string[]; preview?: (sentence: string) => void }
 
-export async function convert(input: unknown, consent: string, people: number, options: Options): Promise<RecordedSession> {
+export async function convert(input: unknown, consent: string, people: number, options: Options): Promise<Import> {
   if (!validDates({ consent, recordedOn: consent })) throw new Refusal('Use --consent YYYY-MM-DD.')
   if (people !== SEATS.length) throw new Refusal('Use --people 5 only if the same five different people drew every round.')
   const { group, room, approved = [], preview } = options
@@ -55,10 +72,11 @@ export async function convert(input: unknown, consent: string, people: number, o
   let session
   try { session = opened(input, id).session }
   catch { throw new Refusal(incomplete) }
+  const additions = structuredClone(released)
   const rounds: RecordedRound[] = []
   for (const round of session.rounds) {
     if (!await sealHolds(room ?? id, round)) throw new Refusal('Check the seal with --room from the original coach page.')
-    rounds.push(clean(round, rounds))
+    rounds.push(clean(round, rounds, additions))
   }
   const extra = new Set(rounds.map(r => r.wording).filter(w => !known.includes(w)))
   for (const words of extra) {
@@ -68,12 +86,18 @@ export async function convert(input: unknown, consent: string, people: number, o
   }
   if ([...extra].some(w => !approved.includes(w)) || approved.some(w => !extra.has(w)))
     throw new Refusal('Check each new sentence for names and private details, then repeat it exactly with --approve-words.')
-  return { madeUp: true, group, people, consent, rounds }
+  // Do not publish the id of an unseen next round.
+  for (const record of additions.scenes) {
+    const next = MADE_UP.scenes.find(s => s.scene.id === record.scene.id)?.similarId ?? record.similarId
+    record.similarId = additions.scenes.some(s => s.scene.id === next) ? next : record.scene.id
+  }
+  return { madeUp: true, group, people, consent, rounds,
+    ...(additions.scenes.length > released.scenes.length && { released: additions }) }
 }
 
 type Row = SavedArrows | RecordedSession
 
-export function append(index: Header[], rows: Row[], session: RecordedSession) {
+export function append(index: Header[], rows: Row[], session: Import) {
   if (index.length !== rows.length) throw new Refusal('Check that both recording files have the same number of entries.')
   const { group, consent, people } = session
   const seen = new Set<number>()
@@ -88,15 +112,17 @@ export function append(index: Header[], rows: Row[], session: RecordedSession) {
   const { scene, wording, kind, recordedOn, sawRoundBefore } = rounds[0]!
   const header: Header = { madeUp: true, group, consent, people, scene, wording, kind, recordedOn, sawRoundBefore }
   const headers = [...index, header]
-  return { index: headers, rows: [...rows, { ...session, rounds }], groups: new Set(headers.flatMap(h => h.group ? [h.group] : [])).size }
+  const { released: updated = released, ...run } = session
+  return { index: headers, rows: [...rows, { ...run, rounds }], released: updated, groups: new Set(headers.flatMap(h => h.group ? [h.group] : [])).size }
 }
 
-function add(session: RecordedSession) {
+function add(session: Import) {
   const file = (name: string) => new URL('../web/src/source/' + name + '.json', import.meta.url)
   const index: Header[] = JSON.parse(readFileSync(file('recordings'), 'utf8'))
   const rows: Row[] = JSON.parse(readFileSync(file('recorded-answers'), 'utf8'))
   const next = append(index, rows, session)
   writeFileSync(file('recorded-answers'), JSON.stringify(next.rows, null, 2) + '\n')
+  if (session.released) writeFileSync(file('released'), JSON.stringify(next.released, null, 2) + '\n')
   writeFileSync(file('recordings'), JSON.stringify(next.index, null, 2) + '\n')
   console.log(`Groups with labels: ${next.groups}.`)
 }

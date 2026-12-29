@@ -3,10 +3,8 @@ import { instruction, ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
-import { approval, madeUp, type Content } from '../content.ts'
+import { approval, madeUp, headers, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
-import { recordingsForScene } from '../local/recordings.ts'
-import { RecordingChoice } from '../local/RecordingChoice.tsx'
 import { Opening } from '../reveal/Opening.tsx'
 import { selected } from '../source/index.ts'
 import { Poster } from '../ui/Poster.tsx'
@@ -16,6 +14,8 @@ import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { GOALS, nice, readable } from '../ui/words.ts'
 
+const unavailable = () => <p role="alert">Recordings did not load. Reload to try again.</p>
+const RecordingLinks = lazy(() => import('../local/RecordingLinks.tsx').catch(() => ({ default: unavailable })))
 const IdleDemo = lazy(() => import('../reveal/IdleDemo.tsx').catch(() => ({
   default: ({ open }: { open?: boolean }) => open ? <p role="alert">The example could not load. Reload to try again.</p> : <></>,
 })))
@@ -104,9 +104,8 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
   </div>
   const { habit, notes } = view
-  const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
+  const rounds = content === selected?.content && selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
   const note = readable(notes.text.replace(/\. \d+ patches,.*/, '.'))
-  const runs = edit && !us && !passing ? recordingsForScene(content, view.scene.id) : []
   // End the title and map together, leaving the event for the control that was pressed.
   useLayoutEffect(() => {
     keep('duck-opened', true)
@@ -143,7 +142,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                   {us ? <>
                     <p className="m-0 font-bold">{perspective(!passing)}</p>
                     <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
-                  </> : <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={waiting} />}
+                  </> : <Suspense fallback={null}><RecordingLinks key={text} editor={{ content, sceneId: passing ? null : view.scene.id, text, setText, field: `${id}-w`, busy: waiting }} /></Suspense>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
@@ -167,6 +166,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
             </div>
           </form>
         </Poster>
+        {!passing && !edit && headers.length > 0 && <Suspense fallback={null}><RecordingLinks /></Suspense>}
       </div>
     </Shell>
   )

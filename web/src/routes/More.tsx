@@ -1,5 +1,7 @@
 import constants from '@duck/contracts/constants.json'
 import { range } from './reader-range.json'
+import { seasonTable } from '../../../scripts/test_table.ts'
+import { selected } from '../source/index.ts'
 import { world } from '../ground.ts'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
@@ -40,14 +42,14 @@ function score(text: string) {
 }
 
 export function How() {
-  const { headings, rows } = __TEST_TABLE__
+  const { headings, rows } = seasonTable(__TEST_TABLE__, selected)
   return (
     <Shell tone="paper" title="How it works" loops>
       <Title lines={['How it works']} size="xl" />
       <p className="mt-4 mb-0 text-xl font-bold">The coach writes one sentence. Players draw where they would go, then compare paths.</p>
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
-          const result = RESULTS[seat]
+          const result = seat === 1 && selected?.tests?.arrows ? undefined : RESULTS[seat]
           return (
             <section key={ask}>
               <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
@@ -74,7 +76,7 @@ export function How() {
       </div>
       <section className="card mt-12" aria-labelledby="tested">
         <h2 id="tested" className="m-0 text-2xl font-black">What we tested</h2>
-        <p className="note">The numbers below come from made-up examples.</p>
+        <p className="note">{selected?.tests ? 'Season results say who counted them. Other numbers are made up.' : 'The numbers below come from made-up examples.'}</p>
         <table className="how-tests" aria-labelledby="tested">
           <thead><tr>{headings.map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>
@@ -88,7 +90,7 @@ export function How() {
             ))}
           </tbody>
         </table>
-        <p className="note">Print the table with <code>pnpm -s tests:count</code></p>
+        {!selected?.tests && <p className="note">Print the table with <code>pnpm -s tests:count</code></p>}
       </section>
       <div className="mt-16 pt-6">
         <p className="note">
