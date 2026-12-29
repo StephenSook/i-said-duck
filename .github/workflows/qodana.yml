@@ -32,4 +32,5 @@ jobs:
           use-annotations: false
           pr-mode: false
           post-pr-comment: false
-          cache-default-branch-only: true
+          # A run that could not download its parts once saved a broken project here, and each later run on main opened it again.
+          use-caches: false
