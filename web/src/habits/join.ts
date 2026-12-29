@@ -10,7 +10,10 @@ export type Kind = 'device' | 'recon' | 'smoke' | 'stall' | 'flash'
 export type AbilityInfo = { ability: string; agent: string; kind: Kind; placed: boolean; recorded: boolean }
 /** How often a team used an ability anywhere, out of the rounds where they had its agent. */
 export type Tried = { team: string; map: string; side: Habit['side']; agent: string; ability: string; used: Count; tested: boolean }
-export type MainPlayer = { mainPlayerRounds: number; someoneElseRounds: number; missingMovement?: number }
+export type MainPlayer = {
+  mainPlayerRounds: number; someoneElseRounds: number; missingMovement?: number
+  change?: (Omit<Count, 'series'> & { changed: boolean | null }) | null
+}
 export type OldNote = { keptBy: string; habitId: string }
 type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number }> & { lateSecond: number | null; otherLast?: string | null }
 type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }

@@ -180,9 +180,10 @@ def page_files() -> dict[str, str]:
     found = habits.find_habits(casts, rounds) + habits.find_habits(casts, rounds, "attack")
     counted: list[dict] = []
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
+    fields = ("mainPlayerRounds", "someoneElseRounds", "missingMovement", "change")
     main_player = {
         "/".join((c["team"], c["map"], c["side"], c["weapon"].lower())):
-            {k: c[k] for k in ("mainPlayerRounds", "someoneElseRounds", "missingMovement")}
+            {k: c[k] for k in fields if k in c}
         for c in counted
     }  # fmt: skip
     # The page looks these up by name. Two made-up teams never share one.

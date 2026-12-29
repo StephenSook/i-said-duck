@@ -139,3 +139,58 @@ test('a season keeps its other spots, and one that does not fit its habit is ref
     { newSpots: [{ ...fresh!, later: { ...fresh!.later, hits: 1 } }] }])
     expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth: { ...docs.tried.depth, ...wrong } } }), JSON.stringify(wrong)).toThrow()
 })
+
+test('first picks, wider spots, full buys and anonymous Operator changes use dated counts', () => {
+  const docs = soloFiles(false)
+  const { data } = seasonOf(docs)
+  const render = (query: string) => renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?' + query]}>
+    <Page data={data} />
+  </MemoryRouter>)
+  const id = 'teapots-courtyard-defence-turret'
+  const first = render('habit=' + id)
+  expect(first).toContain('Within 4 metres')
+  expect(first).toMatch(/\d+ cases for this team and \d+ in all/)
+  expect(first).not.toContain('Later with full gear')
+  expect(render('habit=' + id + '&later=1')).toContain('Later with full gear')
+  expect(render('team=Teapots&map=courtyard&side=defence&ability=Operator')).toContain('a different player')
+  const score = data.depth!.picks!
+  expect(score.tried).toBeGreaterThan(0)
+  const said = (ours: number, plain: number) => {
+    Object.assign(score, { ours, plain })
+    return renderToStaticMarkup(<SeasonEvidence data={data} />)
+  }
+  expect(said(10, 9)).toContain('About even. A gap this small can be chance.')
+  expect(said(9, 11)).toContain('About even.')
+  expect(said(4, 4)).toContain('They tied.')
+  expect(said(9, 1)).toContain('Our pick did better.')
+  const html = said(1, 9)
+  expect(html).toContain('The plain guess did better.')
+  expect(html).toContain('1 of ' + score.tried)
+  expect(html).toContain('9 of ' + score.tried)
+  expect(html).toContain('2031')
+  docs.tried.depth!.picks!.ours = score.tried + 1
+  expect(() => seasonOf(docs)).toThrow()
+})
+
+test('reject impossible recounts and extra holder fields', () => {
+  const docs = soloFiles(false)
+  const checks = docs.tried.depth!.checks!
+  const id = 'teapots-courtyard-defence-turret'
+  const row = checks[id]!
+  const holder = docs.weapons.mainPlayer['Teapots/courtyard/defence/operator']!
+  const change = holder.change!
+  expect(() => seasonOf(docs)).not.toThrow()
+  for (const wrong of [
+    { ...row, teamTries: row.tries! + 1 },
+    { ...row, wider: { ...row.wider!, rounds: row.wider!.rounds + 1 } },
+    { ...row, full: { ...row.full!, later: { ...row.full!.later!, hits: row.full!.later!.hits + 1 } } },
+  ]) {
+    checks[id] = wrong
+    expect(() => seasonOf(docs)).toThrow()
+  }
+  checks[id] = row
+  for (const wrong of [{ ...change, hits: change.rounds + 1 }, { ...change, player: 'private' }]) {
+    holder.change = wrong
+    expect(() => seasonOf(docs)).toThrow()
+  }
+})

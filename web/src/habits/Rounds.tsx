@@ -9,7 +9,7 @@ import type { HabitData } from './join.ts'
 import { question, turn } from './film.ts'
 import { middle } from './cluster.ts'
 import { watchFirst } from './coach.ts'
-import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, rate, roundExamples, span, totalPeriod, when } from './say.ts'
+import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, mainKey, rate, roundExamples, span, totalPeriod, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -189,6 +189,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
 
 export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData }) {
   const rest = gaps(view, data)
+  const change = data.mainPlayer[mainKey(view)]?.change
   const rows: [string, string][] = [
     ['Held', `${rate(view.held)}, ${totalPeriod(view.held, view.map, data)}`], ['Kept from the round before', many(view.kept, 'round')], ['New that round', many(view.bought, 'round')],
     ...view.agents.map((a): [string, string] => [`Held by ${nice(a.agent)}`, many(a.rounds, 'round')]),
@@ -201,7 +202,15 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
   )
   const places = new Map<string, number>()
   for (const c of view.cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }
-  return (
+  return <>
+    {view.weapon === 'Operator' && change !== undefined && data.permissions?.dates !== false && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Did the main Operator holder change?</summary>
+      {change?.from ? <div className="hb-answer">
+        <b>{change.changed === null ? 'There was a tie later.' : change.changed
+          ? 'The main holder changed.' : 'The main holder stayed the same.'}</b>
+        <span>Later, a different player held it in {change.hits} of {many(change.rounds, 'round')}, {span(change)}.</span>
+      </div> : <p>Too few rounds or a tie in the first matches.</p>}
+    </details>}
     <div className="hb-table hb-two" role="region" aria-label="The same as a table" tabIndex={0}>
       <table>
         <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</caption>
@@ -212,7 +221,7 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
         </tbody>
       </table>
     </div>
-  )
+  </>
 }
 export function partName(c: Count, part: Part): string {
   const word = part === 'early' ? 'First' : 'Later'
