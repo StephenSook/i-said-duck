@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
 import { madeUp } from '../../src/content.ts'
 import { tsImport } from 'tsx/esm/api'
-import { answerAllFive, draw, enter, finish, lock, openTabs, pick, press, sayWhy } from '../help.ts'
+import { draw, enter, finish, lock, openTabs, pick, press, sayWhy } from '../help.ts'
 import { both } from '../shots.ts'
 import { solo, words } from '../walk.ts'
 import { seats } from './list.ts'
@@ -75,6 +75,7 @@ export async function alone(p: Page, take: Take) {
       }
       await enter(lock(p))
     }
+    await enter(button(p, 'Skip'))
     await take(p, round + ' reveal', button(p, round === 'First' ? 'Change the words' : compare), 1)
     if (round === 'First') {
       const details = p.locator('.reveal-said summary')
@@ -107,7 +108,11 @@ export async function alone(p: Page, take: Take) {
   await p.getByLabel('Pass between five players').check()
   await take(p, 'Courtyard', button(p, start), 1)
   await press(p, start)
-  await answerAllFive(p, seats.map(() => 'stay'))
+  for (const n of seats) {
+    await p.getByRole('heading', { name: 'Seat ' + n + ' of 5' }).waitFor()
+    await press(p, 'Stay here')
+    await lock(p).click()
+  }
   await take(p, 'Ready', button(p, 'Show all five'))
   await press(p, 'Show all five')
   await take(p, 'Nobody moved', button(p, 'Table view'), 1)

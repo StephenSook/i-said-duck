@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
 import { enter, finish, fits, lock, openTabs, pick, press, sayIt, whole } from './help.ts'
+import { sample } from '../src/content.ts'
 import { liveRound, savedSession, words } from './walk.ts'
 
 const liveURL = process.env.LIVE_URL
@@ -32,7 +33,12 @@ async function secondTab(page: Page) {
 async function revealedRoom(context: BrowserContext) {
   const { coach, players, big, faults } = await openTabs(context)
   await expect(coach).toHaveURL(/\/coach\?room=[\w-]{22}$/)
-  await sayIt(coach, words)
+  await expect(coach.locator('fieldset .source-tag')).toHaveText('Counted in made-up rounds')
+  await press(coach, 'Write the sentence')
+  await expect(coach.locator('main .source-tag')).toHaveText('Counted in made-up rounds')
+  await expect(coach.locator('main')).toContainText(sample.scenes[0]!.pickedBecause)
+  await coach.getByLabel('One sentence for tomorrow').fill(words)
+  await press(coach, /Lock the words/)
   await Promise.all(players.map(async phone => {
     await press(phone, 'Stay here')
     await lock(phone).click()

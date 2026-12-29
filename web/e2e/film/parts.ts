@@ -28,6 +28,7 @@ function round(again: boolean) {
     step('Lock seat ' + n, async ({ page, press }) => {
       await press(button(page, 'Lock my arrow'))
       if (n < 5) return seat(page, n + 1)
+      await press(button(page, 'Skip'))
       await page.getByRole('heading', { name: again ? 'Seat 2 has the job.' : '5 arrows, 5 plans.', exact: true }).waitFor()
       if (again) await page.locator('.reveal-said').getByText('5 arrows, 5 plans.', { exact: true }).waitFor()
       await button(page, again ? 'Put both side by side' : 'Change the words').waitFor()

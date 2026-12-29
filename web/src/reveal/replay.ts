@@ -1,6 +1,6 @@
 // Where each player is at any second of the replay.
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
-import type { Answer, Shown } from '@duck/contracts'
+import type { Answer, Draft, Shown } from '@duck/contracts'
 import { pathLength } from '@duck/reader'
 
 // All three clients add 1e-9 seconds before rounding half up to a hundredth.
@@ -14,7 +14,7 @@ export const clockEnd = (shown: Pick<Shown, 'entryAt' | 'roundEndsAt' | 'answers
   Math.max(shown.roundEndsAt, shown.entryAt + constants.openWindow, ...shown.answers.map(stopsAt))
 
 /** How far along the path the finger was at each point, 0 to 1. */
-function shares(a: Answer): number[] {
+function shares(a: Draft): number[] {
   const all = pathLength(a.path)
   let gone = 0
   return a.path.map((p, i) => {
@@ -35,7 +35,7 @@ function lookUp(xs: number[], ys: number[], x: number): number {
  * The share of the path this player has walked at second `t`.
  * The pauses of the finger show, but leaving, reaching the spot and stopping always happen at the seconds the reading gives.
  */
-export function shareAt(a: Answer, reached: number | null, t: number): number {
+export function shareAt(a: Draft, reached: number | null, t: number): number {
   const time = runTime(a)
   const u = time > 0 ? (t - a.leaveAt) / time : 0
   if (u <= 0) return 0

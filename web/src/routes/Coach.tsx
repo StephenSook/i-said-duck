@@ -35,7 +35,7 @@ import { firstWords, useSentence } from '../ui/Sentence.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { answerSource } from '../ui/source.ts'
-import { SourceTag } from '../ui/SourceTag.tsx'
+import { PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { GOALS, clock, dates, habitLine, mixedPatches, nice, readable, share } from '../ui/words.ts'
 import type { ScreenProps } from './Play.tsx'
@@ -172,6 +172,8 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
         <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
           <div className="grid gap-3">
             <MapView world={madeUp.world} scene={view.scene} label={describe(madeUp.world, view.scene, view.notes.spot)} showNames={false}><Spot points={view.notes.spot} word={SET_UP} /></MapView>
+            <PickedBecause sceneId={view.scene.id} />
+            <SourceTag from="counted" madeUp={view.scene.madeUp} />
             <p className="m-0">{readable(note)}{patches && !note.includes(patches) && patches.slice(1)}</p>
           </div>
           <div className="grid gap-4">
@@ -200,7 +202,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       )
       const byReading = live && !small && now.answers.length > 0
       const main = (!ended || before) && <>{!byReading && why}{before ? <button type="button" className="button main-button" disabled={busy && !ended} onClick={() => open('compare')}>Put both side by side</button> : change}</>
-      const more = <><p className="m-0">{habitLine(now.habit)}</p>{!ended && <div className="flex flex-wrap gap-2">{before && change}{last}</div>}</>
+      const more = <><SourceTag from="counted" madeUp={now.scene.madeUp} /><p className="m-0">{habitLine(now.habit)}</p>{!ended && <div className="flex flex-wrap gap-2">{before && change}{last}</div>}</>
       const repeat = sawBefore(now, seen)
       const read: ReadRound | undefined = ended ? undefined : live
         ? (roundId, coachReading) => send({ type: 'coach-reading', roundId, coachReading }) : onRead
@@ -246,6 +248,7 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
     <form className="card relative grid gap-4" onSubmit={(e) => { e.preventDefault(); onPick(id) }}>
       <Peek stay="wide" />
       <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
+        <SourceTag from="counted" madeUp={madeUp.madeUp} />
         {habits.map((h) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
             <span><b>{h.team}</b>, {nice(h.map)}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}{mixedPatches(h.boxes, 'early')}</span></span></label>

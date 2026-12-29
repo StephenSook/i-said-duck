@@ -20,3 +20,13 @@ it('dates read like dates, wherever they sit in a sentence, and the day never sl
   expect(`${share(count)}, ${dates(count)}`).toBe('3 of 10 rounds, Dec 31, 2030 to Jan 1, 2031')
   expect(dates({ ...count, to: count.from })).toBe('Dec 31, 2030')
 })
+
+it('only calls an unclear count too small below ten later rounds', () => {
+  const h = { ...madeUp.habits[0]!, state: 'unclear' as const }
+  const say = (hits: number, rounds: number) => habitLine({ ...h, later: { ...h.later, hits, rounds } })
+  expect(say(2, 9)).toMatch(/^Too few rounds to say/)
+  expect(say(3, 10)).toContain('Not clear. They do it less than before, but not rarely. 3 of 10 rounds')
+  const high = { ...h, later: { ...h.later, hits: 5, rounds: 10 }, others: { ...h.others, hits: 3, rounds: 10 } }
+  expect(habitLine(high)).toContain('Not clear. They still do it often, but less than twice as often as other teams.')
+  expect(habitLine(high)).toContain(share(high.others) + ', ' + dates(high.others))
+})

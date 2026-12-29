@@ -15,6 +15,7 @@ import { changeLine, changes, diffWords } from '../reveal/diff.ts'
 import { summary } from '../reveal/say.ts'
 import { Poster } from './Poster.tsx'
 import { firstWords, PickGoals, useKept, useSentence } from './Sentence.tsx'
+import { PickedBecause } from './SourceTag.tsx'
 import { Title } from './Title.tsx'
 import { CARD_USE, GOALS } from './words.ts'
 
@@ -59,6 +60,7 @@ const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   <>
     <p className="typed m-0 text-xl font-extrabold">"{shown.wording}"</p>
     <div aria-hidden="true"><Picture world={world} shown={shown} /></div>
+    <PickedBecause sceneId={shown.scene.id} />
     <p className="m-0">{summary(shown)}</p>
   </>
 )

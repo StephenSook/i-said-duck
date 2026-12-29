@@ -14,8 +14,9 @@ async function reload(page: Page, button: string) {
   await fits(page)
 }
 
-test('one playable map has no switch', async ({ page }) => {
+test('one playable habit has no switch', async ({ page }) => {
   const season = seasonOf(soloFiles(false))
+  season.content.scenes = season.content.scenes.filter(s => s.habitId === season.content.scenes[0]!.habitId)
   await page.addInitScript(data => { window.duckSeason = { address: '/solo/old/', season: data } }, season)
   await page.goto('/')
   await press(page, draw)
@@ -28,14 +29,15 @@ test('one playable map has no switch', async ({ page }) => {
   await expect(page.getByRole('button', { name: /another team|first team/i })).toHaveCount(0)
 })
 
-for (const bundled of [true, false]) test('two full solo practices, reload and share ' + (bundled ? 'bundled' : 'from files'), async ({ page, context }) => {
+for (const bundled of [true, false]) test('all solo practices, reload and share ' + (bundled ? 'bundled' : 'from files'), async ({ page, context }) => {
   const faults = watch(page)
   const season = seasonOf(soloFiles(true))
   if (!bundled) await context.addInitScript(data => { window.duckSeason = { address: '/solo/two/', season: data } }, season)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  for (const [i, example] of season.examples.entries()) {
-    const habit = example.habits.find(h => h.id === example.scenes[0]!.habitId)!
+  for (const [i, example] of season.examples.entries()) for (const habit of example.habits) {
+    const scenes = example.scenes.filter(s => s.habitId === habit.id)
+    if (!scenes.length) continue
     const count = (part: 'early' | 'later') => share(habit[part]) + ', ' + dates(habit[part])
     await reload(page, draw)
     await expect(page.locator('.note')).toContainText(habit.team)
@@ -44,7 +46,7 @@ for (const bundled of [true, false]) test('two full solo practices, reload and s
     else await expect(page.getByLabel('Opponent')).toHaveValue(habit.id)
     await expect(another(page)).toHaveCount(0)
     await press(page, draw)
-    for (const round of example.scenes.slice(0, 2)) {
+    for (const round of scenes.slice(0, 2)) {
       for (let seat = 1; seat <= 5; seat++) {
         const title = page.getByRole('heading', { name: 'Seat ' + seat + ' of 5' })
         await expect(title).toBeVisible()
@@ -59,11 +61,14 @@ for (const bundled of [true, false]) test('two full solo practices, reload and s
         } else await press(page, 'Stay here')
         await enter(lock(page))
       }
-      const next = round === example.scenes[0] ? 'Change the words' : 'Put both side by side'
+      await enter(page.getByRole('button', { name: 'Skip', exact: true }))
+      const next = round === scenes[0] ? 'Change the words' : 'Put both side by side'
       await reload(page, next)
       await expect(page.locator('.reveal')).toContainText(count('later'))
+      await expect(page.locator('.reveal-map')).toContainText(round.pickedBecause)
+      if (habit.state === 'unclear') await expect(page.locator('.reveal')).toContainText('Not clear. They do it less than before, but not rarely.')
       await expect(page.locator('[data-arrow]')).toHaveCount(5)
-      if (i && round === example.scenes[1]) {
+      if (i && round === scenes[1]) {
         const fresh = await context.newPage()
         await fresh.goto(page.url())
         await expect(fresh.getByText('Seat 1 of 5')).toBeVisible()
@@ -73,7 +78,7 @@ for (const bundled of [true, false]) test('two full solo practices, reload and s
         await fresh.close()
       }
       await press(page, next)
-      if (round === example.scenes[0]) {
+      if (round === scenes[0]) {
         await reload(page, 'Try it on a similar round')
         await press(page, 'Try it on a similar round')
       }
@@ -121,4 +126,49 @@ test('the round tag never covers the spot, its count or a player', async ({ page
     })
     expect(covered, `${world.name} at ${width}`).toEqual([])
   }
+})
+
+for (const [hits, rounds, words] of [
+  [3, 9, 'Too few rounds to say'],
+  [5, 10, 'They still do it often, but less than twice as often as other teams.'],
+] as const) test('unclear with ' + rounds + ' later rounds', async ({ page }) => {
+  const season = seasonOf(soloFiles(true))
+  const h = season.examples[0]!.habits[0]!
+  h.state = 'unclear'
+  Object.assign(h.later, { hits, rounds })
+  Object.assign(h.others, { hits: 3, rounds: 10 })
+  await page.addInitScript(data => { window.duckSeason = { address: '/solo/practice/', season: data } }, season)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await press(page, draw)
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  await expect(page.locator('.reveal')).toContainText(words)
+  await expect(page.locator('.reveal')).toContainText(share(h.later) + ', ' + dates(h.later))
+})
+
+test('another team visits the gone habit first, then the rest, with a link to each count', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const choices = seasonOf(soloFiles(true)).examples.flatMap(e => e.habits.filter(h => e.scenes.some(s => s.habitId === h.id)))
+  for (const state of ['alive', 'dead', 'unclear']) {
+    const h = choices.find(h => h.state === state)!
+    await expect(page.locator('.note')).toContainText(h.team)
+    await press(page, draw)
+    await press(page, 'Stay here')
+    await lock(page).click()
+    await press(page, 'Show it with 1 of 5')
+    await press(page, 'Finish with these words')
+    await finish(page)
+    const link = page.getByRole('link', { name: 'See this habit on the map' })
+    await expect(link).toHaveAttribute('href', '/habits?habit=' + h.id + '&later=1')
+    if (state === 'dead') {
+      await link.click()
+      await expect(page.locator('[data-seen=habit]')).toContainText(h.team)
+      await page.goBack()
+    }
+    await enter(another(page))
+  }
+  await expect(page.locator('.note')).toContainText(choices[0]!.team)
 })
