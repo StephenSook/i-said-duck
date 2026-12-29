@@ -45,7 +45,7 @@ export function Judges() {
       </p>
       {closed && <p className="card" role="alert">That private link does not work any more. Everything here still works with made-up rounds.</p>}
       {real && <div className="card">
-        <p className="m-0">You opened the private link, so this browser shows real matches until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
+        <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
         <a className="toggle justify-self-start" href="/solo/judge/leave">Go back to made-up rounds</a>
       </div>}
       <nav aria-label="Examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
