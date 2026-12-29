@@ -120,6 +120,24 @@ export async function checkLive(site: string, build: string, text?: string, wait
   }
 }
 
+/** After a deploy, old servers still answer now and then for about a quarter of a minute. The site must give the new build for 20 seconds without a break. */
+export async function checkSteady(site: string, build: string, waitMs = 120_000, steadyMs = 20_000) {
+  const until = performance.now() + waitMs
+  let since: number | undefined
+  for (;;) {
+    try {
+      await inspect(site, build, performance.now() + 15_000)
+      since ??= performance.now()
+      if (performance.now() - since >= steadyMs) return
+    } catch (error) {
+      if (!(error instanceof Late) || performance.now() >= until) throw error
+      since = undefined
+    }
+    if (performance.now() >= until) throw new Late('Two builds keep taking turns.')
+    await new Promise(resolve => setTimeout(resolve, 2000))
+  }
+}
+
 export async function main(args: string[], say: (line: string) => void) {
   const option = (name: string) => {
     const at = args.indexOf(name)
