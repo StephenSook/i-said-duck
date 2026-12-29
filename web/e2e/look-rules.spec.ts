@@ -592,6 +592,8 @@ test.describe('with reduced motion', () => {
       for (let seat = 1; seat <= 5; seat++) {
         await page.getByRole('heading', { name: `Seat ${seat} of 5` }).waitFor()
         const look = round === 1 && seat < 3
+        // The paper player has its own file and comes a moment after the pad. That is loading, not movement.
+        if (look) await page.locator('.seat-head svg').first().waitFor()
         if (look) await w.see(page, 'seat ' + seat, `Seat ${seat} of 5`)
         await choose(page, seat)
         if (seat === 2) await page.getByLabel(/Use an ability/).selectOption('Drone')
