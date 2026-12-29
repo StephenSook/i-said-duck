@@ -187,8 +187,8 @@ class LiveSeatTest {
         val path = Json.encodeToString(guess.draft.path)
         assertTrue(path in good)
         line.events.message(good.replace(path, "[]"))
-        assertTrue(line.closed)
-        assertEquals("Could not read the room.", seat.state.fault?.why)
+        assertNull(assertIs<View.Guessing>(seat.state.view).myGuess)
+        line.page("revealed")
         assertNull(seat.state.guess)
     }
 
