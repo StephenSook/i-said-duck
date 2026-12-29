@@ -158,7 +158,7 @@ struct Page<Main: View, Footer: View>: View {
             if !textSize.isAccessibilitySize {
                 Drawn("duck").frame(width: 40, height: 40)
             }
-            Tag("Made-up round")
+            if live?.maps.madeUp != false { Tag("Made-up round") }
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button("About") { about = true }.buttonStyle(.quiet)
         }

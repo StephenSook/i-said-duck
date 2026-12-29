@@ -39,10 +39,12 @@ struct Draw: View {
     @State private var endLevel = 0
 
     private var content: Content {
+        if let packed = live?.maps.packed { return packed }
         if nearby != nil { return game.map(for: scene) }
         return soloID == nil ? game.content : game.room.content
     }
-    private var world: World { content.world }
+    private var floor: LiveMap? { live?.maps.map(for: round) }
+    private var world: World { floor?.world ?? content.world }
     private var scene: PublicScene { round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
 
@@ -56,7 +58,11 @@ struct Draw: View {
         var draft = hold ? Draft.staying(at: scene.start(of: seat), using: ability)
             : Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
         if !hold, let stroke, stroke.times.count == draft.path.count { draft.strokeMs = stroke.times }
-        draft.endLevel = endLevel
+        if let live, live.maps.packed == nil, let place {
+            draft.endLevel = places?.first { $0.name == place }?.level ?? 0
+        } else {
+            draft.endLevel = endLevel
+        }
         return draft
     }
 
@@ -84,6 +90,7 @@ struct Draw: View {
                     // This line never changes. A message above the map would move the map under a finger.
                     Text(guessing ? "Drag where they go" : "Drag where you go").font(.strong)
                     map
+                    MapSource(madeUp: scene.madeUp)
                     When(twoColumns: false) { status }
                 }
             } right: {
@@ -122,9 +129,9 @@ struct Draw: View {
         }
         .onAppear(perform: restore)
         .task(id: scene) {
-            guard let live, content.places[scene.id] == nil else { return }
+            guard let floor, floor.stored == nil else { return }
             roomPlaces = nil
-            let places = await live.walks.places(in: scene, world: world)
+            let places = await floor.walks()
             if !Task.isCancelled {
                 roomPlaces = places
                 if let stroke { place = places.first { $0.routeFrom[seat] == stroke.path }?.name }
@@ -139,10 +146,14 @@ struct Draw: View {
                 if cameDown == nil { saveNearby(next) }
                 return
             }
-            guard recording == nil, drawingID == (live == nil ? game.room.drawingID : live?.drawingID) else { return }
+            guard recording == nil else { return }
             var drawing = next
             if drawing.path.isEmpty { drawing.path = [scene.start(of: seat)] }
-            game.saved.save(drawing, for: drawingID)
+            if let live {
+                live.maps.save(drawing, for: drawingID, player: live.player, saved: game.saved)
+            } else if drawingID == game.room.drawingID {
+                game.saved.save(drawing, for: drawingID)
+            }
         }
         .onChange(of: ability) { stroke?.clearWall() }
         .onChange(of: useAt) { stroke?.clearWall() }
@@ -159,7 +170,7 @@ struct Draw: View {
     }
 
     private func restore() {
-        guard recording == nil else { return }
+        guard recording == nil, live == nil || live?.maps.packed != nil else { return }
         let saved = nearby == nil ? game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: content) : nearby?.state.drawing
         guard let drawing = saved else { return }
         hold = drawing.hold
@@ -347,7 +358,10 @@ struct Draw: View {
         leaveAt = 0
     }
 
-    private var places: [Place]? { content.places[scene.id] ?? roomPlaces }
+    private var places: [Place]? {
+        if live != nil { return floor?.stored ?? roomPlaces }
+        return content.places[scene.id]
+    }
 
     private func choose(_ name: String?) {
         guard let name, let walk = places?.first(where: { $0.name == name })?.routeFrom[seat] else { return }

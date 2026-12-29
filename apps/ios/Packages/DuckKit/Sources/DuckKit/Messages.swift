@@ -71,6 +71,10 @@ private func invalid(_ decoder: Decoder) -> DecodingError {
     .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown player message"))
 }
 
+extension CodingUserInfoKey {
+    static let liveSocket = CodingUserInfoKey(rawValue: "liveSocket")!
+}
+
 public struct LiveRound: Decodable, Sendable {
     public let round: Round
     public let roundEndsAt: Double
@@ -106,7 +110,8 @@ public struct LiveRound: Decodable, Sendable {
         struct Limits: Decodable { let roundEndsAt: Double }
         round = try Round(from: decoder)
         roundEndsAt = try Limits(from: decoder).roundEndsAt
-        guard round.scene.madeUp, round.scene.players.compactMap(\.seat).sorted() == Seat.allCases,
+        guard round.scene.madeUp || decoder.userInfo[.liveSocket] as? Bool == true,
+              round.scene.players.compactMap(\.seat).sorted() == Seat.allCases,
               !round.notes.spot.isEmpty, (0...600).contains(roundEndsAt) else { throw invalid(decoder) }
     }
 }

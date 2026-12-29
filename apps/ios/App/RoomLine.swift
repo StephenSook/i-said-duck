@@ -142,17 +142,16 @@ private struct Locked {
 }
 
 @MainActor @Observable final class RoomLine: NSObject, URLSessionWebSocketDelegate {
-    let walks = RoomWalks()
+    let maps: LiveMaps
     private(set) var player: LiveSeat
-    private let content: Content
     private let saved: SavedPlay
     private let key: SeatKey
     var invite: Invite { key.invite }
     private var left = false
-    var drawingID: DrawingID? { left ? nil : player.drawingID(in: key.invite) }
 
     func leave() {
         left = true
+        maps.end()
         handle(.pause)
         saved.leave(key.invite)
     }
@@ -174,7 +173,7 @@ private struct Locked {
     }
 
     init(_ invite: Invite, link: String, saved: SavedPlay, content: Content) {
-        self.content = content
+        maps = LiveMaps(content: content, invite: invite)
         self.saved = saved
         let key = SeatKey(invite: invite)
         self.link = link
@@ -187,24 +186,29 @@ private struct Locked {
         super.init()
     }
 
+    private func sync() {
+        if let line = maps.sync(&player, saved: saved) { LastCardFile.save(line) }
+    }
+
     func handle(_ event: LiveSeat.Event) {
         timer?.cancel()
         #if DEBUG
         if case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
-           let view = try? JSONDecoder().decode(ServerMsg.View.self, from: Data(json.utf8)) {
+           case .message(.view(let view)) = LiveSeat.frame(#"{"type":"view","view":\#(json)}"#) {
             _ = player.step(.start, at: now)
             _ = player.step(.message(.welcome(.one, "made-up")), at: now)
             _ = player.step(.message(.view(view)), at: now)
-            saved.sync(player, in: key.invite)
+            sync()
             return
         }
         #endif
         let effects = player.step(event, at: now)
         switch event {
         case .submit(.lock), .message(.view), .message(.refused):
-            saved.sync(player, in: key.invite)
+            sync()
         default: break
         }
+        if player.status == .stopped { maps.end() }
         for effect in effects {
             switch effect {
             case .connect:
@@ -227,7 +231,6 @@ private struct Locked {
             case .forget:
                 LastRoom.writes.forget(invite.socket)
                 saved.forgetLock(invite, seat: player.seat, closed: player.fault?.field != "token")
-                if player.status == .finished { saved.finish(player, content: content) }
                 if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }
                 saved.leave(key.invite)
                 let removed = LastRoom.forget(link)
