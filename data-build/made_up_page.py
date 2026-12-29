@@ -177,12 +177,13 @@ def page_files() -> dict[str, str]:
     """What the habit page reads. The season's numbers come out of the same code as the real ones."""
     s, pond = made_up.read_season(), pondside()
     casts, rounds = s.loaded()
-    found = habits.find_habits(casts, rounds)
+    found = habits.find_habits(casts, rounds) + habits.find_habits(casts, rounds, "attack")
     counted: list[dict] = []
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
+    fields = ("mainPlayerRounds", "someoneElseRounds", "missingMovement", "change")
     main_player = {
         "/".join((c["team"], c["map"], c["side"], c["weapon"].lower())):
-            {k: c[k] for k in ("mainPlayerRounds", "someoneElseRounds", "missingMovement")}
+            {k: c[k] for k in fields if k in c}
         for c in counted
     }  # fmt: skip
     # The page looks these up by name. Two made-up teams never share one.
@@ -195,7 +196,7 @@ def page_files() -> dict[str, str]:
     by_side = {
         side: (
             habits.count_cases(casts, rounds, side),
-            build_all.checks(casts, rounds, side, found if side == "defence" else []),
+            build_all.checks(casts, rounds, side, [h for h in found if h["side"] == side]),
             habits.luck_units(casts, rounds, side),
         )
         for side in ("defence", "attack")
@@ -205,9 +206,15 @@ def page_files() -> dict[str, str]:
         del row["events"]  # season_page.py reads the names and drops them too
     for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
         depth["next"][h["id"]] = next_spots.pondside(h, plan)
+    season = made_up.CONTENT / "season"
+    scenes = json.loads((season / "scenes.json").read_text())
+    scenes += json.loads((season / "rooftops.json").read_text())["scenes"]
+    played = {scene["habitId"] for scene in scenes}
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", habits=found),
+        # A practice round needs its own habit only, and a slow phone waits for this file.
+        "season/practice.json": _saved(habits=[h for h in found if h["id"] in played]),
         "answers.json": _saved(answers=pond["answers"] + tries),
         "weapons.json": _saved(weapons=pond["weapons"] + views, mainPlayer=pond["mainPlayer"] | main_player),
         "tried.json": _saved(abilities=pond["abilities"] + abilities, tried=pond["tried"] + looked,
@@ -226,8 +233,15 @@ def left_out(casts: pl.DataFrame, rounds: pl.DataFrame) -> dict:
                   "later": {"noAgent": 0, "tooShort": 0}}
         for p in PONDSIDE
     }  # fmt: skip
-    table = habits.Table(casts, rounds, "defence")
-    for case in habits.count_cases(casts, rounds):
+    for side in ("defence", "attack"):
+        table = habits.Table(casts, rounds, side)
+        out.update(_excluded(table, habits.count_cases(casts, rounds, side)))
+    return out
+
+
+def _excluded(table, cases):
+    out = {}
+    for case in cases:
         if not case.is_habit:
             continue
         mine = case.rows["all"]
@@ -256,6 +270,7 @@ def recounts() -> str:
     casts, rounds = made_up.read_season().loaded()
     found = habits.find_habits(casts, rounds)
     rows = build_all.checks(casts, rounds, "defence", found)
+    rows += build_all.checks(casts, rounds, "attack", habits.find_habits(casts, rounds, "attack"))
     earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
     groups = []
     season_answers(found, casts, rounds, groups)

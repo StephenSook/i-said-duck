@@ -11,8 +11,8 @@ const HEAT = [['#6fb2de', INK], ['#3a8fce', INK], ['#0067b8', '#fff'], ['#003f78
 export const heat = (count: number, most: number) => HEAT[Math.min(3, Math.max(0, Math.ceil((4 * count) / (most || 1)) - 1))]!
 
 export type Mark = Point & { count: number }
-export type Ring = { spot: Point[]; word: string; count: number }
-export type Letter = Point & { letter: string }
+export type Ring = { spot: Point[]; word: string; count: number; next?: Point }
+export type Letter = Point & { letter: string; team?: 'them' | 'us' }
 export type Door = { id: string; at: Point; say: string; go: () => void }   // another habit to open from an empty map
 
 /** The floor with numbers on it. Letters and numbers keep their size in px, however big the map is. */
@@ -33,7 +33,7 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
   const px = 1 / (scale || 1)
   const at = ring && middle(ring.spot)
   const r = ring && at ? Math.max(ring.spot.reduce((s, p) => s + distance(p, at), 0) / ring.spot.length, (ring.count > 999 ? 26 : 17) * px) : 0
-  const word = ring && at && pill(ring.word, at, r, world, px)
+  const word = ring && at && pill(ring.word, at, r, world, px, ring.next)
   const around = { world: world.size, ring: at && { ...at, r: r + 6 * px }, avoid: word ? [word] : [] }
   const cells = scale ? squares(marks, { scale, merge, ...around }) : []
   const dots = apart(letters, { size: 32 * px, ...around })
@@ -50,6 +50,8 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
   return (
     <div ref={frame} className="hb-map">
       <MapView world={world} showNames={false} label={label}>
+        {at && ring?.next && <line aria-hidden="true" x1={at.x} y1={at.y} x2={ring.next.x} y2={ring.next.y}
+          stroke={INK} strokeWidth={2 * px} strokeDasharray={`${4 * px} ${4 * px}`} />}
         {names.map((n) => <Word key={n.name} x={n.x} room={world.size.w} y={n.y + 5 * px} fontSize={14 * px} fill="#4f4c39">{n.name}</Word>)}
         {cells.map((c) => {
           const [fill, text] = heat(c.count, most)
@@ -68,9 +70,14 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
             <Word x={word.x} room={world.size.w} pill={{ y: word.y, w: word.w, h: word.h, fill: INK }} y={word.y + 5 * px} fontSize={15 * px} fill="#fff">{ring.word}</Word>
           </g>
         )}
-        {dots.map((l) => (
-          <g key={l.letter}>
-            <circle cx={l.x} cy={l.y} r={14 * px} fill={INK} stroke="#fff" strokeWidth={2 * px} />
+        {dots.map((l, i) => l.team && (
+          <line key={i} x1={letters[i]!.x} y1={letters[i]!.y} x2={l.x} y2={l.y} stroke={INK} strokeWidth={2 * px} />
+        ))}
+        {dots.map((l, i) => (
+          <g key={i} data-marker={l.letter}>
+            {l.team === 'them'
+              ? <rect x={l.x - 14 * px} y={l.y - 14 * px} width={28 * px} height={28 * px} fill="var(--color-deep-coral)" stroke="#fff" strokeWidth={2 * px} />
+              : <circle cx={l.x} cy={l.y} r={14 * px} fill={l.team ? 'var(--color-deep-sky)' : INK} stroke="#fff" strokeWidth={2 * px} />}
             <text x={l.x} y={l.y + 5.5 * px} textAnchor="middle" fontSize={16 * px} fill="#fff">{l.letter}</text>
           </g>
         ))}
@@ -82,10 +89,17 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
   )
 }
 
-/** The word goes under the ring, or over it when there is no room. */
-function pill(text: string, at: Point, r: number, world: World, px: number): Box2 {
+/** Put the word on the other side of a dashed line when there is room. */
+function pill(text: string, at: Point, r: number, world: World, px: number, next?: Point): Box2 {
   const w = (text.length * 8.6 + 24) * px
   const h = 26 * px
-  const low = at.y + r + 6 * px + h / 2
-  return { x: Math.min(Math.max(at.x, w / 2), world.size.w - w / 2), y: low + h / 2 > world.size.h ? at.y - r - 6 * px - h / 2 : low, w, h }
+  const gap = r + 6 * px
+  const above = at.y >= gap + h
+  const below = at.y + gap + h <= world.size.h
+  const up = !below || (next && next.y > at.y && above)
+  if (next && (up ? next.y < at.y : next.y > at.y)) {
+    const x = at.x + (at.x < world.size.w / 2 ? 1 : -1) * (gap + w / 2)
+    if (x >= w / 2 && x <= world.size.w - w / 2) return { x, y: at.y, w, h }
+  }
+  return { x: Math.min(Math.max(at.x, w / 2), world.size.w - w / 2), y: at.y + (up ? -1 : 1) * (gap + h / 2), w, h }
 }

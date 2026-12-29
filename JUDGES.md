@@ -16,7 +16,7 @@ For a live room, open [the coach room](https://i-said-duck.stephensookra.workers
 
 [Rules](https://cloud9.devpost.com/rules) | Screen | Test
 ---|---|---
-"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). The log shows 19 tasks so far in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
+"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 19 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
 "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | [Practice](web/src/routes/Solo.tsx) at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
 "solving a real problem for a real audience" | [Coach](web/src/routes/Coach.tsx) and five seats at `/coach` | [room.spec.ts](web/e2e/room.spec.ts)
 "How creative and novel is the concept and does the project differ from existing concepts?" | [Reveal](reader/ts/read.ts) after the last arrow | [look.spec.ts](web/e2e/look.spec.ts)
@@ -24,7 +24,9 @@ For a live room, open [the coach room](https://i-said-duck.stephensookra.workers
 
 ## Check privacy
 
-Check that nobody sees another player's arrow before the coach shows them all. The test catches a planted leak, then checks every seat's messages in a real room. No account or key.
+[Try to peek](https://i-said-duck.stephensookra.workers.dev/peek). Check one seat in a scripted room. No account needed.
+
+The test below catches a planted leak, then checks that nobody sees another player's arrow before the coach shows them all.
 
     pnpm install
     pnpm --filter server exec vitest run test/secrecy.test.ts

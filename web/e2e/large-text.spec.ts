@@ -1,6 +1,7 @@
 // Places that broke when the text was twice as big, and one table that broke at normal size. Everything read here is made up.
 import { expect, test, type Page } from '@playwright/test'
 import { shipped } from '../src/habits/testing.ts'
+import { bothTeams } from '../src/habits/fake.ts'
 import { answerAllFive, draw, fits, lock, pick, press, whole } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
@@ -137,6 +138,14 @@ test('Sure and Guessing fit with double text after locking', async ({ page }) =>
     expect(await split(page, '[role=group]:has(button[aria-pressed=true])')).toEqual([])
     await fits(page)
   }
+})
+
+test('Both keeps the numbered spots and filters readable with large text', async ({ page }) => {
+  await page.route('**/assets/habits-*.json', r => r.fulfill({ json: bothTeams() }))
+  await open(page, '/habits?view=both&team=Teapots')
+  await expect(page.getByRole('list', { name: 'Close spots' })).toBeVisible()
+  await press(page, 'More filters')
+  await everySize(page, 'Both')
 })
 
 test('no word splits on the drawing and result pages on a phone', async ({ page }) => {

@@ -75,7 +75,17 @@ function checkHabits(data: HabitData) {
     check(habit && inWorld(a.from, worlds[habit.map]!) && a.teams <= a.count.hits)
   }
   for (const note of oldNotes) check(index.has(note.habitId) && teams.has(note.keptBy))
-  for (const id of Object.keys(data.depth?.checks ?? {})) check(index.has(id))
+  for (const [id, row] of Object.entries(data.depth?.checks ?? {})) {
+    const h = index.get(id)
+    check(h)
+    if (row.wider) check(row.wider.rounds <= h.others.rounds && row.wider.from >= h.others.from && row.wider.to <= h.others.to)
+    for (const part of ['early', 'later', 'others'] as const) {
+      const c = row.full?.[part]
+      const all = h[part]
+      if (c) check(c.hits <= all.hits && c.rounds - c.hits <= all.rounds - all.hits &&
+        c.series <= all.series && c.from >= all.from && c.to <= all.to)
+    }
+  }
   for (const [id, row] of Object.entries(data.depth?.next ?? {})) {
     const habit = index.get(id)
     check(habit)
@@ -102,6 +112,9 @@ function checkHabits(data: HabitData) {
     const map = worlds[w.map]
     check(map && w.cells.every(c => inWorld(c, map) && c.count <= held))
     check(main && main.mainPlayerRounds + main.someoneElseRounds === held)
+    const c = main.change
+    if (c) check(w.weapon === 'Operator' && c.hits <= c.rounds && c.rounds < held &&
+      c.from >= w.held.from && c.from <= c.to && c.to <= w.held.to)
     check((main.missingMovement ?? 0) + w.moved <= held)
     check(w.forward + w.back <= w.moved && w.moved <= held && w.early <= held && w.late <= held)
   })

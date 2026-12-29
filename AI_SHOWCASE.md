@@ -28,6 +28,14 @@ We added words to two questions that the page does not have. We asked again. Fou
 
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
+## Did our tests catch a leak?
+
+We planted 30 ways to leak an arrow or a key in copies of the code. Our checks caught **17 of 30**. We fixed the checks, not the product. Then they caught all 30. The same agent chose the leaks and ran them. See [every plant](server/plants/README.md) or run `pnpm leaks:plant`.
+
+## A rule inside WebStorm
+
+We never show a rate without its count. [Our inspection](.idea/inspectionProfiles/Project_Default.xml) marks one while we type. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. The first forms of the rule missed some. [Raw reports](docs/inspections/README.md).
+
 ## Feedback for JetBrains
 
 - Please let Air run local tests on the same computer.
@@ -72,7 +80,6 @@ We are two people, Stephen Sookra and Pravin Ireri. Agents wrote much of the cod
 
 - Stephen chose one of two looks for the site and the main example round. Stephen approved new fields in the contract.
 - Stephen asked an agent to mark the test cases despite the plan for a person.
-- Pravin chose to put a small fix for Stephen in the same pull request. Pravin chose an older version of Vitest for the server.
 
 20 of the 24 records from Dec 26, 2026 say "No person has reviewed it".
 
@@ -80,7 +87,7 @@ Pravin owns the server, contract and room rules. Stephen owns the site, counting
 
 Match files stay on Stephen's computer, away from Air and cloud agents. A [scan](scripts/leak_scan.ts) blocks IDs and exact times. Codex Cloud got written tasks with made-up data only, including the 3D table.
 
-We rerun tests. Room tests caught all seven planted faults. On Android the agent planted 22 faults and one got through. It added a test. Our first TLA+ room model was too slow to finish, and was replaced the same hour. We replay failures on the room.
+We rerun tests. Room tests caught all seven planted faults. On Android the agent planted 22 faults and one got through. It added a test. We replay failures on the room.
 
 </details>
 
@@ -98,12 +105,8 @@ After [fixes](https://github.com/StephenSook/i-said-duck/commit/459ffc41e4) and 
 
 - **A test that could not fail.** A test with random orders was never waited for. It happened again elsewhere. A [rule](eslint.config.js) catches this now.
 - An agent approved some round pairs. An automatic review found one click could turn its yes into a person's yes. Fixed and tested.
-- Marking exposed arrowheads past the end of the path. Stops outside looked inside. Both apps had it too.
-- A class name was used twice, duplicating the coach. The first fix silently failed.
 - iPhone allowed impossible walks. Tests missed it. Outside reviews found it. After the fix, web and app gave the same answer for 40,000 made-up drawings.
 - On slow phones a double tap took two steps. Back seemed broken. The fix has a test that slows the browser down 10 times.
 - Our printed card scored 0 out of 100 in the image checker. Redrawn, it scores 100. No real phone has tried it.
-- One of two looks for the site was cut.
-- Android dropped a claim about staying near a place. The nearest can be far away.
 
 </details>

@@ -7,6 +7,8 @@ import { Link } from 'react-router'
 import { before, world as exampleWorld } from '../story/example.ts'
 import { Why } from '../draw/Why.tsx'
 import { anotherHabit } from '../local/courtyard.ts'
+import { CopyRound } from '../local/CopyRound.tsx'
+import { shareable } from '../local/share.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
 import { MAX_ROUNDS, recordOf, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
@@ -173,6 +175,7 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
       <Shell madeUpRound={madeUpRound} tone="night" title="The answer" loops>
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
           recording={source && { ...source, wording: shown.wording, comparison: mine && countLine(shown, mine) }}>
+          {!together && shareable(room) && <CopyRound room={room} />}
           {together ? <button type="button" className="toggle" onClick={() => restart()}>Start over</button>
             : other && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
         </CardView>

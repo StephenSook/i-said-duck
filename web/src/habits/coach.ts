@@ -20,7 +20,9 @@ export function matchNote(text: string, data: HabitData, map: string) {
         if (phrase.every((word, j) => lower[i + j] === word && !used.has(i + j))) {
           const indices = phrase.map((_, j) => i + j)
           if (article && lower[i - 1] === 'the') indices.unshift(i - 1)
-          hits.set(value, [...hits.get(value) ?? [], ...indices])
+          const found = hits.get(value)
+          if (found) found.push(...indices)
+          else hits.set(value, indices)
         }
       })
     }
@@ -44,6 +46,15 @@ export function matchNote(text: string, data: HabitData, map: string) {
   if (ability) picks.ability = ability
   if (place) picks.place = place
   return { picks, left: input.filter((_, i) => !used.has(i)) }
+}
+
+/** A pasted line cannot borrow missing fields from the map or the previous line. */
+export function sheetNote(text: string, data: HabitData): Note | null {
+  const { picks, left } = matchNote(text, data, '')
+  const { team, map, side, ability, place = '' } = picks
+  if (!team || !map || !side || !ability) return null
+  if (left.some(word => !place || !/^(at|near)$/i.test(word))) return null
+  return { team, map, side, ability, place }
 }
 
 export function watchFirst(boxes: Box[], spot: Point) {

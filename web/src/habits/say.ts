@@ -12,8 +12,10 @@ export const plain = (name: string) => nice(name).toLowerCase()
 
 export const rate = (c: Count) => !c.from ? many(c.hits, 'round') : `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
 export const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
+// Both pages that print it put the count beside it.
+// noinspection RateWithoutCount
 export const percents = (h: Pick<Habit, 'range'>) => `${Math.round(h.range[0] * 100)}% to ${Math.round(h.range[1] * 100)}%`
-export const span = (c: Count) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
+export const span = (c: Pick<Count, 'from' | 'to'>) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
 export const when = (c: Count) => (!c.series ? 'no matches' : [span(c) || 'Dates unavailable', many(c.series, 'match', 'matches')].join(', '))
 
 /** Include misses. They count towards the total even when the round time filter is on. */
@@ -171,7 +173,7 @@ export function answerLine(a: HabitAnswer, h: Habit, data: HabitData, later: boo
   }
 }
 
-const mainKey = (w: WeaponView) => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/')
+export const mainKey = (w: WeaponView) => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/')
 export function held(w: WeaponView, data: HabitData): string | null {
   const main = data.mainPlayer[mainKey(w)]
   if (!main) return null

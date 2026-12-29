@@ -1,12 +1,9 @@
 import type { Habit } from '@duck/contracts'
-import { strongest } from './count.ts'
+import { smallSample, strongest } from './count.ts'
 import type { HabitData } from './join.ts'
-import { EARLY_MATCHES, EARLY_ROUNDS, LATER_ROUNDS } from './rule.ts'
 import { action, lastSeen, rate, span } from './say.ts'
 
-export function smallSample(h: Habit) {
-  return h.early.rounds < EARLY_ROUNDS || h.early.series < EARLY_MATCHES || h.later.rounds < LATER_ROUNDS
-}
+export { smallSample }
 
 export function ourHabits(data: HabitData, team = data.ownTeam) {
   const ours = data.habits.filter(h => h.team === team)

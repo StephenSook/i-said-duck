@@ -4,7 +4,30 @@ from collections import Counter, defaultdict
 from math import dist
 
 
-def count(players, maps, tracks):
+def change(rows, matches, starts):
+    def leaders(values):
+        freq = Counter(values)
+        return {p for p, n in freq.items() if n == max(freq.values())}
+
+    games = sorted(matches, key=lambda m: (starts[m], m))
+    later = set(games[-max(1, len(games) // 3) :])
+    first = leaders(p for m, p in rows if m not in later)
+    last = [p for m, p in rows if m in later]
+    if len(first) != 1 or not last:
+        return None
+    days = [str(starts[m].date()) for m, _ in rows if m in later]
+    now = leaders(last)
+    return {
+        "changed": now != first if len(now) == 1 else None,
+        "hits": sum(p not in first for p in last),
+        "rounds": len(last),
+        "from": min(days),
+        "to": max(days),
+    }
+
+
+def count(players, maps, tracks, played, starts):
+    operators = defaultdict(list)
     candidates = defaultdict(set)
     frequency = Counter()
     for (i, p), row in players.items():
@@ -17,6 +40,8 @@ def count(players, maps, tracks):
     for (group, i), choices in candidates.items():
         p = min(choices, key=lambda p: (-frequency[group, p], p))
         w = group[-1]
+        if w == "operator":
+            operators[group].append((i[:2], p))
         previous = players.get(((*i[:-1], i[-1] - 1), p), {})
         # A side change and each overtime round reset the loadout.
         kept = (
@@ -40,4 +65,4 @@ def count(players, maps, tracks):
         g["moved"] += early or late
         g["incomplete"] += None in (first, middle, last)
         g.update({(round(x), round(y)) for x, y in track.values()})
-    return dict(groups)
+    return dict(groups), {k: change(v, played[k[:3]], starts) for k, v in operators.items()}

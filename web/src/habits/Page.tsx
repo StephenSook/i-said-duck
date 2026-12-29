@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link, useSearchParams } from 'react-router'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
-import { find, isWeapon, menu, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
+import { find, fits, isWeapon, menu, nearest, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
 import type { HabitData } from './join.ts'
 import { useMore } from './useMore.ts'
 import { Choose, Filters } from './Filters.tsx'
@@ -18,7 +18,7 @@ import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, moves, nice, oldNotes, percents, period, plain, rate, sentence, sure, totalPeriod, when } from './say.ts'
+import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, totalPeriod, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
@@ -166,9 +166,15 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   // Without places in the rounds, the squares counted over all first rounds are the next best thing.
   const spot = middle(habit.spot)
   const loose = !boxes.some((b) => b.stood) && on === 'early' && !seen.narrowed ? habit.cells.filter((c) => Math.hypot(c.x - spot.x, c.y - spot.y) > 4) : []
+  // A second spot can be old. Only the season's new spots had no early hits.
+  const next = on === 'later' && !seen.narrowed && habit.state === 'dead' && !smallSample(habit) &&
+    data.permissions?.dates !== false && habit.early.from && count.from
+    ? data.depth?.newSpots?.find(s => fits(s, habit) && s.early.from && s.later.from) : undefined
   return (
     <div className="hb-side">
-      <HabitMap world={world} marks={[...marks, ...loose]} ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits }} label={`${nice(look.map)}, ${on === 'early' ? 'first' : 'later'} matches. ${count.rounds ? `${rate(count)}, ${period(seen, on)}.` : NO_FIRST}`} />
+      <HabitMap world={world} marks={[...marks, ...loose]}
+        ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits, next: next?.at }}
+        label={`${nice(look.map)}, ${on === 'early' ? 'first' : 'later'} matches. ${count.rounds ? `${rate(count)}, ${period(seen, on)}.` : NO_FIRST}`} />
       <div className="hb-foot"><SourceTag from="drawn" />{!seen.early.rounds ? <p className="hb-legend">{look.later ? partName(seen.later, 'later') : noFirstRounds(seen.narrowed)}</p> : look.later && seen.later.rounds > 0 ? (
         <div className="hb-swap" role="group" aria-label="What the map shows">
           {(['early', 'later'] as Part[]).map((p) => <button key={p} type="button" aria-pressed={on === p} onClick={() => go({ ...look, on: p })}>{partName(seen[p], p)}</button>)}
@@ -203,6 +209,16 @@ function PairCredit({ id, data }: { id: string; data: HabitData }) {
   return record && <p className="m-0 text-base">{approval(record)}</p>
 }
 
+function CloseCounts({ habit, data }: { habit: Habit; data: HabitData }) {
+  const second = data.depth?.next?.[habit.id]?.early
+  const { early, map } = habit
+  if (!second || !early.from || !early.to || data.permissions?.dates === false || Math.abs(early.hits - second.hits) > 2) return null
+  const first = near(middle(habit.spot), map, data)
+  const other = near(second.at, map, data)
+  if (!first || !other || first === other) return null
+  return <p className="m-0 text-base">Almost even at {first} ({early.hits}) and {other} ({second.hits}) in {early.rounds} rounds, {span(early)}.</p>
+}
+
 function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void }) {
   const { habit, early, later, narrowed } = seen
   const state = holds(habit)
@@ -221,6 +237,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           <b className="hb-small text-sm">{nice(habit.map)}, {habit.side}</b>
         </div>
         <h2 className="hb-who">{sentence(habit, data)}</h2>
+        {!narrowed && <CloseCounts habit={habit} data={data} />}
       </div>
       <div className="hb-counts">
         <div data-early={`${early.hits}/${early.rounds}`}>
@@ -268,6 +285,19 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   )
 }
 
+function Rates({ habit }: { habit: Habit }) {
+  const counts = [habit.early, habit.others]
+  if (counts.some(c => !c.rounds || !c.from || !c.to)) return null
+  return <div className="hb-rates">
+    {counts.map((c, i) => <p className="my-2" key={i}>
+      <b>{i ? 'Other teams' : habit.team + ', all first matches'}</b> {rate(c)}, {when(c)}.
+      <span aria-hidden="true" className="mt-1 block h-2 rounded-full bg-pale-sky">
+        <span className="block h-full rounded-full bg-deep-sky" style={{ width: `${100 * c.hits / c.rounds}%` }} />
+      </span>
+    </p>)}
+  </div>
+}
+
 function WhichRounds({ habit, data, later, counts = habit }: {
   habit: Habit; data: HabitData; later: boolean; counts?: Pick<Habit, Part>
 }) {
@@ -292,6 +322,7 @@ function WhichRounds({ habit, data, later, counts = habit }: {
       {later && line('later')}
       <p className="m-0">A round counts even if they never used the ability.</p>
       {!info && <p className="m-0">For late setups we skip rounds that ended too soon. Left-out totals unavailable.</p>}
+      {data.permissions?.dates !== false && <Rates habit={habit} />}
     </details>
   )
 }
@@ -352,8 +383,10 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
   const noFirst = seen.habit && !look.later && seen.why === 'none'
   const { say, more } = empty(seen, look, data)
   const extra = !!(look.patch || look.when || look.weapon || look.comp) && !isWeapon(look.ability)
-  const best = strongest(data.habits).filter((h) => h.early.hits)
-  const theirs = best.find((h) => h.team === look.team)
+  const next = nearest(look, data)
+  const names = { agent: 'agent', patch: 'patch', when: 'round time', weapon: 'starting weapon', comp: 'line-up' }
+  const clear = next?.clear.map(k => names[k]).join(', ')
+  const other = !next && strongest(data.habits).find(h => h.early.hits)
   return (
     <>
       <div className="grid gap-1">
@@ -365,8 +398,10 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
       {seen.why === 'spread' && <RejectedSpot data={data} look={look} />}
       {seen.habit && seen.count && <WhichRounds habit={seen.habit} data={data} later={false} counts={{ early: seen.count, later: seen.habit.later }} />}
       {seen.habit && !look.later && <button type="button" className="toggle justify-self-start" onClick={() => go({ ...look, later: true })}>Open the later matches</button>}
-      {extra ? <button type="button" className="button justify-self-start" onClick={() => go({ ...look, patch: '', when: '', weapon: '', comp: '' })}>Clear the extra filters</button>
-        : best[0] && <button type="button" className="button justify-self-start" onClick={() => visit(theirs ?? best[0]!)}>{theirs ? 'Show their strongest habit' : 'Show the strongest habit'}</button>}
+      {next && <button type="button" className="button justify-self-start" onClick={() => go(next.look)}>
+        {next.changes.length ? 'Switch to ' + next.changes.map(nice).join(', ') + (clear ? ' and clear ' + clear : '') : 'Clear ' + clear}
+      </button>}
+      {other && <button type="button" className="button justify-self-start" onClick={() => visit(other)}>Show the strongest habit</button>}
     </>
   )
 }
@@ -489,10 +524,12 @@ export function OwnPage({ data }: { data: HabitData }) {
         <h2 className="hb-who" aria-live="polite" aria-atomic="true">
           {few ? 'Too few rounds to say.' : ourLine(h, data)}
         </h2>
+        {!few && <CloseCounts habit={h} data={data} />}
         {!few && <p className="m-0">{period(h, 'early')}.</p>}
         {!few && <p className="m-0 text-xl font-bold">{ourNow(h)} <span className="text-base font-normal">{eventsAndPatches(h.boxes, 'later')}</span></p>}
         {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {period(h, 'early')}. Later: {rate(h.later)}, {period(h, 'later')}.</p>}
         <WhichRounds habit={h} data={data} later />
+        <Elsewhere habit={h} data={data} later />
         {!few && canAttack && <PairCredit id={h.id} data={data} />}
         {!few && canAttack && data.estimated?.includes(h.id) && <p className="m-0">Practice includes an estimated entry time.</p>}
       </div>

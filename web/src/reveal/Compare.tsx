@@ -2,16 +2,19 @@ import { runFacts } from '../local/recorded.ts'
 import { goalResult } from '../local/lines.ts'
 import { FeelLine, Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
-import { Fragment, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, type ReactNode } from 'react'
 import type { LocalShown, Room } from '../local/room.ts'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
+import { useStill } from '../ui/motion.ts'
 import { answerSource } from '../ui/source.ts'
 import { PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { closeCall } from './closeCall.ts'
 import { Picture } from './Picture.tsx'
+import { ReplayMap, useReplay } from './PlayBack.tsx'
+import { clockEnd } from './replay.ts'
 import { seenEarlier } from './history.ts'
 import { KIND, callLine, countPlans, groupLine, jobChange, openLine, ourLine, seatState, spentLine, summary, worstFirst } from './say.ts'
 
@@ -30,16 +33,44 @@ export function Reworded({ pieces }: { pieces: Piece[] }) {
   )
 }
 
+// Only the maps and controls need the clock. Keep the words and results still.
+const Second = createContext<number | null>(null)
+
+function SharedClock({ ends, step, children }: { ends: number[]; step: boolean; children: ReactNode }) {
+  const { at, slider, button } = useReplay(Math.max(...ends), { step })
+  return <div className="relative">
+    <div className="card sticky top-0 z-4 mb-4 flex items-center gap-3 px-4 py-2 lg:mb-6">
+      {button}
+      <input {...slider} className={slider.className + ' flex-1'} aria-label="Round time"
+        aria-valuetext={at === null ? 'All paths' : `Second ${+at.toFixed(1)}`} />
+    </div>
+    <Second value={at}>
+      <div className={`grid gap-4 lg:gap-6 ${ends.length === 3 ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>{children}</div>
+    </Second>
+  </div>
+}
+
+function RoundMap({ world, shown, end }: { world: World; shown: LocalShown; end: number }) {
+  const time = useContext(Second)
+  const at = time === null ? null : Math.min(time, end)
+  return <div>
+    <b data-second="">{at === null ? 'All paths' : `Second ${+at.toFixed(1)}${at === end ? ' (end)' : ''}`}</b>
+    <div aria-hidden="true">{at === null ? <Picture world={world} shown={shown} /> : <ReplayMap world={world} shown={shown} at={at} />}</div>
+  </div>
+}
+
 /** Show each attempt on its own map. A same-words round sits beside them at the same size. */
 export function Compare({ world, beforeWorld = world, controlWorld = world, now, before, control, alone, recordings, children }: {
   world: World; beforeWorld?: World; controlWorld?: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; recordings?: Room['recordings']; children?: ReactNode
 }) {
+  const still = useStill()
   const same = now.kind === 'same-words'
   const displayed = (s: LocalShown): LocalShown => recordings?.[s.id]?.rounds?.[0]?.shown ?? s
   const first = displayed(before)
   const last = displayed(now)
   const pieces = diffWords(first.wording, last.wording)
   const list: LocalShown[] = control ? [before, control, now] : [before, now]
+  const ends = list.map(s => clockEnd(displayed(s)))
   const rounds = last.scene.id === first.scene.id
     ? 'The first and last maps show the same round again.'
     : control && last.scene.id === displayed(control).scene.id
@@ -49,7 +80,8 @@ export function Compare({ world, beforeWorld = world, controlWorld = world, now,
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
       <p className="big-line mb-4 me-32 w-fit lg:max-w-2xl">{jobChange(first, last, control && displayed(control))}</p>
-      <div className={`grid gap-4 lg:gap-6 ${control ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+      <SharedClock key={now.id} ends={ends} step={still}>
+        <Peek />
         {list.map((attempt, i) => {
           const floor = attempt === before ? beforeWorld : attempt === control ? controlWorld : world
           const source = recordings?.[attempt.id]
@@ -59,12 +91,10 @@ export function Compare({ world, beforeWorld = world, controlWorld = world, now,
           const spent = spentLine(s)
           return (
             <section key={attempt.id} className="card relative grid content-start gap-3">
-              {i === 0 && <Peek stay="narrow" />}
-              {i === list.length - 1 && <Peek stay="wide" />}
               <h2 className="m-0 text-2xl font-black">{attempt === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[attempt.kind]}</h2>
               <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
               <FeelLine shown={s} />
-              <div aria-hidden="true"><Picture world={floor} shown={s} /></div>
+              <RoundMap world={floor} shown={s} end={ends[i]!} />
               <PickedBecause sceneId={s.scene.id} />
               <Paths world={floor} shown={s} />
               <p className="sr-only">{!s.coachReading && status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
@@ -81,7 +111,7 @@ export function Compare({ world, beforeWorld = world, controlWorld = world, now,
             </section>
           )
         })}
-      </div>
+      </SharedClock>
       <div className="card mt-4 grid gap-3 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-6">
         <p className="m-0 max-w-[65ch]">
           {same ? 'The words did not change.' : changeLine(pieces)} {rounds}{' '}
