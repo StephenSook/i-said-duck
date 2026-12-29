@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
 import { healthBuild } from './check_live.ts'
+import { madeUpOnly } from './made_up_only.ts'
 
 export function address(args: string[]) {
   const [site] = args
@@ -11,6 +12,7 @@ export function address(args: string[]) {
   return URL.parse(site)?.origin ?? null
 }
 
+type Mode = 'all' | '--solo' | '--robot'
 type Part = [string, () => Promise<void>, (() => string)?]
 
 // Only the fixed part names reach the terminal. Browser exceptions can contain private links.
@@ -46,7 +48,7 @@ type Walk = typeof import('../web/e2e/walk.ts')
  * Main is often ahead of the live site. The walk must match the pages that are live, or every new page is a false alarm.
  * So the hourly robot takes the walk from the commit that /api/health names. It needs the full history.
  */
-async function liveWalk(build: string): Promise<{ solo: Walk['solo'], remove: () => void }> {
+async function liveWalk(build: string): Promise<Pick<Walk, 'solo' | 'liveRound' | 'savedSession'> & { remove: () => void }> {
   const git = (...args: string[]) => execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'] })
   const dir = join(import.meta.dirname, '../web/.live-build')
   const remove = () => { try { git('worktree', 'remove', '--force', dir) } catch { /* It was never made. */ } }
@@ -54,10 +56,10 @@ async function liveWalk(build: string): Promise<{ solo: Walk['solo'], remove: ()
     git('cat-file', '-e', build + ':web/e2e/walk.ts')
   } catch {
     // Builds from before this walk have one more button after the fifth lock.
-    const { solo, oldHolds } = await import('../web/e2e/walk.ts')
+    const { solo, liveRound, savedSession, oldHolds } = await import('../web/e2e/walk.ts')
     const { answerAllFive } = await import('../web/e2e/help.ts')
     return {
-      remove, solo: (page, activate) => solo(page, activate, async () => {
+      remove, liveRound, savedSession, solo: (page, activate) => solo(page, activate, async () => {
         await answerAllFive(page, Array(5).fill('stay'), activate)
         const show = page.getByRole('button', { name: 'Show all five' })
         const held = page.getByRole('heading', { name: oldHolds })
@@ -70,17 +72,16 @@ async function liveWalk(build: string): Promise<{ solo: Walk['solo'], remove: ()
   remove()
   git('worktree', 'add', '--detach', dir, build)
   try {
-    const { solo } = await import(pathToFileURL(join(dir, 'web/e2e/walk.ts')).href) as Walk
-    return { solo, remove }
+    const { solo, liveRound, savedSession } = await import(pathToFileURL(join(dir, 'web/e2e/walk.ts')).href) as Walk
+    return { solo, liveRound, savedSession, remove }
   } catch (error) {
     remove()
     throw error
   }
 }
 
-async function walk(browser: Browser, site: string, soloOnly: boolean) {
-  const { solo: ownSolo, liveRound, savedSession } = await import('../web/e2e/walk.ts')
-  let solo = ownSolo
+async function walk(browser: Browser, site: string, mode: Mode) {
+  let { solo, liveRound, savedSession } = await import('../web/e2e/walk.ts') as Pick<Walk, 'solo' | 'liveRound' | 'savedSession'>
   const { tab } = await import('../web/e2e/help.ts')
   const { floor, monitor, open, routes } = await import('../web/e2e/robot/audit.ts')
   const laptop = { width: 1366, height: 768 }
@@ -194,16 +195,32 @@ async function walk(browser: Browser, site: string, soloOnly: boolean) {
     }
   }
   let build = ''
-  if (soloOnly) return runParts([
-    ['health', async () => { build = await healthBuild(site) }],
-    ['solo touch', async () => {
-      if (!build) throw Error()
-      const live = await liveWalk(build)
-      solo = live.solo
-      try { await alone(true) } finally { live.remove() }
-    }],
-    ['requests', async () => { if (unexpected || rooms || sessions) throw Error() }],
-  ])
+  if (mode !== 'all') {
+    // The room is for made-up rounds only. The robot must not play match files, and its walk does not fit them.
+    const six = mode === '--robot' && await madeUpOnly(site)
+    const skipped = () => (mode === '--robot' && !six ? '(skipped, the site did not say that match files are off)' : '')
+    return runParts([
+      ['health', async () => { build = await healthBuild(site) }],
+      ['solo touch', async () => {
+        if (!build) throw Error()
+        const live = await liveWalk(build);
+        ({ solo, liveRound, savedSession } = live)
+        try { await alone(true) } finally { live.remove() }
+      }],
+      ...(mode === '--robot' ? [
+        ['room', async () => {
+          if (!six) return
+          coach = await (await fresh()).newPage()
+          await coach.goto('/coach')
+          await coach.locator('.doors a').first().waitFor() // the page has opened its room by now
+          await room()
+        }, skipped],
+        // Saving the room and deleting it again is what removes the room, so the robot leaves nothing behind.
+        ['session', async () => { if (six) await session() }, () => skipped() || cleanup],
+      ] satisfies Part[] : []),
+      ['requests', async () => { if (unexpected || rooms !== Number(six) || sessions !== Number(six)) throw Error() }],
+    ])
+  }
   return runParts([
     ['solo touch', () => alone(true)],
     ['solo keyboard', () => alone(false)],
@@ -218,10 +235,10 @@ async function walk(browser: Browser, site: string, soloOnly: boolean) {
 }
 
 if (import.meta.main) {
-  // --solo makes no room and saves no session, so the hourly robot leaves nothing behind.
+  // --robot is the solo path and one six-seat round. --solo makes no room and saves no session.
   const args = process.argv.slice(2)
-  const soloOnly = args[0] === '--solo'
-  const site = address(soloOnly ? args.slice(1) : args)
+  const mode: Mode = args[0] === '--solo' || args[0] === '--robot' ? args[0] : 'all'
+  const site = address(mode === 'all' ? args : args.slice(1))
   if (!site) {
     console.log('live walk failed: address')
     process.exit(1)
@@ -247,7 +264,7 @@ if (import.meta.main) {
     // Allow time for the independent delete even if a browser action hangs.
     const deadline = setTimeout(() => { void browser.close().catch(() => {}) }, 74_000 - performance.now())
     try {
-      process.exitCode = await walk(browser, site, soloOnly)
+      process.exitCode = await walk(browser, site, mode)
     } finally {
       clearTimeout(deadline)
       await browser.close()

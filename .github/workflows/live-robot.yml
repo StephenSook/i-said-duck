@@ -1,5 +1,5 @@
 name: live robot
-# Opens the live site a few times an hour and after every deploy, and finishes the solo path.
+# Opens the live site a few times an hour and after every deploy. It finishes the solo path and one six-seat round, made-up rounds only.
 # The address is a repository secret. Nothing here may print it.
 on:
   schedule:
@@ -39,9 +39,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
       - run: pnpm exec playwright install chromium
-      - name: finish the solo path, with one more try after 30 seconds
-        run: node scripts/walk_live.ts --solo "$LIVE_URL" || { sleep 30; node scripts/walk_live.ts --solo "$LIVE_URL"; }
+      - name: finish the solo path and a six-seat round, with one more try after 30 seconds
+        run: node scripts/walk_live.ts "$WALK" "$LIVE_URL" || { sleep 30; node scripts/walk_live.ts "$WALK" "$LIVE_URL"; }
         env:
+          # A pull request opens no room on the live site.
+          WALK: ${{ github.event_name == 'pull_request' && '--solo' || '--robot' }}
           LIVE_URL: ${{ secrets.LIVE_URL }}
   alarm:
     needs: walk

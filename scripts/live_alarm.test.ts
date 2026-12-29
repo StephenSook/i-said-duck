@@ -60,6 +60,9 @@ it('the address only comes from the secret, and no other key is used', () => {
   }
   expect(files.join().match(/secrets\.\w+/g)).toEqual(['secrets.LIVE_URL'])
   expect(files[0]).toContain('LIVE_URL: ${{ secrets.LIVE_URL }}')
+  // A pull request must not open a room on the live site. Every other run plays the six-seat round.
+  expect(files[0]).toContain("WALK: ${{ github.event_name == 'pull_request' && '--solo' || '--robot' }}")
+  expect(files[0]!.match(/walk_live\.ts "\$WALK" "\$LIVE_URL"/g)).toHaveLength(2)
   // The second alarm looks for these two names.
   expect(files[0]).toMatch(/^ {2}alarm:$/m)
   expect(files[1]).toMatch(/ROBOT: live-robot\.yml$/m)
