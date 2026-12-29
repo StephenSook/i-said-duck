@@ -50,7 +50,7 @@ for (const [name, path, address] of [['the coach page', '/coach', null], ['a pra
     await page.route('**/solo/now', route => route.fulfill({ json: { address } }))
     await page.addInitScript(() => {
       if (localStorage.getItem('duck-coach-cards')) return
-      const card = (id: string, madeUp: boolean) => ({ id, habit: id, madeUp, line: 'The line of ' + id, title: 'Team ' + id, count: 'Later matches. 1 of 3.', saved: '2026-12-29T12:00:00.000Z' })
+      const card = (id: string, madeUp: boolean) => ({ id, habit: id, madeUp, line: 'The line of ' + id, title: 'Team ' + id, count: 'Later matches. 1 of 3.', saved: '2026-12-29' })
       localStorage.setItem('duck-coach-cards', JSON.stringify([card('match', false), card('practice', true)]))
       localStorage.setItem('duck-match', '1')
     })
