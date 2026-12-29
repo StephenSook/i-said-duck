@@ -80,6 +80,11 @@ export async function liveRound(coach: Page, fresh: (options: BrowserContextOpti
         if ((view.mine && view.mine.seat !== seat) || Object.keys(view).some(key => !['phase', 'round', 'mine', 'myReason'].includes(key))) {
           leaks.push(`Seat ${seat} got another answer.`)
         }
+      } else if (view.phase === 'guessing') {
+        // Everybody skips here, so this page never holds an arrow, and it is always about the next seat.
+        if (view.aboutSeat !== seat % 5 + 1 || view.myGuess !== null || Object.keys(view).some(key => !['phase', 'round', 'aboutSeat', 'myGuess'].includes(key))) {
+          leaks.push(`Seat ${seat} got more than the guess page.`)
+        }
       } else if (!['lobby', 'waiting-for-coach'].includes(view.phase)) leaks.push(`Seat ${seat} got an early view.`)
     }
     const players = await Promise.all(phones.map(async (context, i) => {
