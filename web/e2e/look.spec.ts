@@ -297,7 +297,7 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   test.slow()
   const sizes = sizesOf(info.project.name)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of ['/how', '/privacy', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
+  for (const path of ['/how', '/privacy', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await expect(page.locator('.coach:not(:has(svg))')).toHaveCount(0); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
   await page.goto('/nowhere'); await expect(page.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
   await page.locator('.quiet-art').evaluate((e) => (e as HTMLImageElement).decode())
   const empty = await openTabs(context, { seats: 0 })
