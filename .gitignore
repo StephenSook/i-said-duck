@@ -52,3 +52,6 @@ core/ffi/swift/DuckCoreFFI.xcframework/
 
 # Swift packages build here
 .build/
+core/.idea/
+data-build/.idea/
+apps/android/.idea/

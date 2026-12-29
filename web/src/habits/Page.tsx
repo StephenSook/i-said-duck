@@ -292,7 +292,7 @@ function Rates({ habit }: { habit: Habit }) {
     {counts.map((c, i) => <p className="my-2" key={i}>
       <b>{i ? 'Other teams' : habit.team + ', all first matches'}</b> {rate(c)}, {when(c)}.
       <span aria-hidden="true" className="mt-1 block h-2 rounded-full bg-pale-sky">
-        <span className="block h-full rounded-full bg-deep-sky" style={{ width: `${100 * c.hits / c.rounds}%` }} />
+        <span className="block h-full rounded-full bg-deep-sky" style={{ width: `calc(100% * ${c.hits} / ${c.rounds})` }} />
       </span>
     </p>)}
   </div>
