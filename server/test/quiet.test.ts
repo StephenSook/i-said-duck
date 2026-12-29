@@ -12,7 +12,7 @@ const bad: ClientMsg[] = [
   { type: 'coach-reading', ...round, coachReading: [1] }, { type: 'finish', ...round, who: 'a', withWhat: 'b', when: 'c', skipIf: 'd', leftOpen: false },
   { type: 'reason', ...round, reason: { word: 'nowhere', basis: 'chose-it' } }, { type: 'reason', roundId: 'round-9', reason: { word: 'clear', basis: 'chose-it' } },
   { type: 'lock', ...round, draft: arrow(5, { path: [] }) }, { type: 'lock', roundId: 'round-9', draft: arrow(5) },
-  { type: 'guess', ...round, aboutSeat: 1, draft: arrow(1) }, { type: 'skip-guess', ...round },
+  { type: 'guess', ...round, aboutSeat: 1, draft: arrow(1) }, { type: 'skip-guess', roundId: 'round-9' }, { type: 'skip-guess', ...round },
 ]
 const post = (path: string, key: string, body: unknown) => web(path, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(body) })
 /** The status and the words, without the keys that differ because each room has its own. */
@@ -24,6 +24,8 @@ async function drawing(others: Seat[], reason: Reason): Promise<Table> {
   await startRound(t)
   for (const seat of [...others, 4] as Seat[]) await lock(t, seat, { leaveAt: others.length })
   for (const seat of others) await t.players[seat - 1]!.ask({ type: 'reason', ...round, reason })
+  // Two of the three others guess about a teammate, or the only one skips.
+  for (const seat of others.slice(0, 2)) await t.players[seat - 1]!.ask(others.length > 1 ? { type: 'guess', ...round, aboutSeat: seat % 5 + 1 as Seat, draft: arrow(seat % 5 + 1 as Seat) } : { type: 'skip-guess', ...round })
   return t
 }
 
@@ -35,7 +37,7 @@ async function everyRefusal(t: Table): Promise<string[]> {
     await phone.sync()
     for (const msg of bad) phone.send(msg)
     const got = (await phone.sync()).filter((m) => m.type === 'refused' || name === 'stranger')
-    expect(got.length).toBeGreaterThanOrEqual(bad.length - 1) // a second hello with a wrong key is one of them
+    expect(got.length).toBeGreaterThanOrEqual(bad.length - (name === 'seat 4' ? 2 : 1)) // a second hello with a wrong key is one of them, and seat 4 has locked, so it may skip its guess
     heard.push(...got.map((m) => `${name}: ${JSON.stringify(m)}`))
   }
   const { roomId, coachToken, screenCode } = t.room

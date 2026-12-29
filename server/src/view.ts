@@ -2,7 +2,7 @@ import type { HabitEarly, Role, View } from '@duck/contracts'
 import { roomEnd } from '@duck/contracts/lines'
 import { sameWords } from '@duck/contracts/words'
 import type { Rounds } from './rounds.ts'
-import { feelCounted, lastNew, roundOf, type RoomState } from './rules.ts'
+import { feelCounted, guessAbout, lastNew, roundOf, type RoomState } from './rules.ts'
 
 function earlyOnly(habit: Rounds['habits'][number]): HabitEarly {
   const { later: _later, state: _state, boxes, ...rest } = habit
@@ -42,8 +42,12 @@ export function viewFor(role: Role, { shown: kept, ...rest }: RoomState, rounds:
     }
   }
   const reason = now.reasons.find((r) => r.seat === role)?.reason ?? null
+  const mine = now.answers.find((a) => a.seat === role) ?? null
+  const guess = now.mateGuesses?.find((g) => g.seat === role)
+  // As in solo, the guess opens once a player has locked and said why, and a skip brings back the waiting page.
+  if (typeof role === 'number' && mine && reason && (!guess || guess.draft)) return { phase: 'guessing', round, aboutSeat: guessAbout(role), myGuess: guess?.draft ?? null }
   return {
-    phase: 'drawing', round, mine: now.answers.find((a) => a.seat === role) ?? null,
+    phase: 'drawing', round, mine,
     myReason: reason && { word: reason.word, basis: reason.basis }, // sure or guessing stays in the room until the reveal, as in solo
   }
 }

@@ -16,6 +16,8 @@ export const MAX_ROUNDS = 6
 export type Live = {
   id: string; record: SceneRecord | null; kind: Shown['kind']; wording: string; goals: Goal[]; salt: string; sealHash: string
   sealedAt: number; revealFrom: number; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[]
+  /** Where a player thinks one teammate will go. Null means skipped. Only that player ever sees it, and it goes at the reveal. Left out in rooms from before this. */
+  mateGuesses?: { seat: Seat; draft: Draft | null }[]
 }
 /** `habit` and `now.record` are copies, kept from the moment they are picked. A deploy in the middle of a room changes neither. */
 export type RoomState = {
@@ -54,6 +56,9 @@ export function drawingFault(draft: Draft, { scene, roundEndsAt }: Pick<Round, '
   if (draft.hold && !from.some((p) => p.level === draft.endLevel)) return { field: 'endLevel', why: 'Staying put means staying on your level.', fix: 'Draw a path to change level.' }
   return null
 }
+
+/** Each player may guess about the next seat round the table, as in solo. So it is never their own. */
+export const guessAbout = (seat: Seat) => ((seat % SEATS.length) + 1) as Seat
 
 const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'seal', 'reveal', 'next', 'finish', 'coach-reading'])
 const PLAYER_ONLY = new Set<ClientMsg['type']>(['lock', 'reason', 'guess', 'skip-guess'])
@@ -105,10 +110,24 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (!offers(now.wording, msg.reason.word)) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
       return update({ reasons: [...now.reasons.filter((r) => r.seat !== seat), { seat, reason: msg.reason }].sort((a, b) => a.seat - b.seat) })
     }
+    case 'guess': case 'skip-guess': {
+      const seat = role as Seat
+      const made = now.mateGuesses ?? []
+      if (phase === 'revealed' || phase === 'finished') return refuse('phase', 'The arrows are already showing.', 'Guess before the reveal next time.')
+      if (phase !== 'drawing') return refuse('phase', 'The coach has not sent the words yet.', 'Wait for the sentence.')
+      if (!now.answers.some((a) => a.seat === seat)) return refuse('role', 'Lock your arrow first.', 'Then guess.')
+      if (made.some((g) => g.seat === seat)) return { state } // the first one stays, a skip too
+      if (msg.type === 'skip-guess') return update({ mateGuesses: [...made, { seat, draft: null }] })
+      if (msg.aboutSeat !== guessAbout(seat)) return refuse('aboutSeat', 'That is not the seat to guess.', 'Guess the seat on your page.')
+      const mate = now.record!.scene.players.find((p) => p.seat === msg.aboutSeat)!
+      const start = msg.draft.path[0]
+      if (!start || Math.hypot(start.x - mate.x, start.y - mate.y) > constants.tolerance) return refuse('path', 'The path must start at their dot.', 'Drag from their dot.')
+      return update({ mateGuesses: [...made, { seat, draft: msg.draft }] })
+    }
     case 'reveal':
       if (phase !== 'drawing') return refuse('phase', 'There is nothing to reveal yet.', 'Send the words first.')
       if (now.answers.length < SEATS.length && tools.now < now.revealFrom) return refuse('time', 'Some players are still drawing.', 'Wait for all five, or 30 seconds.')
-      return { state: { ...state, phase: 'revealed', shown: [...state.shown, show(state)] } }
+      return update({ mateGuesses: [] }, { phase: 'revealed', shown: [...state.shown, show(state)] })
 
     case 'next': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then change the words.')
@@ -140,7 +159,6 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       return { state: { ...state, phase: 'finished', card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
     }
     case 'hello': return refuse('type', 'You are already in this room.', 'Carry on.')
-    case 'guess': case 'skip-guess': return refuse('type', 'Guessing is not open yet.', 'Wait for the reveal.')
   }
 }
 

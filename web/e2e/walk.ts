@@ -80,6 +80,11 @@ export async function liveRound(coach: Page, fresh: (options: BrowserContextOpti
         if ((view.mine && view.mine.seat !== seat) || Object.keys(view).some(key => !['phase', 'round', 'mine', 'myReason'].includes(key))) {
           leaks.push(`Seat ${seat} got another answer.`)
         }
+      } else if (view.phase === 'guessing') {
+        // Everybody skips here, so this page never holds an arrow, and it is always about the next seat.
+        if (view.aboutSeat !== seat % 5 + 1 || view.myGuess !== null || Object.keys(view).some(key => !['phase', 'round', 'aboutSeat', 'myGuess'].includes(key))) {
+          leaks.push(`Seat ${seat} got more than the guess page.`)
+        }
       } else if (!['lobby', 'waiting-for-coach'].includes(view.phase)) leaks.push(`Seat ${seat} got an early view.`)
     }
     const players = await Promise.all(phones.map(async (context, i) => {
@@ -119,6 +124,8 @@ export async function liveRound(coach: Page, fresh: (options: BrowserContextOpti
       }
       await page.getByRole('button', { name: 'clear', exact: true }).click()
       await press(page, 'I took it this way')
+      // The guess about a teammate is optional. In a live room it comes before the waiting page.
+      await press(page, 'Skip')
       await expect(page.getByRole('heading', { name: 'Locked in', exact: true })).toBeVisible()
       await expect(page.locator('[data-arrow]')).toHaveCount(1)
       await expect(page.locator('[data-arrow]')).toHaveAttribute('data-arrow', String(i + 1))

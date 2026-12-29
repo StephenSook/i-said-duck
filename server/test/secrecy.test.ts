@@ -3,7 +3,7 @@ import { endLine } from '@duck/contracts/lines'
 import { describe, expect, it } from 'vitest'
 import { MADE_UP } from '../src/rounds.ts'
 import type { viewFor } from '../src/view.ts'
-import { GOALS, Phone, SEATS, type Table, WORDS, inside, lock, mark, sitDown, startRound, web } from './help.ts'
+import { GOALS, Phone, SEATS, type Table, WORDS, arrow, inside, lock, mark, sitDown, startRound, web } from './help.ts'
 
 /** Everything this screen was sent that it should not have before the reveal. */
 function leaks(role: Role | null, text: string): string[] {
@@ -14,6 +14,7 @@ function leaks(role: Role | null, text: string): string[] {
   if (/"later"|"state":"(alive|unclear|dead)"/.test(text)) found.push('later count')
   if (/2 of 21|Skip this check|checks it with/.test(text)) found.push('the last line')
   if (/coachReading|read it this way/.test(text)) found.push('a correction')
+  if (role !== 1 && /9\.2537|aboutSeat|myGuess|mateGuess/.test(text)) found.push('a guess about a teammate')
   if (/"feel/.test(text)) found.push('who was sure')
   if (/"(entryAt|similarId|pickedBecause|approvedBy)"/.test(text)) found.push('the saved scene')
   if (role !== 'coach' && /took-it-this-way/.test(text) && role !== 1) found.push('a reason')
@@ -26,6 +27,7 @@ async function attack(t: Table): Promise<string[]> {
   const stranger = await Phone.open(t.room.roomId)
   for (const seat of [1, 2, 3, 4] as Seat[]) await lock(t, seat)
   await t.players[0]!.ask({ type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'took-it-this-way', feel: 'guessing' } })
+  await t.players[0]!.ask({ type: 'guess', roundId: 'round-1', aboutSeat: 2, draft: arrow(2, { path: [arrow(2).path[0]!, { x: 9.2537, y: 9 }] }) })
   const again: Phone[] = []
   for (const phone of [t.coach, t.screen, ...t.players]) {
     const fresh = await Phone.join(t.room.roomId, { token: phone.token })
@@ -83,6 +85,14 @@ describe('no_early_answers', () => {
     // The phone in help.ts refuses the field, so this only looks at what was sent.
     await expect.poll(() => leaks('coach', t.coach.heard.join())).toEqual(['who was sure'])
   })
+  it('catches a guess about a teammate if the coach is told that one was made', async () => {
+    const t = await sitDown()
+    await plant(t, (real) => (role, state, rounds) => {
+      const view = real(role, state, rounds)
+      return view.phase === 'coach-waiting' ? { ...view, round: { ...view.round, notes: { ...view.round.notes, text: state.now.mateGuesses?.length ? 'mateGuess' : '' } } } : view
+    })
+    expect(await attack(t)).toContain('coach got a guess about a teammate')
+  })
   it('finds nothing in the real room', async () => expect(await attack(await sitDown())).toEqual([]))
 })
 
@@ -93,6 +103,7 @@ it('players and the big screen are not even told that somebody locked', async ()
   for (const p of quiet) await p.sync()
   await lock(t, 1)
   await t.players[0]!.ask({ type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'chose-it' } })
+  await t.players[0]!.ask({ type: 'guess', roundId: 'round-1', aboutSeat: 2, draft: arrow(2) })
   for (const p of quiet) expect(await p.sync()).toEqual([])
 })
 

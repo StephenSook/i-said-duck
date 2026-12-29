@@ -27,6 +27,7 @@ const MIXED = { 1: 'guessing', 2: 'sure', 3: undefined, 4: 'guessing' } as const
 
 it('before the reveal nobody is told a choice or a count, not even the player who made it', async () => {
   const t = await locked(MIXED)
+  await t.players[0]!.ask({ type: 'skip-guess', roundId: 'round-1' }) // the waiting page after it repeats the word
   for (const phone of everyone(t)) {
     const fresh = await again(t, phone)
     await fresh.sync()
@@ -98,6 +99,7 @@ it('feel_never_changes_reading', async () => {
 describe('bad lines', () => {
   it('a reload and a sleeping room keep the choice, and still hide it', async () => {
     const t = await locked(MIXED)
+    await t.players[0]!.ask({ type: 'skip-guess', roundId: 'round-1' })
     await evictDurableObject(t.stub)
     expect(await t.players[0]!.now()).toMatchObject({ phase: 'drawing', myReason: { word: 'clear' } })
     await evictDurableObject(t.stub, { webSockets: 'close' })
