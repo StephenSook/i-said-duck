@@ -1,3 +1,4 @@
+import DuckKit
 import SwiftUI
 
 enum Look {
@@ -58,6 +59,8 @@ struct Page<Main: View, Footer: View>: View {
     /// Everybody stands behind the button, when that leaves enough room for the words.
     var five = false
     var refusalTarget: String? = nil
+    /// What a live room or a room with no internet refused. A practice round keeps its own in `game`.
+    var refused: Refusal? = nil
     @ViewBuilder let main: Main
     @ViewBuilder let footer: Footer
     @State private var about = false
@@ -97,7 +100,7 @@ struct Page<Main: View, Footer: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($place)
-        .onChange(of: game.refusal) { _, refusal in
+        .onChange(of: refused ?? game.refusal) { _, refusal in
             guard refusal != nil else { return }
             if let refusalTarget { place.scrollTo(id: refusalTarget, anchor: .center) }
             else if textSize.isAccessibilitySize { place.scrollTo(edge: .bottom) }

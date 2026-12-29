@@ -67,7 +67,7 @@ struct Draw: View {
     }
 
     var body: some View {
-        Page(tone: Look.sun) {
+        Page(tone: Look.sun, refused: localFault) {
             SideBySide(share: 0.6) {
                 VStack(alignment: .leading, spacing: 8) {
                     if let recording {
@@ -98,9 +98,9 @@ struct Draw: View {
                 choices
             }
             .disabled(busy)
-            // With very large text the map is far above the button, so the reason is said beside the button.
-            if textSize.isAccessibilitySize, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
         } footer: {
+            // With very large text the map is far above the button. The reason stands with the button, so nothing comes between them.
+            if textSize.isAccessibilitySize, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
             Button(guessing ? "Keep my guess" : "Lock my arrow") {
                 if let recording, let play {
                     do throws(Refusal) {
