@@ -9,7 +9,7 @@ const sections = [
   },
   {
     title: 'Live rooms', seat: 5, doing: 'waits', ground: 'bg-night',
-    text: 'For 24 hours from opening, servers keep seats, keys, words, goals, arrows, reasons and cards.',
+    text: 'For 24 hours from opening, servers keep seats, keys, words, goals, arrows, reasons and cards. A guess about a teammate goes when the arrows open.',
   },
   {
     title: 'Saved sessions', seat: 3, doing: 'sees', ground: 'bg-mint',

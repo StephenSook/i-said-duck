@@ -18,8 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -361,10 +359,7 @@ private fun LiveReveal(
         Text("\"${readable(now.wording)}\"", style = Type.quote)
         val dashed = guess?.takeUnless { it.aboutSeat in details.missing }?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
         Replay(content, now, details, seat, dashed, position)
-        if (dashed != null) Text(
-            "The dashed line is your guess for seat ${dashed.seat.number}. It does not count toward the result.",
-            Modifier.clearAndSetSemantics { contentDescription = "It does not count toward the result." }, style = Type.small,
-        )
+        if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It does not count toward the result.", style = Type.small)
         QuietButton(TableWords.OPEN, onClick = openTable)
         Text(details.groupLine(alone = false), style = Type.small)
         Results(details, alone = false, me = seat)

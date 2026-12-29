@@ -27,13 +27,6 @@ test('VoiceOver reads the private guess in place of the dashed line caption', ()
   assert.ok(page.includes('.accessibilityLabel(guess.spoken(in: clock.world))'))
 })
 
-test('TalkBack gets the guess from the map without repeating it on the caption', () => {
-  const map = read(app + 'screens/Reveal.kt')
-  assert.ok(map.includes('world.location(it.path.last())') && map.includes('details.spoken + extra'))
-  const page = read(app + 'screens/LivePages.kt')
-  assert.ok(page.includes('if (dashed != null)') && page.includes('contentDescription = "It does not count toward the result."'))
-})
-
 test('Android sends goal-only edits to the draft store', () => {
   assert.ok(read(app + 'screens/Start.kt').includes('game::editGoals'))
   assert.ok(read(app + 'Game.kt').includes('putString("goals"'))

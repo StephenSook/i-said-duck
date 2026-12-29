@@ -85,7 +85,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
             fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
             {ended ? <p className="typed m-0">"{round.wording}"</p> : <>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
-            <p className="m-0">A guess for fun. It is never scored or saved, and only you see it.</p>
+            <p className="m-0">A guess for fun. It is never scored, and only you see it. The room deletes it when the arrows open.</p>
             <button type="button" className="toggle justify-self-start" disabled={busy} onClick={() => send({ type: 'skip-guess', roundId: round.id })}>Skip</button>
             </>}
           </DrawPad>
