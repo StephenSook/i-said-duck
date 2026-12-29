@@ -17,7 +17,8 @@ public struct Invite: Sendable {
         let link = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let parts = URLComponents(string: link), let scheme = parts.scheme?.lowercased(),
               ["https", "http"].contains(scheme), let host = parts.host?.lowercased(), !host.isEmpty,
-              (1...65535).contains(parts.port ?? 443),
+              // A port too large for Int also gives nil. Only an omitted port can use the default.
+              parts.rangeOfPort == nil || (1...65535).contains(parts.port ?? 0),
               parts.user == nil, parts.password == nil, parts.query == nil, parts.percentEncodedPath == "/play",
               let fragment = parts.percentEncodedFragment else { throw .link }
         let pair = fragment.split(separator: ".", omittingEmptySubsequences: false)

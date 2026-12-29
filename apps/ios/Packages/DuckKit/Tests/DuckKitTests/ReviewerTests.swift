@@ -121,7 +121,7 @@ final class MemoryStore: PlayStore {
         _ = player.step(.message(.welcome(.one, key)), at: 2)
         let scene = try JSONSerialization.jsonObject(with: JSONEncoder().encode(room.scene))
         let view: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt, "wording": "Go",
-            "notes": ["text": "Watch", "spot": [["x": 1, "y": 1]],
+            "notes": ["text": "Watch", "spot": [["x": 1, "y": 1], ["x": 2, "y": 1], ["x": 1, "y": 2]],
                       "early": ["hits": 1, "rounds": 2, "from": "2030-01-01", "to": "2030-01-02"]]]
         let current = try JSONDecoder().decode(LiveRound.self, from: JSONSerialization.data(withJSONObject: view))
         _ = player.step(.message(.view(.drawing(current, nil, nil))), at: 3)

@@ -116,7 +116,7 @@ internal class WordStore(private val context: Context) {
 data class Sketch(val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null, val useAt: Double = 1.0, val hold: Boolean = false) {
     internal fun fits(content: Content, dot: Point?): Boolean {
         if (this == Sketch()) return true
-        if (dot == null || leaveAt !in 0..60 || useAt !in listOf(0.0, 0.5, 0.8, 1.0)) return false
+        if (dot == null || leaveAt !in 0..600 || useAt !in listOf(0.0, 0.5, 0.8, 1.0)) return false
         if (ability != null && ability !in Sentences.abilities) return false
         val line = stroke ?: return true
         return !hold && line.path.size in 1..content.constants.maxPoints && line.path.first() == dot &&

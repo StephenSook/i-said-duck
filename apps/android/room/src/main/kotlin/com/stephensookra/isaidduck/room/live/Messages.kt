@@ -13,12 +13,23 @@ data class Reason(val word: String, val basis: String) {
     init { require(basis == "took-it-this-way" || basis == "chose-it") }
 }
 
+private fun checkMove(path: List<Point>, leaveAt: Double, stamp: Stamp?, endLevel: Int, hold: Boolean) {
+    require(path.size in 1..600 && path.all { it.inBounds })
+    require(leaveAt in 0.0..600.0 && endLevel in 0..10)
+    require(stamp == null || stamp.at in 0.0..1.0 && stamp.ability.length <= 256)
+    require(!hold || path.size == 1 && leaveAt == 0.0)
+}
+
 /** Required zeroes and nulls go over the line. A false hold must be absent. */
 @Serializable
 data class Move(
     val path: List<Point>, val leaveAt: Double, val stamp: Stamp?, val endLevel: Int,
     val strokeMs: List<Double>? = null, val hold: Boolean = false,
 ) {
+    fun checkBounds() {
+        checkMove(path, leaveAt, stamp, endLevel, hold)
+        require(strokeMs == null || strokeMs.size == path.size && strokeMs.all { it in 0.0..600_000.0 })
+    }
     constructor(d: Draft) : this(d.path, d.leaveAt, d.stamp, d.endLevel, hold = d.hold)
 }
 
@@ -64,7 +75,7 @@ sealed interface ServerMsg {
 sealed interface View {
     @Serializable @SerialName("lobby")
     data class Lobby(val seats: List<Place>, val habits: JsonElement?) : View {
-        init { require(habits == null && seats.size == 5 && seats.all { it.code == null }) }
+        init { require(habits == null && seats.size == 5 && seats.distinctBy { it.seat }.size == 5 && seats.all { it.code == null }) }
         @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?)
     }
 
@@ -73,11 +84,16 @@ sealed interface View {
 
     @Serializable @SerialName("drawing")
     data class Drawing(val round: LiveRound, val mine: LiveAnswer?, val myReason: Reason?) : View {
-        init { require(mine == null || mine.roundId == round.id) }
+        init { require(mine == null || mine.roundId == round.id && mine.leaveAt <= round.roundEndsAt) }
     }
 
     @Serializable @SerialName("guessing")
-    data class Guessing(val round: LiveRound, val aboutSeat: Seat, val myGuess: Move?) : View
+    data class Guessing(val round: LiveRound, val aboutSeat: Seat, val myGuess: Move?) : View {
+        init {
+            myGuess?.checkBounds()
+            require(myGuess == null || myGuess.leaveAt <= round.roundEndsAt)
+        }
+    }
 
     @Serializable @SerialName("revealed")
     data class Revealed(val now: LiveShown, val before: LiveShown?, val control: LiveShown?) : View
@@ -88,11 +104,15 @@ sealed interface View {
 
 @Serializable
 data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
-    init { require(spot.size >= 3) }
+    init {
+        require(text.length <= 2048 && spotLevel in 0..10)
+        require(spot.size in 3..512 && spot.all { it.inBounds })
+    }
 }
 
 private fun PublicScene.checkSeats() {
-    require(!map.isNullOrBlank())
+    require(!map.isNullOrBlank() && map.length <= 256 && id.length <= 256)
+    require(players.size <= 10 && players.all { it.at.inBounds })
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)
 }
 
@@ -121,7 +141,10 @@ internal fun wordKeys(wording: String) = wording.split(spaces).flatMap(::pieces)
 
 @Serializable
 data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
-    init { scene.checkSeats(); require(roundEndsAt >= 0) }
+    init {
+        scene.checkSeats()
+        require(roundEndsAt in 0.0..600.0 && id.length <= 256 && wording.length <= 200)
+    }
     fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot), readable(wording), roundEndsAt)
     val choices get() = wordKeys(wording).filter { it.length in 1..140 }.distinct()
 }
@@ -131,7 +154,7 @@ data class LiveAnswer(
     val seat: Seat, val roundId: String, val path: List<Point>, val leaveAt: Double, val stamp: Stamp?,
     val endLevel: Int, val hold: Boolean = false,
 ) {
-    init { require(path.isNotEmpty() && (!hold || path.size == 1 && leaveAt == 0.0)) }
+    init { checkMove(path, leaveAt, stamp, endLevel, hold) }
     val draft get() = Draft(path, leaveAt, stamp, hold, endLevel)
 }
 
@@ -142,6 +165,7 @@ data class LiveShown(
     val goals: List<Mark>, val entryAt: Double, val seats: List<Status> = emptyList(),
     val habit: Habit? = null,
     @SerialName("coachReading") private val choice: JsonElement? = null,
+    val roundEndsAt: Double = 600.0,
 ) {
     @Transient val coachReading = when (choice) {
         null -> null
@@ -159,7 +183,13 @@ data class LiveShown(
 
     init {
         scene.checkSeats()
-        require(answers.all { it.roundId == id } && answers.distinctBy { it.seat }.size == answers.size)
+        require(roundEndsAt in 0.0..600.0 && entryAt in 0.0..roundEndsAt)
+        require(id.length <= 256 && wording.length <= 200)
+        require(seats.size <= 5 && reasons.size <= 5 && goals.size <= 5 && reading.goalsMet.size <= 5)
+        require(reading.seats.size <= 5 && reading.usedAbility.size <= 5 && reading.arrivals.size <= 5)
+        require(reading.arrivals.all { (it.at ?: 0.0) in 0.0..600.0 })
+        require(reading.groups.size <= 5 && reading.groups.all { it.size <= 5 })
+        require(answers.size <= 5 && answers.all { it.roundId == id && it.leaveAt <= roundEndsAt } && answers.distinctBy { it.seat }.size == answers.size)
     }
     @Serializable data class Reading(
         val seats: List<Seat>, val arrivals: List<Arrival>, val sure: Boolean, val goalsMet: List<Boolean>,
@@ -213,6 +243,7 @@ data class LiveShown(
 private val wire = Json { ignoreUnknownKeys = true }
 
 fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatching {
+    require(text.length <= 2_000_000)
     val raw = Json.parseToJsonElement(text).jsonObject
     val type = raw.getValue("type").jsonPrimitive
     require(type.isString && type.content.isNotEmpty())

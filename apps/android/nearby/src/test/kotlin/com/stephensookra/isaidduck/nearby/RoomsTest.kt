@@ -124,6 +124,16 @@ class RoomsTest {
         assertEquals(1, lines.first().avoided)
     }
 
+    @Test fun onlyTheTakenSeatLosesItsCode() {
+        assertTrue(desk.state.taken.isEmpty())
+        phones[2].join(desk.state.codes[2])
+        loop.advance()
+        assertEquals(setOf(3), desk.state.taken)
+        phones[2].leave()
+        loop.advance()
+        assertEquals(setOf(3), desk.state.taken)
+    }
+
     @Test fun aPhoneThatLeftIsNotCounted() {
         phones.first().join(desk.state.codes.first())
         loop.advance()

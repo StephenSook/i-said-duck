@@ -3,6 +3,21 @@ import Testing
 import DuckKit
 
 @Suite("The shared made-up files") struct ContentTests {
+    @Test func packedRoundsMustFitThePicker() throws {
+        var changed = false
+        #expect(throws: (any Error).self) {
+            _ = try Content(folder: madeUpFolder, constants: constantsFile) { file in
+                let data = try Data(contentsOf: file)
+                guard file.lastPathComponent == "scenes.json" else { return data }
+                var rows = try #require(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+                rows[0]["roundEndsAt"] = 1e300
+                changed = true
+                return try JSONSerialization.data(withJSONObject: rows)
+            }
+        }
+        #expect(changed)
+    }
+
     @Test func everyFileDecodes() throws {
         let content = try madeUp()
         #expect(content.world.name == "Pondside")

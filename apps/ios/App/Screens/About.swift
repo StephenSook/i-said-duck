@@ -5,7 +5,10 @@ struct About: View {
     @Environment(Game.self) private var game
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.openURL) private var openURL
+    @State private var noBrowser = false
     @State private var forgetting = false
+    private static let issues = URL(string: "https://github.com/StephenSook/i-said-duck/issues")!
 
     var body: some View {
         ScrollView {
@@ -22,6 +25,14 @@ struct About: View {
                         Button("Cancel", role: .cancel) {}
                         Button("Forget rooms", role: .destructive) { game.forgetRooms() }
                     } message: { Text("You may not get these seats back.") }
+                section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
+                Link("Report a problem", destination: Self.issues)
+                    .buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                    .environment(\.openURL, OpenURLAction { url in
+                        openURL(url) { opened in noBrowser = !opened }
+                        return .handled
+                    })
+                if noBrowser { Text("No browser is available.") }
                 section("Room with no internet", "The camera scans the code. You can paste it instead. Bluetooth connects the phones. The coach keeps the room in memory. Your phone saves the room and your drawing outside backups until you tap Leave room or Leave it. A damaged file can leave a key in Keychain.")
                 if let privacy = game.site.privacy {
                     Link("Privacy policy", destination: privacy).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
@@ -29,6 +40,10 @@ struct About: View {
                 section("Notice", Self.text("NOTICE", "md").flatMap(riotNotice) ?? "")
                 Licence(font: "Google Sans Flex", file: "OFL-GoogleSansFlex")
                 Licence(font: "Nunito", file: "OFL-Nunito")
+                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                   let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+                    Text("Version \(version) (\(build))").font(.small)
+                }
             }
             .frame(maxWidth: 640, alignment: .leading)
             .padding(16)

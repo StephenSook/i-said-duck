@@ -31,7 +31,9 @@ public enum NearbyWire {
         return "isaidduck-nearby:1:" + payload
     }
 
-    public static func read(_ code: String) throws -> String {
+    public static func read(_ input: String) throws -> String {
+        let code = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard code.utf8.count <= limit else { throw CodeFault.invalid }
         let parts = code.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[0] == "isaidduck-nearby" else { throw CodeFault.invalid }
         guard parts[1] == "1" else { throw CodeFault.version }

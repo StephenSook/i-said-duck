@@ -69,8 +69,8 @@ private func validName(_ name: String) -> Bool {
         && name.rangeOfCharacter(from: .controlCharacters) == nil
 }
 
-private func validLevel(_ level: Int?) -> Bool { (0...10).contains(level ?? -1) }
-private func validPoint(_ p: Point) -> Bool { (0...1000).contains(p.x) && (0...1000).contains(p.y) }
+func validLevel(_ level: Int?) -> Bool { (0...10).contains(level ?? -1) }
+func validPoint(_ p: Point) -> Bool { (0...1000).contains(p.x) && (0...1000).contains(p.y) }
 
 private struct Floor: Decodable {
     let world: World

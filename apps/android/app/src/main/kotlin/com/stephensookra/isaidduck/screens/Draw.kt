@@ -93,7 +93,7 @@ import com.stephensookra.isaidduck.room.whole
 import com.stephensookra.isaidduck.roomForPeople
 import com.stephensookra.isaidduck.twoColumns
 
-private val times = (0..60).map { if (it == 0) "Right away" else if (it == 1) "After 1 second" else "After $it seconds" }
+private val times = (0..600).map { if (it == 0) "Right away" else if (it == 1) "After 1 second" else "After $it seconds" }
 private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end" to 0.8, "At the end" to 1.0)
 
 /** One seat draws one arrow. The lists do the whole job without drawing. */
@@ -155,7 +155,7 @@ fun Draw(
             }
             Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) { game.sketch { stay(it) } }
             Spacer(Modifier.heightIn(min = 4.dp))
-            if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }
+            if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt().coerceIn(times.indices) + 1)) { game.sketch { copy(leaveAt = it) } }
             if (!guessing) Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
             if (sketch.ability != null && !sketch.hold) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
         }

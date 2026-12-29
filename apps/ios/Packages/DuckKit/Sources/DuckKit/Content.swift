@@ -129,18 +129,20 @@ public struct Content: Sendable {
         guard world.madeUp else { throw ContentFault.notMadeUp("world.json") }
         guard scenes.allSatisfy(\.scene.madeUp) else { throw ContentFault.notMadeUp("scenes.json") }
         guard !scenes.isEmpty, places.count == scenes.count, Set(scenes.map(\.scene.id)).count == scenes.count,
-              world.size.w > 0, world.size.h > 0, !world.places.isEmpty,
-              world.walls.allSatisfy({ $0.count >= 3 && $0.allSatisfy(world.contains) }),
+              (1...1000).contains(world.size.w), (1...1000).contains(world.size.h), habits.allSatisfy(\.validNumbers),
+              (1...256).contains(world.places.count), world.walls.count <= 256,
+              world.walls.allSatisfy({ (3...512).contains($0.count) && $0.allSatisfy(world.contains) }),
               Set(world.places.map(\.name)).count == world.places.count else { throw ContentFault.notComplete(world.name) }
         for record in scenes {
             let scene = record.scene
             guard scene.map == world.name, scene.players.compactMap(\.seat).sorted() == Seat.allCases,
                   scene.players.allSatisfy({ world.contains($0.at) && $0.ours == ($0.seat != nil) }),
-                  record.entryAt > 0, record.entryAt < record.roundEndsAt,
+                  scene.players.count <= 10, validLevel(record.spotLevel),
+                  record.entryAt > 0, record.entryAt < record.roundEndsAt, record.roundEndsAt <= 600,
                   record.similarId != scene.id, let pair = scenes.first(where: { $0.scene.id == record.similarId }),
                   pair.similarId == scene.id, pair.habitId == record.habitId,
                   let h = habits.first(where: { $0.id == record.habitId }), h.map == world.name,
-                  h.spot == record.spot, h.spotLevel == record.spotLevel, record.spot.count >= 3,
+                  h.spot == record.spot, h.spotLevel == record.spotLevel, (3...512).contains(record.spot.count),
                   record.spot.allSatisfy(world.contains), let walks = places[scene.id],
                   walks.count == world.places.count, Set(walks.map(\.name)).count == walks.count
             else { throw ContentFault.notComplete(scene.id) }
@@ -159,10 +161,10 @@ public struct Content: Sendable {
             self.openings[scene.id] = Opening(first: entry.rounds[0], words: entry.words ?? Sentences.firstWords(h.ability),
                                               why: entry.why, place: entry.place, goal: goal, team: h.team, ability: h.ability, early: h.early)
             for place in walks {
-                guard world.places.contains(where: { $0.name == place.name && $0.at == place.at && $0.level == place.level })
+                guard validLevel(place.level ?? 0), world.places.contains(where: { $0.name == place.name && $0.at == place.at && $0.level == place.level })
                 else { throw ContentFault.notComplete(place.name) }
                 for seat in Seat.allCases {
-                    guard let path = place.routeFrom[seat], path.first == scene.start(of: seat), path.last == place.at,
+                    guard let path = place.routeFrom[seat], path.count <= 512, path.first == scene.start(of: seat), path.last == place.at,
                           path.allSatisfy(world.contains), zip(path, path.dropFirst()).allSatisfy({ !world.blocks(from: $0, to: $1) })
                     else { throw ContentFault.notComplete(place.name) }
                 }

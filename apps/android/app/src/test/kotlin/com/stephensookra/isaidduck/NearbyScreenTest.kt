@@ -20,6 +20,9 @@ import com.stephensookra.isaidduck.screens.CoachScreen
 import com.stephensookra.isaidduck.screens.CountIn
 import com.stephensookra.isaidduck.screens.PlayerScreen
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +31,15 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private fun rounds() = NearbyRounds(page.activity.bundled(), page.activity.shared("scenes.json"))
+
+    @Test fun nearbyTimeLimits() {
+        val rounds = rounds()
+        val round = Json.parseToJsonElement(rounds.make(rounds.first, rounds.firstWords)).jsonObject
+        for (end in listOf(-1.0, 0.0, 600.0, 601.0, 1e300)) {
+            val changed = JsonObject(round + ("roundEndsAt" to JsonPrimitive(end)))
+            assertEquals(end == 0.0 || end == 600.0, nearbyRound(changed.toString()) != null)
+        }
+    }
 
     @Test fun everyOfflinePairKeepsItsPartner() {
         val played = mutableSetOf<String>()

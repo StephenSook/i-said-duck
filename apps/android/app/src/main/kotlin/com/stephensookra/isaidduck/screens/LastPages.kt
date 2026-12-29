@@ -281,6 +281,23 @@ private fun CountRow(name: String, words: String, dates: String) {
     else Row(together, Arrangement.spacedBy(12.dp)) { Text(name, Modifier.widthIn(min = 74.dp), style = Type.strong); numbers() }
 }
 
+private const val ISSUES = "https://github.com/StephenSook/i-said-duck/issues"
+
+@Composable
+private fun BrowserLink(label: String, url: String) {
+    val context = LocalContext.current
+    var missing by remember { mutableStateOf(false) }
+    QuietButton(label) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            missing = false
+        } catch (_: ActivityNotFoundException) {
+            missing = true
+        }
+    }
+    if (missing) Text("No browser is available.")
+}
+
 @Composable
 fun About(onClose: () -> Unit) {
     val context = LocalContext.current
@@ -300,19 +317,13 @@ fun About(onClose: () -> Unit) {
         Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.")
         Text("This phone keeps links and keys for up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
         Text("For those maps, this phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
-        if (BuildConfig.ROOM_SITE.isNotBlank()) {
-            QuietButton("Privacy policy") {
-                val url = "${BuildConfig.ROOM_SITE}/privacy"
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, "Open $url in a browser.", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
+        Section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
+        BrowserLink("Report a problem", ISSUES)
+        if (BuildConfig.ROOM_SITE.isNotBlank()) BrowserLink("Privacy policy", "${BuildConfig.ROOM_SITE}/privacy")
         Section("Notice", notice)
         Licence("Google Sans Flex", "OFL-GoogleSansFlex.txt")
         Licence("Nunito", "OFL-Nunito.txt")
+        Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = Type.small)
     }
 }
 

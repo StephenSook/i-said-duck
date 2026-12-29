@@ -6,6 +6,8 @@ import Observation
 @Observable @MainActor public final class CoachDesk {
     public private(set) var state = DeskState()
     public let codes: [String]
+    public private(set) var taken: Set<Int> = []
+    private let seatCodes: [String]
     private var room: CoachRoom?
     private let line: any NearbyLine
     private let service: UUID
@@ -15,11 +17,13 @@ import Observation
 
     public init(line: any NearbyLine = BluetoothLine()) throws {
         self.line = line
-        guard let room = try? newCoachRoom(), let first = room.invites().first,
-              let invite = try? SeatInvite.parse(first) else { throw RoomFault.tools }
+        guard let room = try? newCoachRoom() else { throw RoomFault.tools }
+        let invites = room.invites()
+        guard let seats = try? invites.map(SeatInvite.parse), let first = seats.first else { throw RoomFault.tools }
         self.room = room
-        codes = room.invites().map(NearbyWire.code)
-        service = NearbyWire.service(invite.room)
+        codes = invites.map(NearbyWire.code)
+        seatCodes = seats.map(\.seatCode)
+        service = NearbyWire.service(first.room)
         setActive(true)
     }
 
@@ -114,6 +118,15 @@ import Observation
             guard let number = numbers[id] else { return }
             apply { room in
                 let step = try room.got(line: number, text: text)
+                // A seat stays reserved if its phone drops. Only count joins the room accepted.
+                if state.joining, step.fault == nil, step.phonesIn > state.phonesIn {
+                    struct Packet: Decodable { let msg: String }
+                    struct Join: Decodable { let seatCode: String }
+                    if let packet: Packet = try? decode(text), let join: Join = try? decode(packet.msg),
+                       let index = seatCodes.firstIndex(of: join.seatCode) {
+                        taken.insert(index + 1)
+                    }
+                }
                 if step.fault == nil, PlayerRoom.isKeyReply(text) { readyLines.insert(id) }
                 return step
             }

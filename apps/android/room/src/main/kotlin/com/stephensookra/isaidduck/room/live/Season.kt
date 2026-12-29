@@ -148,7 +148,7 @@ private fun selectFloor(scene: PublicScene, constants: Constants, maps: JsonObje
     val byScene = routes.getValue("places").jsonObject
     var stored = emptyMap<String, List<Place>>()
     for ((id, value) in byScene) {
-        require(id.isNotBlank())
+        require(id.isNotBlank() && id.length <= 256)
         val walks = value.places(true)
         if (id != scene.id) continue
         require(walks.size == world.places.size)

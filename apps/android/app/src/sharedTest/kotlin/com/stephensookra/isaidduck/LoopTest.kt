@@ -514,6 +514,10 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         start()
         press("About")
         sees("Where maps come from")
+        sees("Be kind")
+        sees("Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
+        sees("Report a problem")
+        sees("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         sees("isn't endorsed by Riot Games")
         checkButtons()
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
