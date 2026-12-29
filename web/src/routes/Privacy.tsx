@@ -40,10 +40,10 @@ export function Privacy() {
       </div>
       <div className="mt-16 pt-6">
         <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">Phone apps</h2>
-        <p className="mt-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves on read, seats at closing.</p>
+        <p className="mt-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves when read.</p>
         <p>Android keeps links and seat keys for up to four live rooms. They expire 24 hours after their last save.</p>
-        <p>On iPhone and iPad, seat keys have no time limit. "Forget rooms" clears live keys, codes and the last link.</p>
-        <p>Offline rooms use Bluetooth and the camera. The microphone types words and keeps no sound. On every phone, the room file and its key stay until you leave that room.</p>
+        <p>On iPhone and iPad, seat keys have no time limit. "Forget rooms" clears live keys, codes and last link.</p>
+        <p>Offline rooms use Bluetooth and camera. The microphone types words, never saves sound. On every phone, the room file and its key stay until you leave that room.</p>
         <p className="mb-0"><a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>
       </div>
     </Shell>

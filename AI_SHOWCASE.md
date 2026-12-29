@@ -22,7 +22,7 @@ No person has reviewed this task or played live on phones.
 
 The same agent drew 40 made-up cases and marked each from its picture. Ten were for tuning. The other thirty were sealed, but the marker's first report gave away some answers. All were drawn, marked and scored on Dec 26, 2026. We left the reader unchanged from drawing to scoring.
 
-We added words to two questions that the page does not have. We asked again. Four of the marker's answers changed. [First answers and method](docs/METHOD.md#does-the-reader-agree-with-somebody-who-only-sees-the-picture). We need people to draw and mark fresh cases.
+We added words to two questions that the page does not have. We asked again. Four of the marker's answers changed. [First answers and method](docs/METHOD.md#does-the-reader-agree-with-somebody-who-only-sees-the-picture).
 
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
@@ -76,6 +76,8 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | A link by hand when copying fails | Junie [`1a4362196f4a`](https://github.com/StephenSook/i-said-duck/commit/1a4362196f4a) | `web/src/local/CopyRound.tsx` | `web/e2e/round-link.spec.ts` |
 | Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | [`data-build/tests/test_depth.py`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
 | Notes from Qodana in our Android app | Junie [`0a09e2be5758`](https://github.com/StephenSook/i-said-duck/commit/0a09e2be5758) | `apps/android/room/src/main/kotlin/com/stephensookra/isaidduck/room/live/Invite.kt` | [`apps/android/room/src/test/kotlin/com/stephensookra/isaidduck/room/live/InviteTest.kt`](https://github.com/StephenSook/i-said-duck/commit/536ec4433328) |
+
+See **What attackers used nearby** at `/habits`.
 
 </details>
 
