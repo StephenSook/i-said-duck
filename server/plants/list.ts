@@ -198,4 +198,6 @@ export const PLANTS: Plant[] = [
     edits: [[rules, '[...now.answers, {', '[...now.answers.filter((a) => !wallsFor(record.scene).some((w) => throughWall(a.path, w))), {']] },
   { id: 'A13', where: 'walls', what: 'Solo and the live room use two rules',
     edits: [['web/src/local/room.ts', 'if (throughWall(msg.draft.path, room.content.world.walls)) {', 'if (msg.draft.path.length > 2 && throughWall(msg.draft.path, room.content.world.walls)) {']] },
+  { id: 'A14', where: 'walls', what: 'The page of a saved session hides what the server said to do',
+    edits: [['web/src/local/session.ts', "return said.why + ' ' + said.fix", 'return undefined']] },
 ]

@@ -14,7 +14,7 @@ type Check = [name: string, command: string]
 const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --testTimeout=30000 --reporter=json --outputFile=coverage/plants.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=coverage/plants.json']]
 const SITE: Check[] = [['lint', 'pnpm exec eslint web/src/main.tsx'], ['leak scan', 'pnpm build && pnpm leaks']]
 const UPLOAD: Check[] = [['upload tests', 'pnpm exec vitest run scripts/pack_season.test.ts scripts/match_switch.test.ts --reporter=json --outputFile=coverage/upload.json']]
-const WALLS: Check[] = [['wall tests', 'pnpm exec vitest run scripts/wall_rule.test.ts --reporter=json --outputFile=coverage/walls.json']]
+const WALLS: Check[] = [['wall tests', 'pnpm exec vitest run scripts/wall_rule.test.ts contracts/src/walls.test.ts web/src/local/session.test.ts --reporter=json --outputFile=coverage/walls.json']]
 const TYPES: Check = ['types', 'pnpm typecheck']
 
 const run = (command: string, cwd: string) => new Promise<{ ok: boolean; text: string }>((done) => {
