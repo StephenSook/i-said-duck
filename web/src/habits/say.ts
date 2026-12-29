@@ -23,6 +23,15 @@ export function eventsAndPatches(boxes: RoundBox[], part?: Part) {
   return [events.join(', '), patchNames(rows, true)].filter(Boolean).join('. ')
 }
 
+/** Totals have no round list. Label the map's dates separately from the counted matches. */
+export function totalPeriod(count: Count & { event?: string; patch?: string }, map: string, data: HabitData, later = true) {
+  if (count.event || count.patch) return [when(count), count.event, count.patch && `Patch ${count.patch}`].filter(Boolean).join('. ')
+  const rows = data.habits.filter(h => h.map === map).flatMap(h => h.boxes.filter(b =>
+    (later || b.part === 'early') && b.date && count.from && b.date >= count.from && b.date <= count.to))
+  const context = eventsAndPatches(rows)
+  return context ? `${when(count)}. On this map: ${context}` : when(count)
+}
+
 export const lastDate = (date?: string | null) => date ? `Last seen ${day(date)}` : 'Last date unknown'
 
 export function lastSeen(boxes: RoundBox[], part: Part) {
@@ -94,13 +103,13 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
   return { say: 'No spot passed the habit test.', more: count ? `${used}. ${dated}` : '' }
 }
 
-export function roundExamples(boxes: Box[]) {
+export function roundExamples<T extends RoundBox>(boxes: T[], hit = true) {
   const newest = boxes
-    .filter((b) => b.hit && b.date && b.opponent?.trim() && b.roundNumber !== null)
+    .filter((b) => b.hit === hit && b.date && b.opponent?.trim() && b.roundNumber !== null)
     .sort((a, b) => b.date!.localeCompare(a.date!) || b.roundNumber! - a.roundNumber! || a.match.localeCompare(b.match))
   const matches = new Set<string>()
-  const first: Box[] = []
-  const repeats: Box[] = []
+  const first: T[] = []
+  const repeats: T[] = []
   for (const box of newest) {
     if (matches.has(box.match)) repeats.push(box)
     else {
@@ -111,7 +120,7 @@ export function roundExamples(boxes: Box[]) {
   return [...first, ...repeats].slice(0, 3)
 }
 
-export const exampleLine = (b: Box, map: string) =>
+export const exampleLine = (b: RoundBox, map: string) =>
   `${day(b.date!)}, ${b.opponent}, ${nice(map)}, Round ${b.roundNumber}`
 
 /** A box opens to this. What the data does not say is not mentioned. */
@@ -147,7 +156,7 @@ export function sure(h: Habit, later = true): string[] {
   ]
 }
 
-export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map'>, data: HabitData) {
+export function answerLine(a: HabitAnswer, h: Habit, data: HabitData, later: boolean) {
   const at = near(a.from, h.map, data)
   const group = data.recounts?.answerGroups?.find(g => g.habitId === a.habitId && g.ability === a.ability &&
     g.agent === a.agent && g.window === a.window && same(g.count, a.count))
@@ -155,7 +164,9 @@ export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map'>, data: HabitDat
   return {
     what: `${nice(a.ability)}, ${nice(a.agent)}`,
     where: `One example${at && ` near ${at}`}${a.window ? `, ${WINDOW[a.window as NonNullable<RoundBox['window']>]}` : ''}.`,
-    often: `All attacking teams in rounds with this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}. ${when(a.count)}.${group?.last ? ` ${lastDate(group.last)}.` : ''}`,
+    often: `All ${h.side === 'attack' ? 'defending' : 'attacking'} teams in rounds with this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}.`,
+    period: totalPeriod(a.count, h.map, data, later),
+    last: group?.last && lastDate(group.last),
     teams: group?.teams,
   }
 }

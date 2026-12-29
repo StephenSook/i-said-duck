@@ -164,7 +164,8 @@ test('it opens filled in, with filters, sentence, count and main button on the f
   await expect(words).toContainText('Jan 10 to Apr 10, 2030, 4 matches')
   await expect(page.locator('.hb-facts')).toContainText('Other teams: 20 of 400 rounds')
   await expect(page.getByText('Made-up season').filter({ visible: true })).toHaveCount(1)
-  for (const name of ['Opponent', 'Map', 'Side', 'Ability']) {
+  await expect(page.getByRole('button', { name: 'More filters' })).toBeInViewport({ ratio: 1 })
+  if (page.viewportSize()!.width >= 768) for (const name of ['Opponent', 'Map', 'Side', 'Ability']) {
     await expect(page.getByRole('form', { name: 'Filters' }).getByLabel(name)).toBeInViewport({ ratio: 1 })
   }
   await expect(words.getByRole('heading')).toBeInViewport({ ratio: 1 })
@@ -184,9 +185,9 @@ test('the second row of filters does not push the map or the button off a laptop
 test('filters go into the link, and the link opens the same view', async ({ page, context }) => {
   await open(page)
   const filters = page.getByRole('form', { name: 'Filters' })
+  await page.getByRole('button', { name: 'More filters' }).click()
   await filters.getByLabel('Opponent').selectOption('Teapots')
   await expect(filters.getByLabel('Map')).toHaveValue('courtyard')
-  await page.getByRole('button', { name: 'More filters' }).click()
   await filters.getByLabel('Patch').selectOption('0.2')
   await filters.getByLabel('Round time').selectOption('buy')
   await expect(page).toHaveURL(/team=Teapots.*patch=0\.2.*when=buy/)
@@ -371,9 +372,11 @@ test('the Operator and the Odin say how often, how kept and who, without a name'
 test('answers say how many teams used them, and never that they win', async ({ page }) => {
   await open(page, DEAD)
   const part = page.getByRole('region', { name: 'What attackers used nearby' })
-  await expect(part).toContainText(/All attacking teams in rounds with this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
+  await page.locator('#hb-answers').click()
+  await expect(part).toContainText(/Mar 1 to Mar 5, 2031, 8 matches.*All attacking teams in rounds with this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\./)
   await expect(part).not.toContainText(/\bwins?\b|\bwon\b|\bbeats?\b/i)
   await open(page, '?habit=anchors-courtyard-defence-nanoswarm')
+  await page.locator('#hb-answers').click()
   await expect(part).toContainText('No nearby uses met the count rule.')
 })
 
@@ -381,6 +384,7 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
   await open(page)
   const sent: string[] = []
   page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''}`))
+  await page.locator('#hb-old').click()
   const form = page.getByRole('form', { name: 'Check an old note' })
   await form.getByRole('textbox').fill('quackword')
   for (const [team, map, ability, say] of [
@@ -457,6 +461,7 @@ for (const [name, early, later, says] of [
     await expect(page.locator('.hb-words')).toContainText(says)
     if (early !== many) return
     await expect(page.locator('[data-match^="early"]')).toHaveCount(6)
+    await page.locator('.hb-matches > summary').first().click()
     await page.getByRole('button', { name: 'Show all 60 matches' }).click()
     await expect(page.locator('[data-match^="early"] .hb-box')).toHaveCount(1284)
   })
@@ -476,6 +481,7 @@ test('the habit card says its counts are counted and its map is drawn, and never
 test('many habits come in one list, the surest first', async ({ page }) => {
   await season(page, (s) => ({ ...s, habits: Array.from({ length: 40 }, (_, i) => habit([[8, 12]], [[6, 12]], { id: `h${i}`, team: `Team ${i}`, range: [i / 100, 0.9] })) }))
   await open(page)
+  await page.locator('summary', { hasText: 'All habits' }).click()
   const list = page.locator('.hb-all li')
   await expect(list).toHaveCount(8)
   await page.getByRole('button', { name: /Show all \d+ habits/ }).click()
@@ -605,6 +611,7 @@ test('see it yourself opens a round by keyboard and returns to its line', async 
     'Mar 3, 2031, Mugs, Courtyard, Round 2',
     'Mar 2, 2031, Mugs, Courtyard, Round 2',
     'Mar 1, 2031, Mugs, Courtyard, Round 2',
+    'Mar 3, 2031, Mugs, Courtyard, Round 3',
   ])
   const first = lines.first()
   expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(48)
@@ -626,6 +633,7 @@ test('same-count: answers label the full first matches beside a filtered map', a
   await expect(card(page).locator('[data-ring="14"]')).toBeVisible()
   await expect(card(page).locator('[data-early]')).toHaveAttribute('data-early', '14/25')
   const answers = page.getByRole('region', { name: 'What attackers used nearby' })
+  await page.locator('#hb-answers').click()
   await expect(answers.locator('[data-ring="30"]')).toBeVisible()
   await expect(answers).toContainText('All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030, 4 matches.')
 })

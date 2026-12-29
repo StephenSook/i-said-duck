@@ -137,6 +137,25 @@ function walk() {
 test.describe('double press', () => {
   test.use({ hasTouch: true })
   for (const how of ['Enter', 'touch', 'mouse']) {
+    test('habit sheet buttons act once by ' + how, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/habits')
+      await page.evaluate(() => {
+        window.print = () => { document.body.dataset.printed = (document.body.dataset.printed ?? '') + '1' }
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {
+          document.body.dataset.copied = (document.body.dataset.copied ?? '') + '1'
+        } } })
+      })
+      const { twice } = walk()
+      const miss = 'Apr 10, 2030, The Moles, Pondside, Round 24'
+      await twice(page, miss, how)
+      await expect(button(page, miss)).toHaveAttribute('aria-expanded', 'true')
+      for (const name of ['Copy habit', 'Opponent sheet', 'Print', 'Copy', 'Back to map']) await twice(page, name, how)
+      await expect(page.locator('body')).toHaveAttribute('data-printed', '1')
+      await expect(page.locator('body')).toHaveAttribute('data-copied', '11')
+      await expect(button(page, 'Opponent sheet')).toBeFocused()
+    })
+
     test('play modes and seat buttons act once by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       const { twice } = walk()
