@@ -212,7 +212,7 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     // The page where you try to peek knows its round by heart, so it gets a made-up room, also from a judge.
     await judge.page.goto('/peek')
     await press(judge.page, 'Open a practice room')
-    await expect(judge.page.getByText('4 of 5 locked')).toBeVisible()
+    await expect(judge.page.getByText('5 of 5 locked')).toBeVisible()
     await expect(judge.page.getByRole('alert')).toHaveCount(0)
 
     // The way back, and a link that was taken away.
