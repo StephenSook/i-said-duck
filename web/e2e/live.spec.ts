@@ -376,6 +376,8 @@ test('a live room takes every word that the phone offers', async ({ browser }, t
     }
     await player.getByRole('button', { name: 'Go-around,', exact: true }).press('Enter')
     await press(player, 'I took it this way')
+    await expect(player.getByRole('heading', { name: 'Where will seat 2 go?' })).toBeVisible()
+    await press(player, 'Skip')
     await expect(player.getByRole('heading', { name: 'Locked in', exact: true })).toBeVisible()
     await expect(player.getByRole('alert')).toHaveCount(0)
   } finally {

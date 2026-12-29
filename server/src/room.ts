@@ -236,6 +236,8 @@ export class Room extends DurableObject<Env> {
     if (step.state !== this.saved.state) this.save({ ...this.saved, state: step.state })
     // Other players learn nothing when somebody locks, not even that it happened.
     if (msg.type === 'lock' || msg.type === 'reason') this.show([role, 'coach'])
+    // A guess about a teammate is for one player only. Not even the coach learns that it was made.
+    else if (msg.type === 'guess' || msg.type === 'skip-guess') this.show([role])
     else this.show(['coach', 'screen', ...SEATS])
   }
 
