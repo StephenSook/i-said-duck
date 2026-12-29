@@ -6,6 +6,7 @@ import { roomEnd } from '@duck/contracts/lines'
 import { MAX, ParseError, parseDraft } from '@duck/contracts/parse'
 import type { Env } from './index.ts'
 import { StepFailed, during, logFailure } from './log.ts'
+import { matchOn } from './match.ts'
 import { json, refuse } from './reply.ts'
 import { drawingFault, type RoomState } from './rules.ts'
 
@@ -20,12 +21,12 @@ const roundOnly = ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt 
   ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt })
 
 /** Only a room calls this, with its own state. Running it twice changes nothing. False when the coach has deleted this session. */
-export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: SessionCreated): Promise<boolean> {
+export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: SessionCreated, fromMatch: boolean): Promise<boolean> {
   const last = state.shown.at(-1)!
   const card = state.card!
   const done = await db.batch([
-    db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1)')
-      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString()),
+    db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1)')
+      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString(), Number(fromMatch)),
     ...state.shown.map((shown, n) => db.prepare('INSERT OR IGNORE INTO session_rounds (session, n, shown) SELECT id, ?, ? FROM sessions WHERE id = ?').bind(n, JSON.stringify(shown), id)),
     db.prepare('SELECT 1 FROM sessions WHERE id = ?').bind(id),
   ])
@@ -50,6 +51,12 @@ async function bodyOf(request: Request, field: string): Promise<unknown> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ParseError('message', 'must be an object')
   for (const key of Object.keys(body)) if (key !== field) throw new ParseError(key.slice(0, MAX.short), 'is not a field of this message')
   return (body as Record<string, unknown>)[field]
+}
+
+/** A session from a match room is closed while the switch is off. Its coach can still delete it. */
+async function closed(db: D1Database, id: string): Promise<boolean> {
+  const row = await during('find where the session came from', () => db.prepare('SELECT from_match FROM sessions WHERE id = ?').bind(id).first<{ from_match: number }>())
+  return row?.from_match === 1 && !(await matchOn(db))
 }
 
 async function save(request: Request, env: Env): Promise<Response> {
@@ -123,6 +130,7 @@ export async function sessions(request: Request, env: Env, path: string): Promis
   try {
     if (path === '/api/sessions') return method === 'POST' ? await save(request, env) : refuse(405, 'method', 'Only POST works here.', 'Use POST.')
     if (!id) return missing()
+    if (method !== 'DELETE' && await closed(env.DB, id)) return refuse(404, 'id', 'This session used match files, and they are switched off.', 'Open a new room.')
     if (tail) return method === 'POST' ? await lock(request, env.DB, id) : refuse(405, 'method', 'Only POST works here.', 'Use POST.')
     if (method === 'GET') return await read(request, env.DB, id)
     if (method === 'DELETE') return await remove(request, env, id)

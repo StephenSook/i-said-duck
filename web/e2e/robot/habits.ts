@@ -44,13 +44,19 @@ export async function habits(page: Page, check: Check, picks: (selector: string)
   await expect(page.locator('[data-note]')).toBeVisible()
 
   await open(page, '/habits')
-  await click(page.locator('summary', { hasText: 'All habits' }))
+  // Coming back from a practice shuts the folds again.
+  const unfold = async () => {
+    for (const fold of await page.locator('main details.hb-fold').all())
+      if (await fold.getAttribute('open') === null) await click(fold.locator('summary').first())
+  }
+  await unfold()
   const more = button(/^Show all \d+ habits/)
   if (await more.isVisible()) await click(more)
   const all = page.locator('.hb-all button')
   const count = await all.count()
   assert(count)
   for (let i = 0; i < count; i++) {
+    await unfold()
     if (await more.isVisible()) await click(more)
     await click(all.nth(i))
     await expect(all.nth(i)).toHaveAttribute('aria-current', 'true')
@@ -62,7 +68,7 @@ export async function habits(page: Page, check: Check, picks: (selector: string)
     await expect(page.locator('[data-later]')).toBeVisible()
     for (const item of await page.locator('.hb-main .hb-swap button, [aria-labelledby=hb-examples] button').all())
       await click(item)
-    for (const summary of await page.locator('.hb-matches:not([open]) > summary').all()) await click(summary)
+    await unfold()
     const matches = button(/^Show all \d+ matches/)
     if (await matches.isVisible()) await click(matches)
     for (const box of await page.locator('.hb-box').all()) {

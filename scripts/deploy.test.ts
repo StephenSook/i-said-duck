@@ -58,8 +58,12 @@ async function fake(options: {
   return { code, calls, log: log.join('\n') }
 }
 
-it('stamps the same build in the head', () => {
-  expect((buildPage(next).transformIndexHtml as () => unknown)()).toEqual([{ tag: 'meta', attrs: { name: 'build', content: next } }])
+it('stamps the same build in the head, and names the script the server puts first when it serves a season', () => {
+  const tags = buildPage(next).transformIndexHtml as (html: string, context: object) => unknown
+  const build = { tag: 'meta', attrs: { name: 'build', content: next } }
+  expect(tags('', {})).toEqual([build])
+  expect(tags('', { bundle: { 'assets/index-a.js': {}, 'assets/season-start-b_-1.js': {}, 'assets/season-start-b.css': {} } }))
+    .toEqual([build, { tag: 'meta', attrs: { name: 'season-start', content: '/assets/season-start-b_-1.js' } }])
 })
 it('only treats an explicit missing Worker reply as empty history', () => {
   const args = ['pnpm', '--filter', 'server', 'exec', 'wrangler', 'deployments', 'list', '--json']
