@@ -9,7 +9,7 @@ import { names } from '../src/source/read.ts'
 import { enter, finish, fits, lock, openTabs, pick, press, sayIt } from './help.ts'
 
 // Run this file alone. The local switch applies to every room in the database.
-test.skip(!process.env.LIVE_URL, 'Run LIVE=1 pnpm e2e --project=laptop match-rooms.spec.ts')
+test.skip(!process.env.LIVE_URL, 'Part of pnpm e2e:live.')
 test.use({ reducedMotion: 'reduce' })
 
 function upload(from: string, rooms: string) {
