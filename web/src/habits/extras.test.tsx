@@ -71,11 +71,11 @@ test('two rounds apart counts as close, three does not, and filters never inheri
   expect(render(query, data).includes('Almost even')).toBe(false)
 })
 
-test('an empty choice offers a named change for this team only', () => {
+test('an empty choice offers a named change for this team, and a team with no habit still has a way out', () => {
   const query = 'team=Teapots&map=rooftops&side=defence&ability=turret'
   expect(render(query).includes('Switch to Courtyard</button>')).toBe(true)
   expect(render('team=Teapots&map=courtyard&side=defence&ability=trapwire').includes('Switch to Attack</button>')).toBe(true)
-  expect(render('team=Acorns&map=courtyard&side=defence&ability=trademark').includes('strongest habit')).toBe(false)
+  expect(render('team=Acorns&map=courtyard&side=defence&ability=trademark')).toContain('Show the strongest habit</button>')
 })
 
 test('keep filters that still fit and give a working way out', () => {

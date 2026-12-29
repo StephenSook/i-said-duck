@@ -63,7 +63,7 @@ export function Page({ data }: { data: HabitData }) {
           <div className="hb-words" aria-live="polite">
             {seen.kind === 'habit' && <HabitWords key={now} look={look} seen={seen} data={data} go={go} />}
             {seen.kind === 'weapon' && <WeaponWords view={seen.view} data={data} />}
-            {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={visit} />}
+            {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={visit} visit={(h) => visit(to(h))} />}
           </div>
           <Floor look={look} seen={seen} data={data} go={go} visit={(h) => visit(to(h))} />
           {seen.kind === 'habit' && <Facts look={look} seen={seen} data={data} />}
@@ -379,13 +379,14 @@ function WeaponFacts({ view, data }: { view: WeaponView; data: HabitData }) {
   )
 }
 
-function EmptyWords({ look, seen, data, go }: { look: Look; seen: Of<'empty'>; data: HabitData; go: (next: Look) => void }) {
+function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'empty'>; data: HabitData; go: (next: Look) => void; visit: Visit }) {
   const noFirst = seen.habit && !look.later && seen.why === 'none'
   const { say, more } = empty(seen, look, data)
   const extra = !!(look.patch || look.when || look.weapon || look.comp) && !isWeapon(look.ability)
   const next = nearest(look, data)
   const names = { agent: 'agent', patch: 'patch', when: 'round time', weapon: 'starting weapon', comp: 'line-up' }
   const clear = next?.clear.map(k => names[k]).join(', ')
+  const other = !next && strongest(data.habits).find(h => h.early.hits)
   return (
     <>
       <div className="grid gap-1">
@@ -400,6 +401,7 @@ function EmptyWords({ look, seen, data, go }: { look: Look; seen: Of<'empty'>; d
       {next && <button type="button" className="button justify-self-start" onClick={() => go(next.look)}>
         {next.changes.length ? 'Switch to ' + next.changes.map(nice).join(', ') + (clear ? ' and clear ' + clear : '') : 'Clear ' + clear}
       </button>}
+      {other && <button type="button" className="button justify-self-start" onClick={() => visit(other)}>Show the strongest habit</button>}
     </>
   )
 }

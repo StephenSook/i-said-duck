@@ -27,6 +27,8 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
   const lines = text.split(/\r\n?|\n/).filter(line => line.trim())
   const sheet = lines.length > 1
   const match = !sheet && lines.length ? matchNote(text, data, look.map) : null
+  // The menus show the rest of the choice, so one known word is enough. No known word is no note.
+  const named = picked || !match || Object.keys(match.picks).length > 0
   const note: Note = picked ?? { team: look.team, map: look.map, side: look.side, ability: look.ability, place: '', ...match?.picks }
   const set = (key: keyof Note) => (value: string) => setPicked({ ...note, ...(key === 'map' && { place: '' }), [key]: value })
   const list = menu({ map: note.map, agent: '' }, data)
@@ -58,7 +60,7 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
             {line}
             <Verdict note={sheetNote(line, data)} data={data} onShow={onShow} />
           </li>)}
-        </ol> : <Verdict note={match && !picked ? sheetNote(text, data) : note} data={data} onShow={onShow} />)}
+        </ol> : <Verdict note={named ? note : null} data={data} onShow={onShow} />)}
       </div>
     </form>
   )

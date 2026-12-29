@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- Run a form submission in memory
 import { expect, it, vi } from 'vitest'
-import { read } from './count.ts'
+import { check, read } from './count.ts'
 import { OldNote } from './OldNote.tsx'
 import { shipped } from './testing.ts'
 
@@ -28,6 +28,8 @@ it('checks the first 40 nonblank lines in order and never guesses an unmatched l
   expect(verdicts(mixed)).toEqual(['true', 'unmatched', 'gone', 'unclear', 'unmatched', 'no-count'])
   expect(mixed).toContain('Your notes on Lanterns are out of date.')
   expect(verdicts(render('quackword'))).toEqual(['unmatched'])
+  // One known word: the menus on the page show the rest, so the answer is about what they show.
+  expect(verdicts(render('Teapots'))).toEqual([check({ team: 'Teapots', map: look.map, side: look.side, ability: look.ability, place: '' }, data).word])
   const long = render([...Array(40).fill(lines[0]), lines[2]].join('\n'))
   expect(verdicts(long)).toEqual(Array(40).fill('true'))
   expect(long).toContain('Only the first 40')
