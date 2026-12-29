@@ -34,3 +34,10 @@ I wrote the tests first. I saw the old code miss later rounds, accept another gr
 - I added tests to `web/e2e/whole-recording.spec.ts`. Playwright listed them. No browser tests ran. The preview server could not listen on port 4391. Approval requests to retry outside the sandbox failed.
 - NOT VERIFIED in a browser. Back, reload, shared links, keyboard use, reduced motion, button position and layout at 320, 390, 768 and 1366 px.
 - No real recording was available. I left the released files unchanged.
+
+## After the agent
+
+- Claude Code ran the browser tests: 30 passed on a laptop, a phone and a small phone.
+- One of the new tests was wrong. After Back, the pad still shows one arrow. It is the visitor's own drawing, which we keep on purpose. The test now checks that nothing from the group is in the pad.
+
+Commits: f76acac2c703, 0f87b3c63945
