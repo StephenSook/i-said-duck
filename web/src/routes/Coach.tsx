@@ -15,7 +15,7 @@ import { connect, useLink } from '../local/link.ts'
 import { joinedHere, openRoom, type OpenRoom } from '../local/tabs.ts'
 import { requestLiveTicket } from '../local/liveTicket.ts'
 import { roomKind, roomSeason } from '../local/roomKind.ts'
-import { InLiveRoom, packedMap, useRoomContent } from '../local/inLiveRoom.ts'
+import { InLiveRoom, lobbySource, useRoomContent } from '../local/inLiveRoom.ts'
 import { dialLive } from '../local/liveRoom.ts'
 import { LineNote, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { openTicket } from '../local/ticket.ts'
@@ -247,7 +247,7 @@ function DraftWords({ slot }: { slot: string }) {
 function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; busy: boolean; onPick: (id: string) => void; children: React.ReactNode }) {
   const name = useId()
   const live = useContext(InLiveRoom)
-  const sources = habits.map(h => live ? packedMap(h.map) : madeUp.madeUp)
+  const sources = habits.map(h => live ? lobbySource(h.map) : madeUp.madeUp)
   const mixed = sources.some(source => source !== sources[0])
   const [choice, setId] = useState('')
   const id = habits.find(h => h.id === choice)?.id ?? habits[0]?.id
@@ -260,10 +260,10 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
     <form className="card relative grid gap-4" onSubmit={(e) => { e.preventDefault(); onPick(id) }}>
       <Peek stay="wide" />
       <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
-        {!mixed && <SourceTag from="counted" madeUp={sources[0]!} />}
+        {!mixed && sources[0] !== null && <SourceTag from="counted" madeUp={sources[0]!} />}
         {habits.map((h, i) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
-            <span>{mixed && <span className="block"><SourceTag from="counted" madeUp={sources[i]!} /></span>}
+            <span>{mixed && sources[i] !== null && <span className="block"><SourceTag from="counted" madeUp={sources[i]!} /></span>}
               <b>{h.team}</b>, {nice(h.map)}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}{mixedPatches(h.boxes, 'early')}</span></span></label>
         ))}
       </fieldset>

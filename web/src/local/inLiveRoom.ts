@@ -8,7 +8,14 @@ import { selected } from '../source/index.ts'
 export const InLiveRoom = createContext(false)
 
 // A lobby has only names. Keep the floors themselves out of the lobby.
-export const packedMap = (name: string) => name === sample.world.name || name === 'rooftops' || name === 'courtyard'
+const packedMap = (name: string) => name === sample.world.name || name === 'rooftops' || name === 'courtyard'
+
+/** Where a lobby's counts come from, by the floors this page has. Null when it has none, or two that disagree. */
+export function lobbySource(map: string): boolean | null {
+  const worlds = selected?.data.worlds
+  const flags = new Set([...(worlds && Object.hasOwn(worlds, map) ? [worlds[map]!.madeUp] : []), ...(packedMap(map) ? [true] : [])])
+  return flags.size === 1 ? [...flags][0]! : null
+}
 
 export function roomFloor(scene: PublicScene, season = selected, extra?: World[]): World | 'loading' | null {
   if (fitsMap(scene, sample.world)) return sample.world

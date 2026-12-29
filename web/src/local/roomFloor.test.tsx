@@ -150,11 +150,23 @@ it('labels a mixed live lobby by habit', () => {
   const habits = ['Pondside', 'orchard', 'courtyard', 'rooftops'].map(map => ({
     ...earlyOnly(sample.habits[0]!), map, id: map,
   }))
-  const html = renderToStaticMarkup(<MemoryRouter><InLiveRoom value>
-    <CoachScreen view={{ phase: 'lobby', habits, seats: [] }} slot="test" ticket={null}
+  const labels = (list = habits) => renderToStaticMarkup(<MemoryRouter><InLiveRoom value>
+    <CoachScreen view={{ phase: 'lobby', habits: list, seats: [] }} slot="test" ticket={null}
       busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} />
-  </InLiveRoom></MemoryRouter>)
-  expect(html.match(/Counted in [^<]+/g)).toEqual([
-    'Counted in made-up rounds', 'Counted in matches', 'Counted in made-up rounds', 'Counted in made-up rounds',
-  ])
+  </InLiveRoom></MemoryRouter>).match(/Counted in [^<]+/g)
+  const made = 'Counted in made-up rounds'
+  // Nobody loaded a floor called orchard, so the page does not say where its counts come from.
+  expect(labels()).toEqual([made, made, made])
+  expect(labels([habits[1]!])).toBeNull()
+  const world = { ...matches.data.worlds[roof.map]!, name: 'orchard' }
+  page.selected = { ...matches, data: { ...matches.data, worlds: { orchard: world } } }
+  try {
+    expect(labels()).toEqual([made, 'Counted in matches', made, made])
+    expect(labels([habits[1]!])).toEqual(['Counted in matches'])
+    // One name with two floors and two sources says nothing.
+    page.selected = matches
+    expect(labels([habits[3]!])).toBeNull()
+  } finally {
+    page.selected = undefined
+  }
 })
