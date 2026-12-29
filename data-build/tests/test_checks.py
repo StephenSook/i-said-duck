@@ -1,9 +1,11 @@
 """The SQL recount must agree with the Python one, and must notice when it does not."""
 
+import duckdb
 import pytest
 
 import check_counts
 import habits
+import season_db
 from made_up import Season, first
 from second.count import Season as Recount
 
@@ -63,3 +65,12 @@ def test_orphan_line_up_cannot_join_the_other_teams_in_a_recount():
     s.rows["player_round"].append({**s.rows["player_round"][5], "team_id": K})
     assert check_counts.sql_counts(s.tables()) == expected
     assert Recount(s.rows).omitted["player outside"] == before + 1
+
+
+def test_by_hand_it_needs_no_settings(tmp_path):
+    s = busy_season()
+    with duckdb.connect(season_db.write(s.tables(), tmp_path / "x" / "by-hand.duckdb")) as db:
+        db.execute(check_counts.SQL.read_text())
+        rows = db.execute(f"SELECT team_id, map, ability, {check_counts.COLUMNS} FROM result").fetchall()
+    assert {r[:3]: r[3:] for r in rows} == check_counts.sql_counts(s.tables())
+    assert rows
