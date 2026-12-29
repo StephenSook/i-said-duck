@@ -34,7 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: start the room server with its local database
         run: |
-          pnpm --filter server dev -- --ip 127.0.0.1 --port 8787 > "$RUNNER_TEMP/attack-server.log" 2>&1 &
+          pnpm --filter server dev --ip 127.0.0.1 --port 8787 > "$RUNNER_TEMP/attack-server.log" 2>&1 &
           server_pid=$!
           deadline=$((SECONDS + 60))
           while (( SECONDS < deadline )); do
