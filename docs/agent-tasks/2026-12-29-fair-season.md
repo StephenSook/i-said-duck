@@ -27,3 +27,10 @@ Tests first. I saw unchecked uploads, missing warnings and counts, and rejected 
 - Types, lint, build, leak scan and size passed. First button went from 139,522 to 139,516 bytes. Drawing went from 19,595 to 19,593.
 
 `pnpm check` stopped at a blocked tsx pipe. Facts passed separately. Local ports blocked server tests and Playwright. Static rendering passed. Widths, keyboard and reduced motion remain unchecked. Nothing was sent.
+
+## After the agent
+
+- We ran what its sandbox could not. `pnpm check`, 171 page tests at three sizes and the live match room tests passed.
+- The builder could not write a goal, so a season it made was always refused. An approved pair can now carry one. Two new tests failed first.
+
+Commits: 56e6eec1e9d2, a4b35d67ddb1
