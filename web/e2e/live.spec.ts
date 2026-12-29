@@ -451,7 +451,8 @@ test('the last page can still delete its session after the room closes, with sto
 test('an arrow through a wall is refused in the room and in a saved session, and the drawing stays', async ({ context, browser }) => {
   const { coach, players } = await openTabs(context)
   await sayIt(coach, words)
-  const refused = async (page: Page) => {
+  const refused = async (page: Page, sit = async () => {}) => {
+    await sit()
     await pick(page, { index: 1 })
     const across = await page.evaluate(() => {
       const key = Object.keys(sessionStorage).find(k => /^duck-(draft|visit)-.*1/.test(k) && sessionStorage.getItem(k)!.includes('"path"'))!
@@ -462,6 +463,7 @@ test('an arrow through a wall is refused in the room and in a saved session, and
       return key
     })
     await page.reload()
+    await sit()
     const drawn = page.locator('.drawing [data-arrow]').first()
     const before = await drawn.innerHTML()
     await lock(page).click()
@@ -484,10 +486,6 @@ test('an arrow through a wall is refused in the room and in a saved session, and
   const link = (await coach.getByRole('region', { name: 'Save for someone new' }).getByRole('link').getAttribute('href'))!
   const visitor = await (await browser.newContext()).newPage()
   await visitor.goto(link)
-  await visitor.getByRole('button', { name: /^Seat 1$/ }).click()
-  await pick(visitor, { index: 1 })
-  await visitor.reload()
-  await visitor.getByRole('button', { name: /^Seat 1$/ }).click()
-  await refused(visitor)
+  await refused(visitor, () => visitor.getByRole('button', { name: /^Seat 1$/ }).click())
   await visitor.context().close()
 })
