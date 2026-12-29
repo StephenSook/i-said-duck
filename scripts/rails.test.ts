@@ -180,6 +180,10 @@ describe('the job count', () => {
     expect(split.length).toBeGreaterThan(1)
     expect(ci).toContain(`--shard=\${{ matrix.part }}/${split.length}`)
     expect(ci).toContain(`if: matrix.part == ${split.length}`)
+    // What the parts leave out has a step of its own.
+    const out = [...ci.matchAll(/--grep-invert (\S+)/g)].map(m => m[1])
+    expect(out).toEqual(['film/film.spec.ts'])
+    for (const file of out) expect(ci).toMatch(new RegExp(`matrix\\.part == \\d+\\n +run: pnpm e2e ${file}\\n`))
   })
   it('the robot walks every part it knows', () => {
     const run = readFileSync('web/e2e/robot/run.ts', 'utf8').match(/const parts = \[(.+)\]/)![1]!
