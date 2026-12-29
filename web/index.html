@@ -9,6 +9,8 @@
     <link rel="icon" href="/duck.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
+    <!-- Which season to load. Asked here, the answer comes while the scripts load. source/now.ts waits for it. -->
+    <script>window.duckNow = fetch('/solo/now', { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null)</script>
   </head>
   <body>
     <div id="root"></div>

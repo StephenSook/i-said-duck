@@ -85,7 +85,9 @@ test('copy, read and try a solo result by keyboard without changing an open prac
   await trial.close()
   await page.goBack()
   await expect(draft).toHaveValue('Keep my own words.')
-  expect(api).toEqual([])
+  // Each page that opens asks once which season to use. Nothing else leaves the phone.
+  expect(api.filter(url => new URL(url).pathname !== '/solo/now')).toEqual([])
+  expect(api.length).toBeGreaterThan(0)
   expect(faults).toEqual([])
 })
 

@@ -57,7 +57,8 @@ type Came = { path: string; from: number; to: number }
 const came = (page: Page) =>
   page.evaluate(() => {
     const files = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')] as PerformanceResourceTiming[]
-    return files.filter((f) => f.responseEnd > 0 && f.name.startsWith(location.origin))
+    // The one question about the season is an answer from the server, not a file of ours.
+    return files.filter((f) => f.responseEnd > 0 && f.name.startsWith(location.origin) && !f.name.endsWith('/solo/now'))
       .map((f): Came => ({ path: f.entryType === 'navigation' ? '/index.html' : new URL(f.name).pathname, from: f.startTime, to: f.responseEnd }))
   })
 const mark = (page: Page, name: string) => page.evaluate((n) => performance.getEntriesByName(n)[0]?.startTime ?? Infinity, name)
