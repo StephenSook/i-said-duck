@@ -39,4 +39,6 @@ Claude Code read every changed line and kept the code as it was. The new browser
 
 A review bot found two faults on GitHub. The link was offered for a season that comes from the server, where it could not open again. And the card said "Answers from seats" although one person drew them all. The button is hidden there now, and the card says "Answers from one person".
 
-Commits: e3f8d7206dfc
+The first fix then broke the link with no connection, because its code came down late. A test on GitHub caught it. The code comes with the practice step again.
+
+Commits: e3f8d7206dfc, 31a195415243, 54479c75df20
