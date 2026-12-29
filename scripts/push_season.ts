@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util'
 import { privateNames, roomRounds, scanText } from './leak_scan.ts'
 import { database, quote, set, type Database } from './match_db.ts'
 import { checkedRounds, textFaults } from './match_rounds.ts'
+import { offMap } from './on_map.ts'
 import { checkedSeason, insideRepo, Refusal } from './pack_season.ts'
 
 type Commands = { db: Database; say(line: string): void }
@@ -76,6 +77,8 @@ function prepare(args: string[]) {
     clean('rooms.json', text)
     upload.set('rooms', text)
   }
+  const off = offMap(new Map([...upload].map(([name, text]) => [name.replace('solo/', '') + '.json', JSON.parse(text) as unknown])))
+  if (off.length) throw new Refusal('A point is off its map, or its map is not in the season: ' + off.join(', ') + '.')
   return { upload, version, dry, place: local ? '--local' as const : '--remote' as const }
 }
 

@@ -278,3 +278,59 @@ test('an upload that breaks, arrives short or reuses a name leaves the version i
   for (const { settings } of [breaks, short, used]) expect(settings.get('MATCH_VERSION')).toBe('before')
   expect(JSON.stringify(say.mock.calls)).not.toContain('private')
 })
+
+/** Every place in a file where a point can stand, with one point of each. Numbers and ids in the path become a star. */
+function pointsIn(value: unknown, path: string[] = [], found = new Map<string, string[]>()) {
+  if (value && typeof value === 'object') {
+    if (typeof (value as Any).x === 'number') {
+      const kind = path.map(k => /^\d+$|-/.test(k) ? '*' : k).join('.')
+      if (!found.has(kind)) found.set(kind, path)
+    }
+    for (const [key, child] of Object.entries(value)) pointsIn(child, [...path, key], found)
+  }
+  return found
+}
+test('every kind of point in an upload is held against the size of its own map', () => {
+  const rooms = join(root, 'rooms.json')
+  copyFileSync(MADE_ROOMS, rooms)
+  const files = [...names.map(name => join(from, name)), rooms]
+  const sent = vi.fn()
+  const push = () => {
+    const { db } = fakeDb() // a new one each time, because a name can be used only once
+    const code = pushSeason(['--from', from, '--rooms', rooms, '--send'], { db, say: vi.fn() })
+    if (db.mock.calls.length) sent()
+    return code
+  }
+  const missed: string[] = []
+  const kinds: string[] = []
+  for (const file of files) {
+    const good = readFileSync(file, 'utf8')
+    // Pondside is 76 by 52, the other two are 120 by 90. All of these numbers are under 1000.
+    const pond = /(world|places|scenes|input.habits|rooms)\.json$/.test(file)
+    for (const [kind, path] of pointsIn(JSON.parse(good))) for (const [axis, far] of [['x', pond ? 77 : 121], ['y', pond ? 53 : 91]] as const) {
+      const data = JSON.parse(good) as Any
+      const point = path.reduce<unknown>((v, key) => (v as Any)[key], data) as Any
+      point[axis] = far
+      writeFileSync(file, JSON.stringify(data))
+      const name = file.slice(root.length + 1) + ' ' + kind + ' ' + axis
+      kinds.push(name)
+      if (push() !== 1) missed.push(name)
+    }
+    writeFileSync(file, good)
+  }
+  expect(missed).toEqual([])
+  expect(sent).not.toHaveBeenCalled()
+  for (const kind of ['players', 'spot', 'places', 'walls', 'routeFrom', 'cells', 'starts']) expect(kinds.join(), kind).toContain(kind)
+  expect(push()).toBe(0)
+}, 60_000)
+test('a point is held against its own map, not the largest one, and a round on a map nobody sent is refused', () => {
+  const say = vi.fn()
+  const db = vi.fn<Database>(() => [{ n: 0 }])
+  const push = () => pushSeason(['--from', from, '--rooms', join(root, 'rooms.json'), '--send'], { db, say })
+  badRooms(f => { f.scenes[0]!.scene.players[0]!.x = 77; return f }) // Pondside is 76 wide
+  expect(push()).toBe(1)
+  badRooms(f => JSON.parse(JSON.stringify(f).replaceAll('"map":"Pondside"', '"map":"hidden-value"')) as unknown)
+  expect(push()).toBe(1)
+  expect(db).not.toHaveBeenCalled()
+  expect(JSON.stringify(say.mock.calls)).not.toContain('hidden-value')
+})

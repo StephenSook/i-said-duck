@@ -1,6 +1,6 @@
 // Checks the file of rounds that live rooms play, before it is uploaded.
 import { readFileSync } from 'node:fs'
-import { MAX, ParseError, parseRounds, type RoundsFile } from '../contracts/src/parse.ts'
+import { ParseError, parseRounds, type RoundsFile } from '../contracts/src/parse.ts'
 import { Refusal } from './pack_season.ts'
 
 export const ROOMS_LIMIT = 1_000_000
@@ -48,9 +48,6 @@ export function checkedRounds(path: string, solo: Set<string>, madeUp: boolean):
       || !(s.entryAt > 0 && s.entryAt < s.roundEndsAt) || !same(seats, [1, 2, 3, 4, 5]) || s.scene.players.some((p) => p.ours !== (p.seat !== null)))
       throw new Refusal('Rooms file: a round does not agree with its habit, its pair or its seats.')
   }
-  // A dot past the limits of a drawing would leave that player unable to lock anything.
-  const far = [...habits.flatMap((h) => h.spot), ...scenes.flatMap((s) => s.scene.players)].some(({ x, y }) => Math.min(x, y) < 0 || Math.max(x, y) > MAX.metres)
-  if (far) throw new Refusal('Rooms file: a player or a spot is off the map.')
   const text = JSON.stringify(rounds)
   if (Buffer.byteLength(text) > ROOMS_LIMIT) throw new Refusal('Rooms file: over ' + ROOMS_LIMIT + ' bytes.')
   return { text, rounds }
