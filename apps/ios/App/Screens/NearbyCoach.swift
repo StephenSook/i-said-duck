@@ -77,7 +77,7 @@ struct NearbyCoach: View {
         let display = state.page == .mismatch || state.radio == .closed && state.page != .finished
             ? nil : example?.bigScreen(desk, visibleRound: visibleRound).hidingEdits(edited)
         screen
-            .modifier(RoomExtras(screen: display))
+            .modifier(RoomExtras(screen: display, locked: Int(state.lockedCount), total: Int(state.phonesIn)))
             .onChange(of: display?.finishedLine) { _, line in
                 if let line { LastCardFile.save(line) }
             }

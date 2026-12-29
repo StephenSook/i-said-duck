@@ -10,6 +10,43 @@ class RecordingTest {
     """
     private val rows = "[" + shared("recorded-session.json") + "]"
 
+    @Test fun missingReleaseKeepsOriginalAnswerIndex() {
+        val extra = index.replace("\"scene\":0", "\"scene\":" + madeUp.scenes.size)
+        val headers = extra.replace("Group 1", "Group 2").substringBeforeLast("]") + "," + index.substringAfter("[")
+        val answers = rows.replace("Group 1", "Group 2").dropLast(1) + "," + rows.drop(1)
+        val run = Recording.list(madeUp, headers).single()
+        assertEquals(2, run.play(answers, null).rounds.size)
+    }
+
+    @Test fun releasedRecording() {
+        val record = madeUp.scenes.first()
+        val walks = madeUp.places.getValue(record.scene.id)
+        val scene = record.copy(scene = record.scene.copy(id = "released"), similarId = "released", habitId = "released-habit")
+        val habit = madeUp.habit(record.habitId).copy(id = scene.habitId)
+        val file = """
+            {"madeUp":true,"scenes":[${Json.encodeToString(scene)}],"habits":[${Json.encodeToString(habit)}],
+             "places":{"released":${Json.encodeToString(walks)}}}
+        """
+        val position = madeUp.scenes.size
+        val later = """"later":[{"madeUp":true,"scene":$position,"kind":"new-words","wording":"Clear the box now.","recordedOn":"2030-01-03","sawRoundBefore":true}]"""
+        val header = index.replace("\"scene\":0", "\"scene\":$position,$later")
+        val answers = rows.replace("\"scene\": 0", "\"scene\": $position")
+        val run = Recording.list(madeUp, header, file).single()
+        assertEquals(walks, run.places)
+        assertEquals(listOf("released", "released"), run.play(answers, null).rounds.map { it.shown.scene.id })
+        val retryOnly = index.replace("\"scene\":0", "\"scene\":0,$later")
+        val mixed = retryOnly.substringBeforeLast("]") + "," + index.substringAfter("[")
+        val retry = answers.replaceFirst("\"scene\": $position", "\"scene\": 0")
+        val both = retry.dropLast(1) + "," + rows.drop(1)
+        val first = Recording.list(madeUp, mixed, file).first()
+        assertEquals(listOf(record.scene.id, "released"), first.play(both, null).rounds.map { it.shown.scene.id })
+        for (bad in listOf("[", file.replace("true", "false"), file.replace("players", "missing"))) {
+            val other = Recording.list(madeUp, mixed, bad).single()
+            assertEquals(record.scene, other.round.scene)
+            assertEquals(2, other.play(both, null).rounds.size)
+        }
+    }
+
     @Test fun sharedSession() {
         assertTrue(Recording.list(madeUp, repo.resolve("web/src/source/recordings.json").readText()).isEmpty())
         val run = Recording.list(madeUp, index).single()

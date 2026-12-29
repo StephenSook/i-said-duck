@@ -78,7 +78,10 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
     val original = writing.scene.id == game.first.scenes.first().scene.id
     val runs = remember(original, context) {
         if (!original) emptyList()
-        else runCatching { Recording.list(game.content, context.shared("recordings.json")) }.getOrNull()
+        else runCatching {
+            val released = runCatching { context.shared("released.json") }.getOrNull()
+            Recording.list(game.content, context.shared("recordings.json"), released)
+        }.getOrNull()
     }
     var selected by remember(game) { mutableStateOf<Recording?>(null) }
     selected?.let { run ->

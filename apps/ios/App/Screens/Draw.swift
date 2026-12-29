@@ -399,7 +399,7 @@ struct Draw: View {
 
     private var places: [Place]? {
         if live != nil { return floor?.stored ?? roomPlaces }
-        return content.places[scene.id]
+        return recording?.places ?? content.places[scene.id]
     }
 
     private func choose(_ name: String?) {

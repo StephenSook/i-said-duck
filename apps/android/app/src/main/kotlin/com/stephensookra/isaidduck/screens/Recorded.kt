@@ -56,7 +56,7 @@ internal fun PlayRecording(content: Content, run: Recording, answers: () -> Stri
     val finished = result
     if (finished == null) {
         if (loading) CircularProgressIndicator()
-        else Draw(pad, Seat(1), View.Drawing(run.round, null), 0, recorded = {
+        else Draw(pad, Seat(1), View.Drawing(run.round, null), 0, places = run.places, recorded = {
             Text(run.label, Modifier.semantics { heading() }, style = Type.strong)
             QuietButton("Skip drawing, show the five") { play(null) }
             QuietButton("Back", onClick = close)
