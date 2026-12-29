@@ -6,8 +6,10 @@ import './judges.css'
 
 // Read from the log, the records and JUDGES.md when the site is built.
 declare const __JUDGE_GUIDE__: ReturnType<typeof import('../../../scripts/judges.ts')['judgeGuide']>
+declare const __LEAK_COUNTS__: ReturnType<typeof import('./leaks.ts')['leakCounts']>
 declare const __BUILD_ID__: string | null
 const guide = __JUDGE_GUIDE__
+const leakCounts = __LEAK_COUNTS__
 const repo = 'https://github.com/StephenSook/i-said-duck'
 
 const date = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
@@ -60,6 +62,24 @@ export function Judges() {
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>
+        <p>The same AI agent chose and ran these leaks with <code>pnpm leaks:plant</code>; all rounds are made up. Only the checks changed; the room and pages did not.</p>
+        <table className="how-tests" aria-label="Planted leak checks">
+          <thead><tr><th scope="col">Count</th><th scope="col">Leaks caught</th><th scope="col">View breaks caught</th><th scope="col">Total caught</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row">First, {leakCounts.date}</th>
+              <td>{leakCounts.first.leaks.caught} of {leakCounts.first.leaks.total}</td>
+              <td>{leakCounts.first.views.caught} of {leakCounts.first.views.total}</td>
+              <td>{leakCounts.first.overall.caught} of {leakCounts.first.overall.total}</td>
+            </tr>
+            <tr>
+              <th scope="row">Second, {leakCounts.date}</th>
+              <td>{leakCounts.second.leaks.caught} of {leakCounts.second.leaks.total}</td>
+              <td>{leakCounts.second.views.caught} of {leakCounts.second.views.total}</td>
+              <td>{leakCounts.second.overall.caught} of {leakCounts.second.overall.total}</td>
+            </tr>
+          </tbody>
+        </table>
         <pre><code className="block">pnpm install</code><code className="block">pnpm --filter server exec vitest run test/secrecy.test.ts</code></pre>
         <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/server/test/secrecy.test.ts`}>Read the test</a></p>
       </section>

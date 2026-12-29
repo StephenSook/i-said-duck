@@ -1,15 +1,31 @@
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React's test renderer
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
-import { judgeGuide, withTaskCounts } from '../../../scripts/judges.ts'
+import { withTaskCounts } from '../../../scripts/judges.ts'
+import { judgeGuideForPage } from './guide.ts'
 import { OwnPage, Page } from '../habits/Page.tsx'
 import { shipped } from '../habits/testing.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 
-const guide = judgeGuide()
+const guide = judgeGuideForPage(readFileSync('docs/JETBRAINS-LOG.md', 'utf8'))
+const leakCounts = {
+  date: 'December 28, 2026',
+  first: {
+    leaks: { caught: 9, total: 20 },
+    views: { caught: 8, total: 10 },
+    overall: { caught: 17, total: 30 },
+  },
+  second: {
+    leaks: { caught: 20, total: 20 },
+    views: { caught: 10, total: 10 },
+    overall: { caught: 30, total: 30 },
+  },
+} as const
 vi.stubGlobal('__BUILD_ID__', null)
 vi.stubGlobal('__JUDGE_GUIDE__', guide)
+vi.stubGlobal('__LEAK_COUNTS__', leakCounts)
 const { Judges } = await import('./Judges.tsx')
 
 it('puts the habit map first and keeps all judging points, records and limits visible', () => {
@@ -28,7 +44,6 @@ it('puts the habit map first and keeps all judging points, records and limits vi
 })
 
 it('the category links open the promised views of the made-up season', async () => {
-  const { readFileSync } = await import('node:fs')
   const table = readFileSync('JUDGES.md', 'utf8').split('<details>')[1]!
   const data = shipped()
   const links = new Map([...table.matchAll(/\[([^\]]+)\]\((https:\/\/[^)]+\/habits[^)]*)\)/g)].map(([, label, url]) => [label, new URL(url!)]))
@@ -50,6 +65,19 @@ it('the category links open the promised views of the made-up season', async () 
   expect(screen('Map filters')).toContain('aria-label="Filters"')
 })
 
+it('shows who ran the made-up leak checks and both dated counts in a small table', () => {
+  const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
+  expect(html).toContain('The same AI agent chose and ran these leaks')
+  expect(html).toContain('pnpm leaks:plant')
+  expect(html).toContain('all rounds are made up.')
+  expect(html).toContain('Only the checks changed; the room and pages did not.')
+  expect(html.match(/December 28, 2026/g)).toHaveLength(2)
+  for (const count of ['9 of 20', '8 of 10', '17 of 30', '20 of 20', '10 of 10', '30 of 30']) {
+    expect(html).toContain(count)
+  }
+  expect(html).toContain('class="how-tests"')
+})
+
 it('uses the build for records and code, falling back to main', () => {
   for (const id of ['abcdef123456', 'dirty', null]) {
     vi.stubGlobal('__BUILD_ID__', id)
@@ -61,10 +89,9 @@ it('uses the build for records and code, falling back to main', () => {
 })
 
 it('updates the guide count when another task is logged', async () => {
-  const { readFileSync } = await import('node:fs')
   const log = readFileSync('docs/JETBRAINS-LOG.md', 'utf8')
   const row = log.split('\n').find(line => /^\| \d{4}-/.test(line) && /\| (Air|Junie)\b/.test(line))!
-  const next = judgeGuide(log + '\n' + row)
+  const next = judgeGuideForPage(log + '\n' + row)
   expect(next.total).toBe(guide.total + 1)
   expect(next.tasks).toHaveLength(guide.tasks.length + 1)
   expect(next.missing).toEqual(guide.missing)
@@ -75,7 +102,6 @@ it('updates the guide count when another task is logged', async () => {
 })
 
 it('gives the privacy check with the same command as JUDGES.md', async () => {
-  const { readFileSync } = await import('node:fs')
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   const lines = [...html.matchAll(/<code class="block">([^<]+)<\/code>/g)].map(match => match[1]!)
   expect(readFileSync('JUDGES.md', 'utf8')).toContain(lines.map(line => '    ' + line).join('\n'))

@@ -7,11 +7,13 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 import { readerReport } from '../scripts/count_reader.ts'
-import { judgeGuide, publicTests } from '../scripts/judges.ts'
+import { publicTests } from '../scripts/judges.ts'
 import { buildId, buildPage } from './build-id.ts'
 import { siteTags } from './site.ts'
 import { peekScreenResult } from './e2e/peek-screens.ts'
 import { madeUpHabitResult } from './src/habits/held.ts'
+import { judgeGuideForPage } from './src/judges/guide.ts'
+import { leakCounts } from './src/judges/leaks.ts'
 
 // These two servers have no live rooms. They say so without an error, and the coach's page opens a practice room.
 const answer = (_request: unknown, response: ServerResponse) => { response.statusCode = 204; response.end() }
@@ -25,6 +27,8 @@ export default defineConfig(({ command, isPreview }) => {
   const status = isPreview ? null : spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8' })
   const id = buildId(command === 'build' ? process.env.BUILD_ID : undefined, status?.status === 0 ? status.stdout : null)
   const { text, guesses } = readerReport()
+  const guideLog = readFileSync(resolve(import.meta.dirname, '../docs/JETBRAINS-LOG.md'), 'utf8')
+  const leaks = leakCounts(readFileSync(resolve(import.meta.dirname, '../server/plants/README.md'), 'utf8'))
   const checkReader: Plugin = {
     name: 'check-reader-count',
     generateBundle(_, bundle) {
@@ -54,7 +58,8 @@ export default defineConfig(({ command, isPreview }) => {
       __MARKED_READER_RESULT__: JSON.stringify(text),
       __READER_GUESSES__: JSON.stringify(guesses),
       __PEEK_SCREEN_RESULT__: JSON.stringify(peekScreenResult()),
-      __JUDGE_GUIDE__: JSON.stringify(judgeGuide()),
+      __JUDGE_GUIDE__: JSON.stringify(judgeGuideForPage(guideLog)),
+      __LEAK_COUNTS__: JSON.stringify(leaks),
       __TEST_TABLE__: JSON.stringify(publicTests()),
     },
     build: {
