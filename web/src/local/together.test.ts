@@ -92,7 +92,7 @@ function locked() {
   step('coach', seal)
   const me = recordOf(room).scene.players.find(p => p.seat === 1)!
   step(1, { type: 'lock', roundId: seal.roundId, draft: { path: [{ x: me.x, y: me.y }], hold: true, endLevel: me.level, stamp: null, leaveAt: 0 } })
-  step(1, { type: 'reason', roundId: seal.roundId, reason: { word: 'stay', basis: 'chose-it' } })
+  step(1, { type: 'reason', roundId: seal.roundId, reason: { word: 'stay', basis: 'chose-it', feel: 'guessing' } })
   step(1, { type: 'skip-guess', roundId: seal.roundId })
   return room
 }
@@ -162,7 +162,7 @@ it('the first HTML asks for the next person without any private screen or drawin
     const page = html()
     expect(page).toContain(ask)
     expect(page).not.toContain(wording)
-    expect(page).not.toMatch(/data-viewer|data-arrow|data-guess|Show it with|path":/)
+    expect(page).not.toMatch(/data-viewer|data-arrow|data-guess|Show it with|path":|guessing/i)
   }
 })
 
@@ -177,6 +177,7 @@ it('keeps the turn and completed step without restoring a draft or storing a gue
   prepareTogether(back)
   expect(back.turn).toEqual(turn)
   expect(back.room.now).toEqual(room.now)
+  expect(back.room.now.reasons[0]?.reason.feel).toBe('guessing')
   expect(viewFor(1, back.room)).toMatchObject({ phase: 'drawing', myReason: { word: 'stay' } })
   expect(viewFor(4, back.room)).toMatchObject({ phase: 'drawing', mine: null })
   expect(JSON.stringify(data)).not.toContain('unfinished')
@@ -207,13 +208,14 @@ it('restores the reveal, last line, finished card and a new round with empty sea
   expect(next.shown[0]!.answers).toHaveLength(1)
 })
 
-it.each(['json', 'season', 'turn', 'reason', 'room', 'path', 'kind'])('drops damaged %s before the room opens', damage => {
+it.each(['json', 'season', 'turn', 'reason', 'feel', 'room', 'path', 'kind'])('drops damaged %s before the room opens', damage => {
   const data = storage()
   saveTogether(locked(), readTogether(false).turn)
   const old = JSON.parse(data['duck-together']!)
   if (damage === 'turn') old.turn.seat = 8
   if (damage === 'season') old.season = 'other'
   if (damage === 'reason') old.room.now.reasons = [null]
+  if (damage === 'feel') old.room.now.reasons[0].reason.feel = 'maybe'
   if (damage === 'path') old.room.now.answers[0].path[0].x += 10
   if (damage === 'kind') old.room.now.kind = 'gone'
   if (damage === 'room') old.room.now.sceneId = 'gone'

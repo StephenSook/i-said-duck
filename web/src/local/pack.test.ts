@@ -79,6 +79,30 @@ it('a saved room comes back the same for every screen, is small, and never holds
   for (const role of ['coach', 'screen', 1, 2, 5] as const) expect(viewFor(role, back)).toEqual(viewFor(role, room))
 })
 
+it.each(['sure', 'guessing'] as const)('keeps %s private through a reload until reveal', feel => {
+  let room = newRoom(madeUp, { revealAfter: 0 })
+  const roundId = room.now.id
+  room = step(room, 'coach', { type: 'seal', roundId, wording: 'Stay here.', goals })
+  const { x, y, level } = madeUp.scenes[0]!.scene.players.find(p => p.seat === 1)!
+  room = step(room, 1, { type: 'lock', roundId, draft: { path: [{ x, y }], leaveAt: 0, stamp: null, endLevel: level, hold: true } })
+  const reason = { word: 'stay', basis: 'chose-it', feel } as const
+  room = step(room, 1, { type: 'reason', roundId, reason })
+  const saved = JSON.stringify(packRoom(room))
+  const back = unpackRoom(JSON.parse(saved), madeUp)
+  const waiting = step(back, 1, { type: 'skip-guess', roundId })
+  const revealed = step(waiting, 'coach', { type: 'reveal', roundId })
+  expect(viewFor('coach', waiting)).toMatchObject({ reasonCount: 1 })
+  for (const role of ['coach', 'screen', 1, 2, 3, 4, 5] as const) {
+    expect(JSON.stringify(viewFor(role, revealed))).toContain(`"feel":"${feel}"`)
+    const hidden = /"feel"|\bsure\b|\bguessing\b/i
+    if (role !== 1) expect(JSON.stringify(viewFor(role, room))).not.toMatch(hidden)
+    expect(JSON.stringify(viewFor(role, waiting))).not.toMatch(hidden)
+  }
+  const damaged = JSON.parse(saved)
+  damaged.now.reasons[0].reason.feel = 'maybe'
+  expect(() => unpackRoom(damaged, madeUp)).toThrow()
+})
+
 it('does not resume a room from an incompatible save version', () => {
   const saved = packRoom(newRoom(madeUp))
   expect(() => unpackRoom({ ...saved, version: 0 }, madeUp)).toThrow()

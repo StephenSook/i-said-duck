@@ -2,7 +2,7 @@ import { WhatIf } from '../coach/WhatIf.tsx'
 import './result.css'
 import { CoachRead } from './CoachRead.tsx'
 import type { LocalShown, ReadRound } from '../local/room.ts'
-import { Paths } from './Paths.tsx'
+import { FeelLine, Paths } from './Paths.tsx'
 import { ourTurret, attack } from '../us.ts'
 import { TableView } from '../table/TableView.tsx'
 import type { Shown } from '@duck/contracts'
@@ -185,13 +185,14 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
 export function PlayersSaid({ shown }: { shown: Shown }) {
   const parts = (useContext(InLiveRoom) ? liveParts : reasonParts)(shown.wording)
   const said = new Set(shown.reasons.filter(r => shown.answers.some(a => a.seat === r.seat)).map(r => r.reason.word.toLowerCase()))
-  if (!parts.some(p => p.key && said.has(p.key))) return <p className="typed m-0">"{shown.wording}"</p>
+  if (!parts.some(p => p.key && said.has(p.key))) return <p className="typed m-0">"{shown.wording}"<FeelLine shown={shown} /></p>
   return (
     <p className="typed m-0" data-said=""><b className="block">Players said</b>
       {parts.map(({ label: w, key }, i) => {
         const hit = key && said.has(key)
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>
       })}
+      <FeelLine shown={shown} />
     </p>
   )
 }
