@@ -49,6 +49,6 @@ pnpm data:switch made-up
 pnpm data:switch delete-everything
 ```
 
-This turns the switch off and deletes every match file and every session saved from a match room. Made-up sessions stay. Match rooms cannot be opened any more, and empty themselves within a day. Cloudflare keeps a restore copy of the database for 7 days on the free plan. Only somebody with our Cloudflare sign-in can use it, and we cannot delete it sooner. So files are fully gone 7 days after this command.
+This turns the switch off and deletes every match file and every session saved from a match room. Made-up sessions stay. Match rooms cannot be opened any more, and empty themselves within a day. Cloudflare can restore our database for 7 days on the free plan, and what a room kept for 30 days. A room keeps its own copy of the rounds for up to a day. Only somebody with our Cloudflare sign-in can use either, and we cannot delete them sooner. So files are fully gone 31 days after this command.
 
 To practise all of this with made-up files, run `cd server && pnpm exec wrangler d1 migrations apply DB --local`, then use `--local` in place of `--send`, and add it to `data:switch`. It uses a database on your computer.
