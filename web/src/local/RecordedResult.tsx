@@ -1,3 +1,4 @@
+import { WhatIf } from '../coach/WhatIf.tsx'
 import type { Draft, Shown } from '@duck/contracts'
 import { useState, type ReactNode } from 'react'
 import type { World } from '../map/route.ts'
@@ -24,7 +25,7 @@ export function RecordedResult({ world, shown: practice, source, mine, together,
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card grid content-start gap-3" aria-label={together ? 'Coach screen' : 'Recorded group'} data-viewer={together ? 'coach' : undefined}>
           {together && <h2 className="m-0 text-xl font-black">Coach</h2>}
-          {playing ? <PlayBack world={world} shown={shown} still={still} alone={false} /> : <Picture world={world} shown={shown} />}
+          {playing ? <PlayBack world={world} shown={shown} still={still} alone={false} /> : <WhatIf shown={shown} world={world}><Picture world={world} shown={shown} /></WhatIf>}
           <Paths world={world} shown={shown} />
           <RecordedSummary shown={shown} source={source} />
           <button type="button" className="toggle justify-self-start" onClick={() => setPlaying(!playing)}>{playing ? 'Show all arrows' : 'Play it back'}</button>

@@ -1,0 +1,7 @@
+@media print {
+  main > :has(> [data-guide][open]) > :not([data-guide]) { display: none; }
+  main:has([data-guide][open]) > :not(:has([data-guide])) { display: none; }
+  main :has(> [data-guide][open]) { display: block; }
+  [data-guide][open] { padding: 0; break-inside: avoid; }
+  [data-guide][open] summary { font-size: 18pt; text-decoration: none; }
+}

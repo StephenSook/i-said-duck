@@ -1,3 +1,4 @@
+import { WhatIf } from '../coach/WhatIf.tsx'
 import './result.css'
 import { CoachRead } from './CoachRead.tsx'
 import type { LocalShown, ReadRound } from '../local/room.ts'
@@ -94,7 +95,9 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
       <div className="card reveal-card" ref={map}>
         <div className="reveal-map result-options">
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
-            : <div aria-hidden="true"><Picture world={world} shown={shown} places={places} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
+            : <WhatIf shown={shown} world={world} coach={!big && !mine && !!action} ready={!moving && !side}>
+              <div aria-hidden="true"><Picture world={world} shown={shown} places={places} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>
+            </WhatIf>}
           {side === 'stood' && <p className="m-0" data-stood-note="">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}{mixedPatches(shown.habit.boxes, 'early')}.</p>}
         </div>
         <div className="reveal-facts">

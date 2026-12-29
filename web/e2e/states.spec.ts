@@ -203,6 +203,8 @@ test.describe('double press', () => {
         await twice(p, 'Show all arrows')
       }
       const correct = async (p: Page) => {
+        await twice(p, 'What if they move it?')
+        await expect(p.getByText(/At their other spot/)).toBeVisible()
         await twice(p, 'I read it differently')
         await twice(p, 'Cancel')
         await twice(p, 'I read it differently')
@@ -218,6 +220,11 @@ test.describe('double press', () => {
         const open = p.getByLabel(/Leave this open/)
         if (await open.isVisible()) await open.check()
         await twice(p, 'Make the card')
+        await twice(p, 'Save this card')
+        for (const mark of ['Saw it', 'Did not see it', 'Could not tell']) {
+          await twice(p, mark)
+          await expect(button(p, mark)).toHaveAttribute('aria-pressed', 'true')
+        }
         await twice(p, 'Print it')
         await twice(p, 'Copy for team chat')
         await expect(p.locator('body')).toHaveAttribute('data-printed', '1')
@@ -225,6 +232,10 @@ test.describe('double press', () => {
         const saved = p.waitForEvent('download')
         await twice(p, 'Save as picture')
         expect((await saved).suggestedFilename()).toMatch(/\.png$/)
+        if (where === 'solo') {
+          await twice(p, 'Delete card')
+          await expect(button(p, 'Save this card')).toBeVisible()
+        }
         await twice(p, restart)
       }
       if (where === 'solo') {
@@ -307,6 +318,10 @@ test.describe('double press', () => {
         await twice(coach, 'Menu')
         await twice(coach, 'Close')
       }
+      await coach.getByText('First session guide', { exact: true }).click()
+      await twice(coach, 'Print guide')
+      await expect(coach.locator('body')).toHaveAttribute('data-printed', '1')
+      await coach.evaluate(() => { delete document.body.dataset.printed })
       await twice(coach, 'Write the sentence')
       await twice(coach, 'Use an example')
       await coach.getByLabel('One sentence for tomorrow').fill('Watch the corner.')
@@ -346,6 +361,11 @@ test.describe('double press', () => {
       await twice(coach, 'Finish with these words')
       await card(coach, 'Open a new room')
       await expect(coach.locator('.doors')).toBeVisible()
+      await coach.getByText('Saved cards', { exact: true }).click()
+      await coach.locator('[data-saved-card] summary').click()
+      await twice(coach, 'Copy for team chat')
+      await twice(coach, 'Delete card')
+      await expect(coach.locator('[data-saved-card]')).toHaveCount(0)
       expect(faults).toEqual([])
       for (const p of all) await p.close()
       room.check(28)
