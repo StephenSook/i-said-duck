@@ -27,3 +27,12 @@ Let a player scan a room link and play on a map that the app does not carry. Kee
 ## Not checked
 
 The sandbox blocked Xcode package resolution and simulator access. Approval requests failed. No full app run, live site, QR scan, browser handoff, device storage inspection, screen sizes, keyboard or reduced motion checks.
+
+## After the agent
+
+- Claude Code read every line. An app never holds match rounds: it asks the site for the floor and forgets it when the room ends.
+- The full rounds then passed on a simulated iPhone 17 Pro, a small iPhone and an iPad on its side, at normal and at the largest text size, and so did 218 logic tests.
+
+**Not checked:** A live room with match rounds on a real iPhone. The switch on the server is off.
+
+Commits: 743fb330b195

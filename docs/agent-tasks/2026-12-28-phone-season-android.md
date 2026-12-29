@@ -28,3 +28,12 @@ Let a player stay in a live room when the site has a different season. Keep the 
 Kotlin compilation, warnings and the JVM and Android tests remain unchecked. I did not run a live room, device, screen size, keyboard, reduced motion or browser test.
 
 The browser receives the same link and no private seat token. If the app already spent the invite code, the browser may need a fresh link.
+
+## After the agent
+
+- Claude Code read every line and made three changes. The link rule in our tests now looks only at doors into our app. The privacy lines say where the maps come from. The shared samples play on a map that the app packs.
+- On a simulated Pixel 10, 27 device tests passed and 2 were skipped, because they need a live room code. The unit tests, the release lint and the release build passed.
+
+**Not checked:** A live room with match rounds on a real Android phone. The switch on the server is off.
+
+Commits: 2745811ff745, 8d550bd176f9, 7e91c63c8d74, 0e4d14b94e24

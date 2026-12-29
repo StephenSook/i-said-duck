@@ -21,3 +21,13 @@ Give both phone apps the web page's six practice pairs, including the second rou
 ## Not checked
 
 I could not run Gradle, Xcode or simulators. Swift syntax checks passed. Android compilation and warnings, NearbyKit, phone UI tests, real offline play, screen readers, largest text, keyboard, reduced motion and requested screen widths remain unverified.
+
+## After the agent
+
+- Claude Code read every line and changed nothing in it.
+- The full rounds then passed on a simulated iPhone 17 Pro, a small iPhone and an iPad on its side, at normal and at the largest text size, and so did 218 logic tests.
+- On a simulated Pixel 10, 27 device tests passed and 2 were skipped, because they need a live room code. The unit tests, the release lint and the release build passed.
+
+**Not checked:** Real phones. A person who plays all twelve rounds.
+
+Commits: 5b6a98de2b51

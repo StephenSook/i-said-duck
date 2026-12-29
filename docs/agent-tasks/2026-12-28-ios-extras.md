@@ -28,4 +28,10 @@ Add a coach's TV view, dictation, Pencil marks, a Live Activity, a last card wid
 - The phone pauses room connections in the background. Local Live Activities can lag until the app resumes. Nearby players get no final card message. After the reveal, a lost coach connection also stops their activity.
 - No Xcode build, signing, simulator or hardware run. App Group provisioning, the build settings check, cable and AirPlay, Pencil and finger input, speech, widget timing, sharing and Shortcuts remain unchecked. So do the layouts at 320, 390, 768 and 1366, keyboard use, VoiceOver and reduced motion.
 
-Commits:
+## After the agent
+
+Claude Code built it and joined it with the other phone work. It then made three changes: iOS asks for the microphone itself, the screen stays on while a room looks at the table, and the About page says what the microphone and the live rooms keep. The full rounds passed on a simulated iPhone 17 Pro, a small iPhone and an iPad on its side.
+
+**Not checked:** No real television, no Pencil and no lock screen on a real phone.
+
+Commits: 99046cd28c76, 715d52f08d11, 8986b1b10e69, 6c59ab92b61b

@@ -32,6 +32,6 @@ Claude Code read every changed line and kept it. It compiled with warnings as er
 
 One older test failed. It compared a practice round with a live example, and the example now has reasons. The test gives both the same reasons now. The app did not change. Then the room, nearby and app tests passed, and so did the release lint.
 
-**Not checked:** The device test with large text has not run yet. No live room with a second phone has used the tap. The Rust room refuses the field, so rooms with no internet do not ask.
+**Not checked:** The device test first failed, because it measured the wrong thing. It passes now. No live room with a second phone has used the tap. The Rust room refuses the field, so rooms with no internet do not ask.
 
 Commits: 44fe18fd4213, 8c812068ed2d

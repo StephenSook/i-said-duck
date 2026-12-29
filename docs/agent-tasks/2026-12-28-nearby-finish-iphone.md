@@ -24,3 +24,12 @@ The coach advertises. CoreBluetooth gives the phone that joined control of the d
 - Swift 6 type checks passed for the app in Debug and Release configurations and the UI tests in Debug against both iOS SDK targets. No Swift source warnings. SwiftPM warned about read-only caches. No core rebuild.
 - Node 24 `pnpm check` stopped when the sandbox denied a local pipe for tsx. Typecheck and lint passed separately. Running the facts, words, look and scene scripts with `node --import tsx` passed. Facts still lists 19 manual checks and 7 missing items. `git diff --check` passed.
 - Xcode package resolution and CoreSimulator were blocked. Requests to run outside the sandbox failed approval. The two and five player screen tests were type-checked only. No device or browser run. Screen sleep, Bluetooth recovery, ticks by touch, VoiceOver, Reduce Motion, keyboard, widths 320/390/768/1366, printing and sharing still need hands-on checks. No app or simulator was opened.
+
+## After the agent
+
+- Claude Code read every line and joined it with the other phone work.
+- The full rounds then passed on a simulated iPhone 17 Pro, a small iPhone and an iPad on its side, at normal and at the largest text size, and so did 218 logic tests.
+
+**Not checked:** Bluetooth between real phones. Our tests carry the messages in memory.
+
+Commits: 0537c2a6fa19

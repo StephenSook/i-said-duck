@@ -73,3 +73,15 @@ The numbers below are code limits. Test data is made up (`madeUp: true`).
 - Neither app ran on a device or simulator. I could not verify real Bluetooth joins, sharing, browser launch or the installed version on screen.
   Layout at 320, 390, 768 and 1366, keyboard use and reduced motion remain unchecked. No browser tests ran.
   I opened no simulator, browser or lasting server. I made no commit.
+
+## After the agent
+
+- Claude Code read every line.
+- The website's privacy page broke its own limit of 220 words, as Codex reported. It says the same in fewer words now, and the promise about the room file stays word for word.
+- One Android test expected the old behaviour, where a guess with an empty path was only hidden. The app now refuses that message, and the test checks it.
+- The full rounds then passed on a simulated iPhone 17 Pro, a small iPhone and an iPad on its side, at normal and at the largest text size, and so did 218 logic tests.
+- On a simulated Pixel 10, 27 device tests passed and 2 were skipped, because they need a live room code. The unit tests, the release lint and the release build passed.
+
+**Not checked:** The apps in a store. A shared seat code on real phones.
+
+Commits: 2097e638c8ab, f4487547eee3, 9da016f35f80
