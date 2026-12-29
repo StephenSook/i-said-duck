@@ -19,9 +19,6 @@ import SwiftUI
     }
 
     var listening: Bool { session != nil }
-    var needsPermission: Bool {
-        SFSpeechRecognizer.authorizationStatus() == .notDetermined || AVAudioApplication.shared.recordPermission == .undetermined
-    }
 
     func stop() {
         session = nil
@@ -97,31 +94,19 @@ import SwiftUI
 struct SaySentence: View {
     @Binding var text: String
     let voice: Dictation
-    @State private var asking = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Button {
-            if voice.listening { voice.stop() }
-            else if voice.needsPermission { asking = true }
-            else { listen() }
+            // iOS asks for permission itself, with our reason in its box. An own box before it is not allowed to offer a way out.
+            if voice.listening { voice.stop() } else { Task { await voice.start($text) } }
         } label: {
             Image(systemName: voice.listening ? "stop.circle.fill" : "mic.fill")
                 .font(.title2).frame(width: 48, height: 48).background(Look.paleSun, in: .circle)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(voice.listening ? "Stop listening" : "Say the sentence")
-        .alert("Use your voice to write the sentence?", isPresented: $asking) {
-            Button("Keep typing", role: .cancel) {}
-            Button("Continue") { listen() }
-        } message: {
-            Text("The microphone and speech recognition turn your words into text on this device. You can fix every word.")
-        }
         .onChange(of: phase) { if phase == .background { voice.stop() } }
         .onDisappear { voice.stop() }
-    }
-
-    private func listen() {
-        Task { await voice.start($text) }
     }
 }
