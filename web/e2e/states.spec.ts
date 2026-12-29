@@ -170,6 +170,10 @@ test.describe('double press', () => {
       await expect(page.locator('body')).toHaveAttribute('data-printed', '1')
       await expect(page.locator('body')).toHaveAttribute('data-copied', '11')
       await expect(button(page, 'Opponent sheet')).toBeFocused()
+      await twice(page, 'Both', how)
+      await expect(page.getByRole('region', { name: 'Both teams' })).toBeVisible()
+      for (const name of ['Later', 'First', 'More filters', 'Fewer filters', 'Them']) await twice(page, name, how)
+      await expect(button(page, 'Them')).toHaveAttribute('aria-pressed', 'true')
     })
 
     test('play modes and seat buttons act once by ' + how, async ({ page }) => {

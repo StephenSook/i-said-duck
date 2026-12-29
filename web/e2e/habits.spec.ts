@@ -583,7 +583,8 @@ test('only changed labels explain the recount', async ({ page }) => {
     const label = page.locator('[data-state]')
     await expect(label).toBeVisible()
     const line = 'The answer changes if "Later" starts one match earlier.'
-    if (['Lanterns', 'Anchors', 'Kettles'].includes(h.team)) await expect(page.locator('[data-state] + p')).toHaveText(line)
+    const earlier = data.recounts?.earlier[h.id]
+    if (earlier && earlier !== h.state) await expect(page.locator('[data-state] + p')).toHaveText(line)
     else await expect(card(page)).not.toContainText(line)
   }
 })

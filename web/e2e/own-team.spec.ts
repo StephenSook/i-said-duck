@@ -1,6 +1,55 @@
 import { expect, test } from '@playwright/test'
 import { files, habit } from '../src/habits/testing.ts'
-import { enter } from './help.ts'
+import { bothTeams } from '../src/habits/fake.ts'
+import { enter, fits } from './help.ts'
+
+test('Both opens from the example with two numbered pairs in the shipped season', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits')
+  await expect(page.locator('[data-seen=habit]')).toBeVisible()
+  await page.getByRole('button', { name: 'Both', exact: true }).press('Enter')
+  await expect(page.getByRole('list', { name: 'Close spots' }).getByRole('listitem')).toHaveText([
+    'Bike rack. They: Lanterns, Trapwire, 29 of 48 rounds, Mar 1 to Mar 4, 2031. We: Teapots, Cyber cage, 22 of 48 rounds, Mar 1 to Mar 4, 2031.',
+    'Bike rack. They: Lanterns, Trapwire, 29 of 48 rounds, Mar 1 to Mar 4, 2031. We: Teapots, Nanoswarm, 23 of 48 rounds, Mar 1 to Mar 4, 2031.',
+  ])
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+    await expect(page.locator('[data-marker] text')).toHaveText(['1', '2', 'T', 'U', 'U', 'U'])
+  }
+})
+
+test('Both loads on the first key press and keeps one floor and a readable list', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/assets/habits-*.json', r => r.fulfill({ json: bothTeams() }))
+  const requests: string[] = []
+  page.on('request', r => { if (/\/Both-[^/]+\.js$/.test(r.url())) requests.push(r.url()) })
+  await page.goto('/habits?team=Teapots&map=courtyard&side=defence')
+  await expect(page.locator('[data-seen=habit]')).toBeVisible()
+  expect(requests).toHaveLength(0)
+  const both = page.getByRole('button', { name: 'Both', exact: true })
+  await both.press('Space')
+  const list = page.getByRole('list', { name: 'Close spots' })
+  await expect(list.getByRole('listitem')).toHaveCount(1)
+  expect(requests).toHaveLength(1)
+  await expect(list).toContainText('Teapots, Turret, 19 of 40 rounds, Mar 1 to Mar 2, 2031')
+  await expect(list).toContainText('Pans, Nanoswarm, 18 of 36 rounds, Mar 1 to Mar 3, 2031')
+  await expect(page.locator('.hb-map')).toHaveCount(1)
+  await expect(page.locator('[data-marker="T"] rect')).toBeVisible()
+  await expect(page.locator('[data-marker="U"] circle')).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+    await expect(page.locator('[data-marker] text')).toHaveText(['1', 'T', 'U'])
+  }
+  await page.getByLabel('Their side').selectOption('attack')
+  await expect(list).toHaveCount(0)
+  await page.getByLabel('Opponent', { exact: true }).selectOption('Pans')
+  await page.getByLabel('Our team').selectOption('Teapots')
+  await page.reload()
+  await expect(list).toContainText('They: Pans')
+  await expect(list).toContainText('We: Teapots')
+})
 
 test('keyboard, shared links and Back keep the team and the match in sync', async ({ page }) => {
   await page.goto('/habits?habit=mugs-rooftops-defence-spycam')
@@ -96,7 +145,7 @@ test('a small sample that never did it still shows the other teams', async ({ pa
 
 test('only our four surest habits are reachable, each in one press', async ({ page }) => {
   const season = files().season
-  const habits = season.habits.map(h => ({ ...h, team: 'Teapots' }))
+  const habits = season.habits.filter(h => h.side === 'defence').map(h => ({ ...h, team: 'Teapots' }))
   await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, habits } }))
   await page.goto('/habits?view=us')
   const other = page.getByRole('navigation', { name: 'More of our habits' }).getByRole('button')

@@ -12,7 +12,7 @@ export const heat = (count: number, most: number) => HEAT[Math.min(3, Math.max(0
 
 export type Mark = Point & { count: number }
 export type Ring = { spot: Point[]; word: string; count: number }
-export type Letter = Point & { letter: string }
+export type Letter = Point & { letter: string; team?: 'them' | 'us' }
 export type Door = { id: string; at: Point; say: string; go: () => void }   // another habit to open from an empty map
 
 /** The floor with numbers on it. Letters and numbers keep their size in px, however big the map is. */
@@ -68,9 +68,14 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
             <Word x={word.x} room={world.size.w} pill={{ y: word.y, w: word.w, h: word.h, fill: INK }} y={word.y + 5 * px} fontSize={15 * px} fill="#fff">{ring.word}</Word>
           </g>
         )}
-        {dots.map((l) => (
-          <g key={l.letter}>
-            <circle cx={l.x} cy={l.y} r={14 * px} fill={INK} stroke="#fff" strokeWidth={2 * px} />
+        {dots.map((l, i) => l.team && (
+          <line key={i} x1={letters[i]!.x} y1={letters[i]!.y} x2={l.x} y2={l.y} stroke={INK} strokeWidth={2 * px} />
+        ))}
+        {dots.map((l, i) => (
+          <g key={i} data-marker={l.letter}>
+            {l.team === 'them'
+              ? <rect x={l.x - 14 * px} y={l.y - 14 * px} width={28 * px} height={28 * px} fill="var(--color-deep-coral)" stroke="#fff" strokeWidth={2 * px} />
+              : <circle cx={l.x} cy={l.y} r={14 * px} fill={l.team ? 'var(--color-deep-sky)' : INK} stroke="#fff" strokeWidth={2 * px} />}
             <text x={l.x} y={l.y + 5.5 * px} textAnchor="middle" fontSize={16 * px} fill="#fff">{l.letter}</text>
           </g>
         ))}

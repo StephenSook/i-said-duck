@@ -177,7 +177,7 @@ def page_files() -> dict[str, str]:
     """What the habit page reads. The season's numbers come out of the same code as the real ones."""
     s, pond = made_up.read_season(), pondside()
     casts, rounds = s.loaded()
-    found = habits.find_habits(casts, rounds)
+    found = habits.find_habits(casts, rounds) + habits.find_habits(casts, rounds, "attack")
     counted: list[dict] = []
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
     main_player = {
@@ -195,7 +195,7 @@ def page_files() -> dict[str, str]:
     by_side = {
         side: (
             habits.count_cases(casts, rounds, side),
-            build_all.checks(casts, rounds, side, found if side == "defence" else []),
+            build_all.checks(casts, rounds, side, [h for h in found if h["side"] == side]),
             habits.luck_units(casts, rounds, side),
         )
         for side in ("defence", "attack")
@@ -226,8 +226,15 @@ def left_out(casts: pl.DataFrame, rounds: pl.DataFrame) -> dict:
                   "later": {"noAgent": 0, "tooShort": 0}}
         for p in PONDSIDE
     }  # fmt: skip
-    table = habits.Table(casts, rounds, "defence")
-    for case in habits.count_cases(casts, rounds):
+    for side in ("defence", "attack"):
+        table = habits.Table(casts, rounds, side)
+        out.update(_excluded(table, habits.count_cases(casts, rounds, side)))
+    return out
+
+
+def _excluded(table, cases):
+    out = {}
+    for case in cases:
         if not case.is_habit:
             continue
         mine = case.rows["all"]
@@ -256,6 +263,7 @@ def recounts() -> str:
     casts, rounds = made_up.read_season().loaded()
     found = habits.find_habits(casts, rounds)
     rows = build_all.checks(casts, rounds, "defence", found)
+    rows += build_all.checks(casts, rounds, "attack", habits.find_habits(casts, rounds, "attack"))
     earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
     groups = []
     season_answers(found, casts, rounds, groups)

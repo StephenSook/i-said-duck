@@ -6,7 +6,7 @@ import { files, shipped } from './testing.ts'
 test('the made-up files join into one set, and it says it is made up', () => {
   const data = shipped()
   expect(data.madeUp).toBe(true)
-  expect(data.habits).toHaveLength(8)
+  expect(data.habits).toHaveLength(14)
   expect(Object.keys(data.worlds).sort()).toEqual(['Pondside', 'courtyard', 'rooftops'])
   expect(data.ready).toEqual(['geese-pondside-alarm', 'swans-pondside-alarm'])
 })

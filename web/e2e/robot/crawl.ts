@@ -132,6 +132,11 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     }
     await visit('/habits')
     await habits(page, check, picks, nav.follow)
+    await press('Both')
+    await page.getByRole('region', { name: 'Both teams' }).waitFor()
+    await press('Later')
+    await press('First')
+    await check('both teams', true)
     await visit('/habits?team=Nobody')
     await page.getByRole('button', { name: 'Show the strongest habit' }).click()
     await page.waitForURL((url) => url.searchParams.get('team') !== 'Nobody')
