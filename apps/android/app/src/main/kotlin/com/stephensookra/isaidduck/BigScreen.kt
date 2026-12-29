@@ -1,5 +1,9 @@
 package com.stephensookra.isaidduck
 
+
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.core.content.ContextCompat
 import android.app.Presentation
 import android.hardware.display.DisplayManager
 import android.os.Handler
@@ -63,7 +67,9 @@ internal fun rememberBigScreen(owner: Any?): BigScreen? {
     val screen = remember(owner) { BigScreen() }
     DisposableEffect(activity, screen) {
         fun refresh() {
-            val displays = manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+            // In desktop mode this app can already be on the second screen. It must not cover itself.
+            val mine = ContextCompat.getDisplayOrDefault(activity).displayId
+            val displays = manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).filter { it.displayId != mine }
             val current = screen.display
             if (current != null && displays.any { it.displayId == current.displayId } && current.isValid) return
             screen.sharing = false
@@ -96,7 +102,9 @@ internal fun rememberBigScreen(owner: Any?): BigScreen? {
                     setViewTreeSavedStateRegistryOwner(activity)
                 }
                 window.setContentView(ComposeView(window.context).apply {
-                    setContent { Look { Audience(if (screen.sharing) screen.picture else null) } }
+                    // A television reports its dots like a desk screen. People sit metres away, so the page is as tall as 400 dp.
+                    val dots = Density(window.context.resources.displayMetrics.heightPixels / 400f)
+                    setContent { CompositionLocalProvider(LocalDensity provides dots) { Look { Audience(if (screen.sharing) screen.picture else null) } } }
                 })
                 window.setOnDismissListener { if (tv === window) screen.display = null }
                 window.show()
@@ -138,17 +146,19 @@ private fun Audience(picture: Projection?) {
                 page.sentence?.let { Text(it, style = Type.quote) }
                 Title(page.locks.toString())
             }
-            is BigPage.Open -> {
-                Card {
-                    Text(page.sentence, style = Type.quote)
-                    Title(page.count)
+            is BigPage.Open -> Row(Modifier.weight(1f, fill = false), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                Box(Modifier.weight(2f)) {
+                    Card {
+                        Text(page.sentence, style = Type.quote)
+                        Title(page.count)
+                    }
                 }
                 val clock = picture.clock
                 val complete by remember(picture) { derivedStateOf {
                     clock == null || clock.doubleValue < 0 || clock.doubleValue >= picture.end
                 } }
                 MapPicture(page.world, page.scene, page.spot, page.spotWord,
-                    Modifier.weight(1f, fill = false).circleLayer(picture.pen), arrows = page.arrows,
+                    Modifier.weight(3f).circleLayer(picture.pen), arrows = page.arrows,
                     missing = Seat.all.toSet() - page.arrows.map { it.seat }.toSet(),
                     progress = if (clock == null || complete) null else ({ seat ->
                         page.timing.first { it.seat == seat }.progress(clock.doubleValue)

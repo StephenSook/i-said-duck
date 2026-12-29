@@ -108,7 +108,6 @@ internal fun CoachSentence(label: String, words: String, edit: (String) -> Unit)
                     tint = if (mic == null) Paint.deepSky else Paint.deepCoral)
             }
         }
-        Text("Your voice stays on this phone.", style = Type.small)
-        Text(if (mic != null) "Listening. Tap to cancel." else note ?: "Use the microphone to fill in the words.", style = Type.small)
+        Text(if (mic != null) "Listening. Tap to cancel." else note ?: "Your voice stays on this phone.", style = Type.small)
     }
 }
