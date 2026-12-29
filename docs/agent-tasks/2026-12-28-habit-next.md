@@ -40,9 +40,10 @@ Claude Code read every line and kept all seven answers.
 - The watch list has numbers. The line about teams left out stays away when none was left out.
 - The browser tests ran: 64 of 64 on the habit pages, the new ones included. The pages were looked at by eye, open and closed, 1366 and 390 pixels wide. Nothing runs off the side.
 - Two rules were too strict for a larger season. A team may use a device for the first time in the later matches, and that setup is now accepted as new. Positions of players who were out are counted in the totals only, because the page never lists them.
+- An automatic security review of the push found two gaps, and both were real. The new counts did not follow the list of approved events, and another spot could stand for one single round when single rounds are switched off. Both rules now cover them, and the common setups from before too. Two tests failed on the old code. No season had been sent anywhere.
 - The Guess buttons keep their words whole while the box is closed. A wider test run found it.
 - After the last change: 26 page pictures, 129 habit tests, 16 tests on the real room server and the robot walk passed on this computer, and then 25 tests with large letters.
 
 **Not checked:** A coach who uses it before a match. A real season on this page.
 
-Commits: db221982720a, 0f8c74808299, 5147ac98a1de, b1574442febb, 009c4f05bcca, 1494b6d79535
+Commits: db221982720a, 0f8c74808299, 5147ac98a1de, b1574442febb, 009c4f05bcca, 1494b6d79535, faca15525bf1
