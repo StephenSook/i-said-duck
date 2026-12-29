@@ -125,7 +125,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       const fault = isUsable(msg.draft, { topSpeed: constants.topSpeed, roundEndsAt })
       if (fault !== 'ok') return refuse('path', ...DRAWING_FAULTS[fault])
       if (!start || Math.hypot(start.x - me.x, start.y - me.y) > constants.tolerance) return refuse('path', 'The path must start at your dot.', 'Drag from your dot.')
-      if (throughWall(msg.draft.path, room.content.world.walls)) {
+      if (throughWall(msg.draft.path, room.content.world)) {
         return refuse('path', 'That is behind a wall.', 'Drag from your dot and go around it.')
       }
       if (msg.draft.hold && msg.draft.endLevel !== me.level) return refuse('endLevel', 'Staying put means staying on your level.', 'Draw a path to change level.')

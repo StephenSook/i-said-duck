@@ -1,12 +1,13 @@
 // Saved sessions. What is saved is always what the room itself kept. Nobody can send in arrows as a finished session.
 // Until a visitor locks an answer they get the round and nothing else.
 import { createHash, randomBytes } from 'node:crypto'
-import type { Card, Draft, Fault, Round, SavedSession, SessionClosed, SessionCreated, SessionOpened, Shown } from '@duck/contracts'
+import type { Card, Draft, Fault, PublicScene, Round, SavedSession, SessionClosed, SessionCreated, SessionOpened, Shown } from '@duck/contracts'
 import { roomEnd } from '@duck/contracts/lines'
 import { MAX, ParseError, parseDraft } from '@duck/contracts/parse'
 import type { Env } from './index.ts'
 import { StepFailed, during, logFailure } from './log.ts'
-import { askSwitch, matchWalls } from './match.ts'
+import { behindWall, type Floor } from './floors.ts'
+import { askSwitch, matchFloors } from './match.ts'
 import { json, refuse } from './reply.ts'
 import { drawingFault, type RoomState } from './rules.ts'
 
@@ -96,12 +97,26 @@ async function read(request: Request, db: D1Database, id: string): Promise<Respo
   return row ? json({ id, round: JSON.parse(row.round) as Round } satisfies SessionClosed) : missing()
 }
 
+/** The maps of the upload in use, which is the one a visitor's page loads. A page from before that upload can have other walls. So an arrow that
+ *  hits one is held to the older uploads too, and taken when it is clear on any of them. That is rare, and no room waits for it. */
+async function visitorFloors(db: D1Database, path: Draft['path'], scene: PublicScene): Promise<Floor[]> {
+  const { version } = await askSwitch(db)
+  const floors = version ? await matchFloors(db, version) : null
+  if (!floors || !behindWall(path, scene, floors)) return floors ?? []
+  const older = await during('lock, find the older uploads', () => db.prepare('SELECT version FROM match_versions WHERE ready = 1 AND version <> ?').bind(version).all<{ version: string }>())
+  for (const one of older.results) {
+    const then = await matchFloors(db, one.version)
+    if (!then || !behindWall(path, scene, then)) return then ?? []
+  }
+  return floors
+}
+
 async function lock(request: Request, db: D1Database, id: string): Promise<Response> {
   const row = await during('lock, find the round', () => db.prepare('SELECT round, from_match FROM sessions WHERE id = ?').bind(id).first<{ round: string; from_match: number }>())
   if (!row) return missing()
   const draft = parseDraft(await bodyOf(request, 'draft'), 'draft')
   const round = JSON.parse(row.round) as Round
-  const fault = drawingFault(draft, round, round.scene.players.filter((p) => p.seat !== null), row.from_match === 1 ? await matchWalls(db, round.scene) : [])
+  const fault = drawingFault(draft, round, round.scene.players.filter((p) => p.seat !== null), row.from_match === 1 ? await visitorFloors(db, draft.path, round.scene) : [])
   if (fault) return json(fault, 422)
   const token = randomBytes(16).toString('base64url')
   // Saved first, shown after. If the coach deletes it in between, nothing is written and nothing is shown.

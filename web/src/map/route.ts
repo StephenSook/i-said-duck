@@ -1,7 +1,7 @@
 // Finds a walk around the walls. scripts/routes.ts stores them for the packed rounds. A live room works them out on the phone.
 import type { Point } from '@duck/contracts'
-import { hitsWall, insideWall, side } from '@duck/contracts/walls'
-export { hitsWall, insideWall }
+import { hitsWall, insideWall, inWorld, touchesEdge, touchesWall } from '@duck/contracts/walls'
+export { hitsWall, insideWall, inWorld, touchesEdge, touchesWall }
 
 export type World = {
   madeUp: boolean
@@ -10,8 +10,6 @@ export type World = {
   walls: Point[][]
   places: { name: string; at: Point; level: number }[]
 }
-
-export const inWorld = (p: Point, world: World) => p.x >= 0 && p.y >= 0 && p.x <= world.size.w && p.y <= world.size.h
 
 type Step = { x: number; y: number; at: number; total: number; turn: number }
 const before = (a: Step, b: Step) => a.total < b.total || (a.total === b.total && a.turn < b.turn)
@@ -90,17 +88,6 @@ export function route(from: Point, to: Point, world: World): Point[] {
     }
   }
   return []
-}
-
-// Unlike stored paths, new bends must not even graze a corner or run along an edge.
-export function touchesWall(a: Point, b: Point, walls: Point[][]): boolean {
-  return walls.some(wall => insideWall(b, wall) || wall.some((c, i) => touchesEdge(a, b, c, wall[(i + 1) % wall.length]!)))
-}
-
-export function touchesEdge(a: Point, b: Point, c: Point, d: Point) {
-  return Math.max(a.x, b.x) >= Math.min(c.x, d.x) && Math.min(a.x, b.x) <= Math.max(c.x, d.x)
-    && Math.max(a.y, b.y) >= Math.min(c.y, d.y) && Math.min(a.y, b.y) <= Math.max(c.y, d.y)
-    && side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0
 }
 
 export function straighten(line: Point[], world: World, blocked = hitsWall): Point[] {

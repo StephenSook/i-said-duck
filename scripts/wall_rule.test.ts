@@ -32,7 +32,7 @@ function verdicts(world: World, dot: Point, draft: Draft) {
   const solo = soloApply({ ...room, phase: 'drawing' } satisfies Room, 1, msg, { now: 0 })
   const open = serverRoom('room', ['a', 'b', 'c', 'd', 'e'])
   const state: RoomState = { ...open, phase: 'drawing', now: { ...open.now, record: here } }
-  const server = serverApply(state, 1, msg, { now: 0, salt: () => '', seal: () => '', rounds: MADE_UP, floors: world.madeUp ? [] : [world.walls] })
+  const server = serverApply(state, 1, msg, { now: 0, salt: () => '', seal: () => '', rounds: MADE_UP, floors: world.madeUp ? [] : [world] })
   const said = (step: object) => 'refused' in step ? Object.values(step.refused as object).join(' | ') : 'fine'
   // Solo and the server have always used other words for a path that is too long.
   return { solo: said(solo).replace('That takes more than the usual top speed.', 'Nobody runs that far in this time.'), server: said(server) }
@@ -68,11 +68,15 @@ it.each([...known, ...turned].map((world, i) => [world.name, world, i + 1] as co
   for (let n = 0; n < 2000; n++) {
     const dot = from([any, face, near])()
     let path = [dot]
+    let floor = world
     for (let part = 0; part < 3; part++) {
       const last = path.at(-1)!
       const how = !part && n % 3 === 0 ? 'list' : from(['drag', 'tap', 'type'])
       if (how === 'list') {
-        const place = { name: 'x', level: 0, at: from([from(world.places).at, any(), near()]) }
+        const own = from(world.places)
+        const place = from([own, { ...own, at: any() }, { ...own, at: near() }])
+        // A place of our own invention is on an uploaded map, because the maps in the build have only their own places.
+        floor = place === own ? world : { ...world, madeUp: false, places: [...world.places, place] }
         const walk = route(dot, place.at, world)
         if (walk.length > 1) path = walk
       } else if (how === 'tap') path = follow(strokes(path), any(), 0, world, 0).path
@@ -85,7 +89,7 @@ it.each([...known, ...turned].map((world, i) => [world.name, world, i + 1] as co
     if (path.length < 2 || path.length > constants.maxPoints) continue
     drawn++
     if (path.some((p, i) => i && hitsWall(path[i - 1]!, p, world.walls))) clipped++
-    const { solo, server } = verdicts(world, dot, straight(path))
+    const { solo, server } = verdicts(floor, dot, straight(path))
     if (solo !== server || server === BEHIND) wrong.push(`${JSON.stringify(path)} solo: ${solo}, server: ${server}`)
   }
   expect(drawn).toBeGreaterThan(1500)
@@ -113,7 +117,7 @@ it.each([...known, ...turned].map((world, i) => [world.name, world, i + 1] as co
         .filter((t) => world.walls.some((wall) => insideWall({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }, wall)))
       return inside.length / 200 * Math.hypot(b.x - a.x, b.y - a.y)
     }))
-    if (deep > 2.9) { through++; if (server === 'fine') wrong.push(`${JSON.stringify(path)} goes ${deep.toFixed(1)} metres through walls`) }
+    if (deep > 0.05) { through++; if (server === 'fine') wrong.push(`${JSON.stringify(path)} goes ${deep.toFixed(1)} metres through walls`) }
     if (!deep && server !== BEHIND) clear++
   }
   expect(Math.min(through, clear)).toBeGreaterThan(150)

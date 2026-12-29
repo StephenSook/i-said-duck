@@ -113,6 +113,40 @@ describe('match rounds', () => {
     await upload('v2', [WALL.map((p) => ({ ...p, y: p.y - 20 }))])
     expect((await seatOne(t, plain([{ x: 20, y: 48 }, { x: 14, y: 48 }]))).refused).toBeNull()
   })
+  it('a visitor whose page is older than the newest upload is held to that older map too', async () => {
+    await upload('v1', [])
+    const t = await start()
+    await finish(t)
+    const { id } = await save(t)
+    await upload('v2', [WALL])
+    expect((await visit(id, plain([{ x: 20, y: 48 }, { x: 14, y: 48 }]))).status).toBe(200)
+  })
+  it('a room reads the walls of its own upload, and only once', async () => {
+    await upload('v0', [])
+    await upload('v1', [WALL])
+    const t = await start()
+    const asked: string[] = []
+    await inside(t, (room) => {
+      const db = { prepare: (sql: string) => {
+        const real = env.DB.prepare(sql)
+        return !sql.includes('match_files') ? real : { bind: (...of: string[]) => { asked.push(of.join(' ')); return real.bind(...of) } }
+      } }
+      Object.assign(room, { env: { ...env, DB: db } })
+    })
+    const blocked = plain([{ x: 20, y: 48 }, { x: 14, y: 48 }])
+    for (let n = 0; n < 3; n++) expect((await seatOne(t, blocked)).why).toBe(BEHIND.why)
+    for (const seat of [2, 3, 4, 5] as const) expect((await lock(t, seat)).refused).toBeNull()
+    expect(asked.sort()).toEqual(['v1 solo/maps', 'v1 solo/world'])
+    expect(await inside(t, (_, ctx) => (ctx.storage.kv.get<{ walls: unknown }[]>('floors'))![0]!.walls)).toEqual([WALL]) // kept with the room, also while it sleeps
+  })
+  it('walls that could not be read are asked for again at the next arrow', async () => {
+    await upload('v1', [WALL])
+    const t = await start()
+    await env.DB.prepare("UPDATE match_files SET name = 'away' || name WHERE name LIKE 'solo/%'").run()
+    expect((await lock(t, 2)).refused).toBeNull()
+    await env.DB.prepare("UPDATE match_files SET name = substr(name, 5) WHERE name LIKE 'away%'").run()
+    expect((await seatOne(t, plain([{ x: 20, y: 48 }, { x: 14, y: 48 }]))).why).toBe(BEHIND.why)
+  })
   it('no walls, or walls that cannot be read: the room goes on and takes the arrow', async () => {
     await upload('v1', [WALL])
     const t = await start()

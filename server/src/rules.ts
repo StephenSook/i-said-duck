@@ -4,10 +4,9 @@ import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, Reason, Role, Round, SceneRecord, Seat, Shown } from '@duck/contracts'
 import { goalResult, teamGoal } from '@duck/contracts/lines'
 import { MAX } from '@duck/contracts/parse'
-import { throughWall } from '@duck/contracts/walls'
 import { offers, reasonParts, sameWords, words } from '@duck/contracts/words'
 import { isUsable, readArrows, type Usable } from '@duck/reader'
-import { wallsFor, type Walls } from './floors.ts'
+import { behindWall, type Floor } from './floors.ts'
 import type { Rounds } from './rounds.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
@@ -23,8 +22,8 @@ export type RoomState = {
   id: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'; habit: Habit | null
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null
 }
-/** What the room lends the rules: the time, a fresh salt, a hash and the rounds. `floors` are the walls of this round's map in the match files, if it plays any. */
-export type Tools = { now: number; salt: () => string; seal: (room: string, round: string, wording: string, goals: Goal[], salt: string) => string; rounds: Rounds; floors?: Walls[] }
+/** What the room lends the rules: the time, a fresh salt, a hash and the rounds. `floors` are the maps of the match files, if it plays any. */
+export type Tools = { now: number; salt: () => string; seal: (room: string, round: string, wording: string, goals: Goal[], salt: string) => string; rounds: Rounds; floors?: Floor[] }
 export type Step = { state: RoomState } | { refused: Fault }
 
 const fresh = (n: number, record: SceneRecord | null): Live =>
@@ -44,16 +43,14 @@ const DRAWING_FAULTS: Record<Exclude<Usable, 'ok'>, [string, string]> = {
 }
 /** Holding is a real answer. Its shape is checked by the parser, so the reader's path checks do not apply. Waits on contract question 2. */
 const usable = (d: Draft, roundEndsAt: number): Usable => (d.hold ? 'ok' : isUsable(d, { topSpeed: constants.topSpeed, roundEndsAt }))
-/** What is wrong with a drawing, or null. `dots` are the places it may start from: one in a room, any of ours in a saved session.
- *  A page can have an older upload open than the room, so an arrow is behind a wall only when every map it may have been drawn on says so. With no map at all nothing is. */
-export function drawingFault(draft: Draft, { scene, roundEndsAt }: Pick<Round, 'scene' | 'roundEndsAt'>, dots: { x: number; y: number; level: number }[], floors: Walls[] = []): Fault | null {
+/** What is wrong with a drawing, or null. `dots` are the places it may start from: one in a room, any of ours in a saved session. */
+export function drawingFault(draft: Draft, { scene, roundEndsAt }: Pick<Round, 'scene' | 'roundEndsAt'>, dots: { x: number; y: number; level: number }[], floors: Floor[] = []): Fault | null {
   const fault = usable(draft, roundEndsAt)
   if (fault !== 'ok') { const [why, fix] = DRAWING_FAULTS[fault]; return { field: 'path', why, fix } }
   const start = draft.path[0]
   const from = dots.filter((p) => start && Math.hypot(start.x - p.x, start.y - p.y) <= constants.tolerance)
   if (!from.length) return { field: 'path', why: 'The path must start at your dot.', fix: 'Drag from your dot.' }
-  const maps = [...wallsFor(scene), ...floors]
-  if (maps.length && maps.every((walls) => throughWall(draft.path, walls))) return { field: 'path', why: 'That is behind a wall.', fix: 'Drag from your dot and go around it.' }
+  if (behindWall(draft.path, scene, floors)) return { field: 'path', why: 'That is behind a wall.', fix: 'Drag from your dot and go around it.' }
   if (draft.hold && !from.some((p) => p.level === draft.endLevel)) return { field: 'endLevel', why: 'Staying put means staying on your level.', fix: 'Draw a path to change level.' }
   return null
 }
