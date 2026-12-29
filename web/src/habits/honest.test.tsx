@@ -238,3 +238,20 @@ test('the dot is the rounded player position even for a placed device', () => {
   expect(html).toContain(`cx="${b.stood!.x}" cy="${b.stood!.y}"`)
   expect(text(html)).toContain('The dot marks where the player stood when using it, to the nearest metre.')
 })
+
+test('our named habits keep their order and a small sample keeps its warning', () => {
+  const raw = files()
+  const few = habit([[2, 3]], [[1, 2]], { id: 'few' })
+  raw.season.habits.push(few)
+  const picks = [few.id, 'teapots-courtyard-defence-turret']
+  Object.assign(raw.season, { ownHabits: picks })
+  const data = join(raw)
+  expect(ourHabits(data).map(h => h.id)).toEqual(picks)
+  expect(ourHabits(data, 'The Swans').map(h => h.id)).toEqual(['swans-pondside-alarm'])
+  const page = text(render('view=us', data))
+  expect(page).toContain('Too few rounds to say.')
+  expect(page).toContain('2 of 3 rounds, Mar 1, 2031')
+  expect(page).toContain('Other teams')
+  expect(text(renderToStaticMarkup(<HowCounted chosen />))).toContain('not typical')
+  expect(text(renderToStaticMarkup(<HowCounted />))).not.toContain('not typical')
+})

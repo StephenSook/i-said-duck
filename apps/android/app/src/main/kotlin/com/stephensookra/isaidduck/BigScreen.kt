@@ -42,7 +42,7 @@ internal fun ScreenButton(dark: Boolean) {
     if (screen.display == null) return
     val waiting = screen.picture?.page as? BigPage.Waiting
     if (screen.sharing && waiting != null && waiting.sentence == null) {
-        Text("Only the lock count shows until you open the arrows.", style = Type.small)
+        Text("Your words stay off the big screen until you show the arrows.", style = Type.small)
     }
     QuietButton(if (screen.sharing) "Stop showing" else "Show on the big screen",
         colour = if (dark) Color.White else Paint.ink) { screen.sharing = !screen.sharing }
@@ -144,7 +144,7 @@ private fun Audience(picture: Projection?) {
             is BigPage.Last -> Card { Text(page.line, style = Type.quote) }
             is BigPage.Waiting -> Card {
                 page.sentence?.let { Text(it, style = Type.quote) }
-                Title(page.locks.toString())
+                Text(page.status, style = Type.quote)
             }
             is BigPage.Open -> Row(Modifier.weight(1f, fill = false), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Box(Modifier.weight(2f)) {

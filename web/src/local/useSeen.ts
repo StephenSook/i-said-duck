@@ -31,7 +31,8 @@ export function useSeen(view: View | null, name: string): Shown[] {
       if (!s) continue
       const i = next.findIndex(x => x.id === s.id)
       if (i < 0) next.push(s)
-      else if (JSON.stringify(next[i]!.coachReading) !== JSON.stringify(s.coachReading)) next[i] = s
+      // A repeated reveal must check the latest answers and salt against the original seal.
+      else if (s === view.now || JSON.stringify(next[i]!.coachReading) !== JSON.stringify(s.coachReading)) next[i] = s
     }
     if (next.some((s, i) => s !== seen[i])) setSeen(next)
   }

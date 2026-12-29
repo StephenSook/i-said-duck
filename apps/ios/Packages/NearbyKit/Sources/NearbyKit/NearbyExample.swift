@@ -79,7 +79,7 @@ public struct NearbyExample {
             fallthrough
         case .waiting:
             let sentence = state.round.flatMap { BuiltInSentence($0.round.wording, content: content) }
-            return .waiting(sentence, locked: Int(state.lockedCount), total: Int(state.phonesIn))
+            return .waiting(sentence)
         case .reveal:
             guard let round = state.round?.round,
                   let words = publicWords(round, digits: state.digits, codes: desk.codes) else { return .ready }

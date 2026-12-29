@@ -86,7 +86,7 @@ for (const live of [false, true]) test('change and seal the second set of answer
 test('the compact coach keeps the seat count and clock at every width', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/together')
-  await press(page, 'Show all screens side by side')
+  await press(page, 'Show coach and player side by side')
   await press(page, /Lock the words/)
   await press(page, 'Stay here')
   await lock(page).press('Enter')

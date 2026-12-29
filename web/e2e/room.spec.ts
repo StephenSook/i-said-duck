@@ -150,6 +150,25 @@ test('late_arrow_is_refused after the words changed, and the page says why', asy
   await lockedCount(coach, 1)
 })
 
+test('the coach can finish without any locks after the deadline', async ({ context }) => {
+  const { coach } = await openTabs(context, { seats: 1, big: false })
+  await coach.emulateMedia({ reducedMotion: 'reduce' })
+  await coach.clock.install()
+  await coach.reload()
+  await sayIt(coach, SENTENCE)
+  const show = coach.getByRole('button', { name: /Show it/ })
+  await expect(show).toBeDisabled()
+  await later(coach, 31)
+  await expect(show).toHaveText('Show it with 0 of 5')
+  await show.press('Enter')
+  await expect(coach.locator('.reveal')).toContainText('Nobody answered')
+  await press(coach, 'Finish with these words')
+  await coach.getByLabel(/Leave this open/).check()
+  await press(coach, 'Make the card')
+  await expect(coach.locator('.result-card')).toContainText('Nobody answered')
+  await expect(coach.locator('[data-arrow]')).toHaveCount(0)
+})
+
 test('the coach can show it with an empty seat after 30 seconds, and that seat says no answer', async ({ context }) => {
   const { coach, players: [one], big } = await openTabs(context, { seats: 1 }) as Tabs
   await coach.clock.install()

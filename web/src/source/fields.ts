@@ -188,13 +188,14 @@ export type Documents = Omit<Files, 'pond' | 'maps'> & {
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: PracticeRecord[]
-  habits: Omit<Files['season'], 'ownTeam' | 'permissions'> & { opening?: OpeningData }
+  habits: Pick<Files['season'], 'madeUp' | 'habits'> & { opening?: OpeningData }
   maps: { madeUp: boolean; maps: Floor[]; note?: string; examples?: Example[] }
 }
 const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 0, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
-  season: (v: unknown) => withAny(season, { ownTeam: text, tests, permissions })(v),
+  // examplesFor checks the two optional choices against the playable rounds after joining the files.
+  season: withAny(season, { ownTeam: text, tests, permissions, secondHabit: () => true, ownHabits: () => true }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: (v: unknown) => fields(search)(v) || fields({ ...search, depth })(v),
@@ -202,6 +203,11 @@ const parts = {
     || fields({ ...maps, examples })(v) || fields({ ...maps, examples, note: text })(v),
 }
 const documents = fields<Documents>(parts)
+
+/** The three files that somebody who was let into a room may load. The walks stay empty, because the page works them out from the room's own starts. */
+export function checkFloors(input: { world: unknown; maps: unknown }): asserts input is Pick<Documents, 'world' | 'maps'> {
+  requireValid(map(input.world) && fields(maps)(input.maps))
+}
 
 /** The files whose own shape is wrong. For the command that packs a season. */
 export const brokenFiles = (input: Record<string, unknown>) => (Object.keys(parts) as (keyof Documents)[]).filter(key => !parts[key](input[key]))

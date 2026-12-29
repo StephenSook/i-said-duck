@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { soloFiles } from '../src/habits/testing.ts'
 import { seasonOf } from '../src/source/season.ts'
 import { dates, share } from '../src/ui/words.ts'
-import { enter, finish, fits, lock, pick, press, watch } from './help.ts'
+import { enter, finish, fits, lock, pick, press, TAB, watch } from './help.ts'
 
 const another = (page: Page) => page.getByRole('button', { name: 'Another team', exact: true })
 const draw = 'Draw what you would do'
@@ -13,6 +13,81 @@ async function reload(page: Page, button: string) {
   await expect(ready).toBeVisible()
   await fits(page)
 }
+
+for (const [width, height] of [[320, 568], [360, 640], [390, 844], [768, 1024], [1366, 768]] as const) {
+  test('change the round by keyboard at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const requests: string[] = []
+    page.on('request', r => {
+      if (/\/assets\/(OtherMaps|courtyard|rooftops|habits)-/.test(r.url())) requests.push(r.url())
+    })
+    await page.goto('/')
+    const row = page.getByRole('group', { name: 'Round filters' })
+    const map = row.getByLabel('Map', { exact: true })
+    await expect(row).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    if (width === 360 || width === 390) await expect(page.locator('.main-button')).toBeInViewport({ ratio: 1 })
+    if (width < 640) {
+      await enter(row.getByRole('button', { name: 'Change the round' }))
+      await page.keyboard.press(TAB)
+    } else await map.focus()
+    await expect(map).toBeFocused()
+    for (const name of ['Map', 'Side', 'Ability', 'Opponent']) {
+      const field = row.getByLabel(name, { exact: true })
+      await expect(field).toBeVisible()
+      expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+    }
+    await fits(page)
+    expect(requests).toEqual([])
+    await map.press('r')
+    await expect(row.getByRole('status')).toHaveText('Rooftops, Defence, Alarmbot, Kettles')
+    await expect(map).toBeFocused()
+    expect(requests.some(url => url.includes('/OtherMaps-'))).toBe(true)
+    for (const field of await row.getByRole('combobox').all()) await expect(field).toHaveValue('kettles-rooftops-defence-alarmbot')
+    await expect(page.getByLabel('Way in')).toBeVisible()
+    await fits(page)
+    await press(page, draw)
+    await expect(page).toHaveURL(/round=roof-1/)
+  })
+}
+
+test('a season supplies its own choices and a draft stays across maps and reload', async ({ page }) => {
+  const season = seasonOf(soloFiles(true))
+  await page.addInitScript(data => { window.duckSeason = { address: '/solo/two/', season: data } }, season)
+  await page.goto('/')
+  await press(page, 'Use my words')
+  const words = 'Meet at the gate.'
+  await page.locator('textarea').fill(words)
+  const opponent = page.getByLabel('Opponent', { exact: true })
+  await expect(opponent.locator('option')).toHaveText(['The Geese', 'The Swans', 'Kettles'])
+  await opponent.focus()
+  await opponent.selectOption({ label: 'Kettles' })
+  await expect(page.locator('.note')).toContainText('Kettles')
+  await expect(opponent).toBeFocused()
+  await expect(page.locator('textarea')).toHaveValue(words)
+  await page.reload()
+  await expect(page.locator('textarea')).toHaveValue(words)
+  await opponent.selectOption({ label: 'The Geese' })
+  await expect(page.locator('.note')).toContainText('The Geese')
+  await expect(page.locator('textarea')).toHaveValue(words)
+})
+
+test('Another team follows the season pick ahead of the old note', async ({ page }) => {
+  const files = soloFiles(true)
+  files.season.secondHabit = 'kettles-rooftops-defence-alarmbot'
+  await page.addInitScript(data => { window.duckSeason = { address: '/solo/two/', season: data } }, seasonOf(files))
+  await page.goto('/')
+  await press(page, draw)
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  await press(page, 'Finish with these words')
+  await finish(page)
+  await enter(another(page))
+  await expect(page.getByLabel('Opponent')).toHaveValue(files.season.secondHabit)
+  await expect(page.locator('.note')).toContainText('Kettles')
+})
 
 test('one playable habit has no switch', async ({ page }) => {
   const season = seasonOf(soloFiles(false))
@@ -42,8 +117,7 @@ for (const bundled of [true, false]) test('all solo practices, reload and share 
     await reload(page, draw)
     await expect(page.locator('.note')).toContainText(habit.team)
     await expect(page.locator('.note')).toContainText(count('early'))
-    if (i) await expect(page.getByLabel('Round filters').getByText(habit.team, { exact: true })).toBeVisible()
-    else await expect(page.getByLabel('Opponent')).toHaveValue(habit.id)
+    await expect(page.getByLabel('Opponent')).toHaveValue(habit.id)
     await expect(another(page)).toHaveCount(0)
     await press(page, draw)
     for (const round of scenes.slice(0, 2)) {

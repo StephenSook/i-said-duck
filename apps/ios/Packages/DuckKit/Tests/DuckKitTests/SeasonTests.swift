@@ -80,7 +80,8 @@ private let madeUpWorld = madeUpFloor.replacing("Orchard", with: "Garden")
 private let madeUpPlaces = #"{"madeUp":true,"places":{}}"#
 private let answer = #"{"address":"/solo/v1_A-/"}"#
 private let base = "https://example.org:8443"
-private let link = base + "/play#" + String(repeating: "a", count: 22) + "." + String(repeating: "b", count: 22)
+private let room = String(repeating: "a", count: 22)
+private let link = base + "/play#" + room + "." + String(repeating: "b", count: 22)
 
 private func invite() throws -> Invite { try Invite(link, site: base, local: false) }
 
@@ -161,7 +162,8 @@ private func view(_ text: String) throws -> ServerMsg.View {
         #expect(TableModel(content: floor, live: shown).world == floor.world)
         let requests = await site.requests
         #expect(requests.count == 4)
-        #expect(Set(requests.compactMap { $0.url?.absoluteString }) == Set([base + "/solo/now"] +
+        // The room's id, and never the seat code beside it.
+        #expect(Set(requests.compactMap { $0.url?.absoluteString }) == Set([base + "/solo/now?room=" + room] +
             ["world","maps","places"].map { base + "/solo/v1_A-/\($0).json" }))
         #expect(requests.allSatisfy { $0.httpMethod == "GET" && !$0.httpShouldHandleCookies && $0.cachePolicy == .reloadIgnoringLocalCacheData })
     }

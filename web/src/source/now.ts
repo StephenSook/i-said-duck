@@ -4,7 +4,7 @@ declare global {
     duckOpen?: () => void
     /** The question which season to load. index.html asks it in its first lines, while the scripts are still on their way, so a slow phone does not wait for it.
      *  It gives up after 2.5 seconds: a server that never answers must not hold up the round. */
-    duckNow?: Promise<{ address?: string | null }>
+    duckNow?: Promise<{ address?: string | null; judge?: boolean }>
   }
 }
 

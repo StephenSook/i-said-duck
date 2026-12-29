@@ -1,13 +1,18 @@
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
+import { selected } from '../source/index.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import './judges.css'
+import '../ui/how.css'
 
 // Read from the log, the records and JUDGES.md when the site is built.
 declare const __JUDGE_GUIDE__: ReturnType<typeof import('../../../scripts/judges.ts')['judgeGuide']>
+declare const __LEAK_COUNTS__: ReturnType<typeof import('./leaks.ts')['leakCounts']>
 declare const __BUILD_ID__: string | null
 const guide = __JUDGE_GUIDE__
+const leakCounts = __LEAK_COUNTS__
 const repo = 'https://github.com/StephenSook/i-said-duck'
 
 const date = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
@@ -30,14 +35,25 @@ const points = [
 
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
+  const real = selected && !selected.data.madeUp
+  // The server sends a judge link that does not work here.
+  const closed = useLocation().search === '?closed' && !real
+  // Only the server knows how this browser got in. Scripts cannot read the cookie.
+  const [link, setLink] = useState(false)
+  useEffect(() => { void window.duckNow?.then(now => setLink(!!now.judge)) }, [])
   return (
     <Shell tone="paper" title="For judges" className="judges">
       <Title lines={['For judges']} size="xl" />
       <p>
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
-        I Said Duck lets a VALORANT coach and their five players test one sentence. These rounds are made up.
+        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round" and "Try to peek" are made up.' : 'These rounds are made up.'}
       </p>
-      <nav aria-label="Made-up examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {closed && <p className="card" role="alert">That private link does not work any more. Everything here still works with made-up rounds.</p>}
+      {real && link && <div className="card">
+        <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
+        <a className="toggle justify-self-start" href="/solo/judge/leave">Go back to made-up rounds</a>
+      </div>}
+      <nav aria-label="Examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {examples.map(([path, label, line]) => (
           <div key={path} className="card content-start">
             <Link className="button" to={path}>{label}</Link>
@@ -60,6 +76,24 @@ export function Judges() {
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>
+        <p>We planted {leakCounts.first.overall.total} ways to leak an arrow or a key in copies of the code. The same agent chose the leaks and ran them. We fixed the checks, not the product. Run <code>pnpm leaks:plant</code>.</p>
+        <table className="how-tests" aria-label="Planted leak checks">
+          <thead><tr><th scope="col">Our checks caught</th><th scope="col">Leaks</th><th scope="col">Broken views</th><th scope="col">All</th></tr></thead>
+          <tbody>
+            <tr>
+              <th scope="row">First, {leakCounts.date}</th>
+              <td>{leakCounts.first.leaks.caught} of {leakCounts.first.leaks.total}</td>
+              <td>{leakCounts.first.views.caught} of {leakCounts.first.views.total}</td>
+              <td>{leakCounts.first.overall.caught} of {leakCounts.first.overall.total}</td>
+            </tr>
+            <tr>
+              <th scope="row">Second, {leakCounts.date}</th>
+              <td>{leakCounts.second.leaks.caught} of {leakCounts.second.leaks.total}</td>
+              <td>{leakCounts.second.views.caught} of {leakCounts.second.views.total}</td>
+              <td>{leakCounts.second.overall.caught} of {leakCounts.second.overall.total}</td>
+            </tr>
+          </tbody>
+        </table>
         <pre><code className="block">pnpm install</code><code className="block">pnpm --filter server exec vitest run test/secrecy.test.ts</code></pre>
         <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/server/test/secrecy.test.ts`}>Read the test</a></p>
       </section>

@@ -8,6 +8,7 @@ import kotlin.test.*
 class SeasonTest {
     private val origin = "https://duck.example:8443"
     private val ticket = requireNotNull(appInvite("$origin/play#${"a".repeat(22)}.${"b".repeat(22)}", origin))
+    private val ask = "$origin/solo/now?room=${"a".repeat(22)}"
     private val scene = PublicScene("toy", true, Seat.all.map {
         PublicScene.Player(it, 2.0, it.number.toDouble())
     }, "Garden")
@@ -29,7 +30,7 @@ class SeasonTest {
     private val http = SeasonHttp { url, remaining ->
         calls.add(url)
         check(remaining in 1L..8000L)
-        val name = url.substringAfterLast('/')
+        val name = url.substringAfterLast('/').substringBefore('?')
         val body = files.getValue(name).byteInputStream()
         if (name == "now") SeasonResponse(200, null, firstType, -1, body)
         else change(SeasonResponse(200, version, "application/json; charset=utf-8", -1, body))
@@ -51,7 +52,8 @@ class SeasonTest {
     @Test fun bothFlagsAndBothFloorFilesUseOnlyTheCheckedOrigin() {
         assertTrue(madeUp.examples.none { it.world.name == scene.map })
         val ground = read()
-        assertEquals(listOf("$origin/solo/now") + listOf("maps", "world", "places").map { "$origin/solo/$version/$it.json" }, calls)
+        // The room's id, and never the seat code beside it.
+        assertEquals(listOf(ask) + listOf("maps", "world", "places").map { "$origin/solo/$version/$it.json" }, calls)
         assertEquals("Garden", ground.world.name)
         assertTrue(ground.world.madeUp)
         val seat = Seat(3)
@@ -116,20 +118,20 @@ class SeasonTest {
             calls.clear()
             files["now"] = answer.replace("/solo/$version/", address)
             rejected()
-            assertEquals(listOf("$origin/solo/now"), calls)
+            assertEquals(listOf(ask), calls)
         }
         // Switched off, a page instead of an answer, and answers that are not what the server sends.
         for (text in listOf("""{"address":null}""", "<html></html>", "{}", """{"address":7}""", "[]")) {
             calls.clear()
             files["now"] = text
             rejected()
-            assertEquals(listOf("$origin/solo/now"), calls)
+            assertEquals(listOf(ask), calls)
         }
         calls.clear()
         files["now"] = answer
         firstType = "text/html"
         rejected()
-        assertEquals(listOf("$origin/solo/now"), calls)
+        assertEquals(listOf(ask), calls)
     }
 
     @Test fun allFilesMustMatchAndArriveWithinOneDeadline() {

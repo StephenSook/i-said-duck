@@ -2,7 +2,7 @@ import type { Shown } from '@duck/contracts'
 import { useEffect, useState } from 'react'
 import { localDate } from '../local/library.ts'
 import { CARD_USE } from '../ui/words.ts'
-import { cardFor, jobs, markText, loadCards, marks, note, saveCard, type SavedCard } from './cards.ts'
+import { cardFor, jobs, markText, loadCards, marks, note, saveCard, chatEnding, type SavedCard } from './cards.ts'
 
 function useCards() {
   const [cards, setCards] = useState(loadCards)
@@ -42,12 +42,12 @@ function Marks({ card, book }: { card: SavedCard; book: ReturnType<typeof useCar
   </div>
 }
 
-export function useTeamCard(shown: Shown, line: string) {
+export function useTeamCard(shown: Shown, line: string, solo: boolean) {
   const book = useCards()
-  const draft = cardFor(shown, line)
+  const draft = cardFor(shown, line, solo ? shown.wording : undefined)
   const saved = book.cards.find(c => c.id === draft.id && c.line === line)
   return {
-    markText: markText(saved),
+    ending: () => markText(saved) + chatEnding(draft),
     controls: <div className="grid gap-2">
       {saved ? <Marks card={saved} book={book} /> : <div className="flex flex-wrap items-center gap-2 print:hidden">
         <button type="button" className="toggle" onClick={() => book.update({ ...draft, saved: new Date().toISOString() })}>Save this card</button>
@@ -63,7 +63,7 @@ function Reopened({ card, book }: { card: SavedCard; book: ReturnType<typeof use
   const label = card.title + (card.madeUp ? ' (made up)' : '')
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText([label, card.line, card.count, CARD_USE].join('\n') + markText(card))
+      await navigator.clipboard.writeText([label, card.line, card.count, CARD_USE].join('\n') + markText(card) + chatEnding(card))
       setMessage('Copied.')
     } catch { setMessage('Copy did not work. Select the line and copy it by hand.') }
   }

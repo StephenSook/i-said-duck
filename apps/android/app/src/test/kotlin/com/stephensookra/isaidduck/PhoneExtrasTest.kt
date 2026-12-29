@@ -12,13 +12,15 @@ class PhoneExtrasTest {
         val notes = Notes("Hidden habit", "29 of 31", "private dates", emptyList())
         val round = Round("private", scene, notes, Sentences.FIRST, 10.0)
         val view = View.CoachWaiting(round, 3, listOf(Goal.OneClears))
-        val expected = BigPage.Waiting(Sentences.FIRST, Locks(3, 5))
+        val expected = BigPage.Waiting(Sentences.FIRST)
+        assertEquals("Getting the five answers. Waiting for the others.", expected.status)
         assertEquals(expected, waitingPage(view))
+        assertEquals(expected, waitingPage(view.copy(lockedCount = 0)))
         assertEquals(expected, waitingPage(view.copy(goals = Goal.entries, round = round.copy(notes = notes.copy(early = "other")))))
         val fields = expected.javaClass.declaredFields.filterNot { it.isSynthetic || java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }
-        assertEquals(setOf("sentence", "locks"), fields.toSet())
+        assertEquals(setOf("sentence"), fields.toSet())
         for (phase in DeskPhase.entries) {
-            val page = waitingPage(phase, round.wording, 3, 5)
+            val page = waitingPage(phase, round.wording)
             if (phase == DeskPhase.DRAWING || phase == DeskPhase.OPENING) assertEquals(expected, page)
             else assertNull(page)
         }

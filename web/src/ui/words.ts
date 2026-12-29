@@ -46,5 +46,11 @@ export const GOALS: { goal: Goal; say: string }[] = [
   { goal: { who: 'any', how: 'ignore', grade: 'best' }, say: 'Nobody spends anything on it' },
 ]
 
+export function goalsUsed(goals: Goal[]) {
+  const names = goals.map(g => g.how === 'clear-with-ability' && g.who === 'any'
+    ? 'At least one person clears it with an ability' : GOALS.find(x => x.goal.how === g.how)!.say)
+  return (names.length === 1 ? 'Goal used: ' : 'Goals used: ') + names.join('. ') + '.'
+}
+
 /** The time on this device, for "locked at". */
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })

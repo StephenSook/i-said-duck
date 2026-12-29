@@ -31,6 +31,33 @@ async function retry(page: Page, words: string, again = false) {
   await press(page, 'Put both side by side')
 }
 
+test('save both tries and open the team link with empty seats', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await begin(page)
+  await reveal(page, 'The corner')
+  await retry(page, 'Wait + look & go #2?')
+  const last = page.getByRole('button', { name: 'Finish with these words' })
+  await expect(last).toBeInViewport({ ratio: 1 })
+  const save = page.getByRole('button', { name: 'Save as picture' })
+  await tab(page, save)
+  const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
+  expect(file.suggestedFilename()).toBe('side-by-side.png')
+  expect(await file.failure()).toBeNull()
+  await enter(last)
+  await finish(page)
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: (text: string) => { document.body.dataset.copy = text } },
+  }))
+  await enter(page.getByRole('button', { name: 'Copy for team chat' }))
+  const chat = (await page.locator('body').getAttribute('data-copy'))!
+  expect(chat).toContain('\nWatch:\n')
+  const link = chat.split('\n').at(-1)!.replace('Try it yourself: ', '')
+  expect(link).toBe(new URL(page.url()).origin + '/?practice#round=pond-2&step=draw&words=Wait+%2B+look+%26+go+%232%3F')
+  await page.goto(link)
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('Wait + look & go #2?')
+})
+
 test('one clock steps both maps and stops each at its own end', async ({ page }) => {
   await begin(page)
   await reveal(page, 'The corner')

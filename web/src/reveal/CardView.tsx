@@ -2,50 +2,53 @@ import { useTeamCard } from '../coach/Cards.tsx'
 import { endLine } from '@duck/contracts/lines'
 import { attack, ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
 import { assignedSeat, explainLine, finalLine, newPlan, playerLine, teamGoal } from '../local/lines.ts'
-import { sealHolds } from '../local/seal.ts'
+import { SealLine } from './SealLine.tsx'
+import { scored } from '../local/room.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import type { World } from '../map/route.ts'
 import { Poster } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { CARD_USE, clock, share } from '../ui/words.ts'
+import { clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
 import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
-import { pictureName, savePicture } from './save.ts'
+import { drawCard, pictureName, savePicture } from './save.ts'
 
-export const downloadNotice = (name: string) => `Asked your browser to download ${name}.`
+export { downloadNotice } from './save.ts'
 
 const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
-export function CardView({ world, roomId, line: supplied, card, shown, alone = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
+export function CardView({ world, roomId, line: supplied, card, shown: sealed, alone = false, canShare = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; canShare?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
+  const shown = scored(sealed, recording)
   const { habit } = shown
   const repeat = seenEarlier(shown, [], roomId)
   const gone = habit.state === 'dead'
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
-  const teamCard = useTeamCard(shown, us ? supplied : endLine(card, habit))
+  const teamCard = useTeamCard(shown, us || recording ? supplied : endLine(card, habit), canShare)
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
     ? ['These notes', 'are old'] : card.leftOpen ? ['Round recap'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
   const title = words.join(' ')
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
   const seat = gone || card.leftOpen ? undefined : assignedSeat(card.who)
   const [told, setTold] = useState('')
-  const [holds, setHolds] = useState<boolean | null>(null)
-  useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.markText)
+      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.ending())
       setTold('Copied.')
     } catch {
       setTold('Copy did not work. Select the line and copy it by hand.')
     }
   }
-  const save = () => savePicture(world, title, line, card, shown, alone, repeat, recording).then((ok) => setTold(ok ? downloadNotice(pictureName(world, habit.team)) : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
+  const save = async () => {
+    const picture = drawCard(world, title, line, card, shown, alone, repeat, recording)
+    setTold(await savePicture(picture, pictureName(world, habit.team), 'Not saved. Print it instead.'))
+  }
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print result-card grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
@@ -57,10 +60,8 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       </div>
       <CardDetails world={world} shown={shown} card={card} alone={alone} />
       <p className="m-0 text-base">
-        {CARD_USE}
-        {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
-        {holds !== false && <span className={holds ? undefined : 'invisible'}>{recording ? ` You locked your choices at ${clock(shown.sealedAt)}.` : ` Answers you would be happy with were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
-        {holds === false && ' The answers do not match the seal. Do not trust this card.'}
+        <SealLine room={roomId} shown={sealed} solo={alone && !recording}
+          locked={recording ? `You locked your choices at ${clock(sealed.sealedAt)}. ` : `Answers you would be happy with were locked at ${clock(sealed.sealedAt)}. `} />
         {shown.scene.madeUp && ' Made-up teams, map and counts.'}
       </p>
       <div className="result-options flex flex-wrap items-center gap-2 print:hidden">

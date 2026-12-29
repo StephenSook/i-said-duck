@@ -89,7 +89,9 @@ test('reopen two cards for the same habit and copy the dated mark', async ({ pag
   await enter(done)
   await expect(job.locator('[aria-pressed=true]')).toHaveCount(0)
   await press(page, 'Copy for team chat')
-  await expect(page.locator('body')).toHaveAttribute('data-copy', /Did not see it.*[0-9]{4}$/)
+  await expect(page.locator('body')).toHaveAttribute('data-copy', /Did not see it.*[0-9]{4}\nWatch:\n/)
+  const text = (await page.locator('body').getAttribute('data-copy'))!
+  expect(text.split('\n').at(-1)).toBe('Try it yourself: ' + new URL(page.url()).origin + '/?practice#round=pond-1&step=draw&words=Somebody+clear+the+alarm+box+before+we+go+in.')
   await fits(page)
 })
 

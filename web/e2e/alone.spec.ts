@@ -15,6 +15,28 @@ const begin = async (page: Page) => {
 }
 const reveal = async (page: Page, places = FIVE) => { await begin(page); await answerAllFive(page, places) }
 
+test('Another team and Practise this give the same old note before writing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await reveal(page, ['stay'])
+  await press(page, 'Show it with 1 of 5')
+  await press(page, 'Finish with these words')
+  await finish(page)
+  await enter(page.getByRole('button', { name: 'Another team' }))
+  const note = page.locator('form.start-in .note')
+  await expect(note).toContainText('may be out of date')
+  const text = await note.innerText()
+  const id = await page.getByLabel('Opponent').inputValue()
+  await page.goto('/habits?habit=' + id)
+  await enter(page.getByRole('link', { name: 'Practise this' }))
+  await expect(note).toHaveText(text)
+  await press(page, 'Use my words')
+  await expect(page.locator('.start-say .note + label textarea')).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fits(page)
+  }
+})
+
 test('drawn_spot_is_scored_spot', async ({ page }) => {
   await begin(page)
   const { scene, spot } = madeUp.scenes.find((s) => s.scene.id === new URLSearchParams(new URL(page.url()).hash.slice(1)).get('round'))!
@@ -301,9 +323,9 @@ test('playable filters share a row above the map and leave the first move in vie
     const row = page.getByRole('group', { name: 'Round filters' })
     await expect(row).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    await expect(row.getByRole('combobox')).toHaveCount(1)
-    const fields = row.locator(':scope > :visible')
-    await expect(fields).toHaveCount(width >= 768 ? 4 : width === 390 ? 2 : 1)
+    await expect(row.getByRole('combobox')).toHaveCount(width >= 768 ? 4 : 1)
+    const fields = row.locator('button:visible, select:visible')
+    await expect(fields).toHaveCount(width >= 768 ? 4 : 2)
     const boxes = await fields.evaluateAll(all => all.map(e => {
       const { top, bottom } = e.getBoundingClientRect()
       return { top, bottom }
@@ -385,6 +407,21 @@ test('when the browser will not save, the page says so and the loop still finish
 
 // The later screens come while seat 1 draws, so that seat 1 is there sooner.
 const later = '**/assets/After-*.js'
+test('the reveal starts during seat 1 and a slow download keeps the five locked arrows', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>(done => { send = done })
+  await page.route(later, async route => { await held; await route.continue() })
+  const requested = page.waitForRequest(later)
+  await begin(page)
+  await requested
+  await answerAllFive(page, FIVE)
+  await expect(page.getByRole('status').filter({ hasText: 'One moment' })).toBeVisible()
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  send()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
+  await expect(page.locator('[data-arrow]')).toHaveCount(5)
+})
+
 test('when the later screens do not come, no arrow is lost and one press brings them', async ({ page }) => {
   await page.route(later, r => r.abort())
   await begin(page)

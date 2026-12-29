@@ -10,7 +10,9 @@ internal data class Locks(val locked: Int, val total: Int) {
 
 // This is the entire list of facts the second display can receive. Never pass a room view or notes.
 internal sealed interface BigPage {
-    data class Waiting(val sentence: String?, val locks: Locks) : BigPage
+    data class Waiting(val sentence: String?) : BigPage {
+        val status get() = "Getting the five answers. Waiting for the others."
+    }
     data class Open(
         val sentence: String, val count: String, val world: World, val scene: PublicScene,
         val spot: List<Point>, val arrows: List<MapArrow>, val timing: List<Shown.Arrow>,
@@ -31,11 +33,11 @@ private val publicCalls = buildSet {
 private fun publicCall(words: String) = words.takeIf { words in publicCalls }
 
 internal fun waitingPage(view: View.CoachWaiting) =
-    BigPage.Waiting(publicCall(view.round.wording), Locks(view.lockedCount, Seat.all.size))
+    BigPage.Waiting(publicCall(view.round.wording))
 
-internal fun waitingPage(phase: DeskPhase, words: String?, locked: Int, total: Int) =
+internal fun waitingPage(phase: DeskPhase, words: String?) =
     if (phase == DeskPhase.DRAWING || phase == DeskPhase.OPENING)
-        BigPage.Waiting(words?.let(::publicCall), Locks(locked, total))
+        BigPage.Waiting(words?.let(::publicCall))
     else null
 
 internal fun inkPoint(pen: Boolean, x: Float, y: Float, width: Int, height: Int): Point? {

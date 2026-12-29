@@ -143,7 +143,7 @@ export async function together(p: Page, take: Take) {
   await press(p, 'Show it with 1 of 5')
   await take(p, 'Pass reveal', p.getByLabel('Big screen').locator('[data-arrow]'), 1)
   await press(p, 'Start over')
-  await press(p, 'Show all screens side by side')
+  await press(p, 'Show coach and player side by side')
   await take(p, 'Side by side', p.getByLabel('Big screen'), 1)
   await press(p, /Lock the words/)
   for (const round of ['Shared', 'Retry']) {

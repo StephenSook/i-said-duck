@@ -1,8 +1,10 @@
+import { localDate } from '../local/library.ts'
+import { drawComparison, savePicture } from './save.ts'
 import { runFacts } from '../local/recorded.ts'
 import { goalResult } from '../local/lines.ts'
 import { FeelLine, Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
-import { createContext, Fragment, useContext, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useState, type ReactNode } from 'react'
 import type { LocalShown, Room } from '../local/room.ts'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
@@ -60,39 +62,66 @@ function RoundMap({ world, shown, end }: { world: World; shown: LocalShown; end:
   </div>
 }
 
-/** Show each attempt on its own map. A same-words round sits beside them at the same size. */
-export function Compare({ world, beforeWorld = world, controlWorld = world, now, before, control, alone, recordings, children }: {
+type CompareProps = {
   world: World; beforeWorld?: World; controlWorld?: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; recordings?: Room['recordings']; children?: ReactNode
-}) {
-  const still = useStill()
+}
+
+// The page and the picture must use the same attempts, including a recording in place of the visitor's drawing.
+export function comparison({ world, beforeWorld = world, controlWorld = world, now, before, control, alone, recordings }: CompareProps) {
   const same = now.kind === 'same-words'
   const displayed = (s: LocalShown): LocalShown => recordings?.[s.id]?.rounds?.[0]?.shown ?? s
   const first = displayed(before)
   const last = displayed(now)
   const pieces = diffWords(first.wording, last.wording)
   const list: LocalShown[] = control ? [before, control, now] : [before, now]
-  const ends = list.map(s => clockEnd(displayed(s)))
+  const panels = list.map(attempt => {
+    const floor = attempt === before ? beforeWorld : attempt === control ? controlWorld : world
+    const source = recordings?.[attempt.id]
+    const shown = displayed(attempt)
+    const title = attempt !== before ? KIND[attempt.kind] : same ? 'The first time' : shown.kind === 'first' ? 'First words' : 'Old words'
+    const facts = source ? runFacts(source) : groupLine(shown, alone, seenEarlier(shown, list))
+    return { attempt, floor, shown, title, facts, source, date: source ? '' : localDate(shown.sealedAt) }
+  })
   const rounds = last.scene.id === first.scene.id
     ? 'The first and last maps show the same round again.'
     : control && last.scene.id === displayed(control).scene.id
       ? 'The last two maps show the same round again.'
       : 'Two similar rounds, not the same one.'
+  const change = jobChange(first, last, control && displayed(control))
+  const note = [same ? 'The words did not change.' : changeLine(pieces), rounds,
+    alone && !panels.some(p => p.source) && 'This shows how the test works.',
+    !same && 'We cannot tell if the new words helped.'].filter(Boolean).join(' ')
+  return { panels, pieces, same, change, note }
+}
+
+export function Compare(props: CompareProps) {
+  const { now, alone, children } = props
+  const still = useStill()
+  const [notice, setNotice] = useState('')
+  const result = comparison(props)
+  const { panels, pieces, same, change, note } = result
+  const ends = panels.map(p => clockEnd(p.shown))
+  const save = async () => {
+    setNotice(await savePicture(drawComparison(result, window.innerWidth < 768), 'side-by-side.png'))
+  }
   return (
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
-      <p className="big-line mb-4 me-32 w-fit lg:max-w-2xl">{jobChange(first, last, control && displayed(control))}</p>
+      <div className="result-options mb-4 flex min-w-0 flex-wrap items-center gap-2 print:hidden">
+        {children}
+        <button type="button" className="toggle" onClick={save}>Save as picture</button>
+        <span role="status">{notice}</span>
+      </div>
+      <p className="big-line mb-4 me-32 min-h-24 w-fit lg:max-w-2xl">{change}</p>
       <SharedClock key={now.id} ends={ends} step={still}>
         <Peek />
-        {list.map((attempt, i) => {
-          const floor = attempt === before ? beforeWorld : attempt === control ? controlWorld : world
-          const source = recordings?.[attempt.id]
-          const s = displayed(attempt)
+        {panels.map(({ attempt, floor, shown: s, title, source, facts }, i) => {
           const { status, reason } = goalResult(s)
           const call = callLine(s)
           const spent = spentLine(s)
           return (
             <section key={attempt.id} className="card relative grid content-start gap-3">
-              <h2 className="m-0 text-2xl font-black">{attempt === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[attempt.kind]}</h2>
+              <h2 className="m-0 text-2xl font-black">{title}</h2>
               <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
               <FeelLine shown={s} />
               <RoundMap world={floor} shown={s} end={ends[i]!} />
@@ -107,20 +136,13 @@ export function Compare({ world, beforeWorld = world, controlWorld = world, now,
                 {s.coachReading && <p className="m-0">{ourLine(s.reading)}</p>}
                 {status === 'uncertain' && !reason && <p className="m-0">{closeCall(s)}</p>}
                 {spent && <p className="m-0">{spent}</p>}
-                <p className="m-0 text-base">{source ? runFacts(source) : groupLine(s, alone, seenEarlier(s, list))}</p>
+                <p className="m-0 text-base">{facts}</p>
               </div>
             </section>
           )
         })}
       </SharedClock>
-      <div className="card mt-4 grid gap-3 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-6">
-        <p className="m-0 max-w-[65ch]">
-          {same ? 'The words did not change.' : changeLine(pieces)} {rounds}{' '}
-          {alone && !list.some(s => recordings?.[s.id]) && 'This shows how the test works. '}
-          {!same && 'We cannot tell if the new words helped.'}
-        </p>
-        {children && <div className="result-options flex min-w-0 flex-wrap gap-2">{children}</div>}
-      </div>
+      <div className="card mt-4 lg:mt-6"><p className="m-0 max-w-[65ch]">{note}</p></div>
     </>
   )
 }

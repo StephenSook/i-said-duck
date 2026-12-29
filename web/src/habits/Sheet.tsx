@@ -4,7 +4,7 @@ import { MapView } from '../map/MapView.tsx'
 import { middle } from './cluster.ts'
 import { strongest, type Look } from './count.ts'
 import type { HabitData } from './join.ts'
-import { exampleLine, holds, nice, period, rate, roundExamples, sentence, totalPeriod } from './say.ts'
+import { holds, nice, period, rate, sentence, totalPeriod, watchLines } from './say.ts'
 import './sheet.css'
 
 function summary(h: Habit, data: HabitData) {
@@ -22,9 +22,7 @@ const heading = (look: Pick<Look, 'team' | 'map'>, data: HabitData) =>
 
 export function habitText(h: Habit, data: HabitData) {
   const words = summary(h, data)
-  const rounds = roundExamples(h.boxes)
-  return [heading(h, data), ...Object.values(words), holds(h).word,
-    ...(rounds.length ? ['Watch:', ...rounds.map(b => exampleLine(b, h.map))] : [])].join('\n')
+  return [heading(h, data), ...Object.values(words), holds(h).word, ...watchLines(h)].join('\n')
 }
 
 export function Copy({ label, text }: { label: string; text: () => string }) {

@@ -5,7 +5,8 @@ import { WINDOWS, isWeapon } from '../habits/count.ts'
 import { join, same as sameCount, type HabitData } from '../habits/join.ts'
 import { readOpening, type OpeningData } from '../local/peek-opening.ts'
 import { hitsWall, inWorld } from '../map/route.ts'
-import { checkFields, requireValid as check } from './fields.ts'
+import { checkFields, requireValid as check, type Documents } from './fields.ts'
+import { examplesFor } from './examples.ts'
 
 export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData; tests?: Record<string, unknown> }
 
@@ -136,19 +137,25 @@ function checkHabits(data: HabitData) {
   })
 }
 
-export function seasonOf(input: unknown): Season {
-  checkFields(input)
-  const { world, habits, scenes, places, maps } = input
-  const floors = [world, ...maps.maps]
+export function checkWorlds(floors: Documents['world'][]) {
   check(distinct(floors.map(w => w.name)))
   for (const w of floors) {
     const inside = (p: Point) => inWorld(p, w)
     check(w.walls.every(wall => wall.every(inside)) && w.places.every(p => inside(p.at)) && distinct(w.places.map(p => p.name)))
     if (w.starts) check(inside(w.starts.attack) && inside(w.starts.defence))
   }
+  return floors
+}
+
+export function seasonOf(input: unknown, strict = false): Season {
+  checkFields(input)
+  const { world, habits, scenes, places, maps } = input
+  const floors = checkWorlds([world, ...maps.maps])
   check(places.madeUp === world.madeUp && habits.madeUp === world.madeUp && scenes.every(s => s.scene.madeUp === world.madeUp))
-  const data = join({ ...input, pond: { ...habits, world, scenes } })
+  const ordered = floors.flatMap(w => scenes.filter(r => r.scene.map === w.name))
+  const data = join({ ...input, pond: { ...habits, world, scenes: ordered } })
   checkHabits(data)
+  if (strict) examplesFor(input.season, data.habits, data.ready, true)
   check(habits.habits.every(h => h.map === world.name))
   check(distinct(scenes.map(r => r.scene.id)) && Object.keys(places.places).length === scenes.length)
   const { tests } = input.season

@@ -70,7 +70,7 @@ it('introduces the exercise right after the title', () => {
   if (view.phase !== 'writing') throw Error(view.phase)
   const html = render(<MemoryRouter><Start content={sample} slot="test" passing={false} onPass={vi.fn()}
     onGo={vi.fn()} onHabit={vi.fn()} view={view} fault={null} waiting={false} /></MemoryRouter>)
-  expect.soft(html.match(/<button [^>]*>[^<]+/g)?.map(b => b.split('>')[1])).toEqual(['Draw what you would do', 'Play the example', 'Use my words'])
+  expect.soft(html.match(/<button [^>]*>[^<]+/g)?.map(b => b.split('>')[1])).toEqual(['Draw what you would do', 'Play the example', 'Use my words', 'Change the round'])
   expect.soft(html.slice(html.indexOf('Draw what you would do'), html.indexOf('Play the example')).includes('<select')).toBe(false)
   expect.soft(text(html)).not.toContain('patches')
   expect.soft(text(html)).toContain('Jan 10, 2030 to Apr 10, 2030')
@@ -203,7 +203,9 @@ it('suggests an answering seat with an ability, then the first arrival', () => {
 const css = readFileSync(new URL('../ui/frame.css', import.meta.url), 'utf8')
 it('uses the night palette on the five and the normal text colour on table headings', () => {
   expect.soft(css).toMatch(/\.on-night :is\([^)]*\.five[^)]*\) \[fill="#2b2a7c"\] \{ fill: var\(--color-deep-sky\)/)
-  expect.soft(css).not.toMatch(/\.how-tests thead \{[^}]*color:/)
+  const how = readFileSync(new URL('../ui/how.css', import.meta.url), 'utf8')
+  expect.soft(how).toContain('.how-tests thead {')
+  expect.soft(how).not.toMatch(/\.how-tests thead \{[^}]*color:/)
   expect.soft(css).toMatch(/\.start-in \.main-button \{[^}]*border-radius: 24px/)
 })
 it('leaves no stand-alone demonstration label on the shared screen', () => {

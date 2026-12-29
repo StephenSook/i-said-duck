@@ -1,6 +1,7 @@
 import { bundled } from '../source/pin.ts'
 import { sample } from '../content.ts'
 import { selected } from '../source/index.ts'
+import { borrowFloors, giveBackFloors, needsFloors } from './borrow.ts'
 import { roomFloor, viewScenes } from './inLiveRoom.ts'
 import { dialRoom } from '../net/dial.ts'
 import { keep, kept } from './keep.ts'
@@ -37,6 +38,32 @@ export function nameLastRound(roomId: string, heard: Heard): Heard {
   }
 }
 
+/** A page in a match room asks for that room's floors before it shows the first round. Until they are here, what the room says waits in order. */
+function withFloors(roomId: string, heard: Heard) {
+  let waiting: Parameters<Heard['message']>[0][] | null = null
+  let closed = false
+  const message: Heard['message'] = msg => {
+    if (waiting) { waiting.push(msg); return }
+    if (msg.type !== 'view' || !needsFloors('room', roomId, viewScenes(msg.view), msg.view.phase === 'finished')) return heard.message(msg)
+    waiting = [msg]
+    // If they did not come, the page goes on with what it has, and the next view asks again.
+    void borrowFloors('room', roomId).then(() => {
+      const held = waiting ?? []
+      waiting = null
+      if (closed) return
+      for (const old of held) heard.message(old)
+    })
+  }
+  // A new line starts with a view of its own, so what the old one said is not needed any more.
+  const forget = () => { if (waiting) waiting = [] }
+  return {
+    heard: { ...heard, message, open() { forget(); heard.open() }, lost(...why) { forget(); heard.lost(...why) } } satisfies Heard,
+    close() { closed = true; giveBackFloors('room', roomId) },
+  }
+}
+
 export const dialLive: Dial = (roomId, heard) => {
-  return dialRoom(roomId, nameLastRound(roomId, heard))
+  const floors = withFloors(roomId, nameLastRound(roomId, heard))
+  const wire = dialRoom(roomId, floors.heard)
+  return { ...wire, close() { floors.close(); wire.close() } }
 }

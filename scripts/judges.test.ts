@@ -67,7 +67,9 @@ describe('the judge guide', () => {
     expect(open).toContain('Most work ran outside JetBrains tools')
     expect(open).toContain('The marker was an AI agent')
     expect(open).toMatch(/bad room link.*swip/s)
-    expect(page.trim().split(/\s+/).length).toBeLessThanOrEqual(1300)
+    // The task table grows with every task, and it is closed. The sentences may not grow.
+    const sentences = page.split('\n').filter(line => !line.startsWith('|')).join('\n')
+    expect(sentences.trim().split(/\s+/).length).toBeLessThanOrEqual(935)
   })
 
   it('reads the log of today, and uses no word that a product page may not have', () => {

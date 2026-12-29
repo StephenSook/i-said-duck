@@ -8,6 +8,7 @@ import type { Documents } from '../web/src/source/fields.ts'
 import type { RoundsFile } from '../contracts/src/parse.ts'
 import { DELETE } from './delete_everything.ts'
 import { quote, type Database } from './match_db.ts'
+import { checkedSeason } from './pack_season.ts'
 import { partsOf, pushSeason } from './push_season.ts'
 
 const names = ['world.json', 'places.json', 'scenes.json', 'habits.json', 'season/habits.json',
@@ -243,6 +244,10 @@ test('match files need the list of names, and never go into the database on this
   expect(pushSeason(['--from', from, '--names', list, '--local'], { db, say })).toBe(1)
   expect(db).not.toHaveBeenCalled()
   expect(pushSeason(['--from', from, '--names', list, '--send'], { db, say })).toBe(0)
+})
+
+test.each(['judge', 'room-one', 'saved-one'])('a version folder called %s is refused, because the server uses that address itself', version => {
+  expect(() => checkedSeason('content/made-up', version)).toThrow('The site uses this one itself')
 })
 
 test.each(['Paper_Boats-v2', 'paper-boats', 'v_Paper_Boats', 'series_' + String(2_700_001)])('a version folder called %s is refused, because its name becomes the public address', version => {

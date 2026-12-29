@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { brokenFiles } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
+import { ExampleError } from '../web/src/source/examples.ts'
 import { seasonOf } from '../web/src/source/season.ts'
 
 export class Refusal extends Error {}
@@ -33,6 +34,8 @@ const fieldsIn = (json: string) => json.replace(/"(?:[^"\\]|\\.)*"/g, '').split(
 
 export function checkedSeason(from: string, version: string) {
   if (!/^[\w-]{1,64}$/.test(version)) throw new Refusal('Use a valid version folder for world.json.')
+  // These begin an address of the server that is not a season.
+  if (/^(judge$|room-|saved-)/.test(version)) throw new Refusal('Use another name for the version folder. The site uses this one itself.')
   const files = new Map<string, Buffer>()
   const input: Record<string, unknown> = {}
   for (const [key, stem] of Object.entries(names)) {
@@ -58,8 +61,8 @@ export function checkedSeason(from: string, version: string) {
     files.set(name, bytes)
   }
   try {
-    return { files, madeUp: seasonOf(input).data.madeUp }
-  } catch { throw new Refusal(why(input)) }
+    return { files, madeUp: seasonOf(input, true).data.madeUp }
+  } catch (error) { throw new Refusal(error instanceof ExampleError ? error.message : why(input)) }
 }
 
 function pack() {

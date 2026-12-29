@@ -51,9 +51,9 @@ private struct Television: View {
             if let board = ScreenLink.shared.board {
                 switch board.screen {
                 case .ready: Text("I Said Duck")
-                case .waiting(let sentence, let locked, let total):
+                case .waiting(let sentence):
                     if let sentence { Text(sentence.text) }
-                    Text("\(locked) of \(total) locked").monospacedDigit()
+                    Text(BigScreen.waitingText)
                 case .open(let map):
                     GeometryReader { box in
                         HStack(spacing: 24) {

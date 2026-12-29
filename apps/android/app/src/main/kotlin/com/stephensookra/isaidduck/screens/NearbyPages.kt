@@ -230,7 +230,7 @@ internal fun CoachScreen(
     var noPhone by remember(view.lines) { mutableStateOf(false) }
     var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
-    if (room != null) waitingPage(phase, round?.wording, room.lockedCount, room.phonesIn)?.let { Project(it) }
+    if (room != null) waitingPage(phase, round?.wording)?.let { Project(it) }
     LaunchedEffect(phase) {
         if (phase == DeskPhase.DRAWING) writing = false
         if (phase == DeskPhase.SHOWN) showDigits = false

@@ -306,7 +306,7 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         var seconds by mutableIntStateOf(1)
         var room by mutableStateOf(CoachState(2, emptyList(), "023456", 1, null, "[]", emptyList(), emptyList(), null, emptyList()))
         val screen = BigScreen()
-        val waiting = waitingPage(phase, words, 1, 2)
+        val waiting = waitingPage(phase, words)
         page.setContent {
             CompositionLocalProvider(LocalBigScreen provides screen) {
                 Look { CoachScreen(rounds, DeskView(emptyList(), 5, LinkState.READY, phase, room, signed, seconds, null), {}, {}) }

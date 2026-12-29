@@ -185,7 +185,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
     <>
       {choosing && <div role="group" aria-label="How to play" className="my-4 flex flex-wrap items-center gap-2 print:hidden">
         <button className="toggle" aria-pressed={!demo} disabled={coach.busy} onClick={() => move({ demo: false })}>Pass the laptop</button>
-        <button className="toggle" aria-pressed={demo} disabled={coach.busy} onClick={() => move({ demo: true })}>Show all screens side by side</button>
+        <button className="toggle" aria-pressed={demo} disabled={coach.busy} onClick={() => move({ demo: true })}>Show coach and player side by side</button>
         <Link className="toggle" to="/coach">Open separate tabs</Link>
       </div>}
       {demo && view.phase !== 'writing' && <p className="print:hidden">{view.phase === 'revealed' || view.phase === 'finished'

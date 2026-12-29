@@ -73,6 +73,8 @@ targets:
         buildPhase: resources
       - path: ../../content/made-up/habits.json
         buildPhase: resources
+      - path: ../../web/src/source/released.json
+        buildPhase: resources
       - path: ../../web/src/source/recordings.json
         buildPhase: resources
       - path: ../../web/src/source/recorded-answers.json

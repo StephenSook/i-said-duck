@@ -21,8 +21,10 @@ struct Draw: View {
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var window
+    @Environment(\.windowHeight) private var windowHeight
     @ScaledMetric(relativeTo: .largeTitle) private var faceRoom: CGFloat = 324
     @State private var stroke: Stroke?
+    @State private var shortLine = false
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
     @State private var before: (stroke: Stroke?, place: String?, hold: Bool, endLevel: Int)?
@@ -174,6 +176,9 @@ struct Draw: View {
         }
         .onChange(of: ability) { stroke?.clearWall() }
         .onChange(of: useAt) { stroke?.clearWall() }
+        .onChange(of: shortLine) { _, show in
+            if show { AccessibilityNotification.Announcement("\(Refusal.wall.why) \(Refusal.wall.fix)").post() }
+        }
         .onChange(of: stroke?.atLimit) { _, full in
             if full == true { AccessibilityNotification.Announcement(Sentences.pointLimit).post() }
         }
@@ -256,7 +261,12 @@ struct Draw: View {
                             }
                             cameDown = touch.startLocation
                         }
-                        .onEnded { _ in
+                        .onEnded { touch in
+                            guard cameDown == touch.startLocation else { return }
+                            if touch.location != touch.startLocation || path.count > 1 {
+                                stroke?.clearWall()
+                                shortLine = stroke?.stoppedShort(at: point(touch.location, on: box.size)) == true
+                            }
                             cameDown = nil
                             before = nil
                         }
@@ -289,6 +299,7 @@ struct Draw: View {
     }
 
     private func begin(at point: Point, tap: Bool = false) {
+        shortLine = false
         var line = tap ? stroke ?? newLine : newLine
         line.begin(at: point)
         stroke = line
@@ -302,9 +313,17 @@ struct Draw: View {
         endLevel = scene.players.first { $0.seat == seat }?.level ?? 0
     }
 
-    /// One line that always says where things stand, so nothing jumps.
-    @ViewBuilder private var status: some View {
-        if stroke?.atLimit == true && stroke?.touchedWall != true {
+    /// One line that always says where things stand. A tall phone keeps room for the longest one, so nothing jumps.
+    /// On a small phone that empty room would push the choices under the button, so there they move down when a line needs more.
+    private var status: some View {
+        ZStack(alignment: .leading) {
+            if windowHeight >= 700 { Fault(why: Refusal.wall.why, fix: Refusal.wall.fix).hidden().accessibilityHidden(true) }
+            statusText
+        }
+    }
+
+    @ViewBuilder private var statusText: some View {
+        if stroke?.atLimit == true {
             Text(Sentences.pointLimit).font(.strong)
         } else if let fault {
             Fault(why: fault.why, fix: fault.fix)
@@ -320,7 +339,7 @@ struct Draw: View {
     /// What is wrong now. A wall or a late second is said before anyone tries to lock.
     private var fault: Refusal? {
         if !textSize.isAccessibilitySize, let refusal { return refusal }
-        if stroke?.touchedWall == true { return .wall }
+        if shortLine || (cameDown == nil && stroke?.touchedWall == true) { return .wall }
         return tooFar(leaveAt) ? .tooFar : nil
     }
 
@@ -370,6 +389,7 @@ struct Draw: View {
 
     /// Staying forgets the walk and its time.
     private func stay(_ on: Bool) {
+        shortLine = false
         hold = on
         stroke = nil
         guard on else { return }
@@ -379,11 +399,12 @@ struct Draw: View {
 
     private var places: [Place]? {
         if live != nil { return floor?.stored ?? roomPlaces }
-        return content.places[scene.id]
+        return recording?.places ?? content.places[scene.id]
     }
 
     private func choose(_ name: String?) {
         guard let name, let walk = places?.first(where: { $0.name == name })?.routeFrom[seat] else { return }
+        shortLine = false
         var line = newLine
         line.take(walk)
         stroke = line

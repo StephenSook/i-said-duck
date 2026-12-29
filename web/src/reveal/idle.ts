@@ -1,6 +1,9 @@
 const events = ['pointerdown', 'mousedown', 'touchstart', 'touchmove', 'pointermove', 'mousemove', 'keydown',
   'wheel', 'scroll', 'click', 'focusin', 'focusout', 'input', 'close', 'visibilitychange']
 
+export const changeAt = 8
+export const demoDuration = (rounds: number) => (rounds * changeAt + 5) * 1000
+
 /** The same timer waits for quiet, ends the example and leaves a full gap before a repeat. */
 export function idlePlayback(target: EventTarget, play: (on: boolean) => void, repeat = false, blocked = () => false, load?: (signal: AbortSignal) => Promise<number>) {
   let playing: AbortController | undefined
@@ -22,7 +25,7 @@ export function idlePlayback(target: EventTarget, play: (on: boolean) => void, r
         if (!signal.aborted) schedule(duration)
       }
       if (load) void load(signal).then(end, () => end(0))
-      else end(16_000)
+      else end(demoDuration(2))
     }, delay)
   }
   function reset(event?: Event) {
