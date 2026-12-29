@@ -78,7 +78,7 @@ private let madeUpFloor = """
 private let madeUpMaps = #"{"madeUp":true,"maps":[\#(madeUpFloor)]}"#
 private let madeUpWorld = madeUpFloor.replacing("Orchard", with: "Garden")
 private let madeUpPlaces = #"{"madeUp":true,"places":{}}"#
-private let page = #"<script data-source="/solo/v1_A-/"></script>"#
+private let answer = #"{"address":"/solo/v1_A-/"}"#
 private let base = "https://example.org:8443"
 private let link = base + "/play#" + String(repeating: "a", count: 22) + "." + String(repeating: "b", count: 22)
 
@@ -97,9 +97,10 @@ private struct Bytes: AsyncSequence, AsyncIteratorProtocol {
 
 private actor Site: SeasonHTTP {
     var requests: [URLRequest] = []
-    var files = ["/": page, "world.json": madeUpWorld, "maps.json": madeUpMaps, "places.json": madeUpPlaces]
+    var files = ["now": answer, "world.json": madeUpWorld, "maps.json": madeUpMaps, "places.json": madeUpPlaces]
     var version = "v1_A-"
     var type = "application/json; charset=UTF-8"
+    var firstType = "application/json"
     var status = 200
     var delay = Duration.zero
 
@@ -110,6 +111,7 @@ private actor Site: SeasonHTTP {
         self.status = status
         self.delay = delay
     }
+    func sendPage() { firstType = "text/html" }
     func flip() { files = files.mapValues(flipped) }
 
     func get(_ file: SeasonFile) async throws -> Data {
@@ -117,10 +119,11 @@ private actor Site: SeasonHTTP {
         requests.append(request)
         if delay > .zero { try await Task.sleep(for: delay) }
         let url = try #require(request.url)
-        let home = url.path == "/"
-        let text = try #require(files[home ? "/" : url.lastPathComponent])
-        let response = try #require(HTTPURLResponse(url: url, statusCode: home ? 200 : status, httpVersion: nil,
-            headerFields: ["Content-Type": home ? "text/html" : type, "X-Season-Version": version]))
+        let first = url.path == "/solo/now"
+        let text = try #require(files[url.lastPathComponent])
+        var headers = ["Content-Type": first ? firstType : type]
+        if !first { headers["X-Season-Version"] = version }
+        let response = try #require(HTTPURLResponse(url: url, statusCode: first ? 200 : status, httpVersion: nil, headerFields: headers))
         return try await file.read(response, bytes: Bytes(data: Data(text.utf8)))
     }
 }
@@ -158,7 +161,7 @@ private func view(_ text: String) throws -> ServerMsg.View {
         #expect(TableModel(content: floor, live: shown).world == floor.world)
         let requests = await site.requests
         #expect(requests.count == 4)
-        #expect(Set(requests.compactMap { $0.url?.absoluteString }) == Set([base + "/"] +
+        #expect(Set(requests.compactMap { $0.url?.absoluteString }) == Set([base + "/solo/now"] +
             ["world","maps","places"].map { base + "/solo/v1_A-/\($0).json" }))
         #expect(requests.allSatisfy { $0.httpMethod == "GET" && !$0.httpShouldHandleCookies && $0.cachePolicy == .reloadIgnoringLocalCacheData })
     }
@@ -198,7 +201,7 @@ private func view(_ text: String) throws -> ServerMsg.View {
     }
 
     @Test(arguments: ["version", "redirect", "status", "type", "big", "slow", "size", "name", "point", "missing",
-                      "flags", "scene", "places", "foreign", "long", "empty", "query", "no source", "extra"])
+                      "flags", "scene", "places", "foreign", "long", "empty", "query", "off", "a page", "not JSON", "extra"])
     func badSeason(_ why: String) async throws {
         let site = Site()
         switch why {
@@ -215,11 +218,13 @@ private func view(_ text: String) throws -> ServerMsg.View {
         case "scene": await site.flip()
         case "flags": await site.set("maps.json", flipped(madeUpMaps))
         case "places": await site.set("places.json", flipped(madeUpPlaces))
-        case "foreign": await site.set("/", page.replacing("/solo/", with: "https://other.test/solo/"))
-        case "long": await site.set("/", page.replacing("v1_A-", with: String(repeating: "x", count: 65)))
-        case "empty": await site.set("/", page.replacing("v1_A-", with: ""))
-        case "query": await site.set("/", page.replacing("v1_A-", with: "v1_A-?"))
-        case "no source": await site.set("/", "<html></html>")
+        case "foreign": await site.set("now", answer.replacing("/solo/", with: "https://other.test/solo/"))
+        case "long": await site.set("now", answer.replacing("v1_A-", with: String(repeating: "x", count: 65)))
+        case "empty": await site.set("now", answer.replacing("v1_A-", with: ""))
+        case "query": await site.set("now", answer.replacing("v1_A-", with: "v1_A-?"))
+        case "off": await site.set("now", #"{"address":null}"#)
+        case "a page": await site.sendPage()
+        case "not JSON": await site.set("now", "<html></html>")
         default: await site.set("maps.json", madeUpMaps.replacing(#""name":"Orchard""#, with: #""other":1,"name":"Orchard""#))
         }
         let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site,
@@ -228,7 +233,7 @@ private func view(_ text: String) throws -> ServerMsg.View {
         await maps.task?.value
         #expect(maps.state == .failed)
         #expect(maps.current == nil)
-        if ["foreign", "long", "empty", "query", "no source"].contains(why) {
+        if ["foreign", "long", "empty", "query", "off", "a page", "not JSON"].contains(why) {
             #expect(await site.requests.count == 1)
         }
     }
@@ -374,7 +379,7 @@ extension SeasonTests {
         maps.show(first)
         await maps.task?.value
         #expect(maps.current?.world.name == "Orchard")
-        await site.set("/", page.replacing("v1_A-", with: "summer"))
+        await site.set("now", answer.replacing("v1_A-", with: "summer"))
         await site.change(version: "summer")
         await site.set("maps.json", #"{"madeUp":true,"maps":[]}"#)
         await site.set("world.json", madeUpWorld.replacing("Apple tree", with: "Pear tree"))
@@ -399,12 +404,12 @@ extension SeasonTests {
         _ = player.step(.start, at: 0)
         _ = player.step(.message(.welcome(.two, "made-up")), at: 1)
         _ = player.step(.message(.view(try view(drawing(madeUpRound)))), at: 2)
-        await site.set("/", "")
+        await site.set("now", "")
         let saved = SavedPlay(store: NoWrites())
         _ = maps.sync(&player, saved: saved)
         await maps.task?.value
         #expect(maps.state == .failed)
-        await site.set("/", page)
+        await site.set("now", answer)
         _ = maps.sync(&player, saved: saved)
         #expect(maps.state == .failed)
         maps.retry()
