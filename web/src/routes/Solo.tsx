@@ -27,6 +27,14 @@ const Resume = later<SessionProps>(async () => {
   restore = pack.restore
   return Session
 })
+// A link or a reload that opens on a result asks for every file it needs at once.
+const withResult = async (first: Promise<unknown>) => {
+  await Promise.all([first, import('./After.tsx')])
+  await play!.rest()
+  return Session
+}
+const Result = later<SessionProps>(() => withResult(Steps.first()))
+const ResumeResult = later<SessionProps>(() => withResult(Resume.first()))
 
 // Keep the season off the critical path of the ordinary first page.
 const OtherMaps = later(() => import('./OtherMaps.tsx').then(m => m.OtherMaps))
@@ -62,7 +70,10 @@ export function Practice(props: Options) {
   const id = stepId(state)
   const old = useMemo(() => id && !steps.has(id) ? storedStep(id) : null, [id, steps])
   const saved = old?.room && !isOpening(old.room)
-  const needed = window.duckDraft ? null : saved ? Resume : readLink(hash) ? Steps : null
+  const link = readLink(hash)
+  const needed = window.duckDraft ? null
+    : saved ? old.room.phase === 'drawing' ? Resume : ResumeResult
+      : link ? link.step === 'draw' ? Steps : Result : null
   const [initial] = useState(needed)
   const ready = saved ? restore : play
   const Page = (ready ? initial : needed)?.Page ?? Session
