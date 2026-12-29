@@ -1,9 +1,29 @@
-import type { Page } from '@playwright/test'
+import type { Page, PageScreenshotOptions } from '@playwright/test'
 
 const marks = `svg.map text, [data-line] > :nth-child(2), [data-arrow] > :nth-child(2), [data-head], [data-spot] > path,
   [data-ring] > :is(path,circle:last-of-type), .seats li > [aria-hidden], svg [data-seat] text`
 // A head is drawn once more above the dots, so both go.
 export const hideMarks = `${marks}, [data-over] { visibility:hidden!important } .strip-tick { color:transparent!important }`
+
+/**
+ * The browser can change the window for a moment while it takes a picture of a whole page. A map that measures itself then draws
+ * its marks for that window, and the picture shows neither state. Take it again. A map that never rests is a fault.
+ */
+export async function restingPicture(page: Page, options: PageScreenshotOptions) {
+  for (let i = 0; i < 3; i++) {
+    const watch = await page.evaluateHandle(() => {
+      const seen = { redrawn: 0 }
+      const observer = new MutationObserver(list => { seen.redrawn += list.length })
+      for (const map of document.querySelectorAll('svg.map')) observer.observe(map, { subtree: true, childList: true, attributes: true })
+      return { stop: () => { seen.redrawn += observer.takeRecords().length; observer.disconnect(); return seen.redrawn } }
+    })
+    const picture = await page.screenshot(options)
+    const redrawn = await watch.evaluate(w => w.stop())
+    await watch.dispose()
+    if (!redrawn) return picture
+  }
+  throw Error('A map kept redrawing while its picture was taken')
+}
 
 // Work at CSS resolution so each probe uses the same coordinates as the browser.
 export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks', hidden?: Buffer) {
