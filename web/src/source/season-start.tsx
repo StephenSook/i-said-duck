@@ -1,4 +1,4 @@
-import { bundled, pin, roomAddress } from './pin.ts'
+import { bundled, isRoundLink, pin, roomAddress } from './pin.ts'
 import { readSeason } from './read.ts'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -92,7 +92,8 @@ async function start(script: HTMLScriptElement) {
   const configured = script.dataset.source?.trim()
   const wanted = history.state?.duckPin as string | undefined
   const address = wanted ? roomAddress(configured ?? '', wanted) : configured
-  if (address && wanted !== bundled) {
+  const practice = location.pathname === '/' && location.search === '?practice'
+  if (address && wanted !== bundled && !practice && !isRoundLink(location)) {
     const result = await select(address, wanted)
     if (result) window.duckSeason = { address, season: result }
   }

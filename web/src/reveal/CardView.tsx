@@ -26,8 +26,6 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   const { habit } = shown
   const repeat = seenEarlier(shown, [], roomId)
   const gone = habit.state === 'dead'
-  const answered = answerSource(alone, shown.answers.length)
-  const { madeUp } = shown.scene
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
   const teamCard = useTeamCard(shown, us ? supplied : endLine(card, habit))
@@ -57,21 +55,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
         <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording, line)}</p>
       </div>
-      {gone && !card.leftOpen && !newPlan(card) && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
-      <div className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">Do they still do this?</h2><SourceTag from="counted" madeUp={madeUp} /></div>
-        <ul className="counts">
-          {habitCounts(habit, card).map(([name, what, c, period]) => (
-            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{period}</span></li>
-          ))}
-        </ul>
-        <a className="inline-flex min-h-12 items-center justify-self-start text-base font-bold text-deep-sky underline print:hidden" href={`/habits?habit=${encodeURIComponent(habit.id)}&later=1`}>See this habit on the map</a>
-      </div>
-      {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
-      {!us && shown.scene.map === world.name && world.places.length > 0 && <section className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag {...answered} /></div>
-        <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
-      </section>}
+      <CardDetails world={world} shown={shown} card={card} alone={alone} />
       <p className="m-0 text-base">
         {CARD_USE}
         {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
@@ -89,5 +73,33 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       {teamCard.controls}
     </div>
     <div className="mt-3 print:hidden"><Sentences habit={habit} /></div></Poster>
+  )
+}
+
+export function CardDetails({ world, shown, card, alone = false, shared = false }: {
+  world: World; shown: Shown; card: Card; alone?: boolean; shared?: boolean
+}) {
+  const { habit, scene: { madeUp } } = shown
+  const gone = habit.state === 'dead'
+  const us = habit.id === ourTurret
+  const answered = answerSource(alone, shown.answers.length)
+  return (
+    <>
+      {gone && !card.leftOpen && !newPlan(card) && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">Do they still do this?</h2><SourceTag from="counted" madeUp={madeUp} /></div>
+        <ul className="counts">
+          {habitCounts(habit, card).map(([name, what, c, period]) => (
+            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{period}</span></li>
+          ))}
+        </ul>
+        {!shared && <a className="inline-flex min-h-12 items-center justify-self-start text-base font-bold text-deep-sky underline print:hidden" href={`/habits?habit=${encodeURIComponent(habit.id)}&later=1`}>See this habit on the map</a>}
+      </div>
+      {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
+      {!us && shown.scene.map === world.name && world.places.length > 0 && <section className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag {...answered} /></div>
+        <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
+      </section>}
+    </>
   )
 }
