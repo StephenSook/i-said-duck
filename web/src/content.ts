@@ -1,11 +1,7 @@
 // Keep the original export for the synchronous routes. The source owns the whole selection.
 import { selected } from './source/index.ts'
 import type { Goal, Habit, Place, RecordedRun, SceneRecord } from '@duck/contracts'
-import habits from '../../content/made-up/habits.json' with { type: 'json' }
-import places from '../../content/made-up/places.json' with { type: 'json' }
-import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
-import index from './source/recordings.json' with { type: 'json' }
-import world from '../../content/made-up/world.json' with { type: 'json' }
+import { sample } from './sample.ts'
 import type { World } from './map/route.ts'
 
 export type Recording = RecordedRun & { consent: string; group?: string }
@@ -30,13 +26,7 @@ type InlineSession = Omit<Listing, 'index'> & RecordedSession
 
 export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: PracticeRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording | InlineSession)[] }
 
-export const sample = {
-  madeUp: habits.madeUp, world, habits: habits.habits, scenes, places,
-  recorded: (index as unknown as Header[]).map(({ scene, ...info }, index) => ({
-    ...info, sceneId: scenes[scene]!.scene.id, id: String(index), index,
-  })),
-} as unknown as Content
-
+export { sample }
 export const madeUp: Content = selected?.content ?? sample
 
 export function exampleFor(examples: Content[], habitId?: string | null, sceneId?: string) {

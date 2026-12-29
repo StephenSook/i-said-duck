@@ -14,7 +14,7 @@ uv run pytest tests/test_season_page.py
    uv run python scenes.py
    ```
 
-2. **Pick a pair.** Open `candidates/review.html` under `DUCK_OUT`. Follow its commands to mark known enemies in both rounds. Mark an empty list if nobody was known. Run `uv run python scenes.py` again, then approve the pair from the new review page. Changed marks need a fresh review. Only approve pairs cleared for solo use.
+2. **Pick a pair.** Skip this step if `roundPairs` is false. Open `candidates/review.html` under `DUCK_OUT`. Follow its commands to mark known enemies in both rounds. Mark an empty list if nobody was known. Run `uv run python scenes.py` again, then approve the pair from the new review page. Changed marks need a fresh review. Only approve pairs cleared for solo use.
 
 3. **Draw each map.** Make the folder once. Replace `courtyard` with a map key from `bounds.json`.
 
@@ -35,13 +35,18 @@ uv run pytest tests/test_season_page.py
    {
      "maps": {"courtyard": ["Gate", "Bench"]},
      "teams": ["Teapots"], "events": ["Made-up Cup"], "ownTeam": "Teapots",
-     "habitsPerTeam": 2, "boxesPerHabit": 60, "dates": true, "opponents": false
+     "habitsPerTeam": 2, "boxesPerHabit": 60, "dates": true, "opponents": false,
+     "singleRounds": true, "roundPairs": true
    }
    ```
 
-   Put the first practice map first. List every place and doorway. The first map needs an approved pair. Each extra map with an approved pair for a selected habit joins the practice in settings order. Other maps stay on the habit map.
+   Put the first practice map first. List every place and doorway. The first map needs an approved pair only if `roundPairs` is true. Each extra map with an approved pair for a selected habit joins the practice in settings order. Other maps stay on the habit map.
 
-   The reader needs dates and every box for each habit. An event outside the list or too many boxes drops the whole habit. The strongest habits come first across both sides and all maps. Hidden opponents are blank. Only listed teams can appear.
+   Only listed teams appear. An event outside the list drops the whole habit. The strongest habits come first across both sides and all maps.
+
+   - `dates` and `opponents` default to false. Without dates, the page shows counts and hides rates and note age. Without opponent names, the page hides old notes and names in round details.
+   - `singleRounds` and `roundPairs` default to true for older settings. Turn off `singleRounds` to omit round boxes and their filters. The box limit only applies when boxes are on.
+   - Turn off `roundPairs` to keep the habit map and use the labelled made-up practice map. No pair approval is needed then.
 
 5. **Check and write.** Use a new folder. Use `--from FOLDER` to read counts elsewhere. The last command checks again before writing. It uploads nothing.
 

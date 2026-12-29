@@ -41,10 +41,10 @@ export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string;
   const seen = find(read(query, data), data)
   if (seen.kind !== 'habit') return null
   const { id } = seen.habit
-  const practice = data.ready.includes(id) || id === ourTurret
+  const practice = data.ready.includes(id) || (!data.permissions && id === ourTurret)
     ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
     : <p className="m-0 text-base">No 3D round for this habit.</p>
-  const examples = roundExamples(boxes)
+  const examples = roundExamples(boxes, data.permissions)
   if (!examples.length) return practice
 
   return (
@@ -120,18 +120,20 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
 const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Event', 'Patch', 'Starting weapon', 'Line-up']
 
 export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+  const visible = (name: string) => (name !== 'Date' || data.permissions?.dates !== false) &&
+    (name !== 'Against' || data.permissions?.opponents !== false)
   const newest = [...boxes].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') ||
     b.match.localeCompare(a.match, 'en', { numeric: true }) || (b.roundNumber ?? 0) - (a.roundNumber ?? 0))
   const summary = (['early', 'later'] as const).flatMap(part => {
     const count = countOf(boxes, part)
     if (!count.rounds) return []
-    return [`${part === 'early' ? 'First' : 'Later'} matches: ${rate(count)}`, when(count), eventsAndPatches(boxes, part), lastSeen(boxes, part)]
+    return [`${part === 'early' ? 'First' : 'Later'} matches: ${rate(count)}`, when(count), eventsAndPatches(boxes, part), count.from && lastSeen(boxes, part)]
   }).filter(Boolean).join('. ')
   return (
     <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
       <table>
         <caption>{summary && summary + '.'}</caption>
-        <thead className="sr-only @min-[44rem]:not-sr-only"><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <thead className="sr-only @min-[44rem]:not-sr-only"><tr>{columns.filter(visible).map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {newest.map((b, i) => (
             <tr key={i} data-part={b.part}>
@@ -141,7 +143,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
                 b.stood ? near(b.stood, map, data) : 'No position',
                 b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase()),
                 b.event, b.patch, b.weapon && nice(b.weapon), b.comp.map(nice).join(', '),
-              ].map((value, j) => <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
+              ].map((value, j) => visible(columns[j]!) && <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
             </tr>
           ))}
         </tbody>

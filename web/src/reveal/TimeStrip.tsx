@@ -42,7 +42,7 @@ const WHEN = { buy: 'before the round started', s0to20: 'in the first 20 seconds
 /** When they set it in the early rounds. Always with the count and the dates. */
 export function whenLine({ timing, early, ability, id, boxes }: HabitEarly): string {
   const [when, hits] = (Object.keys(WHEN) as (keyof typeof WHEN)[]).map((k) => [k, timing[k]] as const).reduce((best, x) => (x[1] > best[1] ? x : best))
-  return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}${mixedPatches(boxes, 'early')}.`
+  return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits}${early.from ? ' of ' + early.rounds : ''} rounds, ${dates(early)}${mixedPatches(boxes, 'early')}.`
 }
 
 const LEAST_GAP = 18 // Leave room for 40px ticks on a phone with double-size text.

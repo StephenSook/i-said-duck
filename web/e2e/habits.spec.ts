@@ -45,7 +45,7 @@ function expected(view: string) {
   const show = kind === 'habit'
   const note = data.oldNotes.find(n => n.habitId === source?.id)
   return {
-    view, kind, note: note?.keptBy, laterOpen: later,
+    view, kind, note: note && note.keptBy + ' about ' + source!.team, laterOpen: later,
     early: show ? first.text : null,
     later: show && later ? last.text : null,
     ring: show ? count(mapped).hits : null,
@@ -404,7 +404,7 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
 
 test("a team's own old note is a finished sentence, marked made up", async ({ page }) => {
   await open(page)
-  const slot = page.getByRole('region', { name: 'For Teapots' })
+  const slot = page.getByRole('region', { name: 'For Teapots about Lanterns' })
   await expect(slot).toContainText('Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.')
   await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Last seen Mar 4, 2031. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2. Not seen in later matches.')
   await expect(slot).toContainText('Made up')
@@ -560,7 +560,7 @@ test('empty filters keep old notes closed until later matches open', async ({ pa
     for (const filters of ['when=after', 'patch=missing', 'weapon=missing', 'comp=missing']) {
       const query = '?habit=' + note.habitId + '&' + filters
       await open(page, query)
-      const section = page.getByRole('region', { name: 'For ' + note.keptBy })
+      const section = page.getByRole('region', { name: 'For ' + note.keptBy + ' about ' + data.habits.find(h => h.id === note.habitId)!.team })
       await expect(section).toHaveCount(0)
       await open(page, query + '&later=1')
       await expect(section).toBeVisible()

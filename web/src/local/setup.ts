@@ -37,7 +37,7 @@ export function roundOf(room: Room): Round {
   const { now } = room
   const { team, ability, early, boxes } = habitOf(room)
   const { scene, spot, spotLevel, roundEndsAt } = recordOf(room)
-  const text = `${room.habitId === ourTurret ? 'We' : team} set the ${ability.toLowerCase()} here in ${share(early)}, ${early.from} to ${early.to}${mixedPatches(boxes, 'early')}.`
+  const text = `${room.habitId === ourTurret ? 'We' : team} set the ${ability.toLowerCase()} here in ${share(early)}, ${early.from ? early.from + ' to ' + early.to : 'dates unavailable'}${mixedPatches(boxes, 'early')}.`
   const notes: Notes = { habitId: room.habitId, text, early, spot, spotLevel }
   return { id: now.id, scene, roundEndsAt, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }

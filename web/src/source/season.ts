@@ -1,4 +1,5 @@
 import type { Point, Seat } from '@duck/contracts'
+import { sample } from '../sample.ts'
 import type { Content } from '../content.ts'
 import { WINDOWS, isWeapon } from '../habits/count.ts'
 import { join, same as sameCount, type HabitData } from '../habits/join.ts'
@@ -58,12 +59,14 @@ function checkHabits(data: HabitData) {
     check(world && uses.has(JSON.stringify([h.team, h.map, h.side, h.agent, h.ability])))
     check(h.early.rounds > 0 && h.later.rounds > 0)
     check(h.range[0] <= h.range[1] && h.early.to <= h.later.from)
-    check(h.byEye.confirmed <= h.byEye.watched && h.byEye.watched <= h.boxes.length)
+    check(h.byEye.confirmed <= h.byEye.watched && h.byEye.watched <= h.early.rounds + h.later.rounds)
     check(h.spot.every(p => inWorld(p, world)) && h.cells.every(c => inWorld(c, world) && c.count <= h.early.rounds))
     const numbered = h.boxes.filter(b => b.roundNumber !== null)
     check(distinct(numbered.map(b => b.match + '/' + b.roundNumber)))
     check(h.boxes.every(b => b.agent === h.agent && b.opponent !== h.team &&
       (!b.comp.length || b.comp.includes(b.agent)) && (!b.stood || inWorld(b.stood, world))))
+    check(WINDOWS.reduce((sum, k) => sum + h.timing[k], 0) === h.early.hits)
+    if (data.permissions?.singleRounds === false) continue
     for (const key of WINDOWS) check(h.timing[key] === h.boxes.filter(b => b.hit && b.part === 'early' && b.window === key).length)
   }
   for (const a of answers) {
@@ -72,6 +75,14 @@ function checkHabits(data: HabitData) {
     check(habit && inWorld(a.from, worlds[habit.map]!) && a.teams <= a.count.hits)
   }
   for (const note of oldNotes) check(index.has(note.habitId) && teams.has(note.keptBy))
+  for (const id of Object.keys(data.depth?.checks ?? {})) check(index.has(id))
+  for (const c of data.depth?.common ?? []) {
+    check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+    check(tried.some(t => t.team === c.team && t.map === c.map && t.side === c.side && t.ability === c.ability && t.tested))
+  }
+  for (const c of data.depth?.comparisons ?? []) {
+    check(answers.some(a => a.habitId === c.habitId && a.ability === c.ability && a.agent === c.agent && a.window === c.window))
+  }
   const keys = weapons.map(w => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/'))
   check(distinct(keys) && keys.length === Object.keys(mainPlayer).length)
   weapons.forEach((w, i) => {
@@ -101,6 +112,10 @@ export function seasonOf(input: unknown): Season {
   checkHabits(data)
   check(habits.habits.every(h => h.map === world.name))
   check(distinct(scenes.map(r => r.scene.id)) && Object.keys(places.places).length === scenes.length)
+  if (data.permissions?.roundPairs === false) {
+    check(!maps.examples)
+    return { content: sample, examples: [sample], data }
+  }
   const playable = new Set(scenes.map(r => r.scene.map))
   check(playable.has(world.name) && [...playable].every(name => Object.hasOwn(data.worlds, name)))
   // Only an explicit index can promote a habit-map floor to a playable one.

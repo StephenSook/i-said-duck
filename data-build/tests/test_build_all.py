@@ -56,6 +56,7 @@ def test_printed_rows_balance_at_each_step(tmp_path, monkeypatch, capsys):
     totals = json.loads(capsys.readouterr().out)
     assert totals == json.loads((out / "totals.json").read_text())
     drops = totals["dropped"]
+    assert json.loads((out / "tried.json").read_text())["depth"]["dropped"] == drops
     assert drops["rounds with no map"] == drops["rounds with a team not on the map"] == 1
     assert drops["rounds in an invalid session"] == 2
     assert drops["rounds with a broken side order"] == drops["team rounds with no line-up"] == 1

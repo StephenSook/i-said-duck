@@ -76,13 +76,15 @@ def settings(path, data):
         "ownTeam": None,
         "dates": False,
         "opponents": False,
+        "singleRounds": True,
+        "roundPairs": True,
         "habitsPerTeam": 0,
         "boxesPerHabit": 0,
     }
     given = read(path, "settings file")
     need(isinstance(given, dict) and given.keys() <= rules.keys(), "Check the setting names.")
     rules.update(given)
-    for key in ("dates", "opponents"):
+    for key in ("dates", "opponents", "singleRounds", "roundPairs"):
         need(type(rules[key]) is bool, f"Set {key} to true or false.")
     for key in ("habitsPerTeam", "boxesPerHabit"):
         need(type(rules[key]) is int and rules[key] >= 0, f"Set {key} to a whole number of zero or more.")
@@ -170,15 +172,17 @@ def our_counts(team, found, tried):
     }
 
 
+def old_notes(kept, own, faced):
+    rivals = {other for team, other in faced if team == own}
+    return [{"keptBy": own, "habitId": h["id"]} for h in kept if h["state"] == "dead" and h["team"] in rivals]
+
+
 def select(data, rules, left):
     def allowed(row):
         for key, names in (("map", rules["maps"]), ("team", rules["teams"])):
             if row[key] not in names:
                 left[key] += 1
                 return False
-        if not rules["dates"]:
-            left["dates"] += 1
-            return False
         return True
 
     found = data["habits-defence"] + data["habits-attack"]
@@ -188,13 +192,14 @@ def select(data, rules, left):
             continue
         if any(b["event"] not in rules["events"] for b in h["boxes"]):
             left["events"] += 1
-        elif len(h["boxes"]) > rules["boxesPerHabit"]:
+        elif rules["singleRounds"] and len(h["boxes"]) > rules["boxesPerHabit"]:
             left["boxesPerHabit"] += 1
             left["boxes"] += len(h["boxes"])
         elif per_team[h["team"]] >= rules["habitsPerTeam"]:
             left["habitsPerTeam"] += 1
         else:
             per_team[h["team"]] += 1
+            h = {**h, "boxes": [b.copy() for b in h["boxes"]]}
             for box in h["boxes"]:
                 need(
                     set(box["comp"]) <= scenes.ROLE_OF.keys()
@@ -236,9 +241,27 @@ def select(data, rules, left):
         all(a["agent"] in scenes.ROLE_OF and a["ability"] in answers.KIND_OF for a in info),
         "Check the agents and abilities in tried.json.",
     )
+    own = rules["ownTeam"]
+    notes = []
+    if rules["opponents"] and own in {t["team"] for t in tried + views}:
+        notes = old_notes(kept, own, data["tried"].get("faced", []))
+    doc = {"tried": tried, "abilities": info, "oldNotes": notes}
+    if depth := data["tried"].get("depth"):
+        doc["depth"] = {
+            **depth,
+            "checks": {k: v for k, v in depth["checks"].items() if k in ids},
+            "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
+            "common": [
+                c for c in depth["common"] if c["team"] in rules["teams"] and c["map"] in rules["maps"]
+            ],
+        }
+    if not rules["singleRounds"]:
+        for h in kept:
+            left["boxes"] += len(h["boxes"])
+            h["boxes"] = []
     return (
         kept,
-        {"tried": tried, "abilities": info, "oldNotes": []},
+        doc,
         replies,
         {"weapons": views, "mainPlayer": main},
     )
@@ -361,23 +384,44 @@ def prepare(folder, drawn, rules, data, sample):
     for name, places in rules["maps"].items():
         base = template(folder, data["bounds"], name, sample)
         worlds.append(drawing(drawn / (name + ".json"), base, places))
-    first = next(iter(rules["maps"]), None)
+    if not rules["roundPairs"]:
+        # The first file needs a habit, but practice no longer decides which map comes first.
+        used = {h["map"] for h in kept}
+        worlds.sort(key=lambda w: w["name"] not in used)
+    first = worlds[0]["name"] if worlds else None
     practice = [h for h in kept if h["map"] == first]
-    records = approved(folder, {h["id"] for h in kept}, sample, left)
+    records = approved(folder, {h["id"] for h in kept}, sample, left) if rules["roundPairs"] else []
     playable = {r["scene"]["map"] for r in records}
     own = rules["ownTeam"]
     totals = {"files": 0, "maps": 0, "habits": 0, "scenes": 0, "leftOut": dict(left)}
     if own:
         totals["own"] = our_counts(own, data["habits-defence"] + data["habits-attack"], data["tried"])
-    if first not in playable:
+    if not practice or (rules["roundPairs"] and first not in playable):
         print(json.dumps(totals))
         need(worlds, "Name a practice map in the settings.")
-        need(rules["dates"], "The reader requires dates on counts, boxes and approvals.")
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
+    season["permissions"] = {k: rules[k] for k in ("dates", "opponents", "singleRounds", "roundPairs")}
+    if not rules["dates"]:
+        for h in kept:
+            for box in h["boxes"]:
+                box["date"] = None
+        for record in records:
+            record["approvedAt"] = None
+        depth = tried.get("depth", {})
+        depth.pop("stale", None)
+        counts = [h[k] for h in kept for k in ("early", "later", "others")]
+        counts.extend(w["held"] for w in weapons["weapons"])
+        counts.extend(t["used"] for t in tried["tried"])
+        counts.extend(a["count"] for a in replies)
+        counts.extend(c[k] for c in depth.get("common", []) for k in ("early", "others"))
+        counts.extend(c[k] for c in depth.get("comparisons", []) for k in ("with", "without") if c[k])
+        for count in counts:
+            count.update({"from": "", "to": ""})
+        totals["leftOut"]["dates"] = len(counts)
     docs = {
         "places": {"places": {}},
         "habits": {"habits": practice},

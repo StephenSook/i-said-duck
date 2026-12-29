@@ -1,6 +1,8 @@
 import constants from '@duck/contracts/constants.json'
 import { range } from './reader-range.json'
-import { world } from '../ground.ts'
+import { selected } from '../source/index.ts'
+import { depth } from '../../../content/made-up/tried.json'
+import { SeasonEvidence } from '../habits/Evidence.tsx'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
 import { Standing, type Doing } from '../art/Figures.tsx'
@@ -12,10 +14,11 @@ declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
 
+const season = selected?.data ?? { madeUp: true, depth }
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'Each player sees only their own arrow until the coach shows them all.' },
-  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count how often the team uses the same spot. Then we check again in later matches.' + (world.madeUp ? ' These counts are made up.' : '') },
+  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count how often the team uses the same spot. Then we check again in later matches.' + (season.madeUp ? ' These counts are made up.' : '') },
   { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'We compare the paths players draw. We cannot tell what they understood. On your own, you draw every seat.' },
 ]
 
@@ -29,7 +32,7 @@ const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: s
   5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count',
     method: "In this browser, we check each screen for another player's arrow, the coach's good answers and the later count." },
   // This counts the made-up habits, so it only stands beside them.
-  ...(world.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count',
+  ...(season.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count',
     method: 'We count one team, on one map, on one side, in every round where they could have done it.' } }),
 }
 
@@ -90,6 +93,7 @@ export function How() {
         </table>
         <p className="note">Print the table with <code>pnpm -s tests:count</code></p>
       </section>
+      <SeasonEvidence data={season} />
       <div className="mt-16 pt-6">
         <p className="note">
           {__BUILD_ID__ === 'dirty' ? 'This build has uncommitted changes.' : __BUILD_ID__ === null ? 'This is a local build.' : (
