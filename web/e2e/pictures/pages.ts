@@ -167,6 +167,7 @@ export async function table(p: Page, take: Take) {
 
 export async function pages(p: Page, take: Take) {
   for (const [path, name, heading] of [
+    ['/peek', 'Try to peek', 'Try to peek'],
     ['/privacy', 'Privacy', 'Privacy'], ['/judges', 'Judges', 'For judges'],
     ['/missing', 'Not found', 'Nobody went here'], ['/how', 'How it works', 'How it works'],
   ] as const) {
