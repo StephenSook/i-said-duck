@@ -392,6 +392,8 @@ test('the whole loop works with no connection', async ({ page, context }) => {
   await press(page, 'Finish with these words')
   await finish(page)
   await expect(page.getByRole('heading', { name: /One job|Round recap/ })).toBeVisible()
+  // The link is made on this device, so it needs no connection either.
+  await expect(page.getByRole('button', { name: 'Copy a link to this round' })).toBeEnabled()
   await context.setOffline(false)
   await expect(page.getByText(/offline|No connection/i)).toHaveCount(0)
 })
