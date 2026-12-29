@@ -39,7 +39,11 @@ jobs:
       # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
       - run: pnpm exec playwright install chromium
       - run: pnpm build
-      - run: pnpm e2e --shard=${{ matrix.part }}/12
+      # The film pages take four minutes on their own. In part 1 they came too close to the time limit, so the lightest part runs them.
+      - run: pnpm e2e --shard=${{ matrix.part }}/12 --grep-invert film/film.spec.ts
+      - name: the film pages
+        if: matrix.part == 11
+        run: pnpm e2e film/film.spec.ts
       - name: seven browsers play one round on the real room server
         if: matrix.part == 12
         run: pnpm e2e:live
