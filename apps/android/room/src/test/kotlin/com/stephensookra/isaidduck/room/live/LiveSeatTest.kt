@@ -51,6 +51,13 @@ class LiveSeatTest {
             line.welcome()
         }
         val match = fixture("view-drawing").replace("\"madeUp\":true", "\"madeUp\":false")
+        val early = join()
+        line.events.message(match)
+        line.events.lost(4004)
+        // Closed early is only closed. The rounds are over when their time is up.
+        assertEquals(Status.Closed, early.state.status)
+        assertNull(early.state.view)
+        assertFalse(early.matchEnded)
         val player = join()
         line.events.message(match)
         assertIs<View.Drawing>(player.state.view)
@@ -60,6 +67,7 @@ class LiveSeatTest {
         assertEquals(Status.Closed, player.state.status)
         assertNull(player.state.view)
         assertNull(player.state.pending)
+        assertTrue(player.matchEnded)
         wall = java.time.LocalDate.of(2027, 3, 1).toEpochDay() * 86_400_000L
         val late = join()
         line.events.message(match)

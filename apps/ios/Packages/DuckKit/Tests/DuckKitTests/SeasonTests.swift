@@ -584,6 +584,7 @@ extension SeasonTests {
         #expect(player.view != nil)
         _ = player.step(.lost(4004), at: 3, wall: .distantPast)
         #expect(player.view == nil)
+        #expect(!player.matchEnded && player.status == .stopped)
         #expect(player.step(.start, at: 4, wall: .distantPast).isEmpty)
     }
 }

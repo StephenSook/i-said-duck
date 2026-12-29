@@ -108,7 +108,7 @@ class LiveSeat(
     // The socket can stop before the screen does, including on the final card.
     private var hasMatch = initial.view?.includesMatch() == true
     private var cutoff: Cancel? = null
-    val matchEnded get() = hasMatch && (state.status == Status.Closed || !mayShow(false, now()))
+    val matchEnded get() = hasMatch && !mayShow(false, now())
 
     fun checkTime() {
         cutoff?.invoke()

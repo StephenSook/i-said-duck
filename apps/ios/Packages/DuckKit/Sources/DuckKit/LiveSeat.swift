@@ -308,7 +308,8 @@ public struct LiveSeat: Sendable {
 
     private mutating func lost(_ code: Int, _ now: Double) -> [Effect] {
         if code == 4004 {
-            if hasMatch { return endMatch() }
+            // Closed early is only closed. The rounds are over when their time is up.
+            if hasMatch { dropRound() }
             return stop(Refusal(field: "room", why: "This room has closed.", fix: "Ask for a new link."), forget: true)
         }
         if code == 4009 && welcomed {
@@ -324,14 +325,18 @@ public struct LiveSeat: Sendable {
         return [.disconnect]
     }
 
-    private mutating func endMatch() -> [Effect] {
-        matchEnded = true
+    private mutating func dropRound() {
         canRejoin = false
         view = nil
         guess = nil
         finishedRound = nil
         reasonDraft = nil
         pendingLockRound = nil
+    }
+
+    private mutating func endMatch() -> [Effect] {
+        matchEnded = true
+        dropRound()
         return stop(Refusal(field: "room", why: "These match rounds are over.", fix: "Try the made-up rounds."), forget: true)
     }
 
