@@ -102,3 +102,20 @@ it('releases a downloaded season including references held by map and filter mod
   expect(counts.rounds).toBeUndefined()
   expect(madeUp.content.world.places.length).toBeGreaterThan(0)
 })
+
+it('finds a left match room when the browser keeps nothing and only the memory of the page holds it', async () => {
+  const { clearMatchData } = await import('./matchEnd.ts')
+  const { keep, kept } = await import('../local/keep.ts')
+  const room = 'm'.repeat(22)
+  const other = 'n'.repeat(22)
+  const off = () => { throw new Error('storage is off') }
+  vi.stubGlobal('sessionStorage', { getItem: off, setItem: off, removeItem: off })
+  try {
+    keep('duck-floors-room' + room, true)
+    keep('duck-draft-' + room + '-1-sample', { path: [] })
+    keep('duck-draft-' + other + '-1-sample', { path: [] })
+    clearMatchData()
+    expect(kept('duck-draft-' + room + '-1-sample')).toBeNull()
+    expect(kept('duck-draft-' + other + '-1-sample')).toEqual({ path: [] })
+  } finally { vi.unstubAllGlobals() }
+})

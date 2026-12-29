@@ -1,5 +1,5 @@
 import type { Season } from './season.ts'
-import { forgetMatching, keep, kept, sentenceSlot } from '../local/keep.ts'
+import { forgetMatching, keep, kept, keptKeys, sentenceSlot } from '../local/keep.ts'
 
 export const MATCH_ENDS = Date.UTC(2027, 1, 3, 23)
 export const mayShow = (madeUp: boolean, now: number) => madeUp || now < MATCH_ENDS
@@ -70,11 +70,13 @@ export function clearMatchData() {
   keep('duck-match', null)
   forgetMatching(/^duck-(draft|table)-match-/)
   try { localStorage.removeItem('duck-match') } catch { /* private browsing */ }
+  for (const key of keptKeys()) {
+    const room = /^duck-floors-(?:room|saved)([\w-]+)$/.exec(key)
+    if (room) clearRoom(room[1]!)
+  }
   try {
     const solo = sessionStorage.getItem('duck-source')?.endsWith(',false]')
     for (const key of Object.keys(sessionStorage)) {
-      const room = /^duck-floors-(?:room|saved)([\w-]+)$/.exec(key)
-      if (room) clearRoom(room[1]!)
       if (solo && key.startsWith('duck-step-')) {
         const seal = kept<{ room?: { now?: { sealHash?: string } } }>(key)?.room?.now?.sealHash
         if (seal) clearRoom('alone-' + seal)
