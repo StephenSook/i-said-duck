@@ -4,11 +4,11 @@
     {
       "name": "alone",
       "says": "You draw one arrow to Middle gap. Leave at 0 s, there at 9 s.",
-      "print": "fb1e791c76d5cecc34a8a9616422ff63f140e2ac0f73460c495ea8c3e348760e",
+      "print": "5676f9fa4930cf2c712c0dc5cc715a9b01753e3592c2d09ba3e62dd7ff843454",
       "width": 896,
       "height": 928,
-      "bytes": 35988,
-      "sha256": "7aa355e8403986207a0c1c58526ad71b4f4aecaa3c87bc923f1a0795848b0bbe"
+      "bytes": 34610,
+      "sha256": "74e56797a7e3804090665693fae00b7cd1761c972059bc88fac5d6655a2b5af3"
     },
     {
       "name": "together",
