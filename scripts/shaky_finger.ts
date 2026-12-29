@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import type { Point } from '@duck/contracts'
 import { random } from '@duck/reader'
 import { follow } from '../web/src/map/follow.ts'
+import { stoppedShort } from '../web/src/map/stoppedShort.ts'
 import { route, touchesWall, type World } from '../web/src/map/route.ts'
 
 const metresPerPixel = 1 / 2.7
@@ -14,7 +15,7 @@ const length = (path: Point[]) => path.slice(1).reduce((sum, p, i) => sum + dist
 const kindName = ({ wobble, movePixels }: FingerKind) => `${wobble}m / ${movePixels}px`
 
 export type FingerKind = { wobble: number; movePixels: number }
-export type Counts = { tries: number; stuck: number; longWay: number; wall: number }
+export type Counts = { tries: number; stuck: number; told: number; longWay: number; wall: number }
 export type Trial = {
   map: string
   dot: Point
@@ -22,6 +23,7 @@ export type Trial = {
   kind: FingerKind
   short: number
   stuck: boolean
+  told: boolean
   longWay: boolean
   wall: boolean
 }
@@ -31,6 +33,7 @@ export function countTrials(trials: Trial[]): Counts {
   return {
     tries: trials.length,
     stuck: trials.filter(trial => trial.stuck).length,
+    told: trials.filter(trial => trial.stuck && trial.told).length,
     longWay: trials.filter(trial => trial.longWay).length,
     wall: trials.filter(trial => trial.wall).length,
   }
@@ -63,6 +66,7 @@ export function runTry(world: World, dot: Point, place: World['places'][number],
     kind,
     short,
     stuck: short > 3,
+    told: stoppedShort(stroke.path, place.at, world),
     longWay: shortest > 0 && drawn > shortest * 1.5,
     wall,
   }
@@ -149,11 +153,11 @@ function main() {
       console.log(`${trial.map} | ${trial.dot.x},${trial.dot.y} | ${trial.place} | ${kindName(trial.kind)} | ${trial.short.toFixed(2)} m short`)
     }
   }
-  console.log('map | finger | tries | stuck | long way | wall')
+  console.log('map | finger | tries | stuck | told | long way | wall')
   for (const row of result.rows) {
-    console.log(`${row.map} | ${kindName(row.kind)} | ${row.tries} | ${row.stuck} | ${row.longWay} | ${row.wall}`)
+    console.log(`${row.map} | ${kindName(row.kind)} | ${row.tries} | ${row.stuck} | ${row.told} | ${row.longWay} | ${row.wall}`)
   }
-  console.log(`TOTAL | all | ${result.totals.tries} | ${result.totals.stuck} | ${result.totals.longWay} | ${result.totals.wall}`)
+  console.log(`TOTAL | all | ${result.totals.tries} | ${result.totals.stuck} | ${result.totals.told} | ${result.totals.longWay} | ${result.totals.wall}`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

@@ -10,6 +10,7 @@ import { keep, kept } from '../local/keep.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { nice } from '../ui/words.ts'
 import { follow } from '../map/follow.ts'
+import { stoppedShort } from '../map/stoppedShort.ts'
 import { inWorld, type World } from '../map/route.ts'
 import { DRAWING_FAULTS } from './faults.ts'
 import { ghostEnd, HAND_SCALE } from './ghost.ts'
@@ -45,7 +46,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   })
   const [saved, setSaved] = useState(true)
   const [hint, setHint] = useState('')
-  const drawing = useRef<number | null>(null)
+  const drawing = useRef<{
+    id: number; x: number; y: number; began: number; blocked: boolean; stroke: Pick<Pad, 'path' | 'strokes'>
+  } | null>(null)
   useEffect(() => {
     // Keep the unfinished path but never join a new touch to an interrupted stroke.
     const stop = () => { drawing.current = null }
@@ -56,9 +59,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       document.removeEventListener('visibilitychange', stop)
     }
   }, [])
-  const began = useRef(0)
   const touched = useRef(false)
-  const change = (more: Partial<Pad>) => { touched.current = true; setHint(''); setPad((old) => ({ ...old, ...more })) }
+  const change = (more: Partial<Pad>) => {
+    touched.current = true
+    if (hint !== BEHIND || more.path || more.hold) setHint('')
+    setPad(old => ({ ...old, ...more }))
+  }
   useEffect(() => { if (slot && touched.current) setSaved(keep(slot, pad)) }, [slot, pad])
 
   const { path, hold, leaveAt, ability, at, level } = pad
@@ -91,14 +97,13 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   }, [ended])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     if (drawing.current !== null || !e.isPrimary || busy) return
+    setHint('')
     if (e.pointerType !== 'mouse' && !near(e.clientX, e.clientY)) {
       tap.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
       return
     }
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
-    drawing.current = e.pointerId
-    began.current = e.timeStamp
     begin(e, false)
   }
   const begin = (e: PointerEvent, tapOnly: boolean) => {
@@ -111,13 +116,17 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     const blocked = away && next === initial
     if (blocked && tapOnly) return setHint(BEHIND)
     change({ hold: false, place: '', ...next, level: me.level })
-    if (blocked) setHint(BEHIND)
+    if (!tapOnly) drawing.current = { id: e.pointerId, x: e.clientX, y: e.clientY, began: e.timeStamp, blocked, stroke: next }
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
-    if (drawing.current !== e.pointerId) return
+    const drag = drawing.current
+    if (drag?.id !== e.pointerId) return
     const { point, scale } = place(e.clientX, e.clientY)
-    const now = Math.round(e.timeStamp - began.current)
-    setPad(old => follow(old, point, scale, world, now))
+    // A lift can arrive before React paints the last move.
+    const next = follow(drag.stroke, point, scale, world, Math.round(e.timeStamp - drag.began))
+    if (next === drag.stroke) return
+    drag.stroke = next
+    setPad(old => ({ ...old, ...next }))
   }
   const up = (e: PointerEvent) => {
     const from = tap.current
@@ -127,8 +136,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       begin(e, true)
       return
     }
-    if (drawing.current !== e.pointerId) return
+    const drag = drawing.current
+    if (drag?.id !== e.pointerId) return
     drawing.current = null
+    if (e.type !== 'pointerup') return
+    const stationary = drag.x === e.clientX && drag.y === e.clientY && drag.stroke.path.length === 1
+    if (stationary ? drag.blocked : stoppedShort(drag.stroke.path, place(e.clientX, e.clientY).point, world)) setHint(BEHIND)
   }
 
   const reach = reachRadius(leaveAt, limits)
@@ -188,7 +201,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
             </g>
           )}
         </MapView>
-        <p className="guide m-0" role="status" data-pad-hint={guide === hints.hint ? '' : undefined} data-loud={hint || tooFar ? '' : undefined}>{guide}</p>
+        <p className="guide m-0" role="status" data-reserve={tooFar || BEHIND} data-pad-hint={guide === hints.hint ? '' : undefined} data-loud={hint || tooFar ? '' : undefined}>
+          {guide && <span>{guide}</span>}
+        </p>
       </div>
 
       <div className="controls grid content-start gap-3 lg:gap-2">

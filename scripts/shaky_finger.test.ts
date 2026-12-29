@@ -19,8 +19,15 @@ describe('the shaky finger counts', () => {
     expect(route(p(12, 15), world.places[0]!.at, world).length).toBeGreaterThan(1)
     const result = runTry(world, p(12, 15), world.places[0]!, kind, 11)
     expect(result.stuck).toBe(true)
+    expect(result.told).toBe(true)
     expect(result.short).toBeGreaterThan(3)
     expect(result.wall).toBe(false)
+
+    const wide = { ...world, walls: [[p(14, 0), p(26, 0), p(26, 28), p(14, 28)]] }
+    const onWall = runTry(wide, p(12, 15), { name: 'On wall', at: p(20, 15), level: 0 }, kind, 11)
+    expect(onWall.stuck).toBe(true)
+    expect(onWall.told).toBe(false)
+    expect(countTrials([result, onWall])).toMatchObject({ stuck: 2, told: 1 })
   })
 
   it('does not count a clear straight drag as stuck or long', () => {
@@ -33,6 +40,7 @@ describe('the shaky finger counts', () => {
     }
     const result = runTry(world, p(2, 2), world.places[0]!, kind, 11)
     expect(result.stuck).toBe(false)
+    expect(result.told).toBe(false)
     expect(result.longWay).toBe(false)
     expect(result.wall).toBe(false)
   })
@@ -59,15 +67,15 @@ describe('the shaky finger counts', () => {
     const first = measure()
     expect(countTrials(first.trials)).toEqual(first.totals)
     expect(first.rows).toHaveLength(27)
-    expect(first.totals).toEqual({ tries: 11430, stuck: 843, longWay: 268, wall: 0 })
+    expect(first.totals).toEqual({ tries: 11430, stuck: 843, told: 843, longWay: 268, wall: 0 })
     expect(first.totals.tries).toBe(first.trials.length)
   })
 
   it('counts each kind of try once', () => {
     const trial: Trial = {
       map: 'Test floor', dot: p(1, 1), place: 'Test place', kind, short: 4,
-      stuck: true, longWay: true, wall: true,
+      stuck: true, told: false, longWay: true, wall: true,
     }
-    expect(countTrials([trial])).toEqual({ tries: 1, stuck: 1, longWay: 1, wall: 1 })
+    expect(countTrials([trial])).toEqual({ tries: 1, stuck: 1, told: 0, longWay: 1, wall: 1 })
   })
 })

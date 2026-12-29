@@ -7,7 +7,8 @@ import kotlin.math.*
 import kotlin.test.*
 
 class FollowTest {
-    @Serializable private class Cases(val madeUp: Boolean, val cases: List<Case>)
+    @Serializable private class Cases(val madeUp: Boolean, val cases: List<Case>, val lifts: List<Lift>)
+    @Serializable private class Lift(val end: Point, val finger: Point, val full: Boolean, val expected: Boolean)
     @Serializable private class Case(
         val map: String, val start: Point, val fingers: List<Point>, val metresPerPixel: Double, val expected: List<Point>,
     )
@@ -41,6 +42,11 @@ class FollowTest {
     @Test fun everySharedDrag() {
         val sample = Json.decodeFromString<Cases>(shared("follow-cases.json"))
         assertTrue(sample.madeUp && sample.cases.size >= 8)
+        assertTrue(sample.lifts.isNotEmpty())
+        for (lift in sample.lifts) {
+            val line = Stroke(List(if (lift.full) madeUp.world.maxPoints else 1) { lift.end })
+            assertEquals(lift.expected, line.stoppedShort(lift.finger, madeUp.world), lift.finger.toString())
+        }
         val maps = listOf(madeUp.world, orchard).associateBy { it.name }
         for (case in sample.cases) {
             val world = maps.getValue(case.map)

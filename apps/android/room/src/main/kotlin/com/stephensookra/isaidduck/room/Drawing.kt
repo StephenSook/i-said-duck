@@ -18,6 +18,10 @@ data class Stroke(
     val touchedWall: Boolean = false,
     val strokes: List<Long> = List(path.size) { 0L },
 ) {
+    fun stoppedShort(finger: Point, world: World) =
+        path.isNotEmpty() && path.size < world.maxPoints && metres(path.last(), finger) > 3 &&
+            finger in world && !world.touchesWall(finger, finger)
+
     /** A touch near the dot starts a drag. A touch further away walks straight there, so tapping works as well as dragging. */
     fun begin(at: Point, world: World): Stroke {
         val line = beginDrag(at, world)

@@ -291,6 +291,23 @@ import XCTest
         XCTAssertEqual(picker.frame.minY, pickerTop, accuracy: 1)
     }
 
+    func testShortLineCanStillLock() {
+        start()
+        press(app.buttons["Draw what you would do"])
+        let wall = app.staticTexts["That is behind a wall. Drag from your dot and go around it."]
+        drag(from: (6, 6), to: (33, 2))
+        XCTAssert(wall.waitForExistence(timeout: 3))
+        let picker = app.buttons["Go to"]
+        let top = picker.frame.minY
+        tap(at: (6, 30))
+        XCTAssert(wall.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(picker.frame.minY, top, accuracy: 1)
+        drag(from: (6, 6), to: (33, 2))
+        XCTAssert(wall.waitForExistence(timeout: 3))
+        press(app.buttons["Lock my arrow"])
+        XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
+    }
+
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
         start()
         app.buttons["Draw what you would do"].tap()
