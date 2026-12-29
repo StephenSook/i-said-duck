@@ -181,14 +181,16 @@ export function moves(w: WeaponView, data?: HabitData): string {
   return rest ? `${seen} Stayed close in ${rest.small}.${rest.missing ? ` We could not see all of ${rest.missing}.` : ''}` : seen
 }
 
-/** One finished sentence for a team about its own old notes. */
+/** The season lists a habit. We do not know what the team wrote down. */
 export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, habitId }) => {
   const h = data.habits.find((x) => x.id === habitId)
   if (!h) return []
-  const tail = { dead: 'are out of date', unclear: 'may be out of date', alive: 'still hold' }[h.state]
+  const tail = { dead: 'would be out of date', unclear: 'may be out of date', alive: 'would still hold' }[h.state]
+  const counts = h.early.from && h.later.from
+    ? `: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}` : ''
   return [{
     keptBy, habit: h, madeUp: data.madeUp,
-    say: !h.early.from ? `Your notes on ${h.team} ${tail}.` : `Your notes on ${h.team} ${tail}: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.`,
+    say: `An old note on ${h.team} ${tail}${counts}.`,
     more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
   }]
 })

@@ -13,7 +13,7 @@ import { later } from '../ui/later.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Start } from './Start.tsx'
 
-type Options = { together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }
+type Options = { WayIn?: typeof import('./OtherMaps.tsx').WayIn; together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }
 type SessionProps = Options & { steps: Map<string, Step>; old: ReturnType<typeof storedStep> }
 const failed = 'The next page did not load. Check your connection and press again, or reload. Your sentence is kept.'
 let play: typeof import('./Steps.tsx') | undefined
@@ -23,9 +23,7 @@ const Steps = later<SessionProps>(async () => {
 })
 
 // Keep the season off the critical path of the ordinary first page.
-const OtherMaps = later(() => import('../local/courtyard.ts').then(({ practice }) =>
-  function ExtraPractice() { return <Practice choose={practice} /> },
-))
+const OtherMaps = later(() => import('./OtherMaps.tsx').then(m => m.OtherMaps))
 
 export function Solo() {
   const { search, hash } = useLocation()
@@ -53,7 +51,7 @@ export function Practice(props: Options) {
   return <Page {...props} steps={steps} old={old} />
 }
 
-function Session({ choose, together = false, steps, old }: SessionProps) {
+function Session({ choose, WayIn, together = false, steps, old }: SessionProps) {
   const navigate = useNavigate()
   const navigation = useNavigationType()
   const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
@@ -175,7 +173,9 @@ function Session({ choose, together = false, steps, old }: SessionProps) {
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
-        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
+        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={id => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting}>
+            {WayIn && <WayIn room={room} waiting={waiting} go={go} />}
+          </Start>
         : play && <play.Steps together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} />}
     </div>
   )

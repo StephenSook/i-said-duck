@@ -16,21 +16,21 @@ export function useKept(slot: string, first: string) {
   return [text, (next: string) => { setText(next); setSaved(keep(slot, next)) }, saved] as const
 }
 
-type Sentence = { text?: string; picked: number[] }
+type Sentence = { text?: string; picked?: number[] }
 
-export function useSentence(slot: string, first: string) {
+export function useSentence(slot: string, first: string, opening = 0) {
   const [draft, setDraft] = useState<Sentence>(() => {
     const old = kept<Sentence | string>(slot)
     const text = typeof old === 'string' ? old : old?.text
     const picked = typeof old === 'object' ? old?.picked : null
     return {
       ...(typeof text === 'string' && text.length <= 200 ? { text } : {}),
-      picked: Array.isArray(picked) && picked.every(i => Number.isInteger(i) && GOALS[i]) ? [...new Set(picked)] : [0],
+      ...(Array.isArray(picked) && picked.every(i => Number.isInteger(i) && GOALS[i]) ? { picked: [...new Set(picked)] } : {}),
     }
   })
   const [saved, setSaved] = useState(true)
   const change = (next: Sentence) => { setDraft(next); setSaved(keep(slot, next)) }
-  return { ...draft, typed: draft.text !== undefined, text: draft.text ?? first, saved, setText: (text: string) => change({ ...draft, text }), setPicked: (picked: number[]) => change({ ...draft, picked }) }
+  return { picked: draft.picked ?? [opening], typed: draft.text !== undefined, text: draft.text ?? first, saved, setText: (text: string) => change({ ...draft, text }), setPicked: (picked: number[]) => change({ ...draft, picked }) }
 }
 
 export function PickGoals({ picked, onChange, disabled }: { picked: number[]; disabled?: boolean; onChange: (picked: number[]) => void }) {

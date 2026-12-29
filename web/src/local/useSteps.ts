@@ -6,6 +6,7 @@ import type { Draft, Goal } from '@duck/contracts'
 import { GOALS } from '../ui/words.ts'
 import { madeUp } from '../content.ts'
 import { endVisit, keep, kept } from './keep.ts'
+import { openingFor } from './opening.ts'
 import { packRoom, type PackedRoom } from './snapshot.ts'
 import type { Room } from './room.ts'
 
@@ -85,7 +86,7 @@ export function linkOf(step: Step): string {
   const round = now.wording ? now : shown.at(-1) ?? now
   const params = new URLSearchParams({ round: now.sceneId, step: name, words: round.wording })
   const goals = round.goals.map(g => g.how).join(',')
-  if (goals && goals !== GOALS[0]!.goal.how) params.set('goals', goals)
+  if (goals && goals !== openingFor(now.sceneId).goal.how) params.set('goals', goals)
   return '#' + params
 }
 export function readLink(hash: string): StepLink | null {
@@ -94,7 +95,7 @@ export function readLink(hash: string): StepLink | null {
   if (!round || !words) return null
   const marked = p.get('goals')?.split(',')
   const goals = GOALS.flatMap(({ goal }) => marked?.includes(goal.how) ? [goal] : [])
-  return { round, words, step: p.get('step') ?? 'draw', goals: goals.length ? goals : [GOALS[0]!.goal] }
+  return { round, words, step: p.get('step') ?? 'draw', goals: goals.length ? goals : [openingFor(round).goal] }
 }
 
 declare global {

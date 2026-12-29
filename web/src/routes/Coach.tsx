@@ -175,7 +175,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
             <p className="m-0">{readable(note)}{patches && !note.includes(patches) && patches.slice(1)}</p>
           </div>
           <div className="grid gap-4">
-            <FirstWords runs={runs} key={view.roundId} example={firstWords(view.habit)} filled={small} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
+            <FirstWords runs={runs} key={view.roundId} sceneId={live ? '' : view.scene.id} example={firstWords(view.habit)} filled={small} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
           </div>
         </div></Poster>
       )

@@ -142,6 +142,11 @@ test('a full store warns on a card edit', async ({ page }) => {
 
 test('the downloaded picture has the plan on the card', async ({ page }) => {
   await page.goto('/?habit=swans-pondside-alarm')
+  await press(page, 'Use my words')
+  await expect(page.getByLabel('Everyone goes around')).toBeChecked()
+  await page.getByLabel('Everyone goes around').press('Space')
+  await page.getByLabel('One person clears').press('Space')
+  await page.getByLabel('Your sentence').fill('Clear the alarm box.')
   await correct(page)
   await page.getByLabel('With what?').fill('a flash')
   await press(page, 'Make the card')
@@ -160,6 +165,24 @@ test('the downloaded picture has the plan on the card', async ({ page }) => {
   await press(page, 'Save as picture')
   expect(await (await download).failure()).toBeNull()
   expect((await rows.jsonValue()).join(' ')).toContain(await plan.innerText())
+})
+
+test('the coach can switch pairs and keep a different answer in a link', async ({ page }) => {
+  await page.goto('/?habit=kettles-rooftops-defence-alarmbot')
+  await expect(page.locator('.sentence')).toContainText('Somebody clear the alarmbot')
+  await page.getByLabel('Way in').selectOption({ label: 'Chimney' })
+  await expect(page.locator('.sentence')).toContainText('Go around the alarmbot')
+  await expect(page.locator('main')).toContainText('There is time to go around it.')
+  await sizes(page)
+  await press(page, 'Use my words')
+  await expect(page.getByLabel('Everyone goes around')).toBeChecked()
+  await page.getByLabel('Everyone goes around').press('Space')
+  await page.getByLabel('One person clears').press('Space')
+  await page.getByLabel('Your sentence').fill('Clear it now.')
+  await page.reload()
+  await expect(page.getByLabel('One person clears')).toBeChecked()
+  await page.locator('.main-button').press('Enter')
+  await expect(page).toHaveURL(/round=roof-3.*goals=clear-with-ability/)
 })
 
 test('the Operator totals do not show Odin as a filter', async ({ page }) => {

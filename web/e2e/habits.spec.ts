@@ -393,6 +393,7 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
     await form.getByLabel('Ability').selectOption(ability!)
     await form.getByRole('button', { name: 'Check this note' }).click()
     await expect(form.locator('[data-note]')).toContainText(say!)
+    if (team === 'Lanterns') await expect(form.locator('[data-note]')).toContainText('Your notes on Lanterns are out of date.')
   }
   await form.getByLabel('Opponent').selectOption('Lanterns')
   await form.getByRole('button', { name: 'Show it on the map' }).click()
@@ -402,10 +403,12 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
   expect(kept).not.toContain('quackword')
 })
 
-test("a team's own old note is a finished sentence, marked made up", async ({ page }) => {
+test('a listed note names the team without claiming to have their notes', async ({ page }) => {
   await open(page)
   const slot = page.getByRole('region', { name: 'For Teapots about Lanterns' })
-  await expect(slot).toContainText('Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.')
+  await expect(slot.getByText('For Teapots', { exact: true })).toBeVisible()
+  await expect(slot).toContainText('An old note on Lanterns would be out of date: 29 of 48 rounds, then 0 of 12.')
+  await expect(slot).not.toContainText('Your notes')
   await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Last seen Mar 4, 2031. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2. Not seen in later matches.')
   await expect(slot).toContainText('Made up')
   await slot.getByRole('button', { name: 'Show it on the map' }).click()
