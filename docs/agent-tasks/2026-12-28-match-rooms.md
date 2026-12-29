@@ -34,3 +34,16 @@ Run this file alone because the local switch affects every room in that database
 pnpm build
 LIVE=1 E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line --project=laptop match-rooms.spec.ts
 ```
+
+## After the agent
+
+Claude Code read every changed line and kept the design.
+
+- Codex worked out every walk while the page was drawing. On bigger maps that stopped the page for more than a second on a fast laptop, and a phone is slower. The path finder now uses a sorted queue and asks about each step past a wall once. It gives the same walk as before on 738 pairs of points, half of them starting between two metres. The pairs are on our made-up maps and on larger maps that are not in this repo. It took 566 ms where the old one took 6,624 ms.
+- A phone now works out the walks of its own seat alone.
+- Two new tests. One works out all 200 stored walks again and gets the same points. One checks a closed box and the edge of the map.
+- The seven-screen test ran in a real browser and passed: the coach, five players and the big screen on a second season, the saved link, and the switch-off in the middle of a round. It is part of `pnpm e2e:live` now, so GitHub runs it for every change.
+
+**Not checked:** Real phones. The time a real phone needs for the walks. A room that is open in two browsers with different seasons.
+
+Commits: 81cf013b006c, fe6245876bc8, 3599674b989f
