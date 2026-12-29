@@ -42,7 +42,7 @@ uv run pytest tests/test_season_page.py
 
    Put the first practice map first. List every place and doorway. The first map needs an approved pair only if `roundPairs` is true. Each extra map with an approved pair for a selected habit joins the practice in settings order. Other maps stay on the habit map.
 
-   Only listed teams appear. An event outside the list drops the whole habit, and also a common setup or a new one that was counted there. The strongest habits come first across both sides and all maps.
+   Only listed teams appear. An event outside the list drops the whole habit, and also a common setup or a new one that was counted there. The numbers for the other teams are one total over every counted match, so they can include an event outside the list. They never name it. The strongest habits come first across both sides and all maps.
 
    - `dates` and `opponents` default to false. Without dates, the page shows counts and hides rates and note age. Without opponent names, the page hides old notes and names in round details.
    - `singleRounds` and `roundPairs` default to true for older settings. Turn off `singleRounds` to omit round boxes, their filters and any other spot that was used only once. The box limit only applies when boxes are on.
