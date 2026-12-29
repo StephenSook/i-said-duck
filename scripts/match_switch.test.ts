@@ -36,7 +36,7 @@ test('status names the end of judging, and delete touches match rows only', asyn
   const say = vi.fn()
   await matchSwitch(['status'], { db: fake('match'), say })
   expect(say.mock.calls.flat()).toEqual(['Switch: match files', 'Version v1, in use: 10 files, 5 bytes', 'Saved sessions from match rooms: 2'])
-  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-02-04T00:00:00Z'))
+  vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 1, 4))
   await matchSwitch(['status'], { db: fake('match'), say })
   expect(say.mock.calls.flat()).toContain('Switch: match, but judging is over, so made-up files')
   const db = fake()

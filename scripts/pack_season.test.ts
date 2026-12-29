@@ -190,7 +190,7 @@ test.each([
   ['rooms: a listed name', () => badRooms(f => { f.scenes[0]!.pickedBecause = 'Madeup Playerone stood here'; return f })],
   ['rooms: a series id', () => badRooms(f => { f.habits[0]!.boxes[0]!.match = String(2_700_001); return f })],
   ['rooms: a match that is not M1', () => badRooms(f => { f.habits[0]!.boxes[0]!.match = 'hidden-value'; return f })],
-  ['rooms: an exact time in a date', () => badRooms(f => { f.habits[0]!.boxes[0]!.date = '2030-05-10T19:42:11Z'; return f })],
+  ['rooms: an exact time in a date', () => badRooms(f => { f.habits[0]!.boxes[0]!.date = '2000-01-01T19:42:11Z'; return f })],
   ['rooms: a time of day in a reason', () => badRooms(f => { f.scenes[0]!.pickedBecause = 'hidden-value 19:42'; return f })],
   ['rooms: a habit of the public season', () => {
     const { id } = (JSON.parse(readFileSync(join(from, 'habits.json'), 'utf8')) as { habits: { id: string }[] }).habits[0]!

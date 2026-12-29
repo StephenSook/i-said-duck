@@ -4,7 +4,7 @@ import { logFailure } from './log.ts'
 import { forRooms, type Rounds } from './rounds.ts'
 
 /** Judging ends on February 3, 2027 at 6:00 PM in New York, and so does the licence. No setting turns match files on after this. */
-export const MATCH_ENDS = Date.parse('2027-02-03T18:00:00-05:00')
+export const MATCH_ENDS = Date.UTC(2027, 1, 3, 23) // 11 PM in UTC. Months count from 0
 /** The only files with an address. A test compares this list with the one the site reads. */
 export const SOLO_FILES = ['world', 'scenes', 'places', 'habits', 'season/habits', 'answers', 'weapons', 'tried', 'maps']
 const PATIENCE = 2000

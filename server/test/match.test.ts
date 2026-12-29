@@ -130,7 +130,7 @@ describe('the switch', () => {
   })
   it('goes off by itself on February 3, 2027 at 6:00 PM in New York', async () => {
     expect(new Date(MATCH_ENDS).toLocaleString('en-US', { timeZone: 'America/New_York' })).toBe('2/3/2027, 6:00:00 PM')
-    expect(Date.parse(ENDS)).toBe(MATCH_ENDS)
+    expect(ENDS).toBe(MATCH_ENDS)
     const clock = vi.spyOn(Date, 'now')
     clock.mockReturnValue(MATCH_ENDS - 1)
     expect(await matchOn(env.DB)).toBe(true)

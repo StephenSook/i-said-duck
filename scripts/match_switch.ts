@@ -19,7 +19,7 @@ const DELETE = [
 function status({ db, say }: Tools, place: Place) {
   const settings = new Map(db('SELECT name, value FROM settings', place).map(r => [r.name, r.value]))
   const mode = settings.get('DATA_MODE')
-  const over = Date.now() >= Date.parse(ENDS)
+  const over = Date.now() >= ENDS
   say('Switch: ' + (mode === 'match' ? over ? 'match, but judging is over, so made-up files' : 'match files' : 'made-up files'))
   const files = db('SELECT version, count(DISTINCT name) AS files, sum(length(CAST(body AS BLOB))) AS size FROM match_files GROUP BY version', place)
   for (const { version, files: n, size } of files) say(`Version ${version}${version === settings.get('MATCH_VERSION') ? ', in use' : ''}: ${n} files, ${size} bytes`)
