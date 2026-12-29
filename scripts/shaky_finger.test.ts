@@ -37,15 +37,30 @@ describe('the shaky finger counts', () => {
     expect(result.wall).toBe(false)
   })
 
-  it('gives the same totals every time', () => {
+  it('counts each attacking dot against every named place once', () => {
+    const trials = measure().trials
+    const starts = [
+      { map: 'Pondside', dot: p(6, 6), places: 10 },
+      { map: 'Pondside', dot: p(19, 46), places: 10 },
+      { map: 'courtyard', dot: p(12, 40), places: 11 },
+      { map: 'rooftops', dot: p(56, 52), places: 12 },
+      { map: 'Pondside', dot: p(20, 48), places: 10 },
+    ]
+    for (const { map, dot, places } of starts) {
+      const attempts = trials.filter(trial => trial.map === map && trial.dot.x === dot.x && trial.dot.y === dot.y)
+      const keys = attempts.map(trial => `${trial.place}|${trial.kind.wobble}|${trial.kind.movePixels}`)
+      expect(attempts).toHaveLength(places * 9)
+      expect(new Set(keys).size).toBe(places * 9)
+      expect(new Set(attempts.map(trial => trial.place)).size).toBe(places)
+    }
+  })
+
+  it('keeps the seeded totals fixed', () => {
     const first = measure()
     expect(countTrials(first.trials)).toEqual(first.totals)
-    expect(first.rows).toHaveLength(18)
-    expect(first.totals.tries).toBe(207)
+    expect(first.rows).toHaveLength(27)
+    expect(first.totals).toEqual({ tries: 11430, stuck: 843, longWay: 268, wall: 0 })
     expect(first.totals.tries).toBe(first.trials.length)
-    expect(first.totals.wall).toBe(0)
-    expect(first.totals.longWay).toBeGreaterThan(0)
-    expect(measure().totals).toEqual(first.totals)
   })
 
   it('counts each kind of try once', () => {
