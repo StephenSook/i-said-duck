@@ -251,10 +251,10 @@ import Testing
         let practicePage = try page("Practice.tsx")
         #expect(practicePage.contains("title=\"\(TableWords.title)\""))
         #expect(practicePage.contains(">\(TableWords.open)<"))
-        #expect(practicePage.contains(">\(TableWords.guide)<"))
         #expect(practicePage.contains(" \(TableWords.all)'"))
 
         let view = try page("TableView.tsx")
+        #expect(view.contains(">\(TableWords.guide)<"))
         for words in [TableWords.left, TableWords.right, TableWords.missing, Sentences.stays] { #expect(view.contains(">\(words)<"), "\(words)") }
         #expect(view.contains(">Time {seconds(at)}<"))
         #expect(TableWords.time(9.7) == "Time 9.7 s")
