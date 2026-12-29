@@ -342,7 +342,7 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
       <div className="grid gap-1">
         {/* What the data does not record was not counted, so it gets no tag. */}
         {seen.why !== 'unrecorded' && <SourceTag from="counted" madeUp={seen.habit ? data.habitMadeUp[seen.habit.id]! : data.triedMadeUp} />}
-        <h2 className="hb-who" data-empty={seen.why}>{noFirst ? noFirstRounds(extra) : say}</h2>
+        <h2 className="hb-who" data-empty={seen.why}>{!noFirst ? say : extra ? NO_FIRST : `No first matches for ${look.team} yet.`}</h2>
       </div>
       {!noFirst && <p className="m-0">{more}</p>}
       {seen.why === 'spread' && <RejectedSpot data={data} look={look} />}

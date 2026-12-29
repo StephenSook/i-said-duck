@@ -170,6 +170,11 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     }
     await check('reveal', true)
   }
+  // When the job is done, the page offers the last line instead of a change.
+  const finish = async () => {
+    const open = page.getByRole('button', { name: 'Finish with these words', exact: true })
+    await press(await open.isVisible() ? 'Finish with these words' : 'Write the last line')
+  }
   for (let i = 0; i < teams; i++) {
     await opponent.selectOption({ index: i })
     await press(start)
@@ -182,7 +187,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await page.locator('input[type=range]').press('End')
     await press('Play again')
     await press('Show all arrows')
-    await press('Finish with these words')
+    await finish()
     if (!short) {
       await press('Go back')
       await press('Change the words')
@@ -191,9 +196,12 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press('Try it on a similar round')
       await round(5)
       await press('Put both side by side')
-      await press('Finish with these words')
+      await finish()
     }
     await choices('input[type=checkbox]')
+    // One player with the job needs a seat before there is a card.
+    const seat = page.getByLabel('Which seat?')
+    if (await seat.isVisible() && await seat.isEnabled()) await seat.selectOption('Seat 1')
     await press('Make the card')
     await press('Print it')
     await press('Copy for team chat')
@@ -279,7 +287,7 @@ export async function data(page: Page, report: Report) {
     await card.locator(':not(option)').getByText(name).filter({ visible: true }).first().waitFor()
     const words = (await card.innerText()).replace(/\s+/g, ' ')
     if (counts[i]) assert.match(words, new RegExp('1 of ' + counts[i]!.toLocaleString('en-US').replace(',', ',?') + ' round'))
-    else assert.match(words, /No (matches in the data|first matches yet)/)
+    else assert.match(words, /No (matches in the data|first matches for Jo yet)/)
     assert.equal(await page.locator('.hb-box').count(), counts[i])
     for (const fault of await audit(page, errors, true))
       report(fault === 'overflow navigation' ? fault : name + ' ' + fault)
