@@ -1,6 +1,6 @@
 # Make the nine solo files
 
-Work in `data-build` with Node 22.19 or newer. Try the whole line on made-up data first.
+Work in `data-build` with Node 22.22 or newer. Try the whole line on made-up data first.
 
 ```sh
 uv run pytest tests/test_season_page.py

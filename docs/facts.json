@@ -27,7 +27,7 @@
     {"id": "five-seats", "kind": "number", "say": "all five seats", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},
     {"id": "five-seats-coach", "kind": "number", "say": "five seats", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},
     {"id": "five-into-plans", "kind": "number", "say": "five arrows into plans", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},
-    {"id": "node", "kind": "number", "say": "Node 22.19 or newer", "proof": [{"file": "package.json", "find": "\"node\": \">=22.19\""}]},
+    {"id": "node", "kind": "number", "say": "Node 22.22 or newer", "proof": [{"file": "package.json", "find": "\"node\": \">=22.22\""}]},
     {"id": "pnpm", "kind": "number", "say": "pnpm 10", "proof": [{"file": "package.json", "find": "pnpm@10"}]},
     {"id": "sizes", "kind": "number", "say": "three screen sizes", "proof": [{"file": "web/playwright.config.ts", "lines": "// size \\d$", "is": 3}]},
     {"id": "people", "kind": "number", "say": "two people, Stephen Sookra and Pravin Ireri", "proof": [{"file": "TEAM.PLAN.md", "lines": "^- \\*\\*(Stephen|Pravin)\\*\\* builds", "is": 2}]},
