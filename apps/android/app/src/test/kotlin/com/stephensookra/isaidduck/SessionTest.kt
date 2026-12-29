@@ -28,6 +28,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stephensookra.isaidduck.room.Floor
 import com.stephensookra.isaidduck.room.blocks
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
@@ -54,8 +55,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         return fixture.getValue("msg").jsonObject
     }
 
-    private fun start(address: String = link) = Session(
-        page.activity.bundled(), SeatStore(page.activity), address, requireNotNull(invite(address, "", debug = true)),
+    private fun start(address: String = link, load: LoadFloor = { _, _ -> error("Unexpected season request") }) = Session(
+        page.activity.bundled(), SeatStore(page.activity), address, requireNotNull(invite(address, "", debug = true)), load,
     ) {
         events = it
         object : Line {
@@ -353,10 +354,122 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertEquals(Status.Online, room.session?.state?.status)
     }
 
+    @Test fun closingWhileOnlyTheFlagDiffersCancelsTheLoad() {
+        page.runOnIdle {
+            var stopped = false
+            lateinit var reply: (Floor?) -> Unit
+            val session = start(load = { scene, done ->
+                assertFalse(scene.madeUp)
+                reply = done
+                val cancel: Cancel = { stopped = true }
+                cancel
+            })
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString().replace("\"madeUp\":true", "\"madeUp\":false"))
+            assertEquals(MapStatus.Loading, session.mapStatus)
+            events.lost(4004)
+            assertTrue(stopped)
+            reply(null)
+            assertEquals(Status.Closed, session.state.status)
+            assertEquals(MapStatus.Ready, session.mapStatus)
+            assertNull(session.maps.floor)
+            assertNull(SeatStore(page.activity).read(link))
+        }
+    }
+
+    @Test fun finishAfterRestartDoesNotSaveAnUnknownMapCard() {
+        page.runOnIdle {
+            val first = start(load = { _, _ ->
+                val cancel: Cancel = {}
+                cancel
+            })
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString().replace(first.pad.content.world.name, "Garden"))
+            assertEquals(MapStatus.Loading, first.mapStatus)
+            first.close()
+            val restarted = start()
+            assertEquals(first.state.token, restarted.state.token)
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-finished").toString())
+            assertEquals(Status.Finished, restarted.state.status)
+            assertNull(SeatStore(page.activity).instructions())
+        }
+    }
+
+    @Test fun browserGetsTheOriginalLinkAndNeverOurOwnPackage() {
+        val own = page.activity.packageName
+        assertNull(browserIntent(link, own, listOf(own), own))
+        val intent = requireNotNull(browserIntent(link, own, listOf(own, "browser"), own))
+        assertEquals("browser", intent.`package`)
+        assertEquals(link, intent.dataString)
+    }
+
+    @Config(qualifiers = "w320dp-h740dp")
+    @Test fun seasonStaysOutOfTheSeatPracticeAndWidget() {
+        val callbacks = mutableListOf<(Floor?) -> Unit>()
+        val session = page.runOnIdle {
+            val joined = start(load = { _, done ->
+                callbacks.add(done)
+                val cancel: Cancel = {}
+                cancel
+            })
+            events.open()
+            events.message(message("welcome").toString())
+            joined
+        }
+        fun snapshot() = listOf("live-seat", "practice", "last-card").associateWith {
+            page.activity.getSharedPreferences(it, 0).all.toMap()
+        }
+        val before = snapshot()
+        val token = requireNotNull(session.state.token)
+        val packed = session.pad.content
+        val garden = object : Floor {
+            override val constants = packed.constants
+            override val world = packed.world.copy(name = "Garden", madeUp = false)
+            override val places = packed.places
+        }
+        fun changed(name: String) = message(name).toString()
+            .replace("\"madeUp\":true", "\"madeUp\":false")
+            .replace("\"map\":\"${packed.world.name}\"", "\"map\":\"Garden\"")
+        page.setContent { Look { LiveView(session) } }
+        page.runOnIdle { events.message(changed("view-drawing")) }
+        sees("Getting the map.")
+        page.runOnIdle { callbacks.single()(null) }
+        sees("This app cannot show this map.")
+        sees("Open in the browser")
+        checkButtons()
+        press("Try again")
+        page.runOnIdle { callbacks[1](garden) }
+        sees("From public match data.")
+        doesNotSee("Made-up round")
+        assertEquals(token, session.state.token)
+        val round = message("view-drawing").getValue("view").jsonObject.getValue("round").toString()
+        assertNotNull(nearbyRound(round))
+        assertNull(nearbyRound(round.replace("true", "false")))
+        press("Stay here")
+        assertEquals(before, snapshot())
+        press("Lock my arrow")
+        assertTrue(session.state.pending is ClientMsg.Lock)
+        assertEquals(before, snapshot())
+        page.runOnIdle { events.message(changed("view-revealed")) }
+        sees("Seat 5: no answer.")
+        assertEquals(before, snapshot())
+        page.runOnIdle { events.message(message("view-finished").toString()) }
+        sees("Your last line")
+        assertNull(session.maps.floor)
+        assertNull(SeatStore(page.activity).instructions())
+        assertNull(SeatStore(page.activity).read(link))
+        assertEquals(before - "live-seat", snapshot() - "live-seat")
+        assertTrue(snapshot().getValue("live-seat").isEmpty())
+    }
+
     @Test fun unmarkedRoundShowsOnlyTheRefusal() {
         val session = requireNotNull(drawingRoom().session)
         sees("Lock my arrow")
-        val bad = message("view-drawing").toString().replace("\"madeUp\":true", "\"madeUp\":false")
+        val bad = message("view-drawing").toString().replace("\"madeUp\":true", "\"madeUp\":null")
         page.runOnIdle { events.message(bad) }
         sees("This round is not marked as made up.")
         doesNotSee("Lock my arrow")

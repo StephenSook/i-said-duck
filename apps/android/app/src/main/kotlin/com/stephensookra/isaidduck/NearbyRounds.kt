@@ -12,6 +12,12 @@ import kotlinx.serialization.json.*
 
 internal val nearbyJson = Json { ignoreUnknownKeys = true }
 
+internal fun nearbyRound(text: String?): LiveRound? = try {
+    text?.let { nearbyJson.decodeFromString<LiveRound>(it) }?.takeIf { it.scene.madeUp }
+} catch (_: IllegalArgumentException) {
+    null
+}
+
 internal fun draftText(draft: Draft) = Json.encodeToString(Move(draft))
 
 internal fun savedSketch(text: String?): Sketch {
@@ -99,11 +105,7 @@ internal class NearbyRounds(val content: Content, scenes: String, selected: Stri
         put("sealedAt", Instant.now().toString())
     }.toString()
 
-    fun read(text: String?): LiveRound? = try {
-        text?.let { nearbyJson.decodeFromString<LiveRound>(it) }
-    } catch (_: IllegalArgumentException) {
-        null
-    }
+    fun read(text: String?) = nearbyRound(text)
 
     fun verdict(text: String?, round: LiveRound, goals: List<Goal>, answers: List<LiveAnswer>): Shown? {
         val record = content.scenes.firstOrNull { it.scene.id == round.scene.id } ?: return null

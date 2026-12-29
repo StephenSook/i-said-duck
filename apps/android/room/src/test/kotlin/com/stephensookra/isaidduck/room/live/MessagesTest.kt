@@ -53,7 +53,7 @@ class MessagesTest {
         assertTrue(assertIs<View.Finished>(view("finished")).line.isNotBlank())
     }
 
-    @Test fun onlyAnExplicitMadeUpFlagAllowsTheWholePage() {
+    @Test fun livePagesRequireAnExplicitBooleanOnEveryScene() {
         for (phase in listOf("drawing", "guessing", "revealed", "revealed-compare")) {
             val page = fixture("view-$phase")
             assertIs<ServerMsg.Page>(serverMsg(page))
@@ -65,11 +65,13 @@ class MessagesTest {
                 val round = view[field] as? JsonObject ?: continue
                 val scene = round.getValue("scene").jsonObject
                 assertEquals(JsonPrimitive(true), scene["madeUp"])
-                for (flag in listOf(null, JsonPrimitive(false), JsonPrimitive("true"))) {
+                for (flag in listOf(null, JsonPrimitive(false), JsonPrimitive("true"), JsonPrimitive("false"))) {
                     val bad = if (flag == null) scene - "madeUp" else scene + ("madeUp" to flag)
                     val changed = JsonObject(round + ("scene" to JsonObject(bad)))
                     val message = JsonObject(raw + ("view" to JsonObject(view + (field to changed))))
-                    assertIs<ServerMsg.Refused>(serverMsg(message.toString()), "$phase.$field")
+                    val result = serverMsg(message.toString())
+                    if (flag == JsonPrimitive(false)) assertIs<ServerMsg.Page>(result, "$phase.$field")
+                    else assertIs<ServerMsg.Refused>(result, "$phase.$field")
                 }
                 checked++
             }

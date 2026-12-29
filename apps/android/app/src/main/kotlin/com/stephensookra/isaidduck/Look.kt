@@ -220,11 +220,13 @@ fun Page(
     }
 }
 
+internal val LocalMadeUp = staticCompositionLocalOf { true }
+
 @Composable
 private fun Header(dark: Boolean, onAbout: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (!bigText()) Image(painterResource(R.drawable.drawn_duck), contentDescription = null, Modifier.size(40.dp))
-        Box(Modifier.weight(1f)) { Tag("Made-up round") }
+        Box(Modifier.weight(1f)) { if (LocalMadeUp.current) Tag("Made-up round") }
         if (onAbout != null) QuietButton("About", colour = if (dark) Color.White else Paint.ink, onClick = onAbout)
     }
 }

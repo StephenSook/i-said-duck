@@ -27,9 +27,10 @@ data class Opening(
 
 /** A room sees one map. The original bundle also knows which other maps can start a room. */
 class Content private constructor(
-    val world: World, val habits: List<Habit>, val scenes: List<SceneRecord>, val places: Map<String, List<Place>>, val constants: Constants,
+    override val world: World, val habits: List<Habit>, val scenes: List<SceneRecord>,
+    override val places: Map<String, List<Place>>, override val constants: Constants,
     private val openings: Openings, val sceneFile: String,
-) {
+) : Floor {
     private val byScene = scenes.associate { record ->
         val id = record.scene.id
         val pair = openings.pairs.single { id in it.rounds }

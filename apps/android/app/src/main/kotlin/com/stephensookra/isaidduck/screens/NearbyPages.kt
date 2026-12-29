@@ -84,9 +84,7 @@ internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
     val player = session.player
     val signed = player?.room?.roundJson
     val rounds = remember(game, session, signed) {
-        val id = if (session.coach) (game.coach as? View.Writing)?.scene?.id else signed?.let {
-            runCatching { nearbyJson.decodeFromString<LiveRound>(it).scene.id }.getOrNull()
-        }
+        val id = if (session.coach) (game.coach as? View.Writing)?.scene?.id else nearbyRound(signed)?.scene?.id
         val map = game.first.examples.firstOrNull { id != null && id in it.places } ?: game.first
         NearbyRounds(map, activity.shared(map.sceneFile), id)
     }

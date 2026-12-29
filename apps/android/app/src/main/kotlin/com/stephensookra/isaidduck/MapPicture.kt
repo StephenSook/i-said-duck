@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -72,7 +73,7 @@ data class MapArrow(
 )
 
 /**
- * The made-up map, drawn from the shared file. `drawn` runs every arrow from 0 to 1 at the same time.
+ * The floor for this round. `drawn` runs every arrow from 0 to 1 at the same time.
  * Seats in `missing` gave no answer. They stay on the map, but faint.
  */
 @Composable
@@ -94,6 +95,12 @@ fun MapPicture(
             }
         },
     )
+    MapSource(world)
+}
+
+@Composable
+internal fun MapSource(world: World) {
+    if (!world.madeUp) Text("From public match data.", style = Type.small)
 }
 
 private class Label(val words: TextLayoutResult, val box: Rect, val scale: Float = 1f)

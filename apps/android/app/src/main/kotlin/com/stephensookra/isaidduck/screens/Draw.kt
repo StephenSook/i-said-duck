@@ -73,6 +73,7 @@ import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Draft
+import com.stephensookra.isaidduck.room.Floor
 import com.stephensookra.isaidduck.room.Follow
 import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.Point
@@ -100,7 +101,8 @@ private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end
 fun Draw(
     game: Game, seat: Seat, page: View.Drawing, locked: Int,
     places: List<Place> = game.content.places.getValue(page.round.scene.id), skipGuess: (() -> Unit)? = null,
-    recorded: (@Composable () -> Unit)? = null, notice: (@Composable () -> Unit)? = null, onLock: ((Draft) -> Unit)? = null,
+    recorded: (@Composable () -> Unit)? = null, notice: (@Composable () -> Unit)? = null,
+    floor: Floor = game.content, onLock: ((Draft) -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
@@ -112,7 +114,7 @@ fun Draw(
     val picture: @Composable ColumnScope.() -> Unit = {
         // This line never changes. A message above the map would move the map under a finger.
         Text(if (guessing) "Drag where they go" else "Drag where you go", style = Type.strong)
-        DrawMap(game, round, seat, dot, guessing, Modifier.mapIn(this, wide))
+        DrawMap(game, floor.world, round, seat, dot, guessing, Modifier.mapIn(this, wide))
         Status(game, dot, guessing)
     }
     Page(
@@ -121,7 +123,7 @@ fun Draw(
             MainButton(if (guessing) "Keep my guess" else "Lock my arrow") {
                 val draft = game.desk.sketch.draft(dot)
                 if (onLock != null) {
-                    game.refusal = game.content.drawingFault(draft, dot, round.endsAt)
+                    game.refusal = floor.drawingFault(draft, dot, round.endsAt)
                     if (game.refusal == null) onLock(draft)
                     return@MainButton
                 }
@@ -180,8 +182,7 @@ private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
 }
 
 @Composable
-private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier) {
-    val world = game.content.world
+private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier) {
     val enemy = round.scene.players.firstOrNull { it.seat == null }?.let {
         "You know about one opponent, ${world.location(it.at)}. "
     }.orEmpty()
