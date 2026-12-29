@@ -91,7 +91,7 @@ it('new scenes that go live while a room is open change nothing in it', async ()
     })
     if (deploy) await swap()
     const me = MADE_UP.scenes[0]!.scene.players[0]!
-    expect((await lock(t, 1, { path: [{ x: me.x, y: me.y }, { x: 44, y: 36 }], leaveAt: 0 })).refused).toBeNull()
+    expect((await lock(t, 1, { path: [{ x: me.x, y: me.y }, { x: 32, y: 45 }, { x: 44, y: 36 }], leaveAt: 0 })).refused).toBeNull()
     await waitThirtySeconds(t)
     const { view } = await t.coach.ask(reveal)
     if (view.phase !== 'revealed') throw new Error(view.phase)

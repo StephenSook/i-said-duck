@@ -10,6 +10,7 @@
     "./seal": "./src/seal.ts",
     "./lines": "./src/lines.ts",
     "./words": "./src/words.ts",
+    "./walls": "./src/walls.ts",
     "./constants.json": "./constants.json"
   }
 }

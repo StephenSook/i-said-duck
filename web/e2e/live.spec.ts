@@ -446,3 +446,46 @@ test('the last page can still delete its session after the room closes, with sto
     await context.close()
   }
 })
+
+// Only the page keeps an arrow out of the walls while somebody draws. A drawing kept in the tab is not asked again, so the room has to say no.
+test('an arrow through a wall is refused in the room and in a saved session, and the drawing stays', async ({ context, browser }) => {
+  const { coach, players } = await openTabs(context)
+  await sayIt(coach, words)
+  const refused = async (page: Page, sit = async () => {}) => {
+    await sit()
+    await pick(page, { index: 1 })
+    const across = await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find(k => /^duck-(draft|visit)-.*1/.test(k) && sessionStorage.getItem(k)!.includes('"path"'))!
+      const pad = JSON.parse(sessionStorage.getItem(key)!)
+      pad.path = [pad.path[0], { x: pad.path[0].x, y: pad.path[0].y - 12 }] // straight up, through the wall
+      pad.strokes = []
+      sessionStorage.setItem(key, JSON.stringify(pad))
+      return key
+    })
+    await page.reload()
+    await sit()
+    const drawn = page.locator('.drawing [data-arrow]').first()
+    const before = await drawn.innerHTML()
+    await lock(page).click()
+    await expect(page.getByRole('alert')).toHaveText('That is behind a wall. Drag from your dot and go around it.')
+    expect(await drawn.innerHTML()).toBe(before)
+    expect(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)!).path.length, across)).toBe(2)
+    await pick(page, { index: 2 })
+    await lock(page).click()
+    await expect(lock(page)).toHaveCount(0)
+  }
+  await refused(players[0]!)
+  for (const page of players.slice(1)) {
+    await press(page, 'Stay here')
+    await lock(page).click()
+  }
+  await press(coach, 'Show all five')
+  await press(coach, 'Finish with these words')
+  await finish(coach)
+  await press(coach, 'Save for someone new')
+  const link = (await coach.getByRole('region', { name: 'Save for someone new' }).getByRole('link').getAttribute('href'))!
+  const visitor = await (await browser.newContext()).newPage()
+  await visitor.goto(link)
+  await refused(visitor, () => visitor.getByRole('button', { name: /^Seat 1$/ }).click())
+  await visitor.context().close()
+})

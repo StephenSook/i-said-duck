@@ -526,6 +526,7 @@ Four things a web page cannot do:
 - A locked answer is not on the list, because it came too late or the coach's device left it out: that phone says so until the room ends. So does a warning that someone may be in the middle.
 - Phone never comes back: "locked, never opened". We never guess an arrow.
 - An arrow matches, but nobody could run it, or it does not start at its player's own dot: every screen says "refused" and why, on time or late. It is not drawn and does not count as an answer. An honest phone checks this before it locks, so its player draws again.
+- An arrow goes through a wall: other phones cannot check walls here, only the player's own app does.
 - Someone sees the others and then refuses to open: we cannot stop that. Everyone sees it, and they cannot change their answer.
 - The coach's device makes up a lock for someone who is still drawing, or shows one from other words or an earlier round: every phone refuses that list and says so until the room ends. No arrow leaves.
 - The coach's device closes the round after 30 seconds and does not tell a player: we cannot stop that. They can still lock, but their answer is on nobody else's list, and their phone names who is missing.

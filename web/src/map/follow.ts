@@ -1,5 +1,6 @@
 import type { Point } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { beside, HOP } from '@duck/contracts/walls'
 import { hitsWall, inWorld, straighten, touchesEdge, touchesWall, type World } from './route.ts'
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -91,31 +92,12 @@ function detour(from: Point, to: Point, world: World, limit: number): Point[] {
   return []
 }
 
-// Project onto nearby faces, just clear of the wall. Try the closest reachable one first.
-function beside(p: Point, world: World, radius: number) {
-  const options: Point[] = []
-  for (const wall of world.walls) wall.forEach((a, i) => {
-    const b = wall[(i + 1) % wall.length]!
-    const dx = b.x - a.x, dy = b.y - a.y
-    const length = Math.hypot(dx, dy)
-    if (!length) return
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (length * length)))
-    const x = a.x + t * dx, y = a.y + t * dy
-    if (Math.hypot(x - p.x, y - p.y) > radius) return
-    for (const offset of [-0.05, 0.05]) {
-      const q = { x: x + offset * dy / length, y: y - offset * dx / length }
-      if (inWorld(q, world) && distance(q, p) <= radius && !touchesWall(q, q, world.walls)) options.push(q)
-    }
-  })
-  return options.sort((a, b) => distance(a, p) - distance(b, p))
-}
-
 export function follow<T extends Stroke>(stroke: T, finger: Point, metresPerPixel: number, world: World, ms: number): T {
   const { path, strokes } = stroke
   const last = path.at(-1)
   if (!last || path.length >= constants.maxPoints || !inWorld(finger, world) || distance(last, finger) < MIN_STEP) return stroke
   // A player can stand right on a wall's face. Start just clear of it, or every way out would count as blocked.
-  const here = touchesWall(last, last, world.walls) ? beside(last, world, 0.5)[0] ?? last : last
+  const here = touchesWall(last, last, world.walls) ? beside(last, world, HOP)[0] ?? last : last
   let added = [finger]
   if (touchesWall(here, finger, world.walls)) {
     const radius = Math.min(5, 14 * metresPerPixel)

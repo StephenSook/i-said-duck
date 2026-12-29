@@ -82,3 +82,14 @@ it('checks closed and opened replies with the made-up room examples', async () =
   expect(await open(id, key)).toEqual(result)
   await expect(open(id)).rejects.toThrow('could not read')
 })
+
+it('a refused drawing shows why and what to do, and only when the reply is one of ours', async () => {
+  const say = (status: number, body: unknown) => vi.stubGlobal('fetch', vi.fn(async () => Response.json(body, { status })))
+  const walls = { field: 'path', why: 'That is behind a wall.', fix: 'Drag from your dot and go around it.' }
+  say(422, walls)
+  await expect(lock(id, draft)).rejects.toMatchObject({ kind: 'drawing', message: 'That is behind a wall. Drag from your dot and go around it.' })
+  for (const [status, body] of [[422, { ...walls, more: 1 }], [422, { field: 'path', why: 5, fix: '' }], [422, null], [400, walls]] as const) {
+    say(status, body)
+    await expect(lock(id, draft)).rejects.toMatchObject({ kind: 'drawing', message: 'The server could not use this drawing. Try another path.' })
+  }
+})
