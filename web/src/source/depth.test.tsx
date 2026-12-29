@@ -21,10 +21,20 @@ test('only a season with evidence shows the comparisons', () => {
 test('optional data has exact keys and possible counts', () => {
   const docs = soloFiles(false)
   for (const depth of [{ dropped: { uses: -1 } }, { checks: { x: { moreThanChance: 1 } } },
-    { shuffle: { observed: 1, round: [1], match: [0, 1] } }, { private: true }, { common: [{}] }, { comparisons: [{}] },
+    { shuffle: { observed: 1, round: [1], match: [0, 1] } }, { private: true }, { common: [{}] }, { comparisons: [{}] }, { next: { x: {} } }, { newSpots: [{}] },
     { stale: [{ weeks: 4, device: null, held: 3, watched: 2, from: '2031-03-11', to: '2031-03-12' }] }]) {
     expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth } })).toThrow()
   }
+})
+
+test('a new setup may use a device that the team never used before, but the team must be one we counted there', () => {
+  const docs = soloFiles(false)
+  const spot = docs.tried.depth!.newSpots![0]!
+  docs.tried.tried = docs.tried.tried.filter(t => t.team !== spot.team || t.map !== spot.map || t.ability !== spot.ability)
+  expect(docs.tried.tried.some(t => t.team === spot.team && t.map === spot.map && t.side === spot.side)).toBe(true)
+  expect(() => seasonOf(docs)).not.toThrow()
+  docs.tried.tried = docs.tried.tried.filter(t => t.team !== spot.team || t.map !== spot.map)
+  expect(() => seasonOf(docs)).toThrow()
 })
 
 test('aggregate counts survive without boxes or pairs and practice uses the labelled sample', () => {
@@ -38,6 +48,13 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   docs.weapons.mainPlayer = {}
   docs.scenes = []
   docs.places.places = {}
+  // One use at another spot is one round, so it may not come along either.
+  const spots = Object.values(docs.tried.depth!.next!)
+  for (const row of spots) for (const part of ['early', 'later'] as const) if (row[part]?.hits === 1) row[part] = null
+  const allowed = spots[0]!.early
+  spots[0]!.early = { at: { x: 1, y: 1 }, hits: 1 }
+  expect(() => seasonOf(docs)).toThrow()
+  spots[0]!.early = allowed
   const { content, data } = seasonOf(docs)
   expect(content.world.name).toBe('Pondside')
   expect(content.madeUp).toBe(true)
@@ -108,4 +125,17 @@ test('weeks with a count show up on both pages and missing weeks stay blank', ()
     expect(page).toContain('1 of 2 still held, Apr 11, 2031 to Apr 12, 2031')
     expect(page).not.toContain('12 or more weeks')
   }
+})
+
+test('a season keeps its other spots, and one that does not fit its habit is refused', () => {
+  const docs = soloFiles(false)
+  const { next, newSpots } = docs.tried.depth!
+  expect(seasonOf(docs).data.depth).toMatchObject({ next, newSpots })
+  const [id, row] = Object.entries(next!)[0]!
+  const [fresh] = newSpots!
+  for (const wrong of [{ next: { nobody: row } }, { next: { [id]: { ...row, lower: row.compared + 1 } } },
+    { next: { [id]: { ...row, early: { ...row.early!, hits: 9999 } } } }, { next: { [id]: { ...row, early: { at: { x: 9999, y: 1 }, hits: 1 } } } },
+    { newSpots: [{ ...fresh!, team: 'Nobody' }] }, { newSpots: [{ ...fresh!, ability: 'Kettle' }] }, { newSpots: [{ ...fresh!, early: { ...fresh!.early, hits: 1 } }] },
+    { newSpots: [{ ...fresh!, later: { ...fresh!.later, hits: 1 } }] }])
+    expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth: { ...docs.tried.depth, ...wrong } } }), JSON.stringify(wrong)).toThrow()
 })

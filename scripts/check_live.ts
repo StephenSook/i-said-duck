@@ -30,6 +30,10 @@ async function get(site: string, path: string, until: number, expected = 200) {
 
 async function json(site: string, path: string, until: number, status: number) {
   const { type, body } = await get(site, path, until, status)
+  return parse(path, type, body)
+}
+
+function parse(path: string, type: string | undefined, body: string) {
   if (type !== 'application/json') throw new Fault(path + ' needs a JSON reply.')
   try { return JSON.parse(body) } catch { throw new Fault(path + ' gave broken JSON.') }
 }
@@ -42,6 +46,9 @@ export async function healthBuild(site: string, until = performance.now() + 15_0
 
 const attr = (tag: string, key: string) => tag.match(new RegExp('\\s' + key + '\\s*=\\s*["\']([^"\']*)["\']', 'i'))?.[1]
 
+const buildTags = (html: string) => (html.replace(/<!--[\s\S]*?-->/g, '').match(/<meta\b[^>]*>/gi) ?? [])
+  .filter(tag => attr(tag, 'name') === 'build').map(tag => attr(tag, 'content'))
+
 async function inspect(site: string, build: string, until: number, text?: string) {
   const assets = new Map<string, string>()
   const parts: string[] = []
@@ -50,10 +57,9 @@ async function inspect(site: string, build: string, until: number, text?: string
     const body = html.replace(/<!--[\s\S]*?-->/g, '')
     if (type !== 'text/html' || !body.includes('<title>I Said Duck</title>')) throw new Fault(path + ' needs our page title.')
     if (path === '/' && !robots.includes('noindex')) throw new Fault('The home page needs noindex.')
-    const meta = body.match(/<meta\b[^>]*>/gi) ?? []
-    const tags = meta.filter(tag => attr(tag, 'name') === 'build')
-    if (tags.length !== 1 || !attr(tags[0]!, 'content')) throw new Fault(path + ' needs one build ID.')
-    if (attr(tags[0]!, 'content') !== build) throw new Late(path + ' has a different build.')
+    const tags = buildTags(html)
+    if (tags.length !== 1 || !tags[0]) throw new Fault(path + ' needs one build ID.')
+    if (tags[0] !== build) throw new Late(path + ' has a different build.')
     parts.push(body)
     let script = false
     for (const [tag, kind] of body.matchAll(/<(script|link)\b[^>]*>/gi)) {
@@ -72,7 +78,13 @@ async function inspect(site: string, build: string, until: number, text?: string
     if (type !== 'image/svg+xml' || !/^\s*<svg\b/i.test(body)) throw new Fault('The duck icon is missing.')
   })
   // Scripts for pages opened later have no script tag in index.html.
-  const list = json(site, '/files.json', until, 200).then(({ build: id, files } = {}) => {
+  const list = get(site, '/files.json', until).then(({ type, body }) => {
+    // While a new build spreads, the one before it can answer. A build without this list answers with its page.
+    if (type === 'text/html') {
+      const other = buildTags(body)[0]
+      if (other && other !== build) throw new Late('The list of files has a different build.')
+    }
+    const { build: id, files } = parse('/files.json', type, body) ?? {}
     if (id !== build) throw new Late('The list of files has a different build.')
     if (!Array.isArray(files) || !files.length || !files.every(f => typeof f === 'string')) throw new Fault('The list of files is empty.')
     for (const file of files) assets.set(file, file.endsWith('.css') ? 'style' : 'script')

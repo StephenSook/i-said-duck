@@ -248,7 +248,7 @@ test('still there, not clear and mostly gone each have their own words', async (
 test('dates and patches stay beside each count when the later matches drop out', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, ALIVE)
-  await page.locator('.hb-words button').press('Enter')
+  await page.locator('.hb-words').getByRole('button', { name: /Open the later/ }).press('Enter')
   const early = page.locator('[data-early]')
   const later = page.locator('[data-later]')
   await expect(later).toBeFocused()
