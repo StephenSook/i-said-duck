@@ -39,7 +39,7 @@ struct FollowMap: Sendable {
     }
 
     func touches(_ a: Point, _ b: Point) -> Bool {
-        edges.contains { $0.touches(a, b) } || world.walls.contains { $0.containsSpotPoint(b) }
+        edges.contains { $0.touches(a, b) } || world.walls.contains { isInside(b, $0) }
     }
 
     /// Points just clear of the walls around `p`, nearest first.
