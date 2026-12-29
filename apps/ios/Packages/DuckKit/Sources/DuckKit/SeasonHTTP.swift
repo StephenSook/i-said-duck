@@ -14,19 +14,17 @@ struct SeasonFile: Sendable {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
         request.httpShouldHandleCookies = false
         request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
-        request.setValue(version == nil ? "text/html" : "application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         self.request = request
     }
 
     func read<Bytes: AsyncSequence>(_ response: URLResponse, bytes: Bytes) async throws -> Data where Bytes.Element == UInt8 {
         guard let http = response as? HTTPURLResponse, http.url == request.url, http.statusCode == 200,
-              http.expectedContentLength <= Self.limit else { throw URLError(.badServerResponse) }
-        if let version {
-            guard http.value(forHTTPHeaderField: "X-Season-Version") == version,
-                  let type = http.value(forHTTPHeaderField: "Content-Type"),
-                  type.lowercased().wholeMatch(of: #/application/json(?:\s*;\s*charset=utf-8)?/#) != nil
-            else { throw URLError(.badServerResponse) }
-        }
+              http.expectedContentLength <= Self.limit,
+              let type = http.value(forHTTPHeaderField: "Content-Type"),
+              type.lowercased().wholeMatch(of: #/application/json(?:\s*;\s*charset=utf-8)?/#) != nil,
+              version == nil || http.value(forHTTPHeaderField: "X-Season-Version") == version
+        else { throw URLError(.badServerResponse) }
         var data = Data()
         for try await byte in bytes {
             guard data.count < Self.limit else { throw URLError(.dataLengthExceedsMaximum) }
@@ -65,6 +63,9 @@ final class SeasonConnection: NSObject, SeasonHTTP, URLSessionTaskDelegate {
     }
 }
 
+/// What the server says when it is asked which season the site uses. No address means the made-up one.
+private struct SeasonAnswer: Decodable { let address: String? }
+
 extension SeasonHTTP {
     func load(_ scenes: [PublicScene], at site: URL, constants: Constants, timeout: Duration) async throws -> [LiveMap?] {
         let deadline = ContinuousClock.now + timeout
@@ -75,9 +76,9 @@ extension SeasonHTTP {
             }
             group.addTask {
                 try Task.checkCancellation()
-                let page = try await self.get(SeasonFile(site))
-                guard let match = String(decoding: page, as: UTF8.self)
-                    .firstMatch(of: #/(?:^|\s)data-source="/solo/([A-Za-z0-9_-]{1,64})/"/#)
+                let answer = try await self.get(SeasonFile(site.appending(path: "solo/now")))
+                guard let match = try JSONDecoder().decode(SeasonAnswer.self, from: answer).address?
+                    .wholeMatch(of: #/^/solo/([A-Za-z0-9_-]{1,64})/$/#)
                 else { throw URLError(.resourceUnavailable) }
                 let version = String(match.1)
                 let folder = site.appending(path: "solo").appending(component: version)

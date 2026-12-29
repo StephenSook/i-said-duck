@@ -15,22 +15,23 @@ class SeasonTest {
         "walls":[[{"x":7,"y":0},{"x":9,"y":0},{"x":9,"y":6},{"x":7,"y":6}]],
         "places":[{"name":"The shed","at":{"x":15,"y":3},"level":0}]}"""
     private val version = "Toy_1-X"
-    private val page = """<script data-source="/solo/$version/"></script>"""
+    private val answer = """{"address":"/solo/$version/"}"""
     private val files = mutableMapOf(
-        "" to page,
+        "now" to answer,
         "world.json" to floor.replace("Garden", "Yard"),
         "maps.json" to """{"madeUp":true,"maps":[$floor]}""",
         "places.json" to """{"madeUp":true,"places":{}}""",
     )
     private val calls = mutableListOf<String>()
     private var clock = 0L
+    private var firstType = "application/json"
     private var change: (SeasonResponse) -> SeasonResponse = { it }
     private val http = SeasonHttp { url, remaining ->
         calls.add(url)
         check(remaining in 1L..8000L)
         val name = url.substringAfterLast('/')
         val body = files.getValue(name).byteInputStream()
-        if (name.isEmpty()) SeasonResponse(200, null, "text/html", -1, body)
+        if (name == "now") SeasonResponse(200, null, firstType, -1, body)
         else change(SeasonResponse(200, version, "application/json; charset=utf-8", -1, body))
     }
 
@@ -50,7 +51,7 @@ class SeasonTest {
     @Test fun bothFlagsAndBothFloorFilesUseOnlyTheCheckedOrigin() {
         assertTrue(madeUp.examples.none { it.world.name == scene.map })
         val ground = read()
-        assertEquals(listOf("$origin/") + listOf("maps", "world", "places").map { "$origin/solo/$version/$it.json" }, calls)
+        assertEquals(listOf("$origin/solo/now") + listOf("maps", "world", "places").map { "$origin/solo/$version/$it.json" }, calls)
         assertEquals("Garden", ground.world.name)
         assertTrue(ground.world.madeUp)
         val seat = Seat(3)
@@ -113,10 +114,22 @@ class SeasonTest {
         for (address in listOf("https://other.example/solo/a/", "//other.example/solo/a/", "/solo/../",
             "/solo/${"x".repeat(65)}/", "/solo/a/?q", "/solo/a/b/", "/solo//", "/solo/%2F/")) {
             calls.clear()
-            files[""] = page.replace("/solo/$version/", address)
+            files["now"] = answer.replace("/solo/$version/", address)
             rejected()
-            assertEquals(listOf("$origin/"), calls)
+            assertEquals(listOf("$origin/solo/now"), calls)
         }
+        // Switched off, a page instead of an answer, and answers that are not what the server sends.
+        for (text in listOf("""{"address":null}""", "<html></html>", "{}", """{"address":7}""", "[]")) {
+            calls.clear()
+            files["now"] = text
+            rejected()
+            assertEquals(listOf("$origin/solo/now"), calls)
+        }
+        calls.clear()
+        files["now"] = answer
+        firstType = "text/html"
+        rejected()
+        assertEquals(listOf("$origin/solo/now"), calls)
     }
 
     @Test fun allFilesMustMatchAndArriveWithinOneDeadline() {
