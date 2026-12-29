@@ -83,7 +83,7 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Attack requests on every pull request | Junie [`114c87ba7aa1`](https://github.com/StephenSook/i-said-duck/commit/114c87ba7aa1) | `scripts/attack_report.ts` | `scripts/attack_report.test.ts` |
 | Planted leaks on the page for judges | Junie [`7218988904d5`](https://github.com/StephenSook/i-said-duck/commit/7218988904d5) | `web/src/judges/leaks.ts` | `web/src/judges/leaks.test.ts` |
 | Our WebStorm rule without WebStorm | Junie [`bef4ee1adf55`](https://github.com/StephenSook/i-said-duck/commit/bef4ee1adf55) | `scripts/ide_rule_plain.ts` | [`scripts/ide_rule_plain.test.ts`](https://github.com/StephenSook/i-said-duck/commit/592a5a791d3c) |
-| 20 rooms at once without a crossed arrow | Junie [`adbdac2a0460`](https://github.com/StephenSook/i-said-duck/commit/adbdac2a0460) | [`web/e2e/many-rooms.spec.ts`](https://github.com/StephenSook/i-said-duck/commit/3f4a55791c44) | The same file, with a planted leak |
+| 20 rooms at once without a crossed arrow | Junie [`adbdac2a0460`](https://github.com/StephenSook/i-said-duck/commit/adbdac2a0460) | `web/e2e/many-rooms.spec.ts` | [`web/e2e/many-rooms.spec.ts`](https://github.com/StephenSook/i-said-duck/commit/3f4a55791c44) |
 
 </details>
 
