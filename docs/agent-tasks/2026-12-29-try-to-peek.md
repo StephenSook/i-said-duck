@@ -14,7 +14,7 @@ Let a visitor check what one seat gets before and after a live reveal. Use made-
 - Close the connections on exit, error or reveal. Offer solo practice if the room is unavailable.
 - Link from How it works and the judge guide. Add the route, screen states, look checks and double presses.
 
-The page checks normal player actions. It leaves out requests for other players' answers, coach impersonation, invalid codes and room searches.
+The first version checked normal player actions only. It left out requests for other players' answers, coach impersonation, invalid codes and room searches.
 
 ## Checks
 
@@ -23,3 +23,16 @@ The page checks normal player actions. It leaves out requests for other players'
 - `pnpm test` passed 1,699 tests with one skipped. Type checks, lint, build, size, leak scan, words, facts, look, art, releases and scenes passed separately.
 - The sandbox blocked the local pipe for `pnpm check` and `pnpm exec tsx scripts/judges.ts --write`. I ran the scripts with `node --import tsx`. The guide has 845 words.
 - Playwright listed the new test under the live suite. The sandbox blocked local ports for the preview and Cloudflare tests. Browser layout, keyboard, motion, double presses and live sockets remain unchecked. No deployment or commit.
+
+## After the agent
+
+Claude Code read every changed line. Codex left out the attempts that the page was asked for and said so. Claude Code wrote them:
+
+- Six buttons now send real requests from a player's seat or from outside: say that you are the coach, ask for seat 3's arrow, guess the coach's key, open the room's address, list every room, and save the round without the key. Each shows what the server answered.
+- Each answer goes through the same scan, also the ones that our own page would throw away. Tests plant an arrow in a welcome, in a refusal, in the answer to a wrong key and in a web page. All are caught.
+- A script takes your seat and draws your arrow too. You only try to see the others.
+- The live test ran in a real browser against the room server. Six attempts, no arrow. Then the coach's reveal, and the same scan found all five.
+
+**Not checked:** Six attempts are not every attempt. The answers are for one room, on one computer. No person has tried the page.
+
+Commits: f3c914e39f52, c43aea24445f

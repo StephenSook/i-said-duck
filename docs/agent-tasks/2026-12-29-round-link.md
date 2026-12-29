@@ -30,3 +30,11 @@ I ran `pnpm test web/src/local/roundLink.test.ts --reporter=verbose --silent=fal
 - The sandbox blocked a tsx pipe during `pnpm check`. I ran the affected scripts with `node --import tsx`. The separate server suite could not start its local workers.
 - Playwright listed six tests. The sandbox blocked the preview on port 4391. The approval requests failed. I did not run the browser tests or check the clipboard, keyboard, reduced motion or layout at 320, 390, 768 and 1366 pixels in a browser.
 - `pnpm backup:build` requires a clean tree. It stopped before packaging. I left the changes uncommitted as requested. I did not deploy or test a hosted backup.
+
+## After the agent
+
+Claude Code read every changed line and kept the code as it was. The new browser tests ran at three sizes and passed: 6 of 6. The access and large text tests passed: 156 of 156.
+
+**Not checked:** A link sent through a real team chat. Some chats cut long links.
+
+Commits: e3f8d7206dfc
