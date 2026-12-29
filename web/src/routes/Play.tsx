@@ -113,7 +113,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
           <p className="m-0 font-black">Seat {seat}, your line</p>
           <h1 className="typed m-0 text-3xl leading-tight font-black">{mine ?? line}</h1>
           {mine !== null && <p className="typed m-0"><b>For everyone: </b>{line}</p>}
-          {!small && <p className="m-0 text-base">{CARD_USE}</p>}
+          <p className="m-0 text-base">{CARD_USE}</p>
         </div></Poster>
       )
     }

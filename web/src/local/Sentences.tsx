@@ -28,7 +28,7 @@ export function Sentences({ habit }: { habit?: Shown['habit'] }) {
         onChange={e => { const on = e.target.checked; update(() => keepSentences(on)) }} />Keep these on this computer</label>
       <p className="note m-0">This saves future sentences too. Untick to delete them all.</p>
       {rows === null || retry ? <p role="alert" className="fault m-0">This browser could not update your sentences.</p>
-        : !rows.length && !skipped && <p className="m-0 empty-sentences">No sentences saved here.</p>}
+        : !rows.length && !skipped && <p className="m-0">No sentences saved here.</p>}
       {skipped > 0 && <p role="alert" className="fault m-0">We could not read {skipped} saved {skipped === 1 ? 'line' : 'lines'}. We kept {skipped === 1 ? 'it' : 'them'}.</p>}
       {retry && <button type="button" className="button justify-self-start" onClick={() => update(retry)}>Try again</button>}
       {!!rows?.length && (

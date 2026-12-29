@@ -150,9 +150,6 @@
 .drawpad-wide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pad-box { container-type: inline-size; }
 .pad-box:has(.controls details[open]) [data-pad-hint] { visibility: hidden; }
-@media screen {
-  main:has(.empty-sentences) .result-tip { display: none; }
-}
 @container (min-width: 53.75rem) {
   .drawpad-wide { grid-template-columns: minmax(300px, 1fr) minmax(0, 2.200fr); grid-template-rows: auto 1fr; column-gap: 24px; }
   .drawpad-wide .pad { grid-column: 2; grid-row: 1 / 3; }

@@ -98,7 +98,8 @@ export default function Both({ data }: { data: HabitData }) {
             {(['early', 'later'] as const).map(on => <button key={on} type="button" aria-pressed={look.on === on}
               onClick={() => go({ ...look, on, later: on === 'later' })}>{on === 'early' ? 'First' : 'Later'}</button>)}
           </div>
-          {pairs.length > 0 && <p className="m-0">Numbers mark spots up to {ANSWER_CLOSE} metres apart.</p>}
+          <p className="m-0">Numbers mark spots up to {ANSWER_CLOSE} metres apart.</p>
+          <p className="m-0">We count each team separately because they may have faced other teams.</p>
         </div>
         {world && <div className="hb-side">
           <HabitMap world={world} letters={letters} label={`${nice(look.map)}. Spots listed below.`} />

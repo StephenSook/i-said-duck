@@ -56,7 +56,7 @@ function Demo() {
       <section id="story" className="story">
         <Drift><Cloud/><Cloud/></Drift>
         <DoubleFrame><Figure turn={-10}/></DoubleFrame>
-        <CardThrow cards={[...sample.scenes]}/>
+        <CardThrow cards={['Write one sentence.', 'Draw a path.', 'Compare the paths.', 'Try new words.']}/>
       </section>
       <section id="split"><SplitWord/></section>
     </main>

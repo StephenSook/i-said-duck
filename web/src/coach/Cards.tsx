@@ -50,8 +50,8 @@ export function useTeamCard(shown: Shown, line: string) {
     markText: markText(saved),
     controls: <div className="grid gap-2">
       {saved ? <Marks card={saved} book={book} /> : <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <button type="button" className="toggle" aria-description="Open it after the match in Coach room on this browser." onClick={() => book.update({ ...draft, saved: new Date().toISOString() })}>Save this card</button>
-        <span className="text-base">Leave names out.</span>
+        <button type="button" className="toggle" onClick={() => book.update({ ...draft, saved: new Date().toISOString() })}>Save this card</button>
+        <span className="text-base">Open it after the match in Coach room on this browser. Leave names out.</span>
       </div>}
       {book.fault}
     </div>,
@@ -71,7 +71,7 @@ function Reopened({ card, book }: { card: SavedCard; book: ReturnType<typeof use
     <summary>{localDate(card.saved)}. {label}</summary>
     <div className="grid gap-3">
       <b className="typed text-xl">{card.line}</b>
-      <span>{card.count}</span>
+      <span>{card.count} {CARD_USE}</span>
       <Marks card={card} book={book} />
       <button type="button" className="button justify-self-start" onClick={copy}>Copy for team chat</button>
       <span role="status">{message}</span>

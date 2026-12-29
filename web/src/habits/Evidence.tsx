@@ -53,7 +53,7 @@ export function CommonSetups({ data }: { data: HabitData }) {
   const top = [...rows].sort((a, b) => b.early.hits / b.early.rounds - a.early.hits / a.early.rounds).slice(0, 5)
   return <section className="mt-4 grid gap-3 wrap-anywhere" aria-labelledby="hb-common">
     <h2 className="hb-title" id="hb-common">They do this a lot. So does everyone.</h2>
-    <p className="m-0">Each team used the spot less than twice as often as the others.</p>
+    <p className="m-0">Do not plan around these. Each team used the spot less than twice as often as the others.</p>
     <ol className="hb-all">
       {top.map((row, i) => <li className="grid content-start rounded-xl bg-white px-4 py-3" key={i}>
         <SharedSpot row={row} data={data} />
