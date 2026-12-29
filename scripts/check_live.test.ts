@@ -125,6 +125,29 @@ it('waits when a build from before the list of files still answers', async () =>
   expect(await result).toBe(true)
   expect(visits).toBe(2)
 })
+it('waits when a file of the new build is still answered with the old page', async () => {
+  vi.useFakeTimers()
+  let visits = 0
+  inMemory(path => {
+    if (path === '/assets/main.js' && ++visits === 1) return [200, 'text/html', page.replace(build, 'feedabcdefff')]
+    return answer(path, {})
+  })
+  const done = checkLive('http://127.0.0.1', build, undefined, 10_000)
+  await vi.runAllTimersAsync()
+  await expect(done).resolves.toBeUndefined()
+  expect(visits).toBe(2)
+})
+
+it('does not wait when the new build itself has no such file', async () => {
+  let visits = 0
+  inMemory(path => {
+    if (path === '/assets/main.js') { visits++; return [200, 'text/html', page] }
+    return answer(path, {})
+  })
+  await expect(checkLive('http://127.0.0.1', build, undefined, 10_000)).rejects.toThrow('wrong type')
+  expect(visits).toBe(1)
+})
+
 it('needs a target build and keeps private text out of faults', async () => {
   const hidden = ['test', 'example.invalid'].join('@')
   const result = await probe({}, ['--build', build, '--text', hidden])
