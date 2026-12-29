@@ -54,7 +54,7 @@ button.pill:active { scale: 0.97; }
 button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .pill-round svg { width: 20px; height: 20px; fill: var(--color-ink); }
 .pill-wide { display: none; }
-@media (min-width: 768px) { .pill-wide { display: inline-flex; } .pill-narrow { display: none; } }
+@media (min-width: 1024px) { .pill-wide { display: inline-flex; } .pill-narrow { display: none; } }
 @media (hover: hover) and (pointer: fine) { .pill a:hover { text-decoration-line: underline; } }
 @media (max-width: 379px) { button.pill-narrow { padding-inline: 12px; } }
 @media (max-width: 359px) { .logo { gap: 4px; font-size: 1rem; } .logo svg { width: 32px; height: 32px; } }
