@@ -175,6 +175,22 @@ class AndroidLiveScreenTest : Hands<MainActivity>(MainActivity::class.java) {
         room.receive(text, site)
     }
 
+    @Test fun aTagFillsOnlyTheMaskedFieldAndWaitsForJoin() {
+        val link = site + suffix
+        val tag = requireNotNull(tagLink(link, site))
+        page.runOnIdle {
+            fakeLine()
+            room.receive(requireNotNull(fromTag(tag, site)), site, fromTag = true)
+        }
+        page.waitUntil { "Join a room" in everythingSaid && "Invite link" in everythingSaid }
+        doesNotSee(suffix.substringAfter('.'))
+        page.runOnIdle {
+            assertEquals(link, room.link)
+            assertNull(room.session)
+            assertNull(room.incoming)
+        }
+    }
+
     @Test fun badLinksNeverShowTheCodeOrReplaceTheDrawing() {
         press("Draw what you would do")
         drag()
