@@ -59,7 +59,6 @@ struct TableScreen: View {
             }
         }
         .background(Look.paleSky.ignoresSafeArea())
-        .preference(key: RoomCovered.self, value: true)
         .onAppear { Sides.mayTurn = true }
         .onDisappear { Sides.mayTurn = false }
     }
