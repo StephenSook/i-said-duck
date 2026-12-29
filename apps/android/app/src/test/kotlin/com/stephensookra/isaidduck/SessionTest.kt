@@ -42,6 +42,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+/** The shared samples play on a map that no app packs. These tests are about a round on a packed one. */
+internal fun packedMap(sample: String) = sample.replace("\"Teapot\"", "\"Pondside\"")
+
 @RunWith(AndroidJUnit4::class)
 class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private val link = "http://10.0.2.2:8787/play#aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb"
@@ -49,7 +52,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private val sent = mutableListOf<String>()
 
     private fun message(name: String): JsonObject {
-        val raw = requireNotNull(javaClass.getResource("/server/$name.json")).readText()
+        val raw = packedMap(requireNotNull(javaClass.getResource("/server/$name.json")).readText())
         val fixture = Json.parseToJsonElement(raw).jsonObject
         assertEquals(JsonPrimitive(true), fixture["madeUp"])
         return fixture.getValue("msg").jsonObject

@@ -155,7 +155,7 @@ class AndroidLiveScreenTest : Hands<MainActivity>(MainActivity::class.java) {
     private val sent = mutableListOf<String>()
 
     private fun fixture(name: String): String {
-        val sample = Json.parseToJsonElement(requireNotNull(javaClass.getResource("/server/$name.json")).readText()).jsonObject
+        val sample = Json.parseToJsonElement(packedMap(requireNotNull(javaClass.getResource("/server/$name.json")).readText())).jsonObject
         assertEquals(JsonPrimitive(true), sample["madeUp"])
         return sample.getValue("msg").toString()
     }
