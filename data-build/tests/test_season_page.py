@@ -327,6 +327,31 @@ def test_pair_credit_comes_from_the_approval_file(copy, capsys, by, label):
     assert all("missingMovement" in m for m in main.values())
 
 
+def test_the_goal_of_an_approved_pair_reaches_both_rounds(copy, capsys):
+    path = copy / "counts/approved.json"
+    approvals = read(path)
+    (line,) = approvals.values()
+    call(copy, capsys, success=True)
+    assert all("goal" not in r for r in read(copy / "output/scenes.json"))
+    line["goal"] = "go-around"
+    save(path, approvals)
+    call(copy, capsys, success=True)
+    assert [r["goal"] for r in read(copy / "output/scenes.json")] == ["go-around", "go-around"]
+    line["goal"] = "win"
+    save(path, approvals)
+    assert "Approve" in call(copy, capsys)[1]
+
+
+def test_approving_writes_the_goal_and_refuses_another_word(copy):
+    counts = copy / "counts"
+    pair = read(counts / "candidates/example-1.json")[0]
+    mark_known.approve(counts, pair, pair["print"], "us", "ignore")
+    (line,) = read(counts / "approved.json").values()
+    assert line["goal"] == "ignore"
+    with pytest.raises(ValueError, match="goal"):
+        mark_known.approve(counts, pair, pair["print"], "us", "win")
+
+
 def test_private_totals_and_limits(copy, capsys):
     totals, _ = call(
         copy,
