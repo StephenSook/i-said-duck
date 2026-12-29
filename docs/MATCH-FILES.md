@@ -18,7 +18,7 @@ pnpm data:push --from ~/duck/v1 --rooms ~/duck/rooms.json --names ~/duck/names.t
 pnpm data:push --from ~/duck/v1 --rooms ~/duck/rooms.json --names ~/duck/names.txt --send
 ```
 
-It refuses unknown fields, listed names, series ids, times of day, recorded arrows and spare files. It reads the sizes back before the site uses the new version. If anything fails, the site keeps the version it had. An upload never turns the switch on. Without `--rooms`, live rooms use made-up rounds.
+It refuses unknown fields, listed names, series ids, times of day, recorded arrows and spare files. Every point must be on its own map, and every map must be in the season. It reads the sizes back before the site uses the new version. If anything fails, the site keeps the version it had. An upload never turns the switch on. Without `--rooms`, live rooms use made-up rounds.
 
 ## 2. Turn on and check
 
@@ -43,10 +43,10 @@ pnpm data:switch made-up
 - **If the command fails:** in the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings;`. A missing setting means off.
 - It goes off by itself on **February 3, 2027 at 6:00 PM ET**. After that no setting turns it on.
 
-**Rolling back.** The oldest safe build is the first one that contains commit `8c95a3715e9f`. Builds from `7c29402c` (the merge of pull request 81) until that one know the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link. `/api/health` gives the build of the live site. Check a build before you go back to it:
+**Rolling back.** The oldest safe build is the first one that contains commit `6d9480ec837d`. Builds from `7c29402c` (the merge of pull request 81) until that one know the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link. `/api/health` gives the build of the live site. Check a build before you go back to it:
 
 ```sh
-git merge-base --is-ancestor 8c95a3715e9f BUILD && echo safe || echo NOT SAFE
+git merge-base --is-ancestor 6d9480ec837d BUILD && echo safe || echo NOT SAFE
 ```
 
 If you must go back further, run `delete-everything` first, wait one day for the rooms to empty, and keep the switch off.
@@ -57,6 +57,6 @@ If you must go back further, run `delete-everything` first, wait one day for the
 pnpm data:switch delete-everything
 ```
 
-This turns the switch off and deletes every match file and every session saved from a match room. Made-up sessions stay. Old match rooms never open again, also when the switch is turned on later, and empty themselves within a day. Cloudflare can restore our database for 7 days on the free plan, and what a room kept for 30 days. A room keeps its own copy of the rounds for up to a day. Only somebody with our Cloudflare sign-in can use either, and we cannot delete them sooner. So files are fully gone 31 days after this command.
+This turns the switch off and deletes every match file and every session saved from a match room. Made-up sessions stay. It also wins over an upload or a save that is running at that moment: neither can bring anything back. Old match rooms never open again, also when the switch is turned on later, and empty themselves within a day. Cloudflare can restore our database for 7 days on the free plan, and what a room kept for 30 days. A room keeps its own copy of the rounds for up to a day. Only somebody with our Cloudflare sign-in can use either, and we cannot delete them sooner. So files are fully gone 31 days after this command.
 
 To practise all of this with made-up files, run `cd server && pnpm exec wrangler d1 migrations apply DB --local`, then use `--local` in place of `--send`, and add it to `data:switch`. It uses a database on your computer.

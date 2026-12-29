@@ -26,8 +26,13 @@ Asked, from Pravin: pages must be plain files again, an open match room must pau
 
 **A server that takes 10 seconds to answer.** The page opens the made-up round after about 2.5 to 3.2 seconds and stays on it, also when the late answer names a season.
 
+**Greptile's two notes on pull request 92, December 29. Both were real.**
+- **A delete in the middle of something.** A save asked for the version and wrote a moment later, so delete-everything could fall in between. An upload that was still sending put up to 16 parts of files back, or opened its deleted version again. The save now asks in the same step that writes. The delete marks every version first, and after that no line of an upload writes anything. The tests run the real delete before, after and between the lines of a save and of an upload. The upload tests use a real SQLite database, not Cloudflare's.
+- **Points off the map.** Every point of an upload is now held against the size of its own map. The public files already refused anything beyond the largest map. The rooms file let players and counted cells through.
+- Each test failed first. Eleven faults that touch this were planted: M15 to M24 and D1. All were caught. M20 did not compile at first.
+
 **The attack file.** `server/http/attack.http` was not run here, and the licence of the command line tool was not accepted. Pravin will run it in WebStorm instead. Until then that check stays open.
 
 **Not done:** nothing is live, and nothing was sent to the live database. No person has reviewed the code. The changes in `web/`, `scripts/push_season.ts` and `docs/DATA-SOURCE.md` are in Stephen's part.
 
-Commits: b39c7330c0f2, c874bbe8d872, 959fa6f6bd38, 417e33078880, 8c95a3715e9f, 44f9befbd20b, 6253ad28cacb, b73bc269fc16, 85981deb3aa3, 20b35d1d8a35, 7f1150c111af
+Commits: b39c7330c0f2, c874bbe8d872, 959fa6f6bd38, 417e33078880, 8c95a3715e9f, 44f9befbd20b, 6253ad28cacb, b73bc269fc16, 85981deb3aa3, 20b35d1d8a35, 7f1150c111af, 90c1832b2ca4, 6d9480ec837d, 4e0677c19599, 78f7382d46a2
