@@ -15,10 +15,10 @@ const { tasks, total, dates, missing } = guide
 
 const points = [
   [1, 'Use of JetBrains tools', `Air or Junie ran ${tasks.length} of ${total} tasks logged from ${date(dates[0]!)} to ${date(dates.at(-1)!)}.`, '/judges#built', 'See the tasks'],
-  [2, 'Product experience', 'You can play a whole round alone.', '/', 'Play a round'],
-  [3, 'Real problem and audience', 'A coach can give five players one sentence to act on.', '/coach', 'Try coaching'],
-  [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table', 'Try the table'],
-  [5, 'Video demonstration', 'No film yet. The story shows the round in pictures.', '/story', 'See the story'],
+  [2, 'Product experience', null, '/', 'Play a round'],
+  [3, 'Real problem and audience', null, '/coach', 'Try coaching'],
+  [4, 'Creativity and originality', null, '/table', 'Try the table'],
+  [5, 'Video demonstration', 'No film yet.', '/story', 'See the story'],
 ] as const
 
 export function Judges() {
@@ -33,7 +33,7 @@ export function Judges() {
             <Head seat={seat} />
             <div>
               <h2 className="m-0 text-2xl leading-tight font-black">{title}</h2>
-              <p className="m-0">{claim}</p>
+              {claim && <p className="m-0">{claim}</p>}
             </div>
             {path.endsWith('#built') ? <a className="button" href={path}>{action}</a> : <Link className="button" to={path}>{action}</Link>}
           </li>

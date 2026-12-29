@@ -81,7 +81,7 @@ export function RoundResult({ room }: { room: Room | null }) {
   const draw = linkOf({ room: { ...room, now, phase: 'drawing' }, side: '' })
   return <div className="mx-auto grid w-full max-w-6xl gap-4">
     <Title lines={['Shared practice']} />
-    {pending && <p className="m-0 font-bold">Your practice is still here. Try this one in a new tab.</p>}
+    {pending && <p className="m-0 font-bold">Your practice is still here.</p>}
     <div className={room.shown.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'mx-auto grid w-full max-w-2xl'}>
       {room.shown.map((s, i) => <section key={s.id} className="card grid content-start gap-3">
         <h2 className="m-0 text-xl font-black">{room.shown.length === 2 ? (i ? 'After' : 'Before') : 'Round ' + (i + 1)}</h2>
@@ -94,7 +94,7 @@ export function RoundResult({ room }: { room: Room | null }) {
       <p className="typed m-0 text-2xl font-extrabold">{result.line}</p>
       <CardDetails world={world} shown={last} card={result.card} shared />
       <p className="m-0 text-base">{CARD_USE}</p>
-      <Link className="button justify-self-start" reloadDocument to={'/?practice' + draw} target={pending ? '_blank' : undefined} rel="noopener">Try it yourself</Link>
+      <Link className="button justify-self-start" reloadDocument to={'/?practice' + draw} aria-description={pending ? 'Try this one in a new tab.' : undefined} target={pending ? '_blank' : undefined} rel="noopener">Try it yourself</Link>
     </section>
   </div>
 }
@@ -275,7 +275,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
       <h2 className="m-0 text-2xl font-black">The last line</h2>
       <p className="typed m-0">{roomLine(session, round)}</p>
       {other ? <button className="button justify-self-start" type="button" onClick={() => setRetry(other)}>Try a similar round</button>
-        : <p className="m-0">No other round for this habit.</p>}
+        : <p className="m-0 result-tip">No other round for this habit.</p>}
       {savedHere(session.id) && <Sentences />}
     </section>
   </div>

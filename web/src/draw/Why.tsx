@@ -40,7 +40,7 @@ export function Why({ round, busy, onSay }: { round: Pick<Round, 'wording'>; bus
         </div>
         <div className="grid gap-1">
           <button type="button" className="button" aria-describedby={id + '-choice'} disabled={!word || busy} onClick={() => send('chose-it')}>I chose this</button>
-          <span id={id + '-choice'}>I picked the move myself.</span>
+          <span id={id + '-choice'} className="sr-only">I picked the move myself.</span>
         </div>
       </div>
     </div>

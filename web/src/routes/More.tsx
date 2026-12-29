@@ -48,7 +48,6 @@ export function How() {
   return (
     <Shell tone="paper" title="How it works" loops>
       <Title lines={['How it works']} size="xl" />
-      <p className="mt-4 mb-0 text-xl font-bold">The coach writes one sentence. Players draw where they would go, then compare paths.</p>
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
           const result = seat === 1 && selected?.tests?.arrows ? undefined : RESULTS[seat]

@@ -36,7 +36,7 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
     <form className="grid gap-3" aria-label="Check an old note" onSubmit={(e) => { e.preventDefault(); setAsked(true) }}>
       <label htmlFor={id} className="grid gap-1"><span>Paste up to {LIMIT} notes, one per line. They stay on this page.</span>
         <textarea id={id} className="field" rows={sheet ? 5 : 2} value={text} autoComplete="off" spellCheck={false}
-          placeholder="Team, map, side, ability, place (optional)"
+          aria-description="Team, map, side, ability, place (optional)"
           onChange={e => { setText(e.target.value); setPicked(null); setAsked(false) }} />
       </label>
       {lines.length > LIMIT && <p role="status" className="m-0">Only the first {LIMIT} notes will be checked.</p>}

@@ -23,9 +23,9 @@ const MOST_POINTS = constants.maxPoints
 /** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. */
 type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number; level: number }
 
-export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, ended = false, slot, button = 'Lock my arrow', guess = false, children }: {
+export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, ended = false, slot, button = 'Lock my arrow', guess = false, handoff = false, children }: {
   world: World; round: Round; seat: Seat; places: Place[]; roundEndsAt: number; abilities: string[]
-  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean; ended?: boolean; slot?: string; button?: string; guess?: boolean; children?: ReactNode
+  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean; ended?: boolean; slot?: string; button?: string; guess?: boolean; handoff?: boolean; children?: ReactNode
 }) {
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
@@ -152,7 +152,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>
       {children && <div className="intro grid content-start gap-3">{children}</div>}
       <div className="pad grid content-start gap-2">
-        <p className="m-0 font-extrabold">Drag where {guess ? 'they' : 'you'} go</p>
+        <p className="m-0 min-h-lh font-extrabold" data-pad-hint="">{!handoff && !ready && !guide && <>Drag where {guess ? 'they' : 'you'} go</>}</p>
         <MapView
           world={world} scene={scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
           label={`Map of ${nice(world.name)}. ${round.notes.habitId === ourTurret ? 'Attack our turret near Bakery door. ' : ''}${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. ${describe(world, round.scene, round.notes.spot)}`}
@@ -188,7 +188,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
             </g>
           )}
         </MapView>
-        <p className="guide m-0" role="status" data-loud={hint || tooFar ? '' : undefined}>{guide}</p>
+        <p className="guide m-0" role="status" data-pad-hint={guide === hints.hint ? '' : undefined} data-loud={hint || tooFar ? '' : undefined}>{guide}</p>
       </div>
 
       <div className="controls grid content-start gap-3 lg:gap-2">
@@ -201,7 +201,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           </label>
           {!guess && <div className="grid gap-1">
             <label htmlFor={`${id}-a`}>Use an ability?</label>
-            <span id={`${id}-tool`} className="text-sm">A tool like a drone</span>
+            <span id={`${id}-tool`} className="sr-only">A tool like a drone</span>
             <select id={`${id}-a`} aria-describedby={`${id}-tool`} className="pick" value={ability} onChange={(e) => change({ ability: e.target.value })}>
               <option value="">No</option>
               {abilities.map((a) => <option key={a}>{a}</option>)}
@@ -215,8 +215,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           )}
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid min-w-0 flex-1 basis-40 gap-1" htmlFor={`${id}-p`}>
-              <span>No drawing? Choose a place</span>
-              <select id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
+              <span>Place</span>
+              <select aria-label="No drawing? Choose a place" id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
                 const chosen = places.find((p) => p.name === e.target.value)
                 if (chosen) change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level })
               }}>

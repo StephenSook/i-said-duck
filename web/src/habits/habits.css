@@ -35,6 +35,14 @@
 /* The source tag shares the row under the map, so the foot keeps its height when the switch comes in. */
 .hb-foot { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px 12px; min-height: 56px; padding-top: 8px; }
 .hb-legend { flex: 1 1 14rem; margin: 0; font-size: 1rem; line-height: 1.4; }
+/* An open note takes priority over an example, then the map. Keep the map still. */
+main:has(.hb-below :is(.hb-missing, .hb-watch .hb-open, details[open] > .hb-question, details[open] > #hb-old)) .hb-tip,
+main:has(.hb-below section > .hb-question) .hb-tip { visibility: hidden; }
+.hb-below:has(details[open] > #hb-old) :is(.hb-question, .hb-missing, figcaption),
+.hb-below:has(.hb-watch .hb-open) :is(.hb-question, .hb-missing),
+.hb-below:has(details[open] > .hb-question) .hb-missing,
+.hb-below:has(.hb-missing) section > .hb-question,
+.hb-watch > :has(figure) ~ * figcaption { display: none; }
 .hb-door { position: absolute; translate: -50% -50%; min-height: 48px; max-width: 60%; padding: 4px 16px; border: 0; border-radius: 999px; background: var(--color-ink); color: #fff; font-size: 1rem; line-height: 1.2; font-weight: 900; cursor: pointer; }
 .hb-swap { display: inline-flex; gap: 8px; flex-wrap: wrap; padding: 0; border-radius: 999px; background: var(--color-pale-sky); }
 .hb-swap button { min-width: 48px; min-height: 48px; padding: 0 8px; font-size: 1rem; white-space: nowrap; border: 0; border-radius: 999px; background: transparent; font-weight: 900; cursor: pointer; }

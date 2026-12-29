@@ -58,7 +58,7 @@ export function BigScreen({ view, slot, demo = false, ended = false }: { view: V
       </div>
     )
     case 'revealed': return <Reveal key={view.now.id} world={world} shown={view.now} big alone={demo} sawBefore={sawBefore(view.now, seen)} />
-    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" />{seen[0] && <SourceTag from="counted" madeUp={seen[0].scene.madeUp} />}<p className="big-words">{roomLine(view, seen.at(-1))}</p><p className="m-0">{CARD_USE}</p></div></div>
+    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" />{seen[0] && <SourceTag from="counted" madeUp={seen[0].scene.madeUp} />}<p className="big-words">{roomLine(view, seen.at(-1))}</p>{!demo && <p className="m-0">{CARD_USE}</p>}</div></div>
     default: return <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach="rewrites"><p className="big-words" role="status">Waiting for the coach's words.</p></Poster>
   }
 }

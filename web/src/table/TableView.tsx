@@ -152,6 +152,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   const dots = flat ? shown.answers.map(a => ({ ...position(a, at), seat: a.seat })) : []
   const status = shown.coachReading ? spotResult(shown).word : coverageAt(shown, at)
   return <section className="grid gap-4">
+    {mine && !flat && <p className="font-extrabold">Higher means later. Yellow dots show the same second.</p>}
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>
       <div aria-hidden="true">
@@ -197,7 +198,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
       : `The spot is covered when the first attacker goes in at ${seconds(start)}.`}</p>}
     <Paths shown={shown} world={world} />
     <table className="w-full text-left text-base [&_td]:px-1 [&_th]:px-1 [&_tbody_th]:py-1">
-      <caption className="pb-2 text-left">Tap a path or press 1 to 5 to follow a seat.</caption>
+      <caption className="sr-only">Tap a path or press 1 to 5 to follow a seat.</caption>
       <thead><tr><th>Seat</th><th>Leaves</th><th>Ends path</th><th>At spot</th></tr></thead>
       <tbody>{SEATS.map(n => {
         const answer = shown.answers.find(a => a.seat === n)

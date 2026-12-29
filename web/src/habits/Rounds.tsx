@@ -63,13 +63,13 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
   const change = later && turn(habit)
   const practice = data.ready.includes(id) || (!data.permissions && id === ourTurret)
     ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
-    : <p className="m-0 text-base">No 3D round for this habit.</p>
+    : <p className="hb-missing m-0 text-base">No 3D round for this habit.</p>
   const examples = roundExamples(boxes, true, data.permissions)
   const miss = roundExamples(boxes, false, data.permissions)[0]
   if (!examples.length && !miss && !change) return practice
   const picks = data.permissions && (!data.permissions.singleRounds || !data.permissions.dates || !data.permissions.opponents)
     ? [] : watchFirst(boxes, middle(habit.spot))
-  const prompt = <p className="m-0 font-bold">{question(habit, data, later && habit.state === 'dead')}</p>
+  const prompt = <p className="hb-question m-0 font-bold">{question(habit, data, later && habit.state === 'dead')}</p>
 
   return (
     <section aria-labelledby="hb-examples" className="grid gap-2">
@@ -81,7 +81,6 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
       </div>
       {picks.length ? <details className="hb-fold">
         <summary>Watch these rounds first</summary>
-        <p className="m-0">Take a clear example, a miss, a different opponent, then the newest round left.</p>
         <ol className="grid list-decimal gap-2 pl-6">
           {picks.map(({ box, why }) => <li key={why}>
             <b>{why}</b> {exampleLine(box, map)}

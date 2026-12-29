@@ -136,7 +136,7 @@ function Page() {
         <p className="lead">Next stop</p>
         <h2><Title as="span" lines={['Your words,', 'your round']} size="xl" /></h2>
         <Link to="/" className="button big">Play a round</Link>
-        <p>On your own, you play the coach. All five are you.</p>
+        <p>All five are you.</p>
         <Scene name="five-heads" className="peekers" />
       </section>
     </>

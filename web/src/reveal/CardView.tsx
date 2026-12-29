@@ -1,6 +1,6 @@
 import { useTeamCard } from '../coach/Cards.tsx'
 import { endLine } from '@duck/contracts/lines'
-import { ourTurret, perspective } from '../us.ts'
+import { attack, ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
@@ -49,7 +49,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print result-card grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
-      {us && <p className="m-0 font-bold">{perspective(alone, shown.answers.length)} Courtyard, near Bakery door.</p>}
+      {us && <p className="m-0 font-bold">{alone ? perspective(alone, shown.answers.length) : attack + '.'} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
         <SourceTag {...lineSource(shown, alone, card)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
@@ -57,7 +57,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       </div>
       <CardDetails world={world} shown={shown} card={card} alone={alone} />
       <p className="m-0 text-base">
-        {CARD_USE}
+        <span className="result-tip">{CARD_USE}</span>
         {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
         {holds !== false && <span className={holds ? undefined : 'invisible'}>{recording ? ` You locked your choices at ${clock(shown.sealedAt)}.` : ` Answers you would be happy with were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
         {holds === false && ' The answers do not match the seal. Do not trust this card.'}
@@ -95,7 +95,6 @@ export function CardDetails({ world, shown, card, alone = false, shared = false 
         </ul>
         {!shared && <a className="inline-flex min-h-12 items-center justify-self-start text-base font-bold text-deep-sky underline print:hidden" href={`/habits?habit=${encodeURIComponent(habit.id)}&later=1`}>See this habit on the map</a>}
       </div>
-      {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
       {!us && shown.scene.map === world.name && world.places.length > 0 && <section className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag {...answered} /></div>
         <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>

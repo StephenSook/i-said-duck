@@ -107,13 +107,12 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
     <h2 className="m-0 text-2xl font-black">{link ? 'Saved for someone new' : 'Let someone new try it'}</h2>
     {gone ? <p className="m-0" role="status" tabIndex={-1} ref={goneTarget}>This session is gone. The link no longer works.</p>
       : link ? <>
-        <a ref={linkTarget} className="wrap-anywhere underline" href={link}>{link}</a>
+        <a ref={linkTarget} aria-description="They draw first, then see the saved answers." className="wrap-anywhere underline" href={link}>{link}</a>
         <Qr text={link} label="Code for the saved session" />
-        <p className="m-0">They draw first, then see the saved answers. Open the link in this browser to delete the session.</p>
         {!stored && <p className="fault m-0" role="alert">Storage is off. Keep this page open to delete the session.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="button" onClick={copy}>Copy the link</button>
-          {!confirm && <button type="button" className="toggle" ref={deleteTarget} onClick={() => { moveFocus.current = true; setNote(''); setConfirm(true) }}>Delete this session</button>}
+          {!confirm && <button type="button" className="toggle" ref={deleteTarget} aria-description={stored ? 'Open the link in this browser to delete the session.' : undefined} onClick={() => { moveFocus.current = true; setNote(''); setConfirm(true) }}>Delete this session</button>}
         </div>
         {confirm && <div className="grid gap-2">
           <p className="m-0">Delete this session? Its link will stop working.</p>

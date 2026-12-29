@@ -150,7 +150,7 @@ function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: 
   if (seen.kind === 'weapon') return (
     <div className="hb-side">
       <HabitMap world={world} marks={seen.view.cells} merge="max" label={`${seen.view.team}, ${seen.view.weapon}. ${rate(seen.view.held)}, ${totalPeriod(seen.view.held, seen.view.map, data)}.`} />
-      <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">Holder positions in the first 40 seconds. 8+ means 8 or more rounds.</p></div>
+      <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend hb-tip">Holder positions in the first 40 seconds. 8+ means 8 or more rounds.</p></div>
     </div>
   )
   if (seen.kind === 'empty') {
@@ -160,7 +160,7 @@ function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: 
     return (
       <div className="hb-side">
         <HabitMap world={world} label={`${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={doors} />
-        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">{doors.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
+        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend hb-tip">{doors.length ? 'What this team does do here.' : 'Nothing is marked on this map.'}</p></div>
       </div>
     )
   }
@@ -186,11 +186,11 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
       <HabitMap world={world} marks={[...marks, ...loose]}
         ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits, next: next?.at }}
         label={`${nice(look.map)}, ${on === 'early' ? 'first' : 'later'} matches. ${count.rounds ? `${rate(count)}, ${period(seen, on)}.` : NO_FIRST}`} />
-      <div className="hb-foot"><SourceTag from="drawn" />{!seen.early.rounds ? <p className="hb-legend">{look.later ? partName(seen.later, 'later') : noFirstRounds(seen.narrowed)}</p> : look.later && seen.later.rounds > 0 ? (
+      <div className="hb-foot"><SourceTag from="drawn" />{!seen.early.rounds ? look.later && <p className="hb-legend">{partName(seen.later, 'later')}</p> : look.later && seen.later.rounds > 0 ? (
         <div className="hb-swap" role="group" aria-label="What the map shows">
           {(['early', 'later'] as Part[]).map((p) => <button key={p} type="button" aria-pressed={on === p} onClick={() => go({ ...look, on: p })}>{partName(seen[p], p)}</button>)}
         </div>
-      ) : <p className="hb-legend">Each number: rounds they used it there. Darker is more often.</p>}</div>
+      ) : <p className="hb-legend hb-tip">Each number: rounds they used it there. Darker is more often.</p>}</div>
     </div>
   )
 }
@@ -312,7 +312,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
         ) : (
           <div className="grid content-start gap-2">
             <button type="button" className={ready ? 'toggle' : 'button'} onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>
-            {practise || <p>Do they still do it?</p>}
+            {practise}
           </div>
         )}
       </div>
@@ -328,7 +328,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
       </div>
       <div className="hb-state">
         {look.later && later.rounds > 0 && (narrowed
-          ? <p>Clear the extra filters to check the habit.</p>
+          ? <p className="hb-tip">Clear the extra filters to check the habit.</p>
           : <>
               <p data-state={habit.state}><b>{state.word}</b> {state.more}</p>
               <SpotSize data={data} habit={habit} />
