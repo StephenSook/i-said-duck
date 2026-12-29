@@ -11,3 +11,4 @@ WebStorm's own inspector ran on `web/src` from the command line, twice, on Dec 2
 The second run had fewer folders beside it, so it marks more things as unused. Do not read the two totals as better or worse. The second run came before the button style was removed.
 
 Our own rule, a rate never stands without its count, has its own command: `pnpm ide:rule`.
+Run the plain check with `pnpm exec vitest run scripts/ide_rule_plain.test.ts`; `pnpm test` also runs it. Nested JSX lines can differ because the plain check reads direct child expressions while WebStorm uses structural search.
