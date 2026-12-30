@@ -24,8 +24,8 @@ export type RoomState = {
   id: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'; habit: Habit | null
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null
 }
-/** What the room lends the rules: the time, a fresh salt, a hash and the rounds. `floors` are the maps of the match files, if it plays any. */
-export type Tools = { now: number; salt: () => string; seal: (room: string, round: string, wording: string, goals: Goal[], salt: string) => string; rounds: Rounds; floors?: Floor[] }
+/** What the room lends the rules: the time, a number under `n` by chance, a fresh salt, a hash and the rounds. `floors` are the maps of the match files, if it plays any. */
+export type Tools = { now: number; draw?: (n: number) => number; salt: () => string; seal: (room: string, round: string, wording: string, goals: Goal[], salt: string) => string; rounds: Rounds; floors?: Floor[] }
 export type Step = { state: RoomState } | { refused: Fault }
 
 const fresh = (n: number, record: SceneRecord | null): Live =>
@@ -74,9 +74,11 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
   switch (msg.type) {
     case 'pick': {
       if (state.shown.length || (phase !== 'lobby' && phase !== 'writing')) return refuse('phase', 'This round has already started.', 'Open a new room to pick another habit.')
-      const record = tools.rounds.scenes.find((s) => s.habitId === msg.habitId)
+      const ready = tools.rounds.scenes.filter((s) => s.habitId === msg.habitId)
       const habit = tools.rounds.habits.find((h) => h.id === msg.habitId)
-      if (!record || !habit) return refuse('habitId', 'No round is ready for that habit.', 'Pick another one.')
+      if (!ready.length || !habit) return refuse('habitId', 'No round is ready for that habit.', 'Pick another one.')
+      // Each round leads to the next similar one, so where a room starts decides which it gets.
+      const record = ready[tools.draw?.(ready.length) ?? 0]!
       return { state: { ...state, phase: 'writing', habit, now: fresh(1, record) } }
     }
     case 'seal': {
@@ -132,7 +134,10 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
     case 'next': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then change the words.')
       if (state.shown.length >= MAX_ROUNDS) return refuse('phase', 'This room has used all its rounds.', 'Write the last line, or open a new room.')
-      const similar = tools.rounds.scenes.find((s) => s.scene.id === now.record!.similarId)
+      const open = tools.rounds.scenes.find((s) => s.scene.id === now.record!.similarId)
+      if (open && state.shown.some((s) => s.scene.id === open.scene.id)) return refuse('phase', 'This room has no new round left.', 'Write the last line, or open a new room.')
+      // A room from before the deploy goes back and forth between its two rounds, as it did.
+      const similar = open ?? tools.rounds.retired?.find((s) => s.scene.id === now.record!.similarId)
       if (!similar) return refuse('phase', 'There is no similar round to try.', 'Write the last line, or open a new room.')
       return { state: { ...state, phase: 'writing', now: fresh(state.shown.length + 1, similar) } }
     }

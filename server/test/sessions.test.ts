@@ -3,13 +3,12 @@ import { env } from 'cloudflare:workers'
 import type { SessionClosed, SessionCreated, SessionOpened } from '@duck/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker from '../src/index.ts'
-import { MADE_UP } from '../src/rounds.ts'
 import { MAX_VISITORS } from '../src/sessions.ts'
-import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
+import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web, ROUNDS } from './help.ts'
 
 const CARD = { who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone' }
 // The made-up habit is dead, so a job left open still ends with the skip line.
-const LINE = 'Still open: nobody has this job. We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.'
+const LINE = 'Still open: nobody has this job. We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.'
 const ask = (method: string, path: string, key?: string, body?: unknown) =>
   web(path, { method, headers: key ? { authorization: `Bearer ${key}` } : {}, ...(body !== undefined && { body: JSON.stringify(body) }) })
 const at = (id: string) => `/api/sessions/${id}`
@@ -111,7 +110,7 @@ it('a session keeps every round, and shows the last words first', async () => {
   await t.coach.ask({ type: 'reveal', roundId: 'round-1' })
   await t.coach.ask({ type: 'next', roundId: 'round-1' })
   await t.coach.ask({ type: 'seal', roundId: 'round-2', wording: 'Seat 1 clears the low road.', goals: [{ who: 'any', how: 'ignore', grade: 'fine' }] })
-  const similar = MADE_UP.scenes.findIndex((s) => s.scene.id === MADE_UP.scenes[0]!.similarId)
+  const similar = ROUNDS.findIndex((s) => s.scene.id === ROUNDS[0]!.similarId)
   for (const seat of SEATS) await lock(t, seat, {}, 'round-2', similar)
   await t.coach.ask({ type: 'reveal', roundId: 'round-2' })
   await t.coach.ask({ type: 'finish', roundId: 'round-2', ...CARD, leftOpen: true })

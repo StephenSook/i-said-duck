@@ -4,13 +4,13 @@ import { env } from 'cloudflare:workers'
 import type { SessionCreated } from '@duck/contracts'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { ENDS } from '../../scripts/ends.ts'
-import made from '../rounds/made-up.json' with { type: 'json' }
+import made from '../../content/made-up/room-rounds.json' with { type: 'json' }
 import worker, { type Env } from '../src/index.ts'
 import { DELETE } from '../../scripts/delete_everything.ts'
 import { MATCH_ENDS, SOLO_FILES, askSwitch } from '../src/match.ts'
 import { ASK_AGAIN, GIVE_UP } from '../src/room.ts'
 import { MADE_UP } from '../src/rounds.ts'
-import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
+import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web, HABIT } from './help.ts'
 
 const TEAM = 'Paper Lanterns'
 const ENTRY = 17.377
@@ -237,14 +237,14 @@ describe('live rooms', () => {
     await set('MATCH_VERSION', 'v2')
     await turn('match')
     expect((await askSwitch(env.DB)).mode).toBe('on')
-    t.coach.send({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+    t.coach.send({ type: 'pick', habitId: HABIT.id })
     await allClosed(t)
     expect((await save(t)).status).toBe(410)
   })
   it('a match room from the first build, which kept no version, stays closed', async () => {
     const t = await sitDown()
     await inside(t, (room) => { Object.assign((room as unknown as { saved: object }).saved, { match: true }) })
-    t.coach.send({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+    t.coach.send({ type: 'pick', habitId: HABIT.id })
     await vi.waitFor(() => { for (const p of all(t)) expect(p.closed).toBe(4004) }, 5000)
     expect((await save(t)).status).toBe(410)
   })
@@ -382,7 +382,7 @@ describe('saved sessions', () => {
       const text = await closed.text()
       expect(closed.status).toBe(404)
       expect(closed.headers.get('cache-control')).toBe('no-store')
-      for (const secret of [TEAM, String(LATER), String(ENTRY), String(mark(1)), 'pond-room']) expect(text).not.toContain(secret)
+      for (const secret of [TEAM, String(LATER), String(ENTRY), String(mark(1)), 'drill-']) expect(text).not.toContain(secret)
     }
     await turn('match')
     expect((await ask('GET', path, visitorToken)).status).toBe(200)

@@ -3,8 +3,8 @@ import { env } from 'cloudflare:workers'
 import type { ClientMsg, View } from '@duck/contracts'
 import { sealBytes } from '@duck/contracts/seal'
 import { describe, expect, it } from 'vitest'
-import { MADE_UP, type Rounds } from '../src/rounds.ts'
-import { GOALS, Phone, SEATS, WORDS, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
+import { type Rounds } from '../src/rounds.ts'
+import { GOALS, Phone, SEATS, WORDS, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web, HABIT, ROUNDS, LOW, LOW_ROUNDS } from './help.ts'
 
 const reveal = { type: 'reveal', roundId: 'round-1' } as const
 /** A browser cannot read a 404 on a socket. It can read why an open one was closed. */
@@ -33,14 +33,14 @@ it('six screens finish the whole loop', async () => {
 
   const card = { who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone' }
   expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: false })).refused).toBe('leftOpen')
-  expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: true })).view).toMatchObject({ phase: 'finished', line: 'Still open: nobody has this job. We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.' })
+  expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: true })).view).toMatchObject({ phase: 'finished', line: 'Still open: nobody has this job. We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.' })
   expect((await t.screen.now()).phase).toBe('finished')
 })
 
 /** Plays one round for each sentence, with no arrows, and gives back what the coach saw at each reveal. */
 async function sayInTurn(wordings: string[]) {
   const t = await sitDown()
-  await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+  await t.coach.ask({ type: 'pick', habitId: HABIT.id })
   const seen: Extract<View, { phase: 'revealed' }>[] = []
   for (const [i, wording] of wordings.entries()) {
     const roundId = `round-${i + 1}`
@@ -61,7 +61,7 @@ it('the words decide which rounds are repeats, and only the words', async () => 
 })
 it('a word too long for a player to send back is refused before anybody sees it', async () => {
   const t = await sitDown()
-  await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+  await t.coach.ask({ type: 'pick', habitId: HABIT.id })
   const seal = (n: number) => t.coach.ask({ type: 'seal', roundId: 'round-1', wording: `Clear ${'go-'.repeat(60).slice(0, n)}x now`, goals: GOALS })
   expect(await seal(140)).toMatchObject({ refused: 'wording', view: { phase: 'writing' } })
   expect((await seal(139)).refused).toBeNull()
@@ -81,7 +81,8 @@ it('a player can tap any word the page offers, however their browser splits it',
 it('new scenes that go live while a room is open change nothing in it', async () => {
   const read = async (deploy: boolean) => {
     const t = await sitDown()
-    await startRound(t)
+    await t.coach.ask({ type: 'pick', habitId: LOW.id })
+    await t.coach.ask({ type: 'seal', roundId: 'round-1', wording: WORDS, goals: GOALS })
     const swap = () => inside(t, (room) => {
       const { scenes, habits } = room.rounds as Rounds
       room.rounds = {
@@ -90,7 +91,7 @@ it('new scenes that go live while a room is open change nothing in it', async ()
       }
     })
     if (deploy) await swap()
-    const me = MADE_UP.scenes[0]!.scene.players[0]!
+    const me = LOW_ROUNDS[0]!.scene.players[0]!
     expect((await lock(t, 1, { path: [{ x: me.x, y: me.y }, { x: 32, y: 45 }, { x: 44, y: 36 }], leaveAt: 0 })).refused).toBeNull()
     await waitThirtySeconds(t)
     const { view } = await t.coach.ask(reveal)
@@ -106,7 +107,7 @@ it('new scenes that go live while a room is open change nothing in it', async ()
 it('each round says when it ends, from its own scene, and a lock is held to that', async () => {
   const t = await sitDown()
   await startRound(t)
-  const { roundEndsAt, spotLevel } = MADE_UP.scenes[0]!
+  const { roundEndsAt, spotLevel } = ROUNDS[0]!
   expect(await t.players[0]!.now()).toMatchObject({ round: { roundEndsAt, notes: { spotLevel } } })
   expect((await lock(t, 1, { leaveAt: roundEndsAt - 0.5 })).refused).toBeNull()
   expect((await lock(t, 2, { leaveAt: roundEndsAt + 0.5 })).refused).toBe('path')
@@ -265,7 +266,7 @@ describe('the coach', () => {
   it('player_cannot_act_as_coach', async () => {
     const t = await sitDown()
     const coachOnly: ClientMsg[] = [
-      { type: 'pick', habitId: 'herons-pondside-alarm' }, { type: 'seal', roundId: 'round-1', wording: 'x', goals: GOALS }, reveal,
+      { type: 'pick', habitId: HABIT.id }, { type: 'seal', roundId: 'round-1', wording: 'x', goals: GOALS }, reveal,
       { type: 'next', roundId: 'round-1' }, { type: 'finish', roundId: 'round-1', who: 'a', withWhat: 'b', when: 'c', skipIf: 'd', leftOpen: true },
     ]
     const attack = async () => {

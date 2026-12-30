@@ -4,8 +4,7 @@ import { env } from 'cloudflare:workers'
 import type { ClientMsg, Goal, Seat, SessionCreated, SessionOpened, Shown, View } from '@duck/contracts'
 import { teamPlans } from '@duck/contracts/lines'
 import { describe, expect, it } from 'vitest'
-import { MADE_UP } from '../src/rounds.ts'
-import { GOALS, Phone, SEATS, type Table, arrow, inside, lock, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
+import { GOALS, Phone, SEATS, type Table, arrow, inside, lock, sitDown, startRound, waitThirtySeconds, web, HABIT, ROUNDS, LOW, LOW_ROUNDS } from './help.ts'
 
 type Choice = Seat[] | 'unsure' | null
 const correct = (coachReading: Choice, roundId = 'round-1'): ClientMsg => ({ type: 'coach-reading', roundId, coachReading })
@@ -22,12 +21,13 @@ const nowOf = (view: View) => { if (view.phase !== 'revealed') throw new Error(v
 /** Seat 1 really clears the spot when `clears` is set. Otherwise nobody goes near it. With `hold`, all five stay put. */
 async function revealed({ answered = SEATS, clears = false, hold = false, goals = GOALS }: { answered?: Seat[]; clears?: boolean; hold?: boolean; goals?: Goal[] } = {}) {
   const t = await sitDown()
-  await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+  const rounds = clears ? LOW_ROUNDS : ROUNDS
+  await t.coach.ask({ type: 'pick', habitId: clears ? LOW.id : HABIT.id })
   await t.coach.ask({ type: 'seal', roundId: 'round-1', wording: 'Somebody clear the low road first.', goals })
   for (const seat of answered) {
-    const from = arrow(seat).path[0]!
+    const from = arrow(seat, {}, 0, rounds).path[0]!
     const more = clears && seat === 1 ? { path: [from, { x: 32, y: 45 }, { x: 44, y: 36 }], leaveAt: 0, stamp: { ability: 'drone', at: 1 } } : hold ? { path: [from], leaveAt: 0, hold } : {}
-    expect((await lock(t, seat, more)).refused).toBeNull()
+    expect((await t.players[seat - 1]!.ask({ type: 'lock', roundId: 'round-1', draft: arrow(seat, more, 0, rounds) })).refused).toBeNull()
   }
   if (answered.length < 5) await waitThirtySeconds(t)
   await t.coach.ask(reveal())
@@ -60,7 +60,7 @@ describe('who may correct, and when', () => {
       expect(await stored(t), at).toEqual(before)
     }
     await refused('lobby')
-    await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+    await t.coach.ask({ type: 'pick', habitId: HABIT.id })
     await refused('writing')
     await startRound(t)
     await refused('drawing')
@@ -153,7 +153,7 @@ describe('the compare step', () => {
       await coach.ask(reveal(roundId))
       return { writing: writing.view, view: (await coach.ask(correct(choice, roundId))).view }
     }
-    const similar = (from: number) => MADE_UP.scenes.findIndex((s) => s.scene.id === MADE_UP.scenes[from]!.similarId)
+    const similar = (from: number) => ROUNDS.findIndex((s) => s.scene.id === ROUNDS[from]!.similarId)
     const second = await play('round-2', 'Somebody clear the low road first!', similar(0), 'unsure')
     expect(second.writing).toMatchObject({ phase: 'writing', before: { id: 'round-1', coachReading: [2] } })
     const third = await play('round-3', 'Seat 1 clears the low road.', similar(similar(0)), null)
@@ -165,7 +165,7 @@ describe('the compare step', () => {
 describe('the last line and the saved session', () => {
   const NOTE = 'The coach read it this way. Seat 2 cleared it. Our reading was that nobody cleared it.'
   // The made-up habit is dead, so every line ends with this.
-  const SKIP = 'We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.'
+  const SKIP = 'We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.'
   it('a job needs a marked answer that her reading meets', async () => {
     const t = await revealed()
     expect((await t.coach.ask(finish(false))).refused).toBe('leftOpen')

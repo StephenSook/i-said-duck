@@ -4,7 +4,7 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { createHash } from 'node:crypto'
 import type { RoomCreated } from '@duck/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import made from '../rounds/made-up.json' with { type: 'json' }
+import made from '../../content/made-up/room-rounds.json' with { type: 'json' }
 import worker, { type Env } from '../src/index.ts'
 import { MATCH_ENDS, SOLO_FILES } from '../src/match.ts'
 import { Phone, lock, startRound, waitThirtySeconds, type Table } from './help.ts'
