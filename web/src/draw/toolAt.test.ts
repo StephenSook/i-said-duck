@@ -4,6 +4,12 @@ import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { madeUp } from '../content.ts'
 import { route } from '../map/route.ts'
 import { markedSpot, toolAt } from './toolAt.ts'
+import table from './toolAt.cases.json' with { type: 'json' }
+
+it('matches the paths shared with both phones', () => {
+  expect(table.madeUp && table.cases.length > 0).toBe(true)
+  for (const row of table.cases) expect(toolAt(row.path, table.spot), row.name).toBeCloseTo(row.at, 12)
+})
 
 // A ring 3 metres wide around 40, 20, like the spots of a real map.
 const spot = Array.from({ length: 24 }, (_, i) => ({ x: 40 + 3 * Math.cos(i * Math.PI / 12), y: 20 + 3 * Math.sin(i * Math.PI / 12) }))

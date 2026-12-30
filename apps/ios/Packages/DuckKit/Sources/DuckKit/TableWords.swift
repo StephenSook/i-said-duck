@@ -18,15 +18,25 @@ public enum TableWords {
         return (rounded == rounded.rounded() ? rounded.whole : String(rounded)) + " s"
     }
 
+    static func entry(_ value: Double, madeUp: Bool) -> String {
+        (madeUp ? "" : "about ") + seconds(value)
+    }
+
     public static func time(_ second: Double) -> String { "Time \(seconds(second))" }
 
     /// How long the spot stays open.
     public static func window(_ table: TableModel) -> String {
         if table.coachWord != nil { return "Times follow the drawn paths." }
-        let start = seconds(table.start)
-        let said = table.covered > table.start
-            ? "The spot stays open for \(seconds(table.covered - table.start)) after the first attacker goes in at \(start)."
-            : "The spot is covered when the first attacker goes in at \(start)."
+        let start = entry(table.start, madeUp: table.madeUp)
+        let gap = table.covered - table.start
+        let said: String
+        if gap <= 0 {
+            said = "The spot is covered when the first attacker goes in at \(start)."
+        } else if !table.madeUp && gap < 1 {
+            said = "The spot gets covered around when the first attacker goes in at \(start)."
+        } else {
+            said = "The spot stays open for \(seconds(gap)) after the first attacker goes in at \(start)."
+        }
         return table.result != .uncertain ? said : "\(unsure) \(said)"
     }
 

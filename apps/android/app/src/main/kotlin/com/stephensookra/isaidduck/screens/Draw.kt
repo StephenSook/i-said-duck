@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,7 +86,10 @@ import com.stephensookra.isaidduck.room.Stroke
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.drawingFault
+import com.stephensookra.isaidduck.room.markedSpot
 import com.stephensookra.isaidduck.room.middle
+import com.stephensookra.isaidduck.room.toolPosition
+import com.stephensookra.isaidduck.room.toolSteps
 import com.stephensookra.isaidduck.room.live.Reason
 import com.stephensookra.isaidduck.room.live.ReasonRoom
 import com.stephensookra.isaidduck.room.live.wordChoices
@@ -96,9 +100,11 @@ import com.stephensookra.isaidduck.room.thereAt
 import com.stephensookra.isaidduck.room.whole
 import com.stephensookra.isaidduck.roomForPeople
 import com.stephensookra.isaidduck.twoColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val times = (0..600).map { if (it == 0) "Right away" else if (it == 1) "After 1 second" else "After $it seconds" }
-private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end" to 0.8, "At the end" to 1.0)
+private val uses = toolSteps.map(::toolPosition)
 
 /** One seat draws one arrow. The lists do the whole job without drawing. */
 @Composable
@@ -127,23 +133,30 @@ fun Draw(
         }) {
             Text("\"${round.wording}\"", style = Type.quote)
             OneWord("${round.id}-${seat.number}", wordChoices(round.wording), ReasonRoom.Solo) {
-                lock(game.desk.sketch.draft(dot), it)
+                lock(game.desk.sketch.draft(dot, round.notes, floor.constants), it)
             }
         }
         return
     }
 
+    var extra by remember(floor, round, seat) { mutableStateOf<Place?>(null) }
+    LaunchedEffect(floor, round, seat) {
+        extra = withContext(Dispatchers.Default) {
+            floor.world.markedSpot(round.scene, seat, round.notes.spot, round.notes.spotLevel, floor.world.places)
+        }
+    }
+    val routes = places + listOfNotNull(extra)
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
         DragHint(game, guessing)
-        DrawMap(game, floor.world, round, seat, dot, guessing, Modifier.mapIn(this, wide)) { wallHint = it }
+        DrawMap(game, floor, round, seat, dot, guessing, Modifier.mapIn(this, wide)) { wallHint = it }
         Status(game, dot, guessing, wallHint)
     }
     Page(
         title, Paint.sun, onAbout = if (onLock == null) ({ game.open(Extra.About) }) else null, beside = if (wide) picture else null,
         footer = {
             MainButton(if (guessing) "Keep my guess" else "Lock my arrow") {
-                val draft = game.desk.sketch.draft(dot)
+                val draft = game.desk.sketch.draft(dot, round.notes, floor.constants)
                 if (onLock != null) {
                     game.refusal = floor.drawingFault(draft, dot, round.endsAt)
                     if (game.refusal == null) onLock(draft)
@@ -170,9 +183,9 @@ fun Draw(
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val sketch by remember(game) { derivedStateOf { game.desk.sketch.copy(stroke = null) } }
-            if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }, hint = "Or choose a place.") { i ->
+            if (routes.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", routes.map { it.name }, hint = "Or choose a place.") { i ->
                 wallHint = false
-                val place = places[i]
+                val place = routes[i]
                 game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name, place.level ?: 0) }
             }
             Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) {
@@ -182,10 +195,15 @@ fun Draw(
             Spacer(Modifier.heightIn(min = 4.dp))
             if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt().coerceIn(times.indices) + 1)) { game.sketch { copy(leaveAt = it) } }
             if (!guessing) Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
-            if (sketch.ability != null && !sketch.hold) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
+            if (sketch.ability != null && !sketch.hold) {
+                val position by remember(game, round, floor) {
+                    derivedStateOf { toolPosition(game.desk.sketch.position(round.notes, floor.constants)) }
+                }
+                Pick("Use it", position, uses) { game.sketch { copy(useAt = toolSteps[it]) } }
+            }
         }
         if (onLock == null) QuietButton("Lock with a reason", colour = Paint.ink) {
-            game.refusal = floor.drawingFault(game.desk.sketch.draft(dot), dot, round.endsAt)
+            game.refusal = floor.drawingFault(game.desk.sketch.draft(dot, round.notes, floor.constants), dot, round.endsAt)
             asking = game.refusal == null
         }
         // With very large text the map is far above the button, so the reason is said beside the button.
@@ -224,7 +242,8 @@ private fun DragHint(game: Game, guessing: Boolean) {
 }
 
 @Composable
-private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier, wallHint: (Boolean) -> Unit) {
+private fun DrawMap(game: Game, floor: Floor, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier, wallHint: (Boolean) -> Unit) {
+    val world = floor.world
     val enemy = round.scene.players.firstOrNull { it.seat == null }?.let {
         "You know about one opponent, ${world.location(it.at)}. "
     }.orEmpty()
@@ -284,7 +303,7 @@ private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Poi
         me = seat.takeUnless { guessing },
         pad = DrawingPad(seat) {
             val sketch = game.desk.sketch
-            MapArrow(seat, sketch.stroke?.path ?: listOf(dot), sketch.draft(dot).stamp, hold = sketch.hold, guess = guessing)
+            MapArrow(seat, sketch.stroke?.path ?: listOf(dot), sketch.draft(dot, round.notes, floor.constants).stamp, hold = sketch.hold, guess = guessing)
         },
     )
 }

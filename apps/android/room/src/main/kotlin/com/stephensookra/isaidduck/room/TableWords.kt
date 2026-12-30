@@ -17,12 +17,17 @@ object TableWords {
         return rounded.toString().removeSuffix(".0") + " s"
     }
 
+    internal fun entry(value: Double, madeUp: Boolean) = (if (madeUp) "" else "about ") + seconds(value)
+
     fun window(table: Table): String {
         if (table.coachWord != null) return "Times follow the drawn paths."
-        val start = seconds(table.start)
-        val open = seconds(table.covered - table.start)
-        val said = if (table.covered > table.start) "The spot stays open for $open after the first attacker goes in at $start."
-        else "The spot is covered when the first attacker goes in at $start."
+        val start = entry(table.start, table.madeUp)
+        val gap = table.covered - table.start
+        val said = when {
+            gap <= 0 -> "The spot is covered when the first attacker goes in at $start."
+            !table.madeUp && gap < 1 -> "The spot gets covered around when the first attacker goes in at $start."
+            else -> "The spot stays open for ${seconds(gap)} after the first attacker goes in at $start."
+        }
         return if (table.result == GoalResult.Uncertain) "$UNSURE $said" else said
     }
 

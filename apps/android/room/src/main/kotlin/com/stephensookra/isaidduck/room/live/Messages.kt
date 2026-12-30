@@ -193,7 +193,7 @@ data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNote
         scene.checkSeats()
         require(roundEndsAt in 0.0..600.0 && id.length <= 256 && wording.length <= 200)
     }
-    fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot), readable(wording), roundEndsAt)
+    fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot, notes.spotLevel), readable(wording), roundEndsAt)
     val choices get() = wordChoices(wording)
 }
 
@@ -300,7 +300,7 @@ data class LiveShown(
             wording, arrows, marked, result, owners, reason = reason, spot = notes.spot,
             closeCall = if (result == GoalResult.Uncertain && reason == null) {
                 val times = visits.mapNotNull { visit -> visit.at?.let { visit.seat to it } }.toMap()
-                closeCall(arrows, notes.spot, notes.spotLevel, entryAt, marked, owners, times, content.constants)
+                closeCall(arrows, notes.spot, notes.spotLevel, entryAt, scene.madeUp, marked, owners, times, content.constants)
             } else null,
             arrivals = visits.filter { it.at != null }.map { it.seat },
             late = visits.filter { it.at != null && it.at > entryAt }.map { it.seat },

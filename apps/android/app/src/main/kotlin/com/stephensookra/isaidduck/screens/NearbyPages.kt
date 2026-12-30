@@ -39,6 +39,8 @@ import com.stephensookra.isaidduck.room.live.LiveRound
 import com.stephensookra.isaidduck.room.live.Reason
 import com.stephensookra.isaidduck.room.live.ReasonRoom
 import com.stephensookra.isaidduck.room.live.countNumber
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 private const val ROOM = NEARBY_ROOM
@@ -437,15 +439,15 @@ internal fun PlayerScreen(
     ) {
         val content = rounds.content
         val pad = remember(round.id, seat) {
-            val saved = savedSketch(room.drawingJson)
+            val saved = savedSketch(room.drawingJson, view.tool?.takeIf { it.round == round.id })
             Game(content).apply {
                 if (saved.fits(content, round.scene.dot(seat))) desk = Desk(sketch = saved)
                 else notices.show(DRAWING_LOST)
                 onLift = { sketch ->
                     val dot = round.scene.dot(seat)
-                    val draft = sketch.draft(dot)
+                    val draft = sketch.draft(dot, round.page().notes, content.constants)
                     val drawing = if (draft.path.isEmpty()) draft.copy(path = listOf(dot)) else draft
-                    act { if (state.room?.roundJson == signed) draw(draftText(drawing)) }
+                    act { if (state.room?.roundJson == signed) draw(draftText(drawing), ToolSetting(round.id, sketch.useAt)) }
                 }
             }
         }
@@ -465,11 +467,11 @@ internal fun PlayerScreen(
                 QuietButton("Back to my arrow", colour = Paint.ink) { pending = null }
             }
         }
-        val places = remember(round.scene, seat) {
-            content.places[round.scene.id]?.takeIf { all -> all.all { it.routeFrom[seat]?.firstOrNull() == round.scene.dot(seat) } }
-                ?: content.world.walks(round.scene, seat)
-        }
-        return key(round.id) {
+        return key(round.id, seat) {
+            val places by produceState(emptyList<Place>(), round.scene) {
+                value = content.places[round.scene.id]?.takeIf { all -> all.all { it.routeFrom[seat]?.firstOrNull() == round.scene.dot(seat) } }
+                    ?: withContext(Dispatchers.Default) { content.world.walks(round.scene, seat) }
+            }
             Draw(pad, seat, View.Drawing(round.page(), null), 0, places, notice = {
                 notice()
                 Text("Made-up round", style = Type.small)
