@@ -26,3 +26,11 @@ Stephen asked for the smallest website fixes for reader reports 1, 2, 3, 7, 8, 1
 - The server sends habit choices and seat occupancy only in the lobby (`server/src/view.ts` lines 18-22 and 33-43). A fresh tab opened during writing can continue but lacks the picker. Late joins can leave the seat list stale. The server does not send coach presence.
 - Typed codes have no page name. Checking their role before confirmation and replacing a lost key require server work (`server/src/room.ts` lines 278-306, `web/src/net/dial.ts` lines 83-86).
 - Advancing and sending are separate server actions (`server/src/rules.ts` lines 84-87 and 134-143). A disconnect between them can leave the room on the writing step. Check the draft and send it again.
+
+## After the agent
+- We ran what its sandbox could not: `pnpm check`, all live room tests with the five new ones, and five page tests at phone size.
+- One older test failed. It read a heading before the last line had arrived, so the test was wrong and not the page. It now waits for the heading to change, and passed four times in a row.
+
+**Not checked:** a real phone. No person has reviewed the code.
+
+Commits: 797221457364, 380edba5f590
