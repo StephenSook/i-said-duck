@@ -30,7 +30,7 @@ function aiCheck(facts: unknown): [string, string, string] | undefined {
 }
 
 // These two ran on match data. Saying "not tested" would hide that, and the numbers need a yes first.
-const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it on match data. This made-up season cannot show those numbers.', '']
+const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it on match data. This page cannot show those numbers.', '']
 
 export function testTable(source: unknown, example?: unknown) {
   const file = fields(source)
