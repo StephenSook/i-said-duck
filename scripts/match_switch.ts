@@ -130,13 +130,20 @@ export async function checkSite(wanted: string, site: string, say: Tools['say'],
 function judgeLink(site: string, fresh: boolean, { db, say, secret }: Tools, place: Place) {
   const { origin } = new URL(site)
   const old = fresh ? null : secret.read()
+  const print = (text: string) => createHash('sha256').update(text).digest('hex')
+  // Somebody without this Mac may have made another link by hand, because this one leaked. Never bring the old one back.
+  const held = fresh ? null : db("SELECT name, value FROM settings WHERE name = 'JUDGE_LINK'", place).find(r => r.name === 'JUDGE_LINK')?.value
+  if (held && (!old || held !== print(old))) {
+    say('The site has another judge link than this Mac. Nothing was changed. Use --new to make one that works, which closes the one in use.')
+    throw Error()
+  }
   const code = old && CODE.test(old) ? old : randomBytes(16).toString('base64url')
   if (code !== old) secret.write(code)
   if (secret.read() !== code) throw Error()
-  // The Keychain first, because a link that nobody has cannot be copied again. So after a fault the same command without --new puts it right.
-  const step = (what: string, job: () => void) => { try { job() } catch { say(what + ' Run the same command again, without --new.'); throw Error() } }
-  step('The site did not take the link. Until it does, only an older one works.', () => { db(set('JUDGE_LINK', createHash('sha256').update(code).digest('hex')), place) })
-  step('The site has the link, but it did not reach your clipboard.', () => secret.copy(origin + '/judges#' + code))
+  // The Keychain first, because a link that nobody has cannot be copied again.
+  const step = (what: string, job: () => void) => { try { job() } catch { say(what); throw Error() } }
+  step('The site did not take the link. Until it does, only an older one works. Run this again with --new.', () => { db(set('JUDGE_LINK', print(code)), place) })
+  step('The site has the link, but it did not reach your clipboard. Run this again without --new.', () => secret.copy(origin + '/judges#' + code))
   say((code === old ? 'The same judge link' : 'A new judge link') + ' is on your clipboard. Paste it in the private testing notes and nowhere else.')
   if (code !== old) say('Every older judge link has stopped working.')
 }

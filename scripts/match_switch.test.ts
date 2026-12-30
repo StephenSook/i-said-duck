@@ -73,7 +73,7 @@ test('the judge link goes to the clipboard, its fingerprint to the database, and
     const code = place.kept.code!
     expect(code).toMatch(/^[\w-]{22}$/)
     expect(place.kept.copied).toBe('https://duck.test/judges#' + code)
-    expect(db.mock.calls).toEqual([[expect.stringContaining(`SELECT 'JUDGE_LINK', '${createHash('sha256').update(code).digest('hex')}' WHERE true`), '--remote']])
+    expect(db.mock.calls.slice(more.length ? 0 : 1)).toEqual([[expect.stringContaining(`SELECT 'JUDGE_LINK', '${createHash('sha256').update(code).digest('hex')}' WHERE true`), '--remote']])
     expect(db.mock.calls.join() + say.mock.calls.join()).not.toContain(code)
     return code
   }
@@ -82,10 +82,10 @@ test('the judge link goes to the clipboard, its fingerprint to the database, and
   expect(say.mock.calls.at(-1)![0]).toMatch(/^The same judge link/)
   expect(await make('--new')).not.toBe(first)
   expect(say.mock.calls.at(-1)![0]).toBe('Every older judge link has stopped working.')
-  // Every fault says which step stopped, and the same command puts it right.
+  // Every fault says which step stopped and how to go on.
   for (const [broken, said] of [
-    [{ db: () => { throw Error('private') } }, 'The site did not take the link.'],
-    [{ secret: { ...place, read: place.read, copy() { throw Error('private') } } }, 'The site has the link, but it did not reach your clipboard.'],
+    [{ db: () => { throw Error('private') } }, 'The site did not take the link. Until it does, only an older one works. Run this again with --new.'],
+    [{ secret: { ...place, read: place.read, copy() { throw Error('private') } } }, 'The site has the link, but it did not reach your clipboard. Run this again without --new.'],
   ] as const) {
     say.mockClear()
     expect(await run(['judge-link', 'https://duck.test', '--new'], { db: fake(), say, secret: place, ...broken })).toBe(1)
@@ -93,10 +93,23 @@ test('the judge link goes to the clipboard, its fingerprint to the database, and
     expect(say.mock.calls.join()).not.toContain('private')
     expect(await make()).toBe(place.kept.code)
   }
+  // After a change by hand on another computer, this Mac still holds the old code. It must not come back.
+  const site = (held: string) => vi.fn<Database>((sql) => sql.startsWith('SELECT') ? [{ name: 'JUDGE_LINK', value: createHash('sha256').update(held).digest('hex') }] : [])
+  for (const mac of [place, secret()]) {
+    const before = { ...mac.kept }
+    const db = site('made by hand')
+    say.mockClear()
+    expect(await run(['judge-link', 'https://duck.test'], { db, say, secret: mac })).toBe(1)
+    expect(say.mock.calls[0]![0]).toMatch(/^The site has another judge link than this Mac\. Nothing was changed\./)
+    expect(db).toHaveBeenCalledOnce()
+    expect(mac.kept).toEqual(before)
+    expect(await run(['judge-link', 'https://duck.test', '--new'], { db, say, secret: mac })).toBe(0)
+  }
+  expect(await run(['judge-link', 'https://duck.test'], { db: site(place.kept.code!), say, secret: place })).toBe(0)
   // A Keychain that did not keep it must not leave a link that works and that nobody has.
   const db = fake()
   expect(await run(['judge-link', 'https://duck.test'], { db, say, secret: { ...secret(), write() {} } })).toBe(1)
-  expect(db).not.toHaveBeenCalled()
+  for (const [sql] of db.mock.calls) expect(sql).toMatch(/^SELECT /)
 })
 
 const root = mkdtempSync(join(tmpdir(), 'check-site-'))

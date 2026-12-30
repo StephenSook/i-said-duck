@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script>if(location.pathname.startsWith("/judges")&&location.hash[9]){duckCode=location.hash;history.replaceState(null,"","/judges")}</script>
     <script>duckNow=fetch("/solo/now",{signal:AbortSignal.timeout(2500)}).then(r=>r.json()).catch(()=>({}))</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />

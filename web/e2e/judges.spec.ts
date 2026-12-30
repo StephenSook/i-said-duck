@@ -86,3 +86,38 @@ test('every record and open item stays visible from phone to desktop', async ({ 
       }).map(node => node.textContent))).toEqual([])
   }
 })
+
+test('the code of a private link leaves the address before anything else loads', async ({ page }) => {
+  const code = 'x'.repeat(22)
+  // No script, no season and no answer ever comes. Only the first lines of the page run.
+  const hold = () => new Promise<void>(() => {})
+  await page.route(/\/assets\/|\/solo\//, hold)
+  for (const link of [code, code + '.', code + '%20and%20more', code.slice(0, 12)]) {
+    await page.goto('/judges#' + link, { waitUntil: 'commit' })
+    await expect(page).toHaveURL('/judges')
+    await page.goto('about:blank')
+  }
+  // The names of parts of this page are no codes.
+  for (const part of ['built', 'missing']) {
+    await page.goto('/judges#' + part, { waitUntil: 'commit' })
+    await expect.poll(() => page.evaluate(() => document.readyState)).not.toBe('loading')
+    await expect(page).toHaveURL('/judges#' + part)
+    await page.goto('about:blank')
+  }
+})
+
+test('a private link opens once, and one that is not whole says so', async ({ page }) => {
+  const sent: (string | null)[] = []
+  await page.route('**/solo/judge', route => { sent.push(route.request().postData()); return route.fulfill({ status: 403 }) })
+  await page.goto('/judges#' + 'x'.repeat(22))
+  await expect(page.getByText('That private link does not work any more.')).toBeVisible()
+  // The same page, without a new load.
+  await page.evaluate(() => { location.hash = '#' + 'y'.repeat(22) })
+  await expect.poll(() => sent).toEqual(['x'.repeat(22), 'y'.repeat(22)])
+  await expect(page).toHaveURL('/judges')
+  await page.goto('about:blank')
+  await page.goto('/judges#' + 'x'.repeat(21))
+  await expect(page.getByText('That private link is not whole.')).toBeVisible()
+  await expect(page).toHaveURL('/judges')
+  expect(sent).toHaveLength(2)
+})
