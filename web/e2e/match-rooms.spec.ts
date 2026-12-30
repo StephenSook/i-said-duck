@@ -201,12 +201,13 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     for (const { page } of [judge, phones[1]!, big]) await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
     await expect(judge.page.locator('main')).toContainText('Seat 3 has the job.')
     await expect(judge.page.locator('main')).toContainText('First attacker about')
+    const revealed = await phones[1]!.page.locator('main h1').textContent()
     await press(judge.page, /Write the last line|Finish with these words/)
     await finish(judge.page)
     // The last view of a room names no round. A phone and a big screen that load again still show how it ended.
     for (const { page } of [phones[1]!, big]) {
-      // The last view may still be on its way. Until it lands, the heading counts arrows.
-      await expect(page.locator('main h1')).not.toContainText('arrows,')
+      // The last view may still be on its way. Until it lands, the heading is about the arrows.
+      await expect(page.locator('main h1')).not.toHaveText(revealed!)
       const end = await page.locator('main h1').textContent()
       await page.reload()
       await expect(page.locator('main h1')).toHaveText(end!)
