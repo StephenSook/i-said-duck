@@ -25,7 +25,7 @@ const BEHIND = 'That is behind a wall. Drag from your dot and go around it.'
 const MOST_POINTS = constants.maxPoints
 
 /** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. `at` is null until the player moves the tool. */
-type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number | null; level: number }
+type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number | null; auto?: boolean; level: number }
 
 export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, ended = false, slot, button = 'Lock my arrow', guess = false, handoff = false, children }: {
   world: World; round: Round; seat: Seat; places: Place[]; roundEndsAt: number; abilities: string[]
@@ -46,9 +46,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       old.path.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && inWorld(p, world)) &&
       Array.isArray(old.strokes) && old.strokes.every(Number.isFinite) && typeof old.hold === 'boolean' &&
       typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at ?? 1, old.level].every(Number.isFinite))
-      // Before we chose the place of a tool, every drawing said the end. With no tool, that was nobody's choice.
-      return old.ability || (old.at ?? 1) !== 1 ? old : { ...old, at: null }
-    return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: null, level: me.level }
+      // A drawing without `auto` is from before we chose the place of a tool. It always said the end. With no tool, that was nobody's choice.
+      return old.auto || old.ability || (old.at ?? 1) !== 1 ? { ...old, auto: true } : { ...old, auto: true, at: null }
+    return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: null, auto: true, level: me.level }
   })
   const [saved, setSaved] = useState(true)
   const [hint, setHint] = useState('')

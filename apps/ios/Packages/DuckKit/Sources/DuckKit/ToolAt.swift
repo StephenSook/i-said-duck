@@ -39,7 +39,9 @@ extension Constants {
         let share = walked == 0 ? 0 : min(1, best / walked)
         if spot.containsSpotPoint(path.point(at: share)!, grow: abilityReach) { return share }
         // A spot can have corners, so a point further from the middle can still be in reach.
-        guard let first = path.distanceToSpot(spot, grow: abilityReach) else { return 1 }
+        // Stay a little inside, because the reader does not count the limit itself.
+        guard let first = path.distanceToSpot(spot, grow: abilityReach - spotSlack)
+            ?? path.distanceToSpot(spot, grow: abilityReach - 0.01) else { return 1 }
         return min(1, first / walked)
     }
 }

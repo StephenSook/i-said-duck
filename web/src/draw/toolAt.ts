@@ -26,7 +26,8 @@ export function toolAt(path: Point[], spot: Point[]): number {
   const share = walked && Math.min(1, best / walked)
   if (inSpot(pointAlong(path, share), spot, abilityReach)) return share
   // A spot is not always round, so a point further from the middle can still be in reach.
-  const first = metresToSpot(path, spot, abilityReach)
+  // Stay a little inside, because the reader does not count the limit itself.
+  const first = metresToSpot(path, spot, abilityReach - spotSlack) ?? metresToSpot(path, spot, abilityReach - 0.01)
   return first === null ? 1 : Math.min(1, first / walked)
 }
 

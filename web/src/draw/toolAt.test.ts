@@ -44,7 +44,11 @@ it('finds the part in reach when the point nearest the middle is not, because a 
   expect(inSpot({ x: 46.2, y: 20 }, square, constants.abilityReach)).toBe(false)
   const at = toolAt(path, square)
   expect(at).toBeLessThan(1)
-  expect(inSpot(pointAlong(path, at), square, constants.abilityReach + 1e-9)).toBe(true)
+  expect(inSpot(pointAlong(path, at), square, constants.abilityReach)).toBe(true)
+  // The end in the corner is in reach, so our choice may not be worse.
+  const ends = path.slice(0, 5)
+  expect(inSpot(ends.at(-1)!, square, constants.abilityReach)).toBe(true)
+  expect(inSpot(pointAlong(ends, toolAt(ends, square)), square, constants.abilityReach)).toBe(true)
 })
 
 const made = madeUp.scenes[0]!
