@@ -3,7 +3,7 @@ import { describe, spotName } from '../map/describe.ts'
 import { oldSetup, openingFor } from '../local/opening.ts'
 import { ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
-import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { approval, madeUp, headers, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
@@ -11,7 +11,7 @@ import { Opening } from '../reveal/Opening.tsx'
 import { selected } from '../source/index.ts'
 import { Poster } from '../ui/Poster.tsx'
 import { firstWords, PickGoals, useSentence } from '../ui/Sentence.tsx'
-import { SourceTag } from '../ui/SourceTag.tsx'
+import { ExampleAnswers, SourceTag } from '../ui/SourceTag.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
@@ -68,16 +68,17 @@ export function RoundFilters({ content, habit, onHabit, waiting }: {
 
 /** The first page: the coach, her sentence, and the map she means. */
 export function Start({ children, content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { children?: React.ReactNode; content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
+  const tour = useContext(ExampleAnswers)
   const { world } = content
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
   const still = useStill()
-  const [opens, setOpens] = useState(() => !still && !kept('duck-opened', true))
+  const [opens, setOpens] = useState(() => !tour && !still && !kept('duck-opened', true))
   const us = view.habit.id === ourTurret
-  const { pair, index } = openingFor(view.scene.id)
+  const { pair, index } = tour ? { index: 0, pair: undefined } : openingFor(view.scene.id)
   const first = pair?.words ?? firstWords(view.habit)
-  const { text, typed, setText, picked, setPicked, saved } = useSentence(slot, first, index)
+  const { text, typed, setText, picked, setPicked, saved } = useSentence(tour ? '' : slot, first, index)
   const suggested = picked.length === 1 && picked[0] === index
   const [editing, setEdit] = useState(text !== first || !suggested)
   const edit = us || editing
@@ -110,11 +111,12 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
     held.current = undefined
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
-  const canPlay = index === 0 && world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
+  const canPlay = !tour && index === 0 && world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
   const more = !edit && <div className="order-7 flex flex-wrap items-center gap-2">
     {canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
       onClick={() => setExample(true)}>Play the example</button>}
     <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
+    {!tour && !passing && <Link to="/#tour" className="button quiet text-base">Watch the whole round (1 minute)</Link>}
   </div>
   const { habit, notes } = view
   const rounds = content === selected?.content && selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
@@ -125,13 +127,13 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
   </p>
   // End the title and map together, leaving the event for the control that was pressed.
   useLayoutEffect(() => {
-    keep('duck-opened', true)
+    if (!tour) keep('duck-opened', true)
     if (!opens) return
     const end = () => setOpens(false)
     const events = ['pointerdown', 'keydown', 'scroll', 'wheel'] as const
     for (const event of events) addEventListener(event, end, { passive: true, capture: true })
     return () => { for (const event of events) removeEventListener(event, end, true) }
-  }, [opens])
+  }, [opens, tour])
   return (
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
       {canPlay && <Suspense fallback={null}><IdleDemo content={content} sceneId={view.scene.id} open={example} onClose={tryIt => {
@@ -176,7 +178,7 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
               {!afterMap && more}
-              {showFilters && <RoundFilters content={content !== madeUp && content.recorded.length ? content : undefined}
+              {showFilters && <RoundFilters content={tour || content !== madeUp && content.recorded.length ? content : undefined}
                 habit={habit} onHabit={onHabit} waiting={waiting} />}
               {children}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}

@@ -23,6 +23,13 @@ afterEach(() => vi.unstubAllGlobals())
 
 const words = 'Wait at the gate.'
 const hash = '#round=pond-1&step=draw&words=Go.'
+it('offers one link beside the example and loads the tour only on request', () => {
+  const home = render(<MemoryRouter><Solo /></MemoryRouter>)
+  expect(home.match(/href="\/#tour"/g) ?? []).toHaveLength(1)
+  expect(home).toContain('Play the example')
+  expect(render(<MemoryRouter initialEntries={['/#tour']}><Solo /></MemoryRouter>)).toBe('Waiting for file')
+})
+
 it('opens the draft from the season form ahead of a drawing link', () => {
   const open = (step?: string) => render(<MemoryRouter initialEntries={[{ pathname: '/', hash, state: { step } }]}><Solo /></MemoryRouter>)
   expect(open()).toBe('Waiting for file')

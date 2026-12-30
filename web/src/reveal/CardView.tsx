@@ -2,7 +2,7 @@ import { useTeamCard } from '../coach/Cards.tsx'
 import { endLine } from '@duck/contracts/lines'
 import { attack, ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
 import { assignedSeat, explainLine, finalLine, newPlan, playerLine, teamGoal } from '../local/lines.ts'
 import { SealLine } from './SealLine.tsx'
@@ -11,7 +11,7 @@ import { Sentences } from '../local/Sentences.tsx'
 import type { World } from '../map/route.ts'
 import { Poster } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
-import { SourceTag } from '../ui/SourceTag.tsx'
+import { ExampleAnswers, SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
@@ -24,6 +24,7 @@ const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
 export function CardView({ world, roomId, line: supplied, card, shown: sealed, alone = false, canShare = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; canShare?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
+  const example = useContext(ExampleAnswers)
   const shown = scored(sealed, recording)
   const { habit } = shown
   const repeat = seenEarlier(shown, [], roomId)
@@ -39,14 +40,15 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
   const [told, setTold] = useState('')
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.ending())
+      await navigator.clipboard.writeText(example ? `Example answers on made-up rounds.\n${line}`
+        : cardText(line, card, shown, alone, repeat, recording) + teamCard.ending())
       setTold('Copied.')
     } catch {
       setTold('Copy did not work. Select the line and copy it by hand.')
     }
   }
   const save = async () => {
-    const picture = drawCard(world, title, line, card, shown, alone, repeat, recording)
+    const picture = drawCard(world, title, line, card, shown, alone, repeat, recording, !!example)
     setTold(await savePicture(picture, pictureName(world, habit.team), 'Not saved. Print it instead.'))
   }
   return (
@@ -56,7 +58,7 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
       <div className="grid gap-1">
         <SourceTag {...lineSource(shown, alone, card)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
-        <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording, line)}</p>
+        {!example && <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording, line)}</p>}
       </div>
       <CardDetails world={world} shown={shown} card={card} alone={alone} />
       <p className="m-0 text-base">
@@ -64,16 +66,16 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
           locked={recording ? `You locked your choices at ${clock(sealed.sealedAt)}. ` : `Answers you would be happy with were locked at ${clock(sealed.sealedAt)}. `} />
         {shown.scene.madeUp && ' Made-up teams, map and counts.'}
       </p>
-      <div className="result-options flex flex-wrap items-center gap-2 print:hidden">
+      {example !== 'watch' && <><div className="result-options flex flex-wrap items-center gap-2 print:hidden">
         <button type="button" className="button" onClick={copy}>Copy for team chat</button>
         <button type="button" className="toggle" onClick={() => print()}>Print it</button>
         <button type="button" className="toggle" onClick={save}>Save as picture</button>
         {children}
         <span role="status">{told}</span>
       </div>
-      {teamCard.controls}
+      {teamCard.controls}</>}
     </div>
-    <div className="mt-3 print:hidden"><Sentences habit={habit} /></div></Poster>
+    {!example && <div className="mt-3 print:hidden"><Sentences habit={habit} /></div>}</Poster>
   )
 }
 

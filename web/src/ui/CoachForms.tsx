@@ -168,7 +168,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
   const lineSlot = shown.coachReading ? slot + '-coach-' + JSON.stringify(shown.coachReading) : redo ? slot + '-redo' : slot
   const pickSlot = lineSlot + '-pick'
   function readLine(): Line {
-    const old = kept<Line>(lineSlot) ?? redo
+    const old = (slot ? kept<Line>(lineSlot) : null) ?? redo
     if (shown.habit.id === ourTurret) return {
       who: '', withWhat: typeof old?.withWhat === 'string' ? old.withWhat.slice(0, 120) : '', when: '', skipIf: '', leftOpen: false,
     }
@@ -179,13 +179,13 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     return suggestedLine(shown)
   }
   // Another tab can change or undo the reading while this form stays open.
-  const readDraft = () => ({ slot: lineSlot, line: readLine(), pick: kept(pickSlot) === true })
+  const readDraft = () => ({ slot: lineSlot, line: readLine(), pick: !!slot && kept(pickSlot) === true })
   const [draft, setDraft] = useState(readDraft)
   const { line, pick } = draft.slot === lineSlot ? draft : readDraft()
   const change = (more: Partial<Line>) => {
     const next = { ...line, ...more }
     setDraft({ slot: lineSlot, line: next, pick })
-    keep(lineSlot, next)
+    if (slot) keep(lineSlot, next)
   }
   const warning = <NotSaved saved={!unsaved(lineSlot) && !unsaved(pickSlot)} what="edit" />
   const seat = assignedSeat(line.who)
@@ -232,7 +232,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
           {together && <b>{teamPlans[team].line}.</b>}
           <label className="choice"><input type="checkbox" checked={pick} onChange={e => {
             setDraft({ slot: lineSlot, line, pick: e.target.checked })
-            keep(pickSlot, e.target.checked)
+            if (slot) keep(pickSlot, e.target.checked)
           }} />Give one player the job instead</label>
         </>}
         {(canAssign || redo) && <div className="grid gap-4 sm:grid-cols-2">

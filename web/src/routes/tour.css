@@ -1,0 +1,11 @@
+@media screen {
+  .tour { display: flex; flex-direction: column; height: 100dvh; }
+  .tour-round { flex: 1; overflow: auto; overflow-anchor: none; }
+  .tour-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; max-height: 50dvh; overflow: auto; line-height: 1.25; }
+  .tour-bar :is(.button, .toggle) { padding-inline: 12px; font-size: 1rem; }
+  .tour-round[data-tour] :is(.sticky, .retry, .drawpad-wide .lock-bar[data-follow]) { position: static; }
+  @media (max-width: 389px) {
+    .tour-bar { padding-inline: 8px; font-size: 1rem; }
+    .tour-bar :is(.button, .toggle) { padding-inline: 8px; font-size: 0.875rem; }
+  }
+}

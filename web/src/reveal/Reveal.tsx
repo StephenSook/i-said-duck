@@ -10,7 +10,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import { Crowd, Five } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { answerSource } from '../ui/source.ts'
-import { PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
+import { ExampleAnswers, PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
@@ -41,6 +41,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
   group?: ReactNode; below?: ReactNode; phone?: boolean
   action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
 } & Omit<Extra, 'stood'>) {
+  const example = useContext(ExampleAnswers)
   const [keyboard] = useState(() => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-keyboard'))
   const still = useStill() || keyboard
   const [t, finish] = useClock(true, AT.next, still)
@@ -112,7 +113,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
             <div className="reveal-said">
               <div className="grid gap-1">
                 <div className="flex flex-wrap gap-1">
-                  {alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
+                  {!example && alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
                   {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
                 </div>
                 {shown.coachReading && <p className="m-0 text-base">{coachCredit}</p>}
@@ -140,7 +141,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
               {[...states].map(state => <p key={state} className="m-0">
                 <b>{seatsSay(shown.seats.filter(s => s.state === state).map(s => s.seat))}:</b> {seatState[state]}.
               </p>)}
-              {!group && <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>}
+              {!example && !group && <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>}
             </div>
           </div>
           {action && <div {...after(!moving)}><div className="grid gap-3">{action}</div></div>}

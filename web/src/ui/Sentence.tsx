@@ -9,18 +9,18 @@ export const FIRST_WORDS = firstWords({ ability: 'Alarm box' })
 /** A text that survives a reload of this tab. */
 export function useKept(slot: string, first: string) {
   const [text, setText] = useState(() => {
-    const old = kept<unknown>(slot)
+    const old = slot ? kept<unknown>(slot) : null
     return typeof old === 'string' && old.length <= 200 ? old : first
   })
   const [saved, setSaved] = useState(true)
-  return [text, (next: string) => { setText(next); setSaved(keep(slot, next)) }, saved] as const
+  return [text, (next: string) => { setText(next); if (slot) setSaved(keep(slot, next)) }, saved] as const
 }
 
 type Sentence = { text?: string; picked?: number[] }
 
 export function useSentence(slot: string, first: string, opening = 0) {
   const [draft, setDraft] = useState<Sentence>(() => {
-    const old = kept<Sentence | string>(slot)
+    const old = slot ? kept<Sentence | string>(slot) : null
     const text = typeof old === 'string' ? old : old?.text
     const picked = typeof old === 'object' ? old?.picked : null
     return {
@@ -29,7 +29,7 @@ export function useSentence(slot: string, first: string, opening = 0) {
     }
   })
   const [saved, setSaved] = useState(true)
-  const change = (next: Sentence) => { setDraft(next); setSaved(keep(slot, next)) }
+  const change = (next: Sentence) => { setDraft(next); if (slot) setSaved(keep(slot, next)) }
   return { picked: draft.picked ?? [opening], typed: draft.text !== undefined, text: draft.text ?? first, saved, setText: (text: string) => change({ ...draft, text }), setPicked: (picked: number[]) => change({ ...draft, picked }) }
 }
 

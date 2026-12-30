@@ -3,7 +3,8 @@ import { ourTurret } from '../us.ts'
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
-import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { ExampleAnswers } from '../ui/SourceTag.tsx'
+import { useContext, useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { landmark } from '../local/lines.ts'
 import { coordinates, RouteEditor } from './RouteEditor.tsx'
 import { keep, kept } from '../local/keep.ts'
@@ -150,7 +151,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const stampAt = !ability ? null : hold ? start : path.length > 1 ? pointAlong(path, at) : null
   const seconds = !hold && path.length > 1 ? leaveAt + pathLength(path) / constants.runSpeed : null
   const ready = hold || path.length > 1
-  const hints = useHints(guess, ready, hold)
+  const example = useContext(ExampleAnswers)
+  const hints = useHints(guess || !!example, ready, hold)
   if (ended) return <div className="grid gap-3">
     {children}
     <MapView world={world} scene={round.scene} label={guess ? 'Your guess' : 'Your drawing'} showNames={false}>
@@ -245,7 +247,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           <span id={`${id}-route`} className="sr-only">Choose a stored route or edit its points. Stay here keeps the start and uses any ability there.</span>
           <RouteEditor start={start} world={world} spot={round.notes.spot} limit={MOST_POINTS} path={path} warn={setHint}
             onChange={points => change({ path: points, strokes: [], place: '', hold: false })} />
-          <span role="status" className="sr-only">{ready && !hold && !pad.strokes.length && !tooFar
+          <span role="status" className="sr-only">{!example && ready && !hold && !pad.strokes.length && !tooFar
             ? `Your route ends at ${coordinates(path.at(-1)!)}. There at ${seconds!.toFixed(1)} seconds.` : ''}</span>
           {levels.length > 1 && !hold && (
             <label className="grid gap-1" htmlFor={`${id}-l`}>

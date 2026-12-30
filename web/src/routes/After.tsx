@@ -1,5 +1,5 @@
 // The screens after the last arrow. Steps.tsx asks for them once seat 1 can draw.
-import { useEffect, type ReactNode } from 'react'
+import { useContext, useEffect, type ReactNode } from 'react'
 import type { Shown } from '@duck/contracts'
 import { rememberSentence, reviseSentence } from '../local/library.ts'
 import { MAX_ROUNDS, recordOf, scored, readRound, type ReadRound } from '../local/room.ts'
@@ -17,7 +17,7 @@ import { sample } from '../content.ts'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { before, world } from '../story/example.ts'
 import { Shell } from '../ui/Shell.tsx'
-import { RoundScenes } from '../ui/SourceTag.tsx'
+import { ExampleAnswers, RoundScenes } from '../ui/SourceTag.tsx'
 import { CopyRound } from '../local/CopyRound.tsx'
 import { RecordedResult } from '../local/RecordedResult.tsx'
 import { Reword } from '../local/Reword.tsx'
@@ -51,6 +51,7 @@ type Props = StepProps & {
 
 export function After(props: Props) {
   const { together = false, room, mine, side, coach, fault, saved, tell, show, restart, onRead, context, startOver } = props
+  const example = useContext(ExampleAnswers)
   const roundId = room.now.id
   const shown = room.shown.at(-1)
   const { world } = room.content
@@ -59,19 +60,19 @@ export function After(props: Props) {
   const alone = !room.passing && !source
 
   useEffect(() => {
-    if (shown && takeResult(room)) rememberSentence(room.id, scored(shown, source))
-  }, [room, shown, source])
+    if (shown && takeResult(room) && !example) rememberSentence(room.id, scored(shown, source))
+  }, [room, shown, source, example])
   const revise: ReadRound = (id, choice) => {
     const next = readRound(room, id, choice)
     if (next === room) return
-    reviseSentence(next.shown.at(-1)!)
+    if (!example) reviseSentence(next.shown.at(-1)!)
     onRead(next)
   }
 
   if (coach.phase === 'writing' && shown) return (
     <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Change the words" loops>
       <Reword recorded={room.recordings?.[shown.id] ? rewrites(room).map(({ wording, sceneId }) => ({ wording, sceneId })) : undefined}
-        world={world} slot={`duck-words-${room.id}-${shown.sealHash}`}
+        world={world} slot={example ? '' : `duck-words-${room.id}-${shown.sealHash}`}
         old={scored(shown, room.recordings?.[shown.id])} rounds={room.shown.map(s => scored(s, room.recordings?.[s.id]))}
         fault={fault} busy={false} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
     </Shell>
@@ -87,7 +88,7 @@ export function After(props: Props) {
         ? <button type="button" className="button main-button" onClick={() => show('compare')}>Put both side by side</button>
         : !full && <button type="button" className="button main-button" onClick={next}>Change the words</button>}
     </>
-    if (side === 'last') return <Shell madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
+    if (side === 'last') return <Shell madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={example ? '' : `duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
       <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>
@@ -106,7 +107,7 @@ export function After(props: Props) {
         {oldPaths(now) && <b>{oldPaths(now)}</b>}
       </div> : <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>}
       <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>{FINISH}</button>
-      <Sentences habit={now.habit} />
+      {!example && <Sentences habit={now.habit} />}
     </>
     return (
       <Shell madeUpRound={madeUpRound} context={context} tone="night" title="The arrows" loops>
@@ -119,7 +120,7 @@ export function After(props: Props) {
   }
   if (coach.phase === 'finished' && shown) {
     const other = anotherHabit(room.habitId)
-    const canShare = !together && shareable(room)
+    const canShare = !example && !together && shareable(room)
     return (
       <Shell madeUpRound={madeUpRound} tone="night" title="The answer" loops>
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone} canShare={canShare}
