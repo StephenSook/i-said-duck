@@ -21,6 +21,7 @@ class PlayerView(
     /** The coach's list of arrows is here. Before that the core already has seats, but not what they drew. */
     val shown: Boolean = true,
     val card: NearbyCard? = null,
+    val tool: ToolSetting? = null,
 )
 
 class LeaveTarget internal constructor(internal val saved: SavedRoom?, val seat: Int?)
@@ -81,6 +82,7 @@ class PlayerRoom(
 ) : AutoCloseable {
     private var requested: String? = null
     private var card: NearbyCard? = null
+    private var tool: ToolSetting? = null
     private var number: Long? = null
     private val link = RoomLink(loop, line, false, ::publish, ::connected, ::received, { lost() })
     private var core: PhoneRoom? = null
@@ -99,7 +101,7 @@ class PlayerRoom(
         private set
 
     private fun publish() {
-        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict, progress.closed, progress.shown, card)
+        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict, progress.closed, progress.shown, card, tool)
         show(state)
     }
 
@@ -123,7 +125,8 @@ class PlayerRoom(
                 fault = "This phone has a different room or seat saved."
                 return publish()
             }
-            val disk = file.store(invite)
+            tool = saved?.tool
+            val disk = file.store(invite) { tool }
             val store = object : RoomStore {
                 override fun save(state: String) = disk.save(state).also { progress = progress(state) }
                 override fun clear() = disk.clear().also { progress = Progress(closed = false, shown = false) }
@@ -164,6 +167,7 @@ class PlayerRoom(
 
     // The app may have been closed halfway through leaving, or before the first save. Then a key or a text is still here.
     private fun joinAgain(invite: String, store: RoomStore): PhoneRoom {
+        tool = null
         forgetRoom(invite, store)
         return joinRoom(invite, store)
     }
@@ -221,7 +225,10 @@ class PlayerRoom(
 
     fun active(foreground: Boolean) = link.active(foreground)
     fun sameDigits() = step(confirming = true) { this.sameDigits() }
-    fun draw(draft: String) = step { this.draw(draft) }
+    fun draw(draft: String, choice: ToolSetting? = null) = step {
+        tool = choice
+        this.draw(draft)
+    }
     fun lock(draft: String, reason: String? = null) {
         val current = phone ?: return
         if (current.locked || current.seats != null || current.missing != null) return

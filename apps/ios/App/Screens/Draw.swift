@@ -38,7 +38,11 @@ struct Draw: View {
     @State private var addingReason = false
     @State private var leaveAt = 0
     @State private var ability: String?
-    @State private var useAt = Stamp.destination
+    @State private var choice = ToolChoice()
+    private struct Edit: Equatable {
+        let draft: Draft
+        let choice: ToolChoice
+    }
     @State private var endLevel = 0
 
     private var content: Content {
@@ -57,11 +61,16 @@ struct Draw: View {
     private func tooFar(_ second: Int) -> Bool {
         content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: endsAt)
     }
+    private var useAt: Double {
+        choice.position(path, spot: round.notes.spot, constants: floor?.constants ?? content.constants,
+                        sameLevel: endLevel == round.notes.spotLevel)
+    }
+
     private var draft: Draft {
         if hold { return scene.staying(seat, using: ability) }
         var draft = Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
         if let stroke, stroke.times.count == draft.path.count { draft.strokeMs = stroke.times }
-        draft.endLevel = places?.first { $0.name == place }?.level ?? endLevel
+        draft.endLevel = endLevel
         return draft
     }
 
@@ -134,7 +143,7 @@ struct Draw: View {
                 } else if let nearby {
                     guard nearby.state.round?.round.id == round.id else { return }
                     localFault = content.constants.fault(in: draft, roundEndsAt: endsAt)
-                    if localFault == nil { nearby.askReason(draft) }
+                    if localFault == nil { nearby.askReason(draft, choice: choice) }
                 } else if let live {
                     localFault = content.constants.fault(in: draft, roundEndsAt: endsAt)
                     if localFault == nil {
@@ -147,19 +156,28 @@ struct Draw: View {
             .buttonStyle(.main)
             .disabled(busy)
         }
-        .task(id: scene) {
-            guard let floor, floor.stored == nil else { return }
+        .task(id: drawingID) {
             roomPlaces = nil
-            let places = await floor.walks()
-            if !Task.isCancelled {
-                roomPlaces = places
-                if let stroke { place = places.first { $0.routeFrom[seat] == stroke.path }?.name }
+            var named: [Place]
+            if let floor { named = await floor.walks() }
+            else { named = storedPlaces ?? [] }
+            guard !Task.isCancelled else { return }
+            roomPlaces = named
+            if let extra = await world.markedSpot(in: scene, seat: seat, spot: round.notes.spot,
+                                                  level: round.notes.spotLevel, places: named) {
+                named.append(extra)
+            }
+            guard !Task.isCancelled else { return }
+            roomPlaces = named
+            if let stroke, place == nil {
+                place = named.first { ($0.level ?? 0) == endLevel && $0.routeFrom[seat] == stroke.path }?.name
             }
         }
         .onChange(of: cameDown) { _, point in
             if point == nil { saveNearby(draft) }
         }
-        .onChange(of: draft) { _, next in
+        .onChange(of: Edit(draft: draft, choice: choice)) { _, edit in
+            let next = edit.draft
             clearFault()
             if nearby != nil {
                 if cameDown == nil { saveNearby(next) }
@@ -169,13 +187,13 @@ struct Draw: View {
             var drawing = next
             if drawing.path.isEmpty { drawing.path = [scene.start(of: seat)] }
             if let live {
-                live.maps.save(drawing, for: drawingID, player: live.player, saved: game.saved)
+                live.maps.save(drawing, for: drawingID, player: live.player, saved: game.saved, choice: choice)
             } else if drawingID == game.room.drawingID {
-                game.saved.save(drawing, for: drawingID)
+                game.saved.save(drawing, for: drawingID, choice: choice)
             }
         }
         .onChange(of: ability) { stroke?.clearWall() }
-        .onChange(of: useAt) { stroke?.clearWall() }
+        .onChange(of: choice) { stroke?.clearWall() }
         .onChange(of: shortLine) { _, show in
             if show { AccessibilityNotification.Announcement("\(Refusal.wall.why) \(Refusal.wall.fix)").post() }
         }
@@ -188,23 +206,30 @@ struct Draw: View {
         guard let nearby, nearby.state.round?.round.id == round.id, nearby.state.page == .draw else { return }
         var next = draft
         if next.path.isEmpty { next.path = [scene.start(of: seat)] }
-        if next != nearby.state.drawing { nearby.draw(next) }
+        if next != nearby.state.drawing || choice != nearby.toolChoice { nearby.draw(next, choice: choice) }
     }
 
     private func restore() {
         guard recording == nil, live == nil || live?.maps.packed != nil else { return }
-        let saved = nearby == nil ? game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: content) : nearby?.state.drawing
-        guard let drawing = saved else { return }
+        let drawing: Draft
+        if let nearby {
+            guard let saved = nearby.state.drawing else { return }
+            drawing = saved
+            choice = nearby.toolChoice ?? saved.legacyChoice
+        } else {
+            guard let saved = game.saved.editing(drawingID, scene: scene, endsAt: endsAt, content: content) else { return }
+            drawing = saved.draft
+            choice = saved.choice
+        }
         hold = drawing.hold
         leaveAt = Int(drawing.leaveAt)
         ability = drawing.stamp?.ability
-        useAt = drawing.useAtWhenMoving
         endLevel = drawing.endLevel
         if !hold && drawing.path.count > 1 {
             var line = newLine
             line.take(drawing.path, times: drawing.strokeMs)
             stroke = line
-            place = places?.first { $0.routeFrom[seat] == drawing.path }?.name
+            place = places?.first { ($0.level ?? 0) == endLevel && $0.routeFrom[seat] == drawing.path }?.name
         }
     }
 
@@ -373,8 +398,10 @@ struct Draw: View {
                 }
             }
             if ability != nil, !hold {
-                Choice(name: "Use it", value: Self.uses.first { $0.at == useAt }?.say ?? "At the end") {
-                    Picker("Use it", selection: $useAt) { ForEach(Self.uses, id: \.at) { Text($0.say).tag($0.at) } }
+                Choice(name: "Use it", value: toolPosition(useAt)) {
+                    ForEach(ToolChoice.steps, id: \.self) { at in
+                        Button(toolPosition(at)) { choice.at = at }
+                    }
                 }
             }
         }
@@ -397,13 +424,17 @@ struct Draw: View {
         leaveAt = 0
     }
 
-    private var places: [Place]? {
-        if live != nil { return floor?.stored ?? roomPlaces }
+    private var places: [Place]? { roomPlaces ?? storedPlaces }
+
+    private var storedPlaces: [Place]? {
+        if live != nil { return floor?.stored }
         return recording?.places ?? content.places[scene.id]
     }
 
     private func choose(_ name: String?) {
-        guard let name, let walk = places?.first(where: { $0.name == name })?.routeFrom[seat] else { return }
+        guard let name, let destination = places?.first(where: { $0.name == name }),
+              let walk = destination.routeFrom[seat] else { return }
+        endLevel = destination.level ?? 0
         shortLine = false
         var line = newLine
         line.take(walk)
@@ -413,7 +444,6 @@ struct Draw: View {
     }
 
     private static func when(_ second: Int) -> String { second == 0 ? "Right away" : second == 1 ? "After 1 second" : "After \(second) seconds" }
-    private static let uses = [(say: "At the start", at: 0.0), (say: "Halfway", at: 0.5), (say: "Near the end", at: 0.8), (say: "At the end", at: Stamp.destination)]
 }
 
 /// A name and a list that opens from the whole field.

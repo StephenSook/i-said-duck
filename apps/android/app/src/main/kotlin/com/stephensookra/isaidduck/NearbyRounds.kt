@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import com.stephensookra.isaidduck.core.SeatState
 import com.stephensookra.isaidduck.nearby.NearbyCard
+import com.stephensookra.isaidduck.nearby.ToolSetting
 import com.stephensookra.isaidduck.nearby.mayGiveVerdict
 import com.stephensookra.isaidduck.nearby.readCode
 import com.stephensookra.isaidduck.room.*
@@ -23,7 +24,7 @@ internal fun nearbyRound(text: String?): LiveRound? = try {
 
 internal fun draftText(draft: Draft) = Json.encodeToString(Move(draft))
 
-internal fun savedSketch(text: String?): Sketch {
+internal fun savedSketch(text: String?, choice: ToolSetting? = null): Sketch {
     if (text == null) return Sketch()
     val move = try {
         nearbyJson.decodeFromString<Move>(text).also { it.checkBounds() }
@@ -33,7 +34,8 @@ internal fun savedSketch(text: String?): Sketch {
     return Sketch(
         stroke = if (move.hold) null else Stroke(move.path),
         hold = move.hold, leaveAt = move.leaveAt.toInt(), ability = move.stamp?.ability,
-        useAt = if (move.hold) 1.0 else move.stamp?.at ?: 1.0, endLevel = move.endLevel,
+        useAt = if (choice != null) choice.at else if (move.hold) null else move.stamp?.at,
+        endLevel = move.endLevel,
     )
 }
 

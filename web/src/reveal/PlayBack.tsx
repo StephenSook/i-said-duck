@@ -11,6 +11,7 @@ import { coverageAt } from '../table/model.ts'
 import { clockEnd, shareAt } from './replay.ts'
 import { softNote, stopNotes, wakeSound } from './sound.ts'
 import { TimeStrip } from './TimeStrip.tsx'
+import { about } from '../ui/words.ts'
 
 const FASTER = 2
 const STEPS = 24
@@ -126,7 +127,7 @@ export function PlayBack({ world, shown, still, alone, visitor }: { visitor?: Dr
       <ReplayMap world={world} shown={shown} visitor={visitor} at={at} />
       <TimeStrip shown={shown} at={at} alone={alone} />
       <label className="grid" htmlFor={id}>
-        <span>Second <b>{second}</b>. The first attacker goes in at second <b>{shown.entryAt}</b>.</span>
+        <span>Second <b>{second}</b>. The first attacker goes in at {about(shown.scene)}second <b>{shown.entryAt}</b>.</span>
         <input id={id} {...clock.slider} aria-valuetext={`Second ${+at.toFixed(1)}. ${statusAt(shown, at)}.`} />
       </label>
       <div className="flex flex-wrap gap-2">

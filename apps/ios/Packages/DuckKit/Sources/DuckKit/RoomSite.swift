@@ -34,8 +34,12 @@ public struct RoomSite: Sendable {
 }
 
 extension Notes {
-    public var middle: Point {
-        Point(x: spot.map(\.x).reduce(0, +) / Double(spot.count), y: spot.map(\.y).reduce(0, +) / Double(spot.count))
+    public var middle: Point { spot.middle }
+}
+
+extension [Point] {
+    var middle: Point {
+        Point(x: map(\.x).reduce(0, +) / Double(count), y: map(\.y).reduce(0, +) / Double(count))
     }
 }
 

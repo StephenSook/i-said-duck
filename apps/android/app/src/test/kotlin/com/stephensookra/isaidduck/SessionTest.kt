@@ -598,6 +598,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Try again")
         page.runOnIdle { callbacks[1](garden) }
         sees("From public match data.")
+        // The list of places arrives a moment later and moves the buttons under it.
+        page.waitUntil { "Go to, Choose a place" in everythingSaid }
         doesNotSee("Made-up round")
         assertEquals(token, session.state.token)
         val round = message("view-drawing").getValue("view").jsonObject.getValue("round").toString()

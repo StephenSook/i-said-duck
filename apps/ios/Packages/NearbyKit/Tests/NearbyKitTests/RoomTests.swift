@@ -101,8 +101,9 @@ import Testing
     let t = try Table()
     defer { t.finish() }
     try t.start()
-    t.players[0].draw(t.draft(0))
+    t.players[0].draw(t.draft(0), choice: ToolChoice(at: 0.65))
     try t.restart(0)
+    #expect(t.players[0].toolChoice?.at == 0.65)
     let restored = t.players[0].state.drawing == t.draft(0)
     #expect(restored)
     t.lock(0)

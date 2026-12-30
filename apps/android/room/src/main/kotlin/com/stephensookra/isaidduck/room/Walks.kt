@@ -10,6 +10,14 @@ fun World.walks(scene: PublicScene, seat: Seat): List<Place> {
     }
 }
 
+fun World.markedSpot(scene: PublicScene, seat: Seat, spot: List<Point>, level: Int, places: List<Place>): Place? {
+    if (spot.isEmpty() || places.any { (it.level ?: 0) == level && it.at.insideRing(spot) }) return null
+    val middle = spot.middle
+    val path = route(scene.dot(seat), middle)
+    if (path.size < 2 || Follow(this).throughWall(path)) return null
+    return Place("Where they set up", middle, mapOf(seat to path), level)
+}
+
 /** Match web/src/map/route.ts. On ties the first point added wins, so keep both loop orders. */
 private fun World.route(from: Point, to: Point): List<Point> {
     fun Point.grid() = Point(x.roundToInt().toDouble(), y.roundToInt().toDouble())
