@@ -4,7 +4,7 @@
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page, type Route, type TestInfo } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { unexpected, type Known } from '../../scripts/check_look.ts'
-import { add, budgets, excess, laptopLimit, measure, phoneLimit } from '../../scripts/check_size.ts'
+import { add, budgets, excess, laptopLimit, lcpLimit, measure, phoneLimit } from '../../scripts/check_size.ts'
 import { TAB, answerAllFive, openTabs, watch } from './help.ts'
 import { paint as checkPaint, restingPicture } from './eyes.ts'
 import { bothTeams } from '../src/habits/fake.ts'
@@ -19,7 +19,7 @@ const START = 'Draw what you would do'
 /** The middle one of an odd number of tries, held against a limit from the rule book. */
 function timing(times: number[], limit: number, name: string) {
   const median = times.toSorted((a, b) => a - b)[(times.length - 1) / 2]
-  if (times.length < 3 || median === undefined || !(median <= limit)) throw Error(`${name}: seat 1 after ${median} ms, the limit is ${limit} ms`)
+  if (times.length < 3 || median === undefined || !(median <= limit)) throw Error(`${name}: ${median} ms, the limit is ${limit} ms`)
   return median
 }
 
@@ -63,6 +63,21 @@ const came = (page: Page) =>
 const mark = (page: Page, name: string) => page.evaluate((n) => performance.getEntriesByName(n)[0]?.startTime ?? Infinity, name)
 const isText = (f: string) => /\.(html|css|js)$/.test(f)
 const isFont = (f: string) => f.startsWith('/fonts/')
+const SLOW_PHONE = { latency: 150, bytes: 200000, cpu: 4 }
+type PaintWindow = Window & { largestPaints?: number[] }
+const watchLargestPaint = () => {
+  const w = window as PaintWindow
+  w.largestPaints = []
+  new PerformanceObserver((list) => w.largestPaints!.push(...list.getEntries().map((entry) => entry.startTime)))
+    .observe({ type: 'largest-contentful-paint', buffered: true })
+}
+async function throttle(page: Page, line: { latency: number; bytes: number; cpu: number }) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Network.enable')
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: line.latency, downloadThroughput: line.bytes, uploadThroughput: line.bytes })
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: line.cpu })
+}
 
 /** Opens the first page with nothing kept from before, and presses the button at once. Times are from the start of the visit. */
 async function coldStart(browser: Browser, info: TestInfo, line: { latency: number; bytes: number; cpu: number }) {
@@ -70,11 +85,7 @@ async function coldStart(browser: Browser, info: TestInfo, line: { latency: numb
   const page = await browser.newPage({ viewport, hasTouch, isMobile, baseURL })
   const errors = watch(page)
   try {
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send('Network.enable')
-    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
-    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: line.latency, downloadThroughput: line.bytes, uploadThroughput: line.bytes })
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: line.cpu })
+    await throttle(page, line)
     await page.addInitScript(pressAtOnce, START)
     // Wait for load before Playwright's own waiting script goes in, so that script is outside the measured time.
     await page.goto('/')
@@ -82,6 +93,23 @@ async function coldStart(browser: Browser, info: TestInfo, line: { latency: numb
     const [there, action, seat] = [await mark(page, 'button-there'), await mark(page, 'first-action'), await mark(page, 'seat-ready')]
     expect(errors).toEqual([])
     return { there, action, seat, files: await came(page) }
+  } finally {
+    await page.close()
+  }
+}
+async function largestPaint(browser: Browser, info: TestInfo) {
+  const { viewport, hasTouch, isMobile, baseURL } = info.project.use
+  const page = await browser.newPage({ viewport, hasTouch, isMobile, baseURL })
+  try {
+    await throttle(page, SLOW_PHONE)
+    await page.addInitScript(watchLargestPaint)
+    await page.goto('/')
+    await page.getByRole('button', { name: START }).waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    const paints = await page.evaluate(() => (window as PaintWindow).largestPaints ?? [])
+    if (!paints.length) throw Error('Slow phone LCP: no largest picture or text was painted')
+    return paints.at(-1)!
   } finally {
     await page.close()
   }
@@ -94,7 +122,7 @@ test('a cold slow phone: the press works in time, and only the files we weigh co
   const needed = measure(DIST)
   const text = needed.files.filter(isText).sort()
   const tries = []
-  for (let i = 0; i < 3; i++) tries.push(await coldStart(browser, info, { latency: 150, bytes: 200000, cpu: 4 }))
+  for (let i = 0; i < 3; i++) tries.push(await coldStart(browser, info, SLOW_PHONE))
   console.log('Slow phone in ms: button there', round(tries.map((t) => t.there)), '| button works', round(tries.map((t) => t.action)), '| seat 1 on the screen', round(tries.map((t) => t.seat)), '| limit', phoneLimit)
   console.log('Before the first button', needed.critical, 'of', budgets.critical, 'bytes. Fonts', needed.fonts, 'of', budgets.fonts)
   for (const { there, files } of tries) {
@@ -106,6 +134,16 @@ test('a cold slow phone: the press works in time, and only the files we weigh co
   expect(excess({ critical: needed.critical, fonts: needed.fonts })).toEqual([])
   // The limit is for the whole action. A button that takes a press and then waits is not a first button that works.
   timing(tries.map((t) => t.seat), phoneLimit, 'Slow phone')
+})
+
+test('a cold slow phone: the largest picture or text paints in time', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'phone')
+  test.skip(info.project.use.browserName !== 'chromium')
+  test.setTimeout(90000)
+  const times = []
+  for (let i = 0; i < 3; i++) times.push(await largestPaint(browser, info))
+  console.log('Slow phone LCP in ms:', round(times), '| limit', lcpLimit)
+  timing(times, lcpLimit, 'Slow phone LCP')
 })
 
 test('a cold laptop: the press works in time', async ({ browser }, info) => {
