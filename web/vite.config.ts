@@ -35,7 +35,7 @@ export default defineConfig(({ command, isPreview }) => {
   const id = buildId(command === 'build' ? process.env.BUILD_ID : undefined, status?.status === 0 ? status.stdout : null)
   const { text, guesses } = readerReport()
   // Keep only the round index in the page. The walks are a separate, optional download.
-  const clips = resolve(import.meta.dirname, '../content/made-up/season/clips.json')
+  const clips = resolve(import.meta.dirname, 'src/habits/clips.json')
   const index = existsSync(clips) ? JSON.parse(readFileSync(clips, 'utf8'), (key, value) =>
     key === 'players' ? undefined : value) : null
   const leaks = leakCounts(readFileSync(resolve(import.meta.dirname, '../server/plants/README.md'), 'utf8'))

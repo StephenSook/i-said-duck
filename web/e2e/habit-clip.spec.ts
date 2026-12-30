@@ -97,11 +97,39 @@ test('reduced motion steps through the still picture', async ({ page }) => {
   }
 })
 
-for (const mode of ['no round list', 'missing after opening', 'play']) {
+test('the made-up alarmbot and its comparison start at the round bell', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?habit=kettles-rooftops-defence-alarmbot')
+  const region = page.getByRole('region', { name: 'See it yourself' })
+  for (const name of ['With it', 'Without it']) {
+    const group = region.getByRole('group', { name, exact: true })
+    await enter(group.getByRole('button').first())
+    await enter(group.getByRole('button', { name: watch }))
+    const slider = group.getByRole('slider')
+    await expect(slider).toHaveAttribute('aria-valuetext',
+      name === 'With it' ? /set before the round started/ : 'The round starts')
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 800 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveAttribute('aria-valuetext', '0.5 seconds into the round')
+    await slider.press('End')
+    await expect(slider).toHaveAttribute('aria-valuetext', '10 seconds into the round')
+  }
+})
+
+for (const mode of ['no round list', 'missing after opening', 'play', 'hidden opponent']) {
   test('uploaded habit clips, ' + mode, async ({ page }) => {
     await page.clock.install({ time: MATCH_ENDS - 60_000 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const files = soloFiles(false)
+    const hidden = mode === 'hidden opponent'
+    const plays = mode === 'play' || hidden
+    if (hidden) {
+      const boxes = files.season.habits.find(h => h.id === habit.id)!.boxes
+      for (const box of boxes) box.opponent = null
+    }
     const json = readFileSync(new URL('../../content/made-up/season/clips.json', import.meta.url), 'utf8')
     const clipIndex = JSON.parse(json, (key, value) => key === 'players' ? undefined : value)
     if (mode !== 'no round list') Object.assign(files.season, { clipIndex })
@@ -116,7 +144,7 @@ for (const mode of ['no round list', 'missing after opening', 'play']) {
     let loads = 0
     await page.route('**/solo/paper/season/clips.json', route => {
       loads++
-      return route.fulfill(mode === 'play' ? { contentType: 'application/json', body: match(JSON.parse(json)), headers } : { status: 404 })
+      return route.fulfill(plays ? { contentType: 'application/json', body: match(JSON.parse(json)), headers } : { status: 404 })
     })
     await page.goto('/habits?habit=' + habit.id)
     await expect(page.locator('footer')).toContainText('Match data')
@@ -132,13 +160,15 @@ for (const mode of ['no round list', 'missing after opening', 'play']) {
       await expect(open).toHaveCount(0)
       expect(loads).toBe(1)
     }
-    if (mode !== 'play') {
+    if (!plays) {
       await expect(open).toHaveCount(0)
       await expect(group.getByRole('img').locator('circle')).toHaveCount(1)
       await expect(group.getByRole('slider')).toHaveCount(0)
       await expect(page.getByRole('alert')).toHaveCount(0)
       return
     }
+    if (hidden) await expect(group.locator('.hb-open')).not.toContainText('against')
+    await expect(group.getByRole('slider')).toHaveAttribute('aria-valuetext', '2 seconds before')
     const step = group.getByRole('button', { name: 'Step 1 s' })
     await enter(step)
     await expect(group.getByRole('slider')).toHaveValue('1')

@@ -941,6 +941,14 @@ def test_clips_from_tables_only_for_permitted_rounds(sample, copy, monkeypatch, 
     assert film["clips"].keys() <= ids
     assert doc["clipIndex"]
     assert "players" not in json.dumps(doc["clipIndex"])
+    totals, _ = call(copy, capsys, success=True, teams=["Teapots"], habitsPerTeam=5)
+    assert totals["files"] == 10
+    shown = read(site / "habits.json")["habits"] + read(site / "season/habits.json")["habits"]
+    turret = next(h for h in shown if h["id"] == "teapots-courtyard-defence-turret")
+    assert all(b["opponent"] is None for b in turret["boxes"])
+    pair = read(site / "season/clips.json")["clips"][turret["id"]]
+    assert sum(map(len, pair.values())) == 2
+    assert "opponent" not in json.dumps(pair)
     for key in ("dates", "opponents", "singleRounds", "clips"):
         flags = dict.fromkeys(("dates", "opponents", "singleRounds", "clips"), True)
         flags[key] = False

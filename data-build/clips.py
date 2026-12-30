@@ -17,6 +17,7 @@ class Example:
     box: dict
     row: dict
     start: float
+    use_at: float | None
 
     @property
     def key(self):
@@ -34,14 +35,17 @@ def examples(table: habits.Table, cases: list[habits.Case]):
             key=lambda r: (-r[1]["match_start"].date().toordinal(), -r[0]["roundNumber"], r[0]["match"]),
         )
         for box, row, second in rows:
-            if box["part"] == "early" and (box["opponent"] or "").strip():
+            if box["part"] == "early":
                 first.setdefault(box["hit"], (box, row, second))
         if True not in first:
             continue
         use = first[True][2]
+        start = max(0.0, use - 2)
+        # Both rounds follow the hit clock. Round forward like the position samples.
+        use_at = None if use < 0 else ceil((use - start) * 10) / 10
         for box, row, _ in first.values():
-            if use + 8 <= row["live_seconds"]:
-                yield Example(case.habit_id, case.ability, box, row, use - 2)
+            if start + 10 <= row["live_seconds"]:
+                yield Example(case.habit_id, case.ability, box, row, start, use_at)
 
 
 def build(
@@ -94,7 +98,12 @@ def build(
         if len(early) < 6:
             continue
         b = pick.box
-        clip = {"map": pick.row["map"], "players": players, **{k: b[k] for k in ("date", "hit", "stood")}}
+        clip = {
+            "map": pick.row["map"],
+            "useAt": pick.use_at,
+            "players": players,
+            **{k: b[k] for k in ("date", "hit", "stood")},
+        }
         pair = clips.setdefault(pick.habit, {})
         pair.setdefault(b["match"], {})[str(b["roundNumber"])] = clip
     return doc

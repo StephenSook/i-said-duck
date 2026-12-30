@@ -3,6 +3,7 @@
 import json
 
 import polars as pl
+import pytest
 
 import clips
 import habits
@@ -43,9 +44,46 @@ def test_clips_match_the_rounds_on_the_page():
                     assert 0 <= x <= 120
                     assert 0 <= y <= 90
                     assert not made_up.in_wall(x, y, maps[h["map"]]["walls"])
-            if hit:
+            if hit and box["window"] == "buy":
+                assert clip["useAt"] is None
+            elif hit:
+                assert clip["useAt"] == 2
                 caster = next(p for p in players if p["side"] == h["side"] and p["agent"] == h["agent"])
                 assert [2, box["stood"]["x"], box["stood"]["y"]] in caster["track"]
+
+
+@pytest.mark.parametrize(("use", "start", "at"), [(-5, 0, None), (0, 0, 0), (1.23, 0, 1.3), (6, 4, 2)])
+def test_live_window_for_both_examples(use, start, at):
+    season = made_up.read_season()
+    casts, rounds = season.loaded()
+    cases = [c for c in habits.count_cases(casts, rounds) if c.habit_id == "teapots-courtyard-defence-turret"]
+    casts = casts.with_columns(round_seconds=pl.lit(float(use)))
+
+    def picks(live):
+        table = habits.Table(casts, rounds.with_columns(live_seconds=pl.lit(live)), "defence")
+        return list(clips.examples(table, cases))
+
+    pair = picks(start + 10)
+    assert sorted(p.box["hit"] for p in pair) == [False, True]
+    assert not picks(start + 9.9)
+    assert [p.start for p in pair] == [start, start]
+    walks = season.example_walks(casts, {p.key: {(start, p.ability)} for p in pair})
+    film = clips.build(pair, rounds, walks, made_up=True)
+    for p in pair:
+        clip = film["clips"][p.habit][p.box["match"]][str(p.box["roundNumber"])]
+        assert clip["useAt"] == at
+
+
+def test_no_name_needed_to_choose_the_same_rounds():
+    casts, rounds = made_up.read_season().loaded()
+    cases = habits.count_cases(casts, rounds)
+
+    def picks(rows):
+        return [(p.habit, p.key) for p in clips.examples(habits.Table(casts, rows, "defence"), cases)]
+
+    expected = picks(rounds)
+    assert expected
+    assert picks(rounds.with_columns(opponent=pl.lit(None, dtype=pl.String))) == expected
 
 
 def test_miss_uses_the_hit_clock_and_only_its_own_positions():

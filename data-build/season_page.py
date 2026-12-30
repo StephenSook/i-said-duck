@@ -578,8 +578,6 @@ def prepare(folder, drawn, rules, data, sample):
         selected = {}
         for h in kept:
             for b in h["boxes"]:
-                if not b["opponent"]:
-                    continue
                 key, match, number = h["id"], b["match"], str(b["roundNumber"])
                 clip = film["clips"].get(key, {}).get(match, {}).get(number)
                 if clip:

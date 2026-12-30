@@ -508,6 +508,42 @@ test('packs and uploads a tenth file with an index and no walks in the first dow
   expect(() => checkedSeason(to, 'v1')).toThrow(/clips/)
 })
 
+test('a listed round keeps its clip when the opponent name is hidden', () => {
+  change('season/habits.json', doc => {
+    for (const h of (doc as Documents['season']).habits) for (const b of h.boxes) b.opponent = null
+    return doc
+  })
+  writeFileSync(join(from, clipName), JSON.stringify(movie()))
+  const result = pack()
+  expect(result.status, result.stderr).toBe(0)
+  expect(() => checkedSeason(to, 'v1')).not.toThrow()
+  const film = movie()
+  const id = Object.keys(film.clips)[0]!
+  film.clips[id] = { M999: Object.values(film.clips[id]!)[0]! }
+  writeFileSync(join(from, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(from, 'v1')).toThrow(/clips/)
+})
+
+test('packs the clip clock and checks it against the index', () => {
+  const film = movie()
+  const pairs = Object.values(film.clips).map(matches => Object.values(matches).flatMap(rounds => Object.values(rounds)))
+  for (const [i, useAt] of [null, 0, 1.3, 2].entries())
+    for (const row of pairs[i]!) row.useAt = useAt
+  writeFileSync(join(from, clipName), JSON.stringify(film))
+  const result = pack()
+  expect(result.status, result.stderr).toBe(0)
+  expect(() => checkedSeason(to, 'v1')).not.toThrow()
+  for (const row of pairs[3]!) delete row.useAt
+  writeFileSync(join(to, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(to, 'v1')).not.toThrow()
+  for (const row of pairs[0]!) row.useAt = 2
+  writeFileSync(join(to, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(to, 'v1')).toThrow(/clips/)
+  pairs[0]![0]!.useAt = null
+  writeFileSync(join(from, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(from, 'v1')).toThrow(/clips/)
+})
+
 test('a bad clip stops the upload before the first write', () => {
   const path = join(from, clipName)
   const film = movie()
@@ -532,6 +568,7 @@ test('a bad clip stops the upload before the first write', () => {
   refuse(file({}, 'unknown'))
   refuse(file({}, id, 'M999'))
   refuse(file({}, id, label, 999))
+  for (const useAt of [-0.1, 1.23, 2.1, '1']) refuse(file({ useAt }))
   refuse(JSON.stringify(film) + ' '.repeat(2_000_001))
   for (const change of [{ hit: !row.hit }, { date: '2030-01-01' }, { map: 'missing' }, { stood: { x: 0, y: 0 } },
     { extra: 1 }, { players: row.players.slice(0, 5) }]) refuse(file(change))

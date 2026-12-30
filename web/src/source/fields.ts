@@ -201,14 +201,16 @@ const opening = fields<OpeningData>({
 
 const clipRow = { map: text, date: day, stood: nullable(metre), hit: flag }
 const clipFile = (row: Check) => fields({ madeUp: flag, clips: dictionary(dictionary(dictionary(row))) })
-const clipIndex = clipFile(fields(clipRow))
+const clipClock = { useAt: nullable(v => typeof v === 'number' && v >= 0 && v <= 2 && Number.isInteger(v * 10)) }
+const clipIndex = clipFile(withAny(clipRow, clipClock))
 // Same list as scenes.ROLE_OF. A name from the position table is never an agent.
 const agent = one('iso', 'jett', 'neon', 'phoenix', 'raze', 'reyna', 'waylay', 'yoru', 'breach', 'fade',
   'gekko', 'kay/o', 'skye', 'sova', 'tejo', 'astra', 'brimstone', 'clove', 'harbor', 'omen', 'viper',
   'chamber', 'cypher', 'deadlock', 'killjoy', 'sage', 'veto', 'vyse')
 const sample: Check = v => Array.isArray(v) && v.length === 3 && typeof v[0] === 'number' &&
   Number.isInteger(v[0] * 10) && v[0] >= 0 && v[0] <= 10 && n(v[1]) && n(v[2])
-export const clipFields = clipFile(fields({ ...clipRow, players: list(fields({ agent, side, track: list(sample, 1, 101) }), 6, 10) }))
+const players = list(fields({ agent, side, track: list(sample, 1, 101) }), 6, 10)
+export const clipFields = clipFile(withAny({ ...clipRow, players }, clipClock))
 
 export type Documents = Omit<Files, 'pond' | 'maps'> & {
   season: Files['season'] & { clipIndex?: ClipIndex; tests?: Record<string, unknown> }

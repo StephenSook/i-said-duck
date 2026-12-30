@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the actual map without a browser
 import { expect, test, vi } from 'vitest'
-import { clipFor, ClipFrame, WatchClip, type Clips } from './Clip.tsx'
+import { clipFor, ClipFrame, clipTime, WatchClip, type Clips } from './Clip.tsx'
 import { roundExamples } from './say.ts'
 import * as source from '../source/index.ts'
 import { MATCH_ENDS } from '../source/matchEnd.ts'
@@ -13,6 +13,26 @@ const film: Clips = JSON.parse(readFileSync(new URL('../../../content/made-up/se
 const habit = data.habits.find(h => h.id === 'teapots-courtyard-defence-turret')!
 const early = habit.boxes.filter(b => b.part === 'early')
 const [box, other] = roundExamples(early)
+
+test('the clock uses the round start for a device set before play', () => {
+  const time = (hit: boolean, at: number) => clipTime({ hit, useAt: null }, 'turret', at)
+  expect(time(true, 0)).toBe('Turret set before the round started')
+  expect(time(false, 0)).toBe('The round starts')
+  for (const hit of [true, false]) {
+    expect(time(hit, 1)).toBe('1 second into the round')
+    expect(time(hit, 10)).toBe('10 seconds into the round')
+  }
+})
+
+test('the clock keeps zero, tenths and the old two-second default distinct', () => {
+  const time = (useAt: number, at: number, hit = true) => clipTime({ hit, useAt }, 'turret', at)
+  expect(time(0, 0)).toBe('Turret used')
+  expect(time(1.3, 1.2)).toBe('0.1 seconds before')
+  expect(time(1.3, 1.3)).toBe('Turret used')
+  expect(time(1.3, 1.3, false)).toBe('Same moment')
+  expect(time(1.3, 1.4, false)).toBe('0.1 seconds after')
+  expect(clipTime(clipFor(film, habit, box!)!, 'turret', 0)).toBe('2 seconds before')
+})
 
 test('the button needs a matching index entry and rendering it makes no request', () => {
   const request = vi.fn()
