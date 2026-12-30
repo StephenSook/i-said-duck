@@ -941,10 +941,16 @@ def test_clips_from_tables_only_for_permitted_rounds(sample, copy, monkeypatch, 
     assert film["clips"].keys() <= ids
     assert doc["clipIndex"]
     assert "players" not in json.dumps(doc["clipIndex"])
-    totals, _ = call(copy, capsys, success=True, teams=["Teapots"], habitsPerTeam=5)
+    # A team we do not name gets a replay only when its own setting says so.
+    unnamed = {"teams": ["Teapots"], "habitsPerTeam": 5}
+    call(copy, capsys, success=True, **unnamed)
+    hidden = "teapots-courtyard-defence-turret"
+    film = site / "season/clips.json"
+    assert not film.exists() or hidden not in read(film)["clips"]
+    totals, _ = call(copy, capsys, success=True, **unnamed, clipsWithoutName=True)
     assert totals["files"] == 10
     shown = read(site / "habits.json")["habits"] + read(site / "season/habits.json")["habits"]
-    turret = next(h for h in shown if h["id"] == "teapots-courtyard-defence-turret")
+    turret = next(h for h in shown if h["id"] == hidden)
     assert all(b["opponent"] is None for b in turret["boxes"])
     pair = read(site / "season/clips.json")["clips"][turret["id"]]
     assert sum(map(len, pair.values())) == 2

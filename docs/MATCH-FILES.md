@@ -9,7 +9,7 @@ For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), b
 
 ## 1. Upload
 
-1. Make the nine solo files with [SEASON-PAGE.md](SEASON-PAGE.md). The folder name is the version, such as `v1`. A name can be used only once, also after a delete.
+1. Make the nine solo files with [SEASON-PAGE.md](SEASON-PAGE.md). With replays on there is a tenth, `season/clips.json`. The folder name is the version, such as `v1`. A name can be used only once, also after a delete.
 2. Put the rounds for live rooms in one file: `{"madeUp":false,"habits":[...],"scenes":[...]}`. Use whole `Habit` and `SceneRecord` objects, with `use` set to `room` and `approvedBy` set to `us` or `coach`. No habit or round may also be in the solo files. `server/rounds/made-up.json` is an example.
 3. Try it, then send it. `names.txt` is your private list of player names.
 

@@ -30,7 +30,7 @@ def walls():
 
 def test_the_saved_files_are_what_the_code_makes():
     for name, text in made_up_page.page_files().items():
-        want, got = json.loads(text), json.loads(made_up_page.page_path(name).read_text())
+        want, got = json.loads(text), json.loads((made_up.CONTENT / name).read_text())
         for a, b in zip(want.get("habits", []), got.get("habits", []), strict=True):
             # The range comes from a search, so another computer may differ in the last digit.
             assert a.pop("range") == pytest.approx(b.pop("range"), abs=0.005)

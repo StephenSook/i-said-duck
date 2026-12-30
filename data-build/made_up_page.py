@@ -302,15 +302,10 @@ def recounts() -> str:
     return _saved(earlier=earlier, leftOut=left_out(casts, rounds), answerGroups=groups)
 
 
-def page_path(name: str):
-    # Keep the old season/clips.json as a fixture for uploads without a clock.
-    return RECOUNTS.with_name("clips.json") if name == "season/clips.json" else made_up.CONTENT / name
-
-
 def write_page() -> None:
     RECOUNTS.write_text(recounts())
     for name, text in page_files().items():
-        page_path(name).write_text(text)
+        (made_up.CONTENT / name).write_text(text)
 
 
 if __name__ == "__main__":

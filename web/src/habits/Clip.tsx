@@ -15,7 +15,7 @@ declare const __CLIP_INDEX__: ClipIndex | null
 
 let download: Promise<Clips | null> | undefined
 function bundledClips() {
-  const urls = import.meta.glob<string>('./clips.json',
+  const urls = import.meta.glob<string>('../../../content/made-up/season/clips.json',
     { query: '?url&no-inline', import: 'default', eager: true })
   const url = Object.values(urls)[0]
   if (!url) return null

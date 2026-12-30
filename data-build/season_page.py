@@ -80,6 +80,7 @@ def settings(path, data):
         "opponents": False,
         "singleRounds": True,
         "clips": False,
+        "clipsWithoutName": False,
         "roundPairs": True,
         "habitsPerTeam": 0,
         "boxesPerHabit": 0,
@@ -90,7 +91,7 @@ def settings(path, data):
         "Check the setting names.",
     )
     rules.update(given)
-    for key in ("dates", "opponents", "singleRounds", "roundPairs", "clips"):
+    for key in ("dates", "opponents", "singleRounds", "roundPairs", "clips", "clipsWithoutName"):
         need(type(rules[key]) is bool, f"Set {key} to true or false.")
     for key in ("habitsPerTeam", "boxesPerHabit"):
         need(type(rules[key]) is int and rules[key] >= 0, f"Set {key} to a whole number of zero or more.")
@@ -578,6 +579,8 @@ def prepare(folder, drawn, rules, data, sample):
         selected = {}
         for h in kept:
             for b in h["boxes"]:
+                if not b["opponent"] and not rules["clipsWithoutName"]:
+                    continue
                 key, match, number = h["id"], b["match"], str(b["roundNumber"])
                 clip = film["clips"].get(key, {}).get(match, {}).get(number)
                 if clip:
