@@ -139,6 +139,7 @@ function run(): number {
 
   const commits = new Set<string>()
   const faults: Fault[] = []
+  const server = process.argv[2] ?? ''
   const updates = readFileSync(0, 'utf8').split(/\r?\n/).filter(Boolean)
   for (const update of updates) {
     const [, local, ref, remote, more] = update.trim().split(/\s+/).concat('') as [string, string, string, string, string]
@@ -151,8 +152,9 @@ function run(): number {
       if (holds(tag)) faults.push({ commit: object, file: 'tag message', line: 1 })
       object = /^object (\S+)/.exec(tag)![1]!
     }
-    // What the server already has is public. Only the rest can still be stopped.
-    const args = ['rev-list', local, '--not', '--remotes=origin']
+    // Only what the place we push to already has is let through. An address without a name has no list, so all of it is read.
+    const args = ['rev-list', local, '--not']
+    if (/^\w[\w.-]*$/.test(server)) args.push(`--remotes=${server}`)
     if (!/^0+$/.test(remote)) args.push(remote)
     for (const commit of gitText(args).split(/\r?\n/).filter(Boolean)) commits.add(commit)
   }

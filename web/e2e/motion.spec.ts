@@ -6,17 +6,26 @@ const path = '/look/kit'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const pose = (page: Page, selector: string) => page.locator(selector).evaluateAll(nodes =>
   nodes.map(n => [getComputedStyle(n).transform, getComputedStyle(n).opacity]))
-const frameTimes = (page: Page) => page.evaluate(async () => {
-  const frames: number[] = []
-  const started = performance.now()
-  let before: number | undefined
-  while (performance.now() - started < 2700) {
-    const now = await new Promise<number>(resolve => requestAnimationFrame(resolve))
-    if (before !== undefined) frames.push(now - before)
-    before = now
-  }
-  return frames
-})
+type FrameWindow = Window & { frameTimes?: Promise<number[]> }
+/** Counts frames from just before the press, so a slow first picture counts too. */
+async function frameTimes(page: Page, act: () => Promise<void>) {
+  await page.evaluate(async () => {
+    const next = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
+    let before = await next()
+    const started = before
+    ;(window as FrameWindow).frameTimes = (async () => {
+      const frames: number[] = []
+      while (before - started < 2700) {
+        const now = await next()
+        frames.push(now - before)
+        before = now
+      }
+      return frames
+    })()
+  })
+  await act()
+  return page.evaluate(() => (window as FrameWindow).frameTimes!)
+}
 function smooth(name: string, frames: number[]) {
   const slow = frames.filter(frame => frame > frameLimit).length
   const worst = Math.max(...frames)
@@ -170,15 +179,10 @@ test('laptop frames stay smooth while arrows open and play back', async ({ page 
       await pick(page, place)
       await press(page, 'Lock my arrow')
     }
-    const opening = frameTimes(page)
-    await press(page, 'Skip')
+    smooth(`Reveal ${run}`, await frameTimes(page, () => press(page, 'Skip')))
     await expect(page.getByRole('button', { name: 'Change the words' })).toBeVisible()
-    smooth(`Reveal ${run}`, await opening)
-    await press(page, 'Play it back')
-    const slider = page.getByRole('slider')
-    await expect(slider).toBeVisible()
-    await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(0)
-    smooth(`Play it back ${run}`, await frameTimes(page))
+    smooth(`Play it back ${run}`, await frameTimes(page, () => press(page, 'Play it back')))
+    await expect.poll(async () => Number(await page.getByRole('slider').inputValue())).toBeGreaterThan(0)
   }
 })
 

@@ -111,6 +111,18 @@ public struct TableModel: Sendable {
         }
     }
 
+    /// All that decides the solid shapes. A coach can correct a reading while somebody looks, and then these change.
+    public struct Shapes: Equatable, Sendable {
+        let spot: [Point]
+        let start, covered, limit: Double
+        let coachWord: String?
+        let paths: [[Moment]]
+    }
+
+    public var shapes: Shapes {
+        Shapes(spot: spot, start: start, covered: covered, limit: limit, coachWord: coachWord, paths: ribbons.map(\.moments))
+    }
+
     public struct Status: Equatable, Sendable {
         public let rawValue: String
         public static let before = Status(rawValue: "Before they go in")

@@ -39,9 +39,9 @@ function makeRepo(names?: string[], allowed?: string[]) {
     git(['commit', '-qm', message])
     return git(['rev-parse', 'HEAD'])
   }
-  const run = (head = git(['rev-parse', 'HEAD']), ref = 'refs/heads/main') => spawnSync(
+  const run = (head = git(['rev-parse', 'HEAD']), ref = 'refs/heads/main', server = 'origin') => spawnSync(
     process.execPath,
-    ['--import', import.meta.resolve('tsx'), scanner],
+    ['--import', import.meta.resolve('tsx'), scanner, server],
     {
       cwd: repo,
       env,
@@ -204,7 +204,9 @@ test('a new branch is checked only for what the server does not have yet', () =>
     const result = repo.run()
     expect(result.status, result.stdout + result.stderr).toBe(0)
     expect(result.stdout).toContain('1 commits checked')
-    // Another server may be private. What only that one has is not public yet.
+    // The same commits are new to every other server, also to one with only an address.
+    expect(repo.run(undefined, undefined, 'elsewhere').status).toBe(1)
+    expect(repo.run(undefined, undefined, 'https://example.invalid/duck.git').status).toBe(1)
     repo.git(['update-ref', '-d', 'refs/remotes/origin/main'])
     repo.git(['update-ref', 'refs/remotes/private/main', old])
     expect(repo.run().status).toBe(1)

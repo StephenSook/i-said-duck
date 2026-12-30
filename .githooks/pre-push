@@ -14,7 +14,7 @@ if [ -n "$pushes" ]; then
 fi
 # git tells a hook which repo it is in. A test that makes a repo of its own must not see that.
 unset $(git rev-parse --local-env-vars)
-printf '%s\n' "$pushes" | node --import tsx scripts/check_private_push.ts
+printf '%s\n' "$pushes" | node --import tsx scripts/check_private_push.ts "${1:-}"
 pnpm check </dev/null &
 check=$!
 ./scripts/check_history.sh

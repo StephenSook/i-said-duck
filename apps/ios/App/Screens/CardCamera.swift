@@ -151,7 +151,7 @@ private struct CameraPicture: UIViewRepresentable {
         func detach() { labels.removeFromSuperview() }
 
         func update(_ next: CameraPicture) {
-            if next.following != picture.following {
+            if next.following != picture.following || next.board.table.shapes != picture.board.table.shapes {
                 next.board.draw(in: model, following: next.following)
             }
             picture = next
