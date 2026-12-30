@@ -6,6 +6,7 @@ import { afterLock, date, matchingRecordings, recordingFor, recordingsForScene, 
 import type { Step, StepLink } from './useSteps.ts'
 import { apply, MAX_ROUNDS, newRoom, SEATS, type Room } from './room.ts'
 import { sealHash } from './seal.ts'
+import { voiceFor } from './voices.ts'
 
 // The first page never needs this file. It arrives with the first result or the idle demo.
 function playFive(room: Room, data: SavedArrows) {
@@ -66,6 +67,7 @@ async function loadRecording(content: Content, run: Run) {
     ('rounds' in data && (data.group !== group || data.people !== people || data.consent !== run.consent)))
     throw Error('This recording does not match.')
   const rounds = (position ? [selected] : tries).map((round, i) => ({
+    voice: voiceFor(run, position + i, round),
     ...source, recordedOn: round.recordedOn, sawRoundBefore: round.sawRoundBefore, shown: replayRound(content, round, position + i),
   }))
   // Older session headers named only the opening. Recover their index after the first reveal.

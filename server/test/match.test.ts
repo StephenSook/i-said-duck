@@ -62,7 +62,7 @@ async function served(using = roomsOff()): Promise<string[]> {
 
 describe('the solo files', () => {
   it('are served with the room server off', async () => {
-    expect(SOLO_FILES).toHaveLength(9) // scripts/match_switch.test.ts compares them with the ones the site reads
+    expect(SOLO_FILES).toHaveLength(10) // scripts/match_switch.test.ts compares them with the ones the site reads
     for (const name of SOLO_FILES) {
       const reply = await visit(address(name))
       expect([reply.status, await reply.text()]).toEqual([200, soloText(name)])
@@ -70,6 +70,12 @@ describe('the solo files', () => {
       expect(reply.headers.get('cache-control')).toBe('no-store')
       expect(reply.headers.get('x-season-version')).toBe('v1')
     }
+  })
+  it('a season without clips still works, and only the clips are missing', async () => {
+    await env.DB.prepare("DELETE FROM match_files WHERE version = 'v1' AND name = 'solo/season/clips'").run()
+    const reply = await visit(address('season/clips'))
+    expect([reply.status, await reply.text()]).toEqual([404, ''])
+    expect(await served()).toEqual([...SOLO_FILES.filter((name) => name !== 'season/clips'), 'the season of the page'])
   })
   it('nothing else has an address: no list, no rounds of live rooms, no recorded arrows', async () => {
     await put('solo/recorded', '{"arrows":"hidden"}')
@@ -120,11 +126,11 @@ describe('the switch', () => {
     expect(await served(roomsOff({ DB: noTable }))).toEqual([])
   })
   it('on, off and on again, each at the very next request', async () => {
-    expect(await served()).toHaveLength(10)
+    expect(await served()).toHaveLength(SOLO_FILES.length + 1)
     await turn('made-up')
     expect(await served()).toEqual([])
     await turn('match')
-    expect(await served()).toHaveLength(10)
+    expect(await served()).toHaveLength(SOLO_FILES.length + 1)
   })
   it('goes off by itself on February 3, 2027 at 6:00 PM in New York', async () => {
     expect(new Date(MATCH_ENDS).toLocaleString('en-US', { timeZone: 'America/New_York' })).toBe('2/3/2027, 6:00:00 PM')

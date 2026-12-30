@@ -1,3 +1,5 @@
+import { checkedClips, clipStem } from './clips.ts'
+import { mayShow } from './matchEnd.ts'
 import type { Documents } from './fields.ts'
 import { seasonOf } from './season.ts'
 
@@ -39,10 +41,22 @@ export async function readSeason(address: string, stop: AbortController) {
       base.username || base.password || base.search || base.hash ||
       (base.protocol !== 'https:' && base.origin !== location.origin)) throw new Error('Invalid season address.')
 
+  if (!mayShow(false, Date.now())) throw new Error('Match rounds have ended.')
   try {
     const entries = await Promise.all(Object.entries(names).map(async ([key, file]) =>
       [key, await read(new URL(file + '.json', base), version, stop.signal)] as const))
-    return seasonOf(Object.fromEntries(entries))
+    const season = seasonOf(Object.fromEntries(entries))
+    const { data, clipIndex } = season
+    if (!mayShow(data.madeUp, Date.now())) throw new Error('Match rounds have ended.')
+    if (clipIndex) {
+      season.loadClips = async signal => {
+        if (!mayShow(data.madeUp, Date.now())) throw new Error('Match rounds have ended.')
+        const file = await read(new URL(clipStem + '.json', base), version, signal)
+        if (!mayShow(data.madeUp, Date.now())) throw new Error('Match rounds have ended.')
+        return checkedClips(file, data, clipIndex)
+      }
+    }
+    return season
   } finally {
     stop.abort()
   }

@@ -913,3 +913,52 @@ def test_stands_follow_permissions_and_never_replace_devices(copy, capsys):
     assert not any(
         all(r[k] == row[k] for k in ("team", "map", "side", "ability")) for r in read(path)["tried"]
     )
+
+
+def test_clips_from_tables_only_for_permitted_rounds(sample, copy, monkeypatch, capsys):
+    import clips
+    import habits
+
+    season = made_up.read_season(sample)
+    casts, rounds = season.loaded()
+    picks = clips.examples(habits.Table(casts, rounds, "defence"), habits.count_cases(casts, rounds))
+    starts = {p.key: {(int(p.start), p.ability)} for p in picks}
+    out = copy / "counts"
+    season.example_walks(casts, starts).write_parquet(out / "positions_map.parquet")
+    monkeypatch.setenv("DUCK_DATA", str(sample / "tables"))
+    monkeypatch.setenv("DUCK_OUT", str(out))
+    assert build_all.main() == 0
+    capsys.readouterr()
+    assert page.counts(out, True)["clips"]["clips"]
+    totals, _ = call(copy, capsys, success=True, clips=True, habitsPerTeam=1, roundPairs=False)
+    assert totals["files"] == 10
+    site = copy / "output"
+    film = read(site / "season/clips.json")
+    doc = read(site / "season/habits.json")
+    ids = {h["id"] for h in read(site / "habits.json")["habits"] + doc["habits"]}
+    assert film["madeUp"] is True
+    assert film["clips"]
+    assert film["clips"].keys() <= ids
+    assert doc["clipIndex"]
+    assert "players" not in json.dumps(doc["clipIndex"])
+    # A team we do not name gets a replay only when its own setting says so.
+    unnamed = {"teams": ["Teapots"], "habitsPerTeam": 5}
+    call(copy, capsys, success=True, **unnamed)
+    hidden = "teapots-courtyard-defence-turret"
+    film = site / "season/clips.json"
+    assert not film.exists() or hidden not in read(film)["clips"]
+    totals, _ = call(copy, capsys, success=True, **unnamed, clipsWithoutName=True)
+    assert totals["files"] == 10
+    shown = read(site / "habits.json")["habits"] + read(site / "season/habits.json")["habits"]
+    turret = next(h for h in shown if h["id"] == hidden)
+    assert all(b["opponent"] is None for b in turret["boxes"])
+    pair = read(site / "season/clips.json")["clips"][turret["id"]]
+    assert sum(map(len, pair.values())) == 2
+    assert "opponent" not in json.dumps(pair)
+    for key in ("dates", "opponents", "singleRounds", "clips"):
+        flags = dict.fromkeys(("dates", "opponents", "singleRounds", "clips"), True)
+        flags[key] = False
+        totals, _ = call(copy, capsys, success=True, **flags)
+        assert totals["files"] == 9
+        assert "clipIndex" not in read(site / "season/habits.json")
+        assert not (site / "season/clips.json").exists()

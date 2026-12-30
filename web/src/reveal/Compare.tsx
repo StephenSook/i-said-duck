@@ -15,6 +15,7 @@ import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { closeCall } from './closeCall.ts'
 import { Picture } from './Picture.tsx'
+import { CoachVoice } from './CoachVoice.tsx'
 import { ReplayMap, useReplay } from './PlayBack.tsx'
 import { clockEnd } from './replay.ts'
 import { seenEarlier } from './history.ts'
@@ -123,6 +124,7 @@ export function Compare(props: CompareProps) {
             <section key={attempt.id} className="card relative grid content-start gap-3">
               <h2 className="m-0 text-2xl font-black">{title}</h2>
               <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
+              <CoachVoice voice={source?.rounds?.[0]?.voice} />
               <FeelLine shown={s} />
               <RoundMap world={floor} shown={s} end={ends[i]!} />
               <PickedBecause sceneId={s.scene.id} />

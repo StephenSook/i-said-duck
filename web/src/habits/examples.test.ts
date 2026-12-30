@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { slice } from './count.ts'
 import { box, habit } from './fake.ts'
-import { roundExamples } from './say.ts'
+import { exampleLine, roundExamples } from './say.ts'
 
 describe('round examples', () => {
   const make = (boxes: ReturnType<typeof box>[], when = '') =>
@@ -21,11 +21,13 @@ describe('round examples', () => {
     expect(roundExamples(make([repeat, middle, newest]))).toEqual(make([newest, middle, repeat]))
   })
 
-  it('skips missing data and respects the round time filter', () => {
+  it('keeps a dated round with no opponent name and respects the round time filter', () => {
     const valid = box()
+    const hidden = box({ opponent: null, roundNumber: 3 })
     expect(roundExamples(make([
-      valid, box({ date: null }), box({ opponent: null }), box({ roundNumber: null }),
+      valid, box({ date: null }), hidden, box({ roundNumber: null }),
       box({ roundNumber: 2, window: 'after' }),
-    ], 'buy'))).toEqual(make([valid]))
+    ], 'buy'))).toEqual(make([hidden, valid]))
+    expect(exampleLine(hidden, 'courtyard')).toBe('Mar 1, 2031, Courtyard, Round 3')
   })
 })

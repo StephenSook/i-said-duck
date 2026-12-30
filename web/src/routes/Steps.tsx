@@ -3,7 +3,7 @@ import type { Draft, Seat, View } from '@duck/contracts'
 import { lazy, Suspense, useEffect } from 'react'
 import { Why } from '../draw/Why.tsx'
 import { DrawPad } from '../draw/DrawPad.tsx'
-import { ABILITIES } from '../ground.ts'
+import { ABILITIES } from '../local/setup.ts'
 import { SEATS, viewFor, apply, type Room } from '../local/room.ts'
 import { sealHash, secret } from '../local/fingerprint.ts'
 import { afterLock, matchingRecordings, recordingFor, runLabel } from '../local/recorded.ts'
@@ -15,6 +15,7 @@ import { later } from '../ui/later.tsx'
 import { day, readable } from '../ui/words.ts'
 
 const replay = () => import('../local/replay.ts')
+const DrawingVoice = lazy(() => import('../reveal/CoachVoice.tsx').catch(() => ({ default: () => <></> })))
 async function sharedStep(room: Room, link: StepLink): Promise<Step> {
   if (link.step === 'draw' && !link.prior) return { room, side: '' }
   return (await replay()).sharedStep(room, link)
@@ -150,6 +151,7 @@ export function Steps(props: StepProps) {
                   </select>
                 </label>}
                 <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
+                {run && <Suspense><DrawingVoice run={run} /></Suspense>}
                 <p className="m-0 text-base">{readable(round.notes.text)} {!together && !context && alone && <b>All five are you.</b>}</p>
               </DrawPad>
               {run && <button type="button" className="toggle mt-3" disabled={waiting} onClick={reveal}>Skip drawing, show the five</button>}

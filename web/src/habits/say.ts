@@ -118,7 +118,7 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
 
 export function roundExamples<T extends RoundBox>(boxes: T[], hit = true, allow?: HabitData['permissions']) {
   const newest = boxes
-    .filter((b) => b.hit === hit && (b.date || allow?.dates === false) && (b.opponent?.trim() || allow?.opponents === false) && b.roundNumber !== null)
+    .filter((b) => b.hit === hit && (b.date || allow?.dates === false) && b.roundNumber !== null)
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.roundNumber! - a.roundNumber! || a.match.localeCompare(b.match))
   const matches = new Set<string>()
   const first: T[] = []
@@ -137,7 +137,7 @@ export const exampleLine = (b: RoundBox, map: string) =>
   [b.date && day(b.date), b.opponent, nice(map), `Round ${b.roundNumber}`].filter(Boolean).join(', ')
 
 export function watchLines({ boxes, map }: Habit) {
-  const rounds = roundExamples(boxes)
+  const rounds = roundExamples(boxes.filter(b => b.opponent?.trim()))
   return rounds.length ? ['Watch:', ...rounds.map(b => exampleLine(b, map))] : []
 }
 

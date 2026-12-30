@@ -7,6 +7,7 @@ import { names as stems, readSeason } from '../web/src/source/read.ts'
 import { soloFiles } from '../web/src/habits/testing.ts'
 import type { Documents } from '../web/src/source/fields.ts'
 import type { RoundsFile } from '../contracts/src/parse.ts'
+import * as scan from './leak_scan.ts'
 import { DELETE } from './delete_everything.ts'
 import { quote, type Database } from './match_db.ts'
 import { checkedSeason } from './pack_season.ts'
@@ -131,7 +132,8 @@ test('packs the sample and serves its exact bytes to the site reader', async () 
   vi.stubGlobal('fetch', (url: URL) => new Response(readFileSync(join(to, url.pathname.slice('/solo/v1/'.length))), {
     headers: { 'Content-Type': 'application/json', 'X-Season-Version': 'v1' },
   }))
-  const season = await readSeason('/solo/v1/', new AbortController())
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 0, 15))
+  const season = await readSeason('/solo/v1/', new AbortController()).finally(() => clock.mockRestore())
   expect(season.content.madeUp).toBe(true)
   expect(season.data.ownTeam).toBeDefined()
 })
@@ -487,4 +489,108 @@ test('a point is held against its own map, not the largest one, and a round on a
   expect(push()).toBe(1)
   expect(db).not.toHaveBeenCalled()
   expect(JSON.stringify(say.mock.calls)).not.toContain('hidden-value')
+})
+
+const clipName = 'season/clips.json'
+const movie = () => JSON.parse(readFileSync('content/made-up/' + clipName, 'utf8')) as import('../web/src/source/clips.ts').Clips
+
+test('packs and uploads a tenth file with an index and no walks in the first download', () => {
+  writeFileSync(join(from, clipName), JSON.stringify(movie()))
+  const result = pack()
+  expect(result.stdout, result.stderr).toBe('Packed 10 files.\n')
+  const index = JSON.parse(readFileSync(join(to, 'season/habits.json'), 'utf8')).clipIndex
+  expect(index).toBeDefined()
+  expect(JSON.stringify(index)).not.toContain('players')
+  const { db, files } = fakeDb()
+  expect(pushSeason(['--from', to, '--send'], { db, say: vi.fn() })).toBe(0)
+  expect(JSON.parse(files.get('v1 solo/season/clips')!.join(''))).toEqual(movie())
+  rmSync(join(to, clipName))
+  expect(() => checkedSeason(to, 'v1')).toThrow(/clips/)
+})
+
+test('a listed round keeps its clip when the opponent name is hidden', () => {
+  change('season/habits.json', doc => {
+    for (const h of (doc as Documents['season']).habits) for (const b of h.boxes) b.opponent = null
+    return doc
+  })
+  writeFileSync(join(from, clipName), JSON.stringify(movie()))
+  const result = pack()
+  expect(result.status, result.stderr).toBe(0)
+  expect(() => checkedSeason(to, 'v1')).not.toThrow()
+  const film = movie()
+  const id = Object.keys(film.clips)[0]!
+  film.clips[id] = { M999: Object.values(film.clips[id]!)[0]! }
+  writeFileSync(join(from, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(from, 'v1')).toThrow(/clips/)
+})
+
+test('packs the clip clock and checks it against the index', () => {
+  const film = movie()
+  const pairs = Object.values(film.clips).map(matches => Object.values(matches).flatMap(rounds => Object.values(rounds)))
+  for (const [i, useAt] of [null, 0, 1.3, 2].entries())
+    for (const row of pairs[i]!) row.useAt = useAt
+  writeFileSync(join(from, clipName), JSON.stringify(film))
+  const result = pack()
+  expect(result.status, result.stderr).toBe(0)
+  expect(() => checkedSeason(to, 'v1')).not.toThrow()
+  for (const row of pairs[3]!) delete row.useAt
+  writeFileSync(join(to, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(to, 'v1')).not.toThrow()
+  for (const row of pairs[0]!) row.useAt = 2
+  writeFileSync(join(to, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(to, 'v1')).toThrow(/clips/)
+  pairs[0]![0]!.useAt = null
+  writeFileSync(join(from, clipName), JSON.stringify(film))
+  expect(() => checkedSeason(from, 'v1')).toThrow(/clips/)
+})
+
+test('a bad clip stops the upload before the first write', () => {
+  const path = join(from, clipName)
+  const film = movie()
+  const id = Object.keys(film.clips)[0]!
+  const matches = film.clips[id]!
+  const label = Object.keys(matches)[0]!
+  const rounds = matches[label]!
+  const number = Number(Object.keys(rounds)[0])
+  const row = rounds[number]!
+  const { db } = fakeDb()
+  const say = vi.fn()
+  const refuse = (body: string) => {
+    writeFileSync(path, body)
+    expect(pushSeason(['--from', from, '--send'], { db, say })).toBe(1)
+    expect(say.mock.calls.at(-1)![0]).toMatch(/season\/clips\.json/)
+    expect(db).not.toHaveBeenCalled()
+  }
+  const file = (change: object, h = id, m = label, n = number) =>
+    JSON.stringify({ madeUp: true, clips: { [h]: { [m]: { [n]: { ...row, ...change } } } } })
+  refuse(file({ date: '2000-01-01T19:42:11Z' }))
+  refuse(file({ players: row.players.map((p, i) => i < 5 ? p : { ...p, track: [[3, 1, 1]] }) }))
+  refuse(file({}, 'unknown'))
+  refuse(file({}, id, 'M999'))
+  refuse(file({}, id, label, 999))
+  for (const useAt of [-0.1, 1.23, 2.1, '1']) refuse(file({ useAt }))
+  refuse(JSON.stringify(film) + ' '.repeat(2_000_001))
+  for (const change of [{ hit: !row.hit }, { date: '2030-01-01' }, { map: 'missing' }, { stood: { x: 0, y: 0 } },
+    { extra: 1 }, { players: row.players.slice(0, 5) }]) refuse(file(change))
+  const [first, ...others] = row.players
+  for (const change of [{ agent: 'unknown' }, { name: 'private' }, { side: 'other' }, others[0],
+    ...[[[11, 1, 1]], [[0, 1.1, 1]], [[0, 121, 1]], [[0.01, 1, 1]], [[2, 1, 1], [1, 1, 1]]].map(track => ({ track }))])
+    refuse(file({ players: [{ ...first, ...change }, ...others] }))
+})
+
+test('the upload checks the same private list inside a clip, including escapes', () => {
+  const film = movie()
+  const id = Object.keys(film.clips)[0]!
+  const side = soloFiles(false).season.habits.find(h => h.id === id)!.side
+  const row = Object.values(Object.values(film.clips[id]!)[0]!)[0]!
+  row.players.find(p => p.side !== side)!.agent = 'veto'
+  writeFileSync(join(from, clipName), JSON.stringify(film).replace('veto', 'v\\u0065to'))
+  const { db } = fakeDb()
+  const say = vi.fn()
+  const list = vi.spyOn(scan, 'privateNames').mockReturnValue(['veto'])
+  try {
+    expect(pushSeason(['--from', from, '--names', 'made-up', '--send'], { db, say })).toBe(1)
+    expect(say.mock.calls).toEqual([['Check season/clips.json for private data.']])
+    expect(db).not.toHaveBeenCalled()
+  } finally { list.mockRestore() }
 })

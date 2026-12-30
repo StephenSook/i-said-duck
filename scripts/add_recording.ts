@@ -1,5 +1,6 @@
 // node --import tsx scripts/add_recording.ts saved.json --consent YYYY-MM-DD --people 5 --group "Group 1" [--room ROOM] [--add]
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import type { Shown } from '@duck/contracts'
@@ -7,16 +8,17 @@ import { MADE_UP } from '../server/src/rounds.ts'
 import { released, withRecordings } from '../web/src/local/recordingMaps.ts'
 import { sample, type Released, type Header, type RecordedRound, type RecordedSession, type SavedArrows } from '../web/src/content.ts'
 import { ABILITIES, placesFor } from '../web/src/ground.ts'
-import { validDates } from '../web/src/local/recorded.ts'
+import { date, validDates } from '../web/src/local/recorded.ts'
 import { withoutFeel } from '../web/src/local/feel.ts'
 import { replayRound } from '../web/src/local/replay.ts'
 import { SEATS } from '../web/src/local/room.ts'
 import { sealHolds } from '../web/src/local/seal.ts'
 import { opened, sessionId } from '../web/src/local/session.ts'
 import { FIRST_WORDS } from '../web/src/ui/Sentence.tsx'
+import { Refusal, soundFile } from './voice.ts'
 
 const known = [FIRST_WORDS, 'Seat 2, clear the alarm box before we go in.', 'Somebody clear the alarm box in the first five seconds.']
-class Refusal extends Error {}
+const privateWords = /[\p{C}@\u2013\u2014\u2018-\u201d]|https?:|www\.|\d{6,}|\d:\d\d/iu
 const incomplete = 'Use a finished session with one answer from each of the same five seats in every round.'
 
 function release(round: Shown, extra: Released) {
@@ -81,7 +83,7 @@ export async function convert(input: unknown, consent: string, people: number, o
   }
   const extra = new Set(rounds.map(r => r.wording).filter(w => !known.includes(w)))
   for (const words of extra) {
-    if (/[\p{C}@\u2013\u2014\u2018-\u201d]|https?:|www\.|\d{6,}|\d:\d\d/iu.test(words))
+    if (privateWords.test(words))
       throw new Refusal('Use plain coaching words without links, codes, clock times or private details.')
     preview?.(words)
   }
@@ -126,11 +128,54 @@ export function append(index: Header[], rows: Row[], session: Import) {
   return { index: headers, rows: entries, released: updated, groups: new Set(headers.flatMap(h => h.group ? [h.group] : [])).size }
 }
 
-function add(session: Import) {
-  const file = (name: string) => new URL('../web/src/source/' + name + '.json', import.meta.url)
+export function readVoices(session: RecordedSession, flags: string[], spoken: string[]) {
+  const captions = new Map<number, string>()
+  for (const text of spoken) {
+    const match = /^([1-9]\d*):(.+)$/u.exec(text)
+    const round = Number(match?.[1])
+    const words = match?.[2]?.trim()
+    if (!words || captions.has(round)) throw new Refusal('Give one --spoken entry per voice, starting with the round number.')
+    if (privateWords.test(words) || words.length > 200) throw new Refusal('Use a short caption without private details.')
+    captions.set(round, words)
+  }
+  const seen = new Set<number>()
+  const clips = flags.map(flag => {
+    const match = /^([1-9]\d*):([^:]*):(.+)$/u.exec(flag)
+    const round = Number(match?.[1])
+    const consent = match?.[2]
+    if (!match || !consent || !date(consent)) throw new Refusal('Give the written voice consent date with --voice 1:YYYY-MM-DD:file.mp3.')
+    const part = session.rounds[round - 1]
+    if (!part) throw new Refusal('Choose a round in this session, starting at 1.')
+    if (seen.has(round)) throw new Refusal('Give only one sound file for each round.')
+    seen.add(round)
+    const words = captions.get(round)
+    if (!words) throw new Refusal('Confirm the same words with --spoken 1:same or give the round number and the exact spoken words.')
+    const { bytes, file } = soundFile(match[3]!)
+    const { wording, recordedOn } = part
+    const meta = { madeUp: true as const, group: session.group, round, wording, recordedOn, consent, file,
+      ...(words !== 'same' && words !== wording && { caption: words }) }
+    return { meta, bytes }
+  })
+  if (captions.size !== clips.length) throw new Refusal('Give a voice file for each spoken sentence.')
+  return clips
+}
+
+export function add(session: Import, clips: ReturnType<typeof readVoices>, root = join(import.meta.dirname, '../web')) {
+  const file = (name: string) => join(root, 'src/source', name + '.json')
   const index: Header[] = JSON.parse(readFileSync(file('recordings'), 'utf8'))
   const rows: Row[] = JSON.parse(readFileSync(file('recorded-answers'), 'utf8'))
   const next = append(index, rows, session)
+  // Android rejects unknown keys. Keep both shared files independent of web sound.
+  if (clips.length) {
+    const voices = JSON.parse(readFileSync(file('voices'), 'utf8'))
+    const dir = join(root, 'public/voices')
+    mkdirSync(dir, { recursive: true })
+    for (const { meta, bytes } of clips) {
+      voices.push({ ...meta, index: rows.length })
+      writeFileSync(join(dir, meta.file), bytes)
+    }
+    writeFileSync(file('voices'), JSON.stringify(voices, null, 2) + '\n')
+  }
   writeFileSync(file('recorded-answers'), JSON.stringify(next.rows, null, 2) + '\n')
   if (session.released) writeFileSync(file('released'), JSON.stringify(next.released, null, 2) + '\n')
   writeFileSync(file('recordings'), JSON.stringify(next.index, null, 2) + '\n')
@@ -144,6 +189,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       arg === '--approve-words' && (!args[i + 1] || args[i + 1]!.startsWith('--')) ? '--approve-words=' : arg), options: {
       consent: { type: 'string' }, people: { type: 'string' }, room: { type: 'string' }, add: { type: 'boolean' },
       group: { type: 'string' }, 'approve-words': { type: 'string', multiple: true },
+      voice: { type: 'string', multiple: true }, spoken: { type: 'string', multiple: true },
     } })
     if (positionals.length !== 1 || !values.consent || !values.group)
       throw new Refusal('Use saved.json --consent YYYY-MM-DD --people 5 --group "Group 1".')
@@ -154,8 +200,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       group: values.group, room: values.room, approved: approval.filter(Boolean),
       preview: preview ? words => console.log(words) : undefined,
     })
-    if (values.add && !preview) add(run)
-    else console.log(JSON.stringify(run, null, 2))
+    const clips = readVoices(run, values.voice ?? [], values.spoken ?? [])
+    if (values.add && !preview) add(run, clips)
+    else console.log(JSON.stringify({ ...run, ...(clips.length && { voices: clips.map(c => c.meta) }) }, null, 2))
   } catch (error) {
     console.error(error instanceof Refusal ? error.message : 'Check the local session file and flags.')
     process.exitCode = 1

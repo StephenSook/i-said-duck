@@ -36,7 +36,7 @@ uv run pytest tests/test_season_page.py
      "maps": {"courtyard": ["Gate", "Bench"]},
      "teams": ["Teapots"], "events": ["Made-up Cup"], "ownTeam": "Teapots",
      "habitsPerTeam": 2, "boxesPerHabit": 60, "dates": true, "opponents": false,
-     "singleRounds": true, "roundPairs": true
+     "singleRounds": true, "roundPairs": true, "clips": false
    }
    ```
 
@@ -47,6 +47,8 @@ uv run pytest tests/test_season_page.py
    - `dates` and `opponents` default to false. Without dates, the page shows counts and hides rates and note age. Without opponent names, the page hides old notes and names in round details.
    - `singleRounds` and `roundPairs` default to true for older settings. Turn off `singleRounds` to omit round boxes, their filters and any other spot that was used only once. The box limit only applies when boxes are on.
    - Turn off `roundPairs` to keep the habit map and use the labelled made-up practice map. No pair approval is needed then.
+   - `clips` defaults to false. Turned on, the page gets `season/clips.json`: ten seconds of a listed round, with the agent, the side and the walked path of the players on both teams. It holds no player name and no team name. It also needs `dates`, `opponents` and `singleRounds`.
+   - `clipsWithoutName` defaults to false. A round against a team outside `teams` has no opponent name on the page, and gets no replay either. Turn it on only if that team's walked paths may be shown without the name.
 
 5. **Check and write.** Use a new folder. Use `--from FOLDER` to read counts elsewhere. The last command checks again before writing. It uploads nothing.
 

@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { testTone } from './test_tone.ts'
 import type { Draft } from '@duck/contracts'
 import { expect, it, vi } from 'vitest'
 import { madeUp } from '../web/src/content.ts'
@@ -8,7 +10,7 @@ import { sealHash } from '../web/src/local/seal.ts'
 import { countLine, recordedRoom } from '../web/src/local/replay.ts'
 import { FIRST_WORDS } from '../web/src/ui/Sentence.tsx'
 import { GOALS } from '../web/src/ui/words.ts'
-import { append, convert } from './add_recording.ts'
+import { add, append, convert, readVoices } from './add_recording.ts'
 
 const id = 's'.repeat(22)
 const key = 'k'.repeat(22)
@@ -59,6 +61,84 @@ async function sample(wording = FIRST_WORDS, more: string[] = [], feel?: 'sure' 
   return { visitorToken: key, mine: { path: [{ x: 1, y: 2 }], endLevel: 0, leaveAt: 0, stamp: null, hold: true },
     session: { id, rounds: room.shown, savedAt: consent, card: room.card, line: 'Private https://example.invalid' } }
 }
+
+it('requires separate voice consent, a matching round and a checked caption for each test tone', async () => {
+  const session = await convert(await sample(), consent, 5, { group })
+  const dir = mkdtempSync('scripts/.voice-')
+  const file = join(dir, 'private.mp3')
+  const flag = '1:2030-01-04:' + file
+  try {
+    writeFileSync(file, testTone())
+    const read = (voice = [flag], spoken = ['1:same']) => readVoices(session, voice, spoken)
+    for (const day of ['', '2030-02-29']) expect(() => read(['1:' + day + ':' + file])).toThrow(/consent/i)
+    expect(() => read(['2:2030-01-04:' + file])).toThrow(/round/i)
+    expect(() => read([flag, flag])).toThrow(/one/i)
+    expect(() => read([flag], [])).toThrow(/spoken/i)
+    expect(() => read([flag], ['1:  '])).toThrow(/spoken/i)
+    expect(() => read([flag], ['1:Call 12345678'])).toThrow(/private/i)
+    expect(() => read([], ['1:same'])).toThrow(/voice/i)
+    expect(read()[0]!.meta).toMatchObject({ consent: '2030-01-04', round: 1 })
+    const renamed = join(dir, 'test.m4a')
+    writeFileSync(renamed, testTone())
+    expect(() => read(['1:2030-01-04:' + renamed])).toThrow(/Use an MP3 file/)
+    for (const [bytes, message] of [
+      [Buffer.alloc(400001), /400 KB/], [testTone(556), /20 seconds/],
+      [Buffer.from('not a sound'), /complete MP3/], [testTone().subarray(0, 200), /complete MP3/],
+      [Buffer.concat([Buffer.from('ID3'), testTone()]), /remove.*tags/i],
+      [Buffer.concat([testTone(), Buffer.from('TAG'), Buffer.alloc(125)]), /remove.*tags/i],
+    ] as const) {
+      writeFileSync(file, bytes)
+      expect(() => read()).toThrow(message)
+    }
+  } finally { rmSync(dir, { recursive: true }) }
+})
+
+it('previews the voice flags without printing the local path or the test tone bytes', async () => {
+  const dir = mkdtempSync('scripts/.voice-')
+  try {
+    const file = join(dir, 'private.mp3')
+    const saved = join(dir, 'saved.json')
+    writeFileSync(file, testTone())
+    writeFileSync(saved, JSON.stringify(await sample()))
+    const run = (day: string) => spawnSync(process.execPath, ['--import', 'tsx', 'scripts/add_recording.ts', saved,
+      '--people', '5', '--group', group, '--consent', consent, '--voice', '1:' + day + ':' + file,
+      '--spoken', '1:Test tone.'], { encoding: 'utf8' })
+    const bad = run('')
+    expect(bad.status).toBe(1)
+    expect(bad.stderr).toMatch(/^Give .*voice consent.*\n$/)
+    const good = run('2030-01-04')
+    expect(good.status).toBe(0)
+    expect(good.stdout).not.toMatch(/bytes|private/i)
+    expect(JSON.parse(good.stdout).voices).toMatchObject([{ caption: 'Test tone.', round: 1 }])
+  } finally { rmSync(dir, { recursive: true }) }
+})
+
+it('writes identical iPhone and Android files with and without a web test tone', async () => {
+  const session = await convert(await sample(FIRST_WORDS, [retry]), consent, 5, { group, approved: [retry] })
+  const dir = mkdtempSync('scripts/.voice-')
+  try {
+    const file = join(dir, 'private.mp3')
+    writeFileSync(file, testTone())
+    const clips = readVoices(session, ['2:2030-01-04:' + file], ['2:Clear the box.'])
+    for (const name of ['silent', 'sound']) {
+      const root = join(dir, name)
+      mkdirSync(join(root, 'src/source'), { recursive: true })
+      for (const part of ['recordings', 'recorded-answers', 'voices']) writeFileSync(join(root, 'src/source', part + '.json'), '[]')
+      add(session, name === 'sound' ? clips : [], root)
+    }
+    for (const part of ['recordings', 'recorded-answers']) {
+      const path = 'src/source/' + part + '.json'
+      const bytes = readFileSync(join(dir, 'sound', path), 'utf8')
+      expect(JSON.parse(bytes)).toHaveLength(1)
+      expect(bytes).toBe(readFileSync(join(dir, 'silent', path), 'utf8'))
+    }
+    const data = readFileSync(join(dir, 'sound/src/source/voices.json'), 'utf8')
+    expect(data).not.toContain('private')
+    const [voice] = JSON.parse(data)
+    expect(voice).toMatchObject({ madeUp: true, index: 0, round: 2, caption: 'Clear the box.', consent: '2030-01-04' })
+    expect(readFileSync(join(dir, 'sound/public/voices', voice.file))).toEqual(testTone())
+  } finally { rmSync(dir, { recursive: true }) }
+})
 
 it('keeps only the count, and adds nothing when they did not say', async () => {
   const said = await convert(await sample(FIRST_WORDS, [retry], 'guessing'), consent, 5, { group, approved: [retry] })

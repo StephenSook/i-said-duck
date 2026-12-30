@@ -24,7 +24,8 @@ export function approval(record?: { approvedBy?: string | null; pickedBecause?: 
   return '' // an old file does not say, so we do not either
 }
 
-export type RecordedRound = SavedArrows & RoundHeader & { goals: Goal[] }
+export type Voice = { file: string; consent: string; caption?: string }
+export type RecordedRound = SavedArrows & RoundHeader & { goals: Goal[]; voice?: Voice }
 export type RecordedSession = { madeUp: true; group: string; people: number; consent: string; rounds: RecordedRound[] }
 type InlineSession = Omit<Listing, 'index'> & RecordedSession
 

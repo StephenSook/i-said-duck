@@ -20,7 +20,9 @@ const fake = (mode?: string) => vi.fn<Database>((sql) => sql.startsWith('SELECT 
 
 test('the server gives an address to exactly the files the site reads', () => {
   const list = /SOLO_FILES = \[(.*)\]/.exec(readFileSync('server/src/match.ts', 'utf8'))![1]!
-  expect(list.match(/[a-z/]+/g)!.sort()).toEqual(Object.values(names).sort())
+  const served = list.match(/[a-z/]+/g)!
+  const required = Object.values(names)
+  expect(served.sort()).toEqual((served.includes('season/clips') ? [...required, 'season/clips'] : required).sort())
 })
 test('only rooms and match files run our server code, so every page is a plain file', () => {
   const config = readFileSync('server/wrangler.jsonc', 'utf8')
@@ -106,6 +108,9 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
   const text = (name: string) => name === 'places' ? JSON.stringify({ madeUp: true, places: JSON.parse(readFileSync(join(root, name), 'utf8')) }) : readFileSync(join(root, name), 'utf8')
   // A room gets its maps without the rest of that file, as the server sends them.
   const floors = () => { const { madeUp, maps } = JSON.parse(text('maps')) as Record<string, unknown>; return JSON.stringify({ madeUp, maps }) }
+  const match = (body: string) => body.replace(/"madeUp":\s*true/g, '"madeUp":false')
+  const film = match(readFileSync('content/made-up/season/clips.json', 'utf8'))
+  const clipIndex = JSON.parse(film, (key, value) => key === 'players' ? undefined : value)
   const CODE = 'abcdefghijklmnopqrstu_'
   const JUDGE = 'j'.repeat(22)
   /** With `locked`, the site asks for the judge link. `leak` names one way in that somebody left open. */
@@ -116,12 +121,21 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
     if (pathname === '/api/rooms') return new Response(JSON.stringify({ roomId: (pass || fault === 'stranger room' ? 'j' : 'p').repeat(22) }), { status: fault === 'no room' ? 500 : 201 })
     if (search) return new Response(JSON.stringify({ address: search === '?room=' + JUDGE ? `/solo/room-${JUDGE}/` : null }), { headers })
     const lent = pathname.match(/^\/solo\/room-j{22}\/(.+)\.json$/)?.[1]
+    if (lent === 'season/clips') return new Response(null, { status: fault === 'room clips' ? 200 : 404, headers })
     if (lent) return new Response(fault === 'room maps' ? '{}' : lent === 'places' || lent === 'habits' ? '{}' : lent === 'maps' ? floors() : text(lent), { headers: { ...headers, 'x-season-version': 'room-' + JUDGE }, status: ['world', 'maps', 'places', ...fault === 'room habits' ? ['habits'] : []].includes(lent) ? 200 : 404 })
     if (pathname === '/solo/now') return new Response(JSON.stringify({ address: fault === 'off' || !pass ? null : '/solo/v1/' }), { headers })
+    if (pathname.endsWith('/season/clips.json')) {
+      const open = fault === 'open clips' || (pass && ['clips', 'bad clips', 'spare clips'].includes(fault))
+      return new Response(fault === 'bad clips' ? '{}' : film, { status: open ? 200 : 404, headers })
+    }
     if (!pass && !(fault === 'open file' && pathname.endsWith('/answers.json'))) return new Response(null, { status: 404, headers })
     const name = pathname.match(/^\/solo\/v1\/(.+)\.json$/)?.[1] ?? ''
+    if (name === 'season/habits' && fault.includes('clips')) {
+      return Response.json({ ...JSON.parse(match(text(name))), ...(fault !== 'spare clips' && { clipIndex }) }, { headers })
+    }
     if (fault === 'rooms' && name === 'rooms') return new Response('{}', { headers })
     if (!Object.values(names).includes(name)) return new Response(null, { status: 404, headers })
+    if (fault.includes('clips')) return new Response(match(text(name)), { headers })
     return new Response(fault === 'shape' && name === 'maps' ? '{"madeUp":true}' : text(name), { headers })
   }) as typeof fetch
   const run = async (fault = '', locked = false, wanted = fault === 'off' ? 'made-up' : locked ? 'judges' : 'everyone') => {
@@ -135,9 +149,15 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
   for (const fault of ['shape', 'kept', 'rooms']) expect((await run(fault)).code, fault).toBe(1)
   expect(await run('off')).toEqual({ code: 0, said: ['/solo/now 200 16 bytes, made-up files'] })
 
+  const withClips = await run('clips', true)
+  expect(withClips.code).toBe(0)
+  expect(withClips.said).toContain('season/clips.json 200 ' + Buffer.byteLength(film) + ' bytes')
+  for (const fault of ['bad clips', 'missing clips', 'spare clips']) expect((await run(fault, true)).code).toBe(1)
   const behind = await run('', true)
   expect(behind).toEqual({ code: 0, said: [good.said[0], 'Without the judge link: closed.', ...good.said.slice(2)] })
   for (const [leak, said] of [
+    ['open clips', 'season/clips.json answered 200 without the judge link.'],
+    ['room clips', "season/clips.json answered 200 for a phone in a judge's room."],
     ['open file', 'answers.json answered 200 without the judge link.'],
     ['stranger room', 'A room opened without the judge link has match rounds.'],
     ['room habits', "habits.json answered 200 for a phone in a judge's room."],
@@ -153,4 +173,11 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
   expect((await run('off', true, 'judges')).said[1]).toBe('NOT judges. The site is made-up.')
   expect((await run('', true, 'made-up')).code).toBe(1)
   rmSync(root, { recursive: true, force: true })
+})
+
+test('even a stale address cannot make the switch check download rounds after closing', async () => {
+  vi.setSystemTime(Date.UTC(2027, 1, 4))
+  const get = vi.fn(async () => Response.json({ address: '/solo/v1/' }))
+  expect(await checkSite('everyone', 'https://duck.test', vi.fn(), get)).toBe(1)
+  expect(get).toHaveBeenCalledOnce()
 })

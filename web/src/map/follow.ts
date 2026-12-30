@@ -1,9 +1,8 @@
 import type { Point } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
-import { beside, HOP } from '@duck/contracts/walls'
-import { hitsWall, inWorld, straighten, touchesEdge, touchesWall, type World } from './route.ts'
+import { beside, HOP, hitsWall, inWorld, touchesEdge, touchesWall } from '@duck/contracts/walls'
+import { far as distance, straighten, type World } from './world.ts'
 
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const MIN_STEP = 0.6
 type Stroke = { path: Point[]; strokes: number[] }
 

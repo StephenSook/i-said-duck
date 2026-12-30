@@ -5,9 +5,11 @@ import { hitsWall, insideWall, inWorld, route } from '../web/src/map/route.ts'
 import { brokenFiles, type Documents } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
 import { ExampleError } from '../web/src/source/examples.ts'
+import { clipStem } from '../web/src/source/clips.ts'
+import { indexClips, Refusal } from './pack_season.ts'
 import { seasonOf } from '../web/src/source/season.ts'
 
-function prepare(d: Documents) {
+function prepare({ clips, ...d }: Documents & { clips?: unknown }) {
   const bad = brokenFiles(d)
   if (bad.length) return 'Check the fields in ' + names[bad[0]!] + '.json.'
   const worlds = [d.world, ...d.maps.maps]
@@ -39,8 +41,14 @@ function prepare(d: Documents) {
     }
     d.places.places[scene.id] = walks
   }
-  seasonOf(d, true)
+  const season = seasonOf(d, true)
   const files: Record<string, string> = {}
+  if (clips !== undefined) {
+    d.season.clipIndex = indexClips(clips, season)
+    const text = JSON.stringify(clips) + '\n'
+    if (Buffer.byteLength(text) > limit) return 'Reduce the size of season/clips.json.'
+    files[clipStem + '.json'] = text
+  }
   for (const key of Object.keys(names) as (keyof Documents)[]) {
     const text = JSON.stringify(d[key]) + '\n'
     if (Buffer.byteLength(text) > limit) return 'Reduce the size of ' + names[key] + '.json.'
@@ -52,5 +60,5 @@ function prepare(d: Documents) {
 try {
   process.stdout.write(JSON.stringify(prepare(JSON.parse(readFileSync(0, 'utf8')) as Documents)))
 } catch (error) {
-  process.stdout.write(JSON.stringify(error instanceof ExampleError ? error.message : 'The season files disagree on counts, map points or pairs.'))
+  process.stdout.write(JSON.stringify(error instanceof ExampleError || error instanceof Refusal ? error.message : 'The season files disagree on counts, map points or pairs.'))
 }

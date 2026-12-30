@@ -72,7 +72,7 @@ Ability names are unique and separate from the weapon choices. Every tried row a
 
 Run `pnpm season:pack --from FOLDER --to FOLDER` with the nine JSON files above.
 Use a new output folder named for the version, such as `v1`, under an existing parent.
-The site reader checks all nine files before the command puts the folder in place.
+The site reader checks all nine files, and `season/clips.json` if it is there, before the command puts the folder in place.
 Only a made-up season can go inside this repo. The command writes files locally.
 
 Packing and pushing both try three fixed plans across all solo maps. Each plan must miss at least one round in three. Going around can also meet an ignore goal. A path the check cannot score does not count as a miss. With fewer than three solo rounds, both commands warn and continue.
@@ -81,7 +81,7 @@ Then run `pnpm --silent data:push --dry-run --from FOLDER` on the packed folder.
 
 ## Transport and failure
 
-The browser requests all nine files in parallel with `Accept: application/json`, omitted credentials, no referrer, no cache and no redirects. Return HTTP 200 with these headers for the example version.
+The browser requests the nine files in parallel, and `season/clips.json` only when somebody opens a replay. All use the same rules: requests go with `Accept: application/json`, omitted credentials, no referrer, no cache and no redirects. Return HTTP 200 with these headers for the example version.
 
 ```http
 Content-Type: application/json; charset=utf-8
