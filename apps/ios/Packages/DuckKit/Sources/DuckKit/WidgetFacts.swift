@@ -17,6 +17,10 @@ public enum LockNotice: Codable, Hashable, Sendable {
     }
 }
 
+public enum LastCardAction {
+    public static let title = "Start a practice round"
+}
+
 public struct FinishedLine: Codable, Equatable, Sendable {
     public let text: String
     public let madeUp: Bool

@@ -122,3 +122,16 @@ private fun cardLine(text: String) = text.takeUnless {
 
 internal fun finishedLine(view: View) = (view as? View.Finished)?.text?.let(::cardLine)
 internal fun nearbyLine(card: NearbyCard?) = card?.text?.let(::cardLine)
+
+internal enum class PracticeStart { Start, Confirm, Room }
+
+internal fun practiceStart(roomOpen: Boolean, finished: Boolean, fresh: Boolean) = when {
+    roomOpen -> PracticeStart.Room
+    finished || fresh -> PracticeStart.Start
+    else -> PracticeStart.Confirm
+}
+
+internal const val WIDGET_PRACTICE_ACTION = "com.stephensookra.isaidduck.action.PRACTICE"
+
+internal fun widgetPracticeTap(action: String?, token: String?) =
+    token != null && token.isNotBlank() && action == "$WIDGET_PRACTICE_ACTION.$token"

@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -78,7 +79,10 @@ class InviteActivity : Activity() {
 }
 
 class MainActivity : ComponentActivity() {
+    private val practiceRequest = mutableStateOf(false)
+
     private fun receive() {
+        if (takeWidgetPractice(this, intent)) practiceRequest.value = true
         val room = ViewModelProvider(this)[LiveRoom::class.java]
         InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
     }
@@ -90,6 +94,7 @@ class MainActivity : ComponentActivity() {
 
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         receive()
     }
 
@@ -101,7 +106,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val content = bundled()
         if (tap != null) restoreRoom(tap, content)
-        setContent { Look { App(content) } }
+        setContent { Look { App(content, practiceRequest) } }
     }
 
     // A warm tap returns to the single room already displayed by this activity.
@@ -131,7 +136,10 @@ fun Context.shared(name: String) = assets.open(name).bufferedReader().use { it.r
 fun Context.bundled() = Content.read(::shared)
 
 @Composable
-fun App(content: Content) {
+fun App(content: Content) = App(content, remember { mutableStateOf(false) })
+
+@Composable
+fun App(content: Content, practiceRequest: MutableState<Boolean>) {
     val activity = LocalActivity.current as ComponentActivity
     val words = remember(activity) { WordStore(activity.applicationContext) }
     val game = rememberSaveable(saver = Game.saver(content, words)) { Game(content, words) }
@@ -153,6 +161,52 @@ fun App(content: Content) {
     val nearby = remember(activity) { activity.nearbyModel() }
     var remind by rememberSaveable { mutableStateOf(true) }
     val session = nearby.session
+    var pendingPractice by rememberSaveable { mutableStateOf(false) }
+    var replacePractice by rememberSaveable { mutableStateOf(false) }
+    var roomPracticePrompt by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(practiceRequest.value) {
+        if (practiceRequest.value) {
+            practiceRequest.value = false
+            pendingPractice = true
+        }
+    }
+    LaunchedEffect(pendingPractice, game.busy, game.coach, game.desk, game.open, room.session, session, joining,
+        room.incoming, room.invalid, nearby.saved, remind) {
+        if (!pendingPractice || game.busy) return@LaunchedEffect
+        if (room.incoming != null || room.invalid != null) return@LaunchedEffect
+        if (room.session != null || session?.discarding == false || joining) {
+            pendingPractice = false
+            roomPracticePrompt = true
+        } else if (session?.discarding == true) {
+            return@LaunchedEffect
+        } else if (nearby.saved) {
+            if (!remind) {
+                pendingPractice = false
+                roomPracticePrompt = true
+            }
+        } else {
+            pendingPractice = false
+            val coach = game.coach
+            val fresh = coach is View.Writing && coach.before == null && game.open.isEmpty() &&
+                game.desk == Desk(goals = listOf(coach.opening.goal))
+            when (practiceStart(roomOpen = false, finished = coach is View.Finished, fresh = fresh)) {
+                PracticeStart.Start -> if (coach is View.Finished) game.startAgain()
+                PracticeStart.Confirm -> replacePractice = true
+                PracticeStart.Room -> roomPracticePrompt = true
+            }
+        }
+    }
+    if (replacePractice) AlertDialog(
+        onDismissRequest = { replacePractice = false },
+        title = { Text("Start over and replace this practice?") },
+        confirmButton = { QuietButton("Start again") { replacePractice = false; game.startAgain() } },
+        dismissButton = { QuietButton("Keep playing") { replacePractice = false } },
+    )
+    if (roomPracticePrompt) AlertDialog(
+        onDismissRequest = { roomPracticePrompt = false },
+        title = { Text("Leave this room first.") },
+        confirmButton = { QuietButton("OK") { roomPracticePrompt = false } },
+    )
     val screen = rememberBigScreen(when {
         session != null -> session.takeIf { it.coach }
         joining || room.session != null -> null

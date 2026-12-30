@@ -1,4 +1,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/card_background" android:orientation="vertical"
     android:padding="16dp">
@@ -11,4 +12,9 @@
         android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp"
         android:autoSizeMaxTextSize="22sp" android:autoSizeStepGranularity="1sp"
         android:ellipsize="end" />
+    <Button android:id="@+id/practice_round"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:text="@string/widget_practice"
+        android:textAllCaps="false" android:textColor="@color/ink"
+        android:visibility="gone" />
 </LinearLayout>
