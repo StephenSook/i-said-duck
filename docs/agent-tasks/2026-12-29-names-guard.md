@@ -20,8 +20,16 @@ The README now explains how the private check works. Tests use temporary Git rep
 
 This task changed the pre-push hook and its temporary-repo tests in this checkout.
 
-Commits: not committed as requested.
-
 ## Not checked
 
 The real hook and this computer's Git settings were not run or read. `pnpm check` was not run because its history check requires a commit for this record, and this work must stay uncommitted.
+
+## After the agent
+
+- On a new branch it read the whole history of the project. It now reads only what the server does not have yet.
+- It took every `~/` path for a private one. Such a path names nobody, so it is allowed now.
+- Its tests made their repos inside this one. They now use the temporary folder of the computer.
+- One test spelled out a home folder, so the check stopped its own push. The test now builds that path in code.
+- We ran it with our real list on four branches. It took less than a second for each.
+
+Commits: 138d615bbc25, 0ef6fbd2304e
