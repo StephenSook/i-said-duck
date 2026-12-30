@@ -23,7 +23,7 @@ After the first page is idle, the main site and the backup install `/offline.js`
 
 The worker checks the network first. Only a failed request can use a stored copy of `/` or an exact file from the build. The files include the made-up season (`madeUp: true`) and the loader code. The worker leaves `/solo/`, `/api/`, room and seat addresses, saved sessions, judge links and queries to the network.
 
-An open solo page with a served season shows an offline message if the connection drops. Reopen `/` offline to start the made-up season. The usual season check clears steps from the other season.
+An open solo page keeps its round if the connection drops, also with a served season. Reopen `/` offline to start the made-up season. The usual season check clears steps from the other season.
 
 Each new worker removes older solo copies when it takes over. To stop offline use, deploy a build made with `OFFLINE_SOLO=off pnpm build`. When the browser gets that worker online, it removes its solo copies and unregisters itself.
 
