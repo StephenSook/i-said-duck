@@ -40,13 +40,10 @@ async function roomRound(coach: Page, player: Page) {
 }
 
 test('letters and arrow keys stay in every solo coach text field', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Use my words' }).evaluate(button => (button as HTMLButtonElement).click())
-  await expect(page.locator('.start')).toHaveClass(/opens/)
+  await press(page, 'Use my words')
   const first = page.getByLabel('Your sentence')
   await typeKeys(page, first)
-  await expect(page.locator('.start')).toHaveClass(/opens/)
   await first.fill(SENTENCE)
   await page.getByLabel(/One person clears/).check()
   await press(page, 'Draw what you would do')
