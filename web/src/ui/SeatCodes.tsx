@@ -26,6 +26,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
   if (asking && (disabled || !onNewCode || !joined?.includes(asking))) setAsking(null)
   const active = useRef('')
   const reopening = useRef<Seat | null>(null)
+  const list = useRef<HTMLUListElement>(null)
   const [shown, setShown] = useState<string[]>([])
   const doors = [
     ...ticket.seatCodes.map((code, i) => ({ page: 'play' as const, name: `Seat ${i + 1}`, code, taken: joined?.includes((i + 1) as Seat) ?? false })),
@@ -34,7 +35,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
   return (
     <div className="grid gap-3">
       {fallback && <p className="m-0 font-bold" role="status">The live room did not open. This room works only in this browser.</p>}
-      <ul className="doors" data-live={live}>
+      <ul ref={list} tabIndex={-1} className="doors" data-live={live}>
         {doors.map(({ page, name, code, taken }, i) => {
           const link = inviteLink(page, ticket.roomId, code)
           return (
@@ -71,7 +72,11 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
         })}
       </ul>
       {asking && onNewCode && <dialog className="m-auto rounded-xl bg-white p-4" aria-labelledby={question}
-        ref={node => { if (node && !node.open) node.showModal() }}
+        ref={node => {
+          if (!node.open) node.showModal()
+          // A lost connection closes the question by itself, and then nothing would have the focus.
+          return () => queueMicrotask(() => { if (document.activeElement === document.body) list.current?.focus() })
+        }}
         onKeyDown={e => { if (e.key === 'Escape') e.stopPropagation() }}
         onClose={e => {
           setAsking(null)

@@ -77,8 +77,13 @@ test('the coach can keep or reopen a seat and return to a draft', async ({ page 
   update()
   await expect(change).toBeEnabled()
   await expect(seat.locator('a, svg, .door-code')).toHaveCount(0)
+  await page.waitForTimeout(450)
+  await enter(change)
+  await expect(page.getByRole('dialog')).toBeVisible()
   away = true
   await line.close()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.doors')).toBeFocused()
   await expect(page.getByText('Trying to join again.')).toBeVisible()
   await expect(change).toBeDisabled()
   expect(requests).toBe(1)
