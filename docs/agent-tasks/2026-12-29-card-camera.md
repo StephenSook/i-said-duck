@@ -38,3 +38,11 @@ Left `web/src/routes/Privacy.tsx:47` unchanged. Its exact text is "Offline rooms
 7. Cover the picture briefly, then for over a second. Check the hold, "Point at the printed card." and recovery.
 8. Check VoiceOver reads Back first and the same table details. Try the largest type, Reduce Motion, keyboard and both orientations. Check layouts at 320, 390, 768 and 1366 points on phones and tablets.
 9. Check the camera indicator stops on Back, lock and background. Resume and scan again. Check storage and network activity for pictures.
+
+## After the agent
+
+- We built the app and ran every iPhone test that opens the table on two simulators: 8 passed. The card check was skipped there, because a simulator has no ARKit.
+- The privacy page did not say that the camera reads the card. It does now.
+- Apple's own check of the card, and the nine steps above, still need a real iPhone and a printed card. So the view is not proven yet.
+
+Commits: b9ef5bce139d, 8f1a4c81bf37
