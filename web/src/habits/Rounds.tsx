@@ -216,7 +216,7 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
         <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</caption>
         <thead><tr><th scope="col">What</th><th scope="col">How often</th></tr></thead>
         <tbody>
-          {rows.map(([a, b]) => <tr key={a}><td>{a}</td><td className="hb-number">{b}</td></tr>)}
+          {rows.map(([a, b]) => <tr key={a}><td>{a}</td><td className={/^\d+ \w+$/.test(b) ? 'hb-number' : undefined}>{b}</td></tr>)}
           {[...places].sort((a, b) => b[1] - a[1]).map(([name, n]) => <tr key={name}><td>Stood near {name}</td><td className="hb-number">At least {many(n, 'round')}</td></tr>)}
         </tbody>
       </table>
