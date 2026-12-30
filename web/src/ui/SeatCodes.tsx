@@ -57,7 +57,6 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
               ) : (
                 <>
                   <Qr text={link} label={`Code for ${name}`} />
-                  {onNewCode && page === 'play' && <span className="typed door-code">{ticket.roomId}.{code}</span>}
                   {!live && <span className="door-code">{ticket.roomId}-{code}</span>}
                   <a ref={node => {
                     if (node && reopening.current === i + 1) {

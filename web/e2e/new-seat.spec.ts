@@ -59,8 +59,7 @@ test('the coach can keep or reopen a seat and return to a draft', async ({ page 
   seats[1] = { seat: 2, joined: false, code: replacement }
   update()
   await expect(seat.getByRole('img')).toBeVisible()
-  const current = () => seat.evaluate((el, invite) => el.querySelector('a')?.hash === '#' + invite &&
-    el.querySelector('.door-code')?.textContent === invite, ticket.roomId + '.' + replacement)
+  const current = () => seat.evaluate((el, invite) => el.querySelector('a')?.hash === '#' + invite && !el.querySelector('.door-code'), ticket.roomId + '.' + replacement)
   expect(await current()).toBe(true)
   const write = page.getByRole('button', { name: 'Write the sentence' })
   await enter(write)
