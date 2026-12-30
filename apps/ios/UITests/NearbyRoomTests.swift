@@ -174,7 +174,7 @@ import XCTest
 
     /// The main button covers the end of the page, and the element below it still counts as one that can be tapped.
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
-        for name in ["Lock my arrow", "Change the words", "Start the round", "Copy for team chat"] where element.label != name {
+        for name in ["Draw what you would do", "Lock my arrow", "Change the words", "Start the round", "Copy for team chat"] where element.label != name {
             let main = app.buttons[name].firstMatch
             if main.exists && main.isHittable && element.frame.maxY > main.frame.minY { return true }
         }
