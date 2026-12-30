@@ -8,7 +8,7 @@ import { curveOf, pointOn } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { coverageAt } from '../table/model.ts'
 import { clockEnd, shareAt } from './replay.ts'
-import { softNote, wakeSound } from './sound.ts'
+import { softNote, stopNotes, wakeSound } from './sound.ts'
 import { TimeStrip } from './TimeStrip.tsx'
 
 const FASTER = 2
@@ -111,6 +111,12 @@ export const ReplayMap = memo(function ReplayMap({ world, shown, visitor, at }: 
 export function PlayBack({ world, shown, still, alone, visitor }: { visitor?: Draft | null; world: World; shown: LocalShown; still: boolean; alone: boolean }) {
   const id = useId()
   const [sound, setSound] = useState(false)
+  useEffect(() => stopNotes, [])
+  const toggle = () => {
+    if (sound) stopNotes()
+    else wakeSound(() => setSound(false))
+    setSound(!sound)
+  }
   const clock = useReplay(clockEnd(shown), { autoplay: !still, sound: sound ? shown : undefined })
   const at = clock.at ?? 0
   const second = Math.floor(at + 1e-6)
@@ -124,7 +130,7 @@ export function PlayBack({ world, shown, still, alone, visitor }: { visitor?: Dr
       </label>
       <div className="flex flex-wrap gap-2">
         {clock.button}
-        <button type="button" className="toggle" aria-label="Sound" aria-pressed={sound} onClick={() => { wakeSound(); setSound(!sound) }}>{sound ? 'Sound on' : 'Sound off'}</button>
+        <button type="button" className="toggle" aria-label="Sound" aria-pressed={sound} onClick={toggle}>{sound ? 'Sound on' : 'Sound off'}</button>
       </div>
     </div>
   )

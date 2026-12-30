@@ -32,6 +32,19 @@ it('says how to erase saved sentences after a visit', () => {
   expect(html).toContain('Delete all sentences')
 })
 
+it('explains public voices only when shipped and still fits the privacy page', async () => {
+  const { voices } = await import('../local/voices.ts')
+  const original = voices.splice(0)
+  const text = () => render(<MemoryRouter><Privacy /></MemoryRouter>).replace(/<[^>]+>/g, ' ').trim()
+  try {
+    expect(text()).not.toContain('written consent')
+    voices.push({ madeUp: true, group: 'Group 1', index: 0, round: 1, wording: 'Test tone.',
+      file: 'a'.repeat(64) + '.mp3', consent: '2030-01-04', recordedOn: '2030-01-03' })
+    expect(text()).toContain('written consent')
+    expect(text().split(/\s+/).length).toBeLessThanOrEqual(310)
+  } finally { voices.splice(0, voices.length, ...original) }
+})
+
 it('distinguishes practice, live saves and room keys on each device', () => {
   const html = render(<MemoryRouter><Privacy /></MemoryRouter>).replace(/<[^>]+>/g, ' ')
   expect(html).not.toContain('drafts and room seat keys on that phone with no time limit')

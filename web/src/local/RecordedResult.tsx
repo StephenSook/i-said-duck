@@ -4,6 +4,7 @@ import type { World } from '../map/route.ts'
 import { FeelLine, Paths } from '../reveal/Paths.tsx'
 import { Picture, RecordedSummary } from '../reveal/Picture.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
+import { CoachVoice } from '../reveal/CoachVoice.tsx'
 import { KIND } from '../reveal/say.ts'
 import { PickedBecause } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -17,6 +18,7 @@ export function RecordedResult({ world, shown, source, mine, together, action, c
   const rounds = source.rounds && source.rounds.length > 1 ? source.rounds : null
   const group = <>
     <b className="typed">"{shown.wording}"</b>
+    <CoachVoice voice={source.rounds?.[0]?.voice} />
     <span>{runFacts(source)}</span>
     <span>{goalsUsed(shown.goals)}</span>
   </>
@@ -35,6 +37,7 @@ export function RecordedResult({ world, shown, source, mine, together, action, c
               <section key={round.shown.id} className="card grid content-start gap-3">
                 <h3 className="m-0 text-2xl font-black">{KIND[round.shown.kind]}</h3>
                 <p className="compare-words m-0">"{round.shown.wording}"</p>
+                {round !== rounds[0] && <CoachVoice voice={round.voice} />}
                 <p className="m-0 text-base">{goalsUsed(round.shown.goals)}</p>
                 <FeelLine shown={round.shown} />
                 <Picture world={world} shown={round.shown} />

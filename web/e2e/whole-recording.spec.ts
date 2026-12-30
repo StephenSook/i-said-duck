@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { testTone } from '../../scripts/test_tone.ts'
 import { sample } from '../src/content.ts'
 import { FIRST_WORDS } from '../src/ui/Sentence.tsx'
 import { GOALS } from '../src/ui/words.ts'
@@ -21,6 +22,49 @@ async function withRecording(page: Page, tries = rounds) {
     Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
   }, { ...sample, recorded: [{ ...run, rounds: tries }] })
 }
+
+test('the coach button plays a test tone only on request and stops on leaving', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const voice = { consent: '2030-01-04', file: 'a'.repeat(64) + '.mp3', caption: 'Test tone.' }
+  let requests = 0
+  await page.route('**/voices/**', route => {
+    requests++
+    expect(route.request().url()).toContain('/voices/' + voice.file)
+    return route.fulfill({ contentType: 'audio/mpeg', body: testTone() })
+  })
+  await withRecording(page, rounds.map((r, i) => i ? r : { ...r, voice }))
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  const button = page.getByRole('button', { name: 'Hear the coach', exact: true })
+  await expect(button).toBeVisible()
+  await press(page, 'Skip drawing')
+  await expect(button).toHaveCount(1)
+  await expect(page.locator('.reveal-map')).toContainText(voice.caption)
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fits(page)
+  }
+  await tab(page, button)
+  expect(requests).toBe(0)
+  await page.keyboard.press('Enter')
+  const audio = await page.locator('audio').elementHandle()
+  const paused = () => audio!.evaluate(el => (el as HTMLAudioElement).paused)
+  await expect.poll(() => audio!.evaluate(el => (el as HTMLAudioElement).currentTime)).toBeGreaterThan(0)
+  expect(requests).toBeGreaterThan(0)
+  await page.keyboard.press('Space')
+  await expect.poll(paused).toBe(true)
+  await button.click()
+  await expect.poll(paused).toBe(false)
+  await press(page, 'Play it back')
+  await page.getByRole('button', { name: 'Sound', exact: true }).click()
+  await expect.poll(paused).toBe(true)
+  await button.click()
+  await expect.poll(paused).toBe(false)
+  await expect(page.getByRole('button', { name: 'Sound', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await press(page, 'Change the words')
+  await expect(button).toHaveCount(0)
+  await expect.poll(paused).toBe(true)
+})
 
 const when = 'Somebody clear the alarm box in the first five seconds.'
 test('Say when opens one pad, the recorded retry, comparison and card', async ({ page }) => {
@@ -110,6 +154,8 @@ test('the recorded goal stays on the way to the card', async ({ page }) => {
   await page.goto('/')
   await press(page, 'Draw what you would do')
   await press(page, 'Skip drawing')
+  await expect(page.getByRole('button', { name: 'Hear the coach' })).toHaveCount(0)
+  await expect(page.locator('audio')).toHaveCount(0)
   const goal = GOALS[2]!.say
   await expect(page.locator('.reveal')).toContainText(goal)
   await press(page, 'Finish with these words')

@@ -100,6 +100,35 @@ it('offers only exact retries of this group on this scene, with no answer in the
   } finally { vi.doUnmock('../source/recorded-answers.json') }
 })
 
+it('puts one coach button beside each recorded sentence, including the selected retry', async () => {
+  const { room, session } = indexed()
+  const { voices, voiceFor } = await import('./voices.ts')
+  const added = session.rounds.slice(0, 2).map(({ wording, recordedOn }, i) => ({
+    madeUp: true as const, group: session.group, index: 0, round: i + 1, wording, recordedOn,
+    file: String(i).repeat(64) + '.mp3', consent: date, caption: i ? 'Test tone.' : undefined,
+  }))
+  const original = voices.splice(0)
+  try {
+    expect(page(room)).not.toContain('Hear the coach')
+    voices.push(...added)
+    expect(voiceFor(recordingFor(room)!)).toBe(added[0])
+    const result = await recordedRoom(room, recordingFor(room)!)
+    const html = page(result)
+    expect(html.match(/Hear the coach/g)).toHaveLength(2)
+    expect(html).toContain('Test tone.')
+    expect(html).not.toContain('.mp3')
+    const pad = again(again(result), when)
+    expect(voiceFor(recordingFor(pad)!)).toBe(added[1])
+    const retry = await recordedRoom(pad, recordingFor(pad)!)
+    expect(page(unpackRoom(packRoom(retry), room.content))).toContain('Test tone.')
+    added[0]!.consent = ''
+    expect(page(await recordedRoom(room, recordingFor(room)!)).match(/Hear the coach/g)).toHaveLength(1)
+  } finally {
+    voices.splice(0, voices.length, ...original)
+    vi.doUnmock('../source/recorded-answers.json')
+  }
+})
+
 it('uses the actual scene when the original made-up session tried the same map again', async () => {
   const session = sample as unknown as RecordedSession
   const room = drawing()

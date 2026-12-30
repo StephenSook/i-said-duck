@@ -11,7 +11,7 @@ import { throughWall } from '@duck/contracts/walls'
 import type {
   Answer, Card, ClientMsg, Draft, Fault, Goal, Reason, Role, Seat, Shown, View,
 } from '@duck/contracts'
-import type { Content, Recording, RoundHeader } from '../content.ts'
+import type { Content, Recording, RoundHeader, Voice } from '../content.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
 import { goalResult, lastLine, planFault, playerLine } from './lines.ts'
 import { reasonParts } from './words.ts'
@@ -37,7 +37,7 @@ export type Room = {
   coachReads?: number
   redo?: Card
   recordings?: Record<string, RecordedSource & {
-    key?: string; count?: number; later?: RoundHeader[]; rounds?: (RecordedSource & { shown: Shown })[]
+    key?: string; count?: number; later?: RoundHeader[]; rounds?: (RecordedSource & { shown: Shown; voice?: Voice })[]
   }>
   passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: LocalShown[]; card: Card | null; revealAfter: number
