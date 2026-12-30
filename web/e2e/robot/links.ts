@@ -25,7 +25,9 @@ export function navigation(page: Page, check: Check) {
     await page.waitForURL(here => here.pathname === url.pathname &&
       (!!habit || !url.search || here.search === url.search) && here.hash === url.hash)
     await page.locator('main').waitFor()
-    if (url.hash) assert(await page.evaluate(hash => !!document.getElementById(hash.slice(1)), url.hash), target)
+    const tour = url.hash === '#tour'
+    if (tour) await watchTour(target)
+    else if (url.hash) assert(await page.evaluate(hash => !!document.getElementById(hash.slice(1)), url.hash), target)
     if (habit && url.pathname === '/') {
       await page.locator('[data-opening]').waitFor()
       await expect.poll(() => page.evaluate(() => {
@@ -35,7 +37,22 @@ export function navigation(page: Page, check: Check) {
     }
     await check('link ' + target)
     seen.add(id)
-    if (page.url() !== source && !url.hash) await open(page, source)
+    if (page.url() !== source && (!url.hash || tour)) await open(page, source)
+  }
+
+  // Every step waits for Next here, because this robot asks for no motion.
+  async function watchTour(target: string) {
+    const bar = page.getByRole('region', { name: 'Practice tour' })
+    await bar.waitFor()
+    if (seen.has('tour')) return
+    for (let step = 1; step < 9; step++) {
+      await check(target + ' step ' + step)
+      const line = await bar.getByRole('status').innerText()
+      await enter(bar.getByRole('button', { name: 'Next' }))
+      await expect(bar.getByRole('status')).not.toHaveText(line)
+    }
+    await bar.getByRole('link', { name: 'Try it yourself' }).waitFor()
+    seen.add('tour')
   }
 
   async function links() {

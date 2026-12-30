@@ -5,13 +5,15 @@ import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.Goal
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.live.*
+import java.io.InterruptedIOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** One room across rotations. Only the ticket goes to disk. */
+/** One room across rotations. The ticket and saved links have separate lifetimes. */
 internal class OnlineCoach(
     private val store: SeatStore, private val content: Content, private val dial: (Invite, Events) -> Line,
     address: String = BuildConfig.ROOM_SITE,
@@ -39,9 +41,13 @@ internal class OnlineCoach(
     var words by mutableStateOf("")
     var goals by mutableStateOf(listOf(Goal.OneClears))
     var finishing by mutableStateOf(false)
-    var line by mutableStateOf(LastLine())
+    var line by mutableStateOf<LastLine?>(null)
 
-    init { if (ticket == null) create() }
+    val sessions = store.sessions(site)
+    var finishedSession by mutableStateOf<SessionPanel?>(null)
+        private set
+
+    init { if (ticket == null && sessions.pages.isEmpty() && !sessions.unreadable) create() }
 
     fun create() {
         if (call != null || live != null) return
@@ -95,8 +101,16 @@ internal class OnlineCoach(
     }
 
     private fun update(next: SeatState) {
+        val previous = (state.view as? View.Revealed)?.now
+        val shown = (next.view as? View.Revealed)?.now
+        if (shown != null && (previous == null || previous.id != shown.id || previous.coachReading != shown.coachReading)) {
+            line = null
+        }
         state = next
         if (next.token == null) {
+            if (next.status == Status.Finished && next.view is View.Finished) {
+                ticket?.let { finishedSession = SessionPanel(CoachSession(it), sessions) }
+            }
             maps?.clear()
             save(null)
             forgetDraft()
@@ -123,7 +137,7 @@ internal class OnlineCoach(
         words = ""
         goals = emptyList()
         finishing = false
-        line = LastLine()
+        line = null
     }
 
     fun send(action: CoachAction) { live?.command(action) }
@@ -144,5 +158,83 @@ internal class OnlineCoach(
         active(false)
         maps?.clear()
         forgetDraft()
+    }
+}
+
+internal class SavedSessions(private val site: String, private val store: SeatStore) {
+    var pages by mutableStateOf(emptyList<SessionPanel>())
+        private set
+    val unreadable: Boolean
+
+    init {
+        val restored = runCatching { store.readSessions(site) }.getOrNull()
+        pages = restored.orEmpty().mapNotNull { CoachSession.restore(it, site)?.let { page -> SessionPanel(page, this) } }
+        unreadable = restored == null || pages.size != restored.size
+    }
+
+    fun update(page: SessionPanel): Boolean {
+        val others = pages.filterNot { it === page || it.link == page.link }
+        pages = if (page.gone) others else listOf(page) + others
+        return !unreadable && store.saveSessions(site, pages.mapNotNull { it.receipt })
+    }
+}
+
+internal class SessionPanel(private val page: CoachSession, private val sessions: SavedSessions) {
+    val receipt get() = page.receipt
+    var confirm by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+        private set
+    var stored by mutableStateOf(true)
+        private set
+    var note by mutableStateOf("")
+    var link by mutableStateOf(page.link)
+        private set
+    var gone by mutableStateOf(false)
+        private set
+
+    fun save() = send(page.save())
+    fun open() {
+        confirm = false
+        send(page.open())
+    }
+    fun remove() = send(page.remove())
+
+    private fun send(request: SessionRequest?) {
+        if (request == null) return
+        busy = true
+        note = ""
+        val builder = seasonRequest(request.url).newBuilder()
+        request.authorization?.let { builder.header("Authorization", it) }
+        request.contentType?.let { builder.header("Content-Type", it) }
+        val call = roomClient.newCall(builder.method(request.method, request.body?.encodeToByteArray()?.toRequestBody()).build())
+        call.timeout().timeout(5, TimeUnit.SECONDS)
+        // Finish saving the key even if the coach leaves this screen.
+        Dispatchers.IO.asExecutor().execute {
+            var json = false
+            var body = ""
+            val status = try {
+                call.execute().use { reply ->
+                    json = reply.header("Content-Type")?.substringBefore(';')?.trim() == "application/json"
+                    if (json && request.method == "POST" && reply.isSuccessful) {
+                        val source = requireNotNull(reply.body).source()
+                        if (!source.request(8193L)) body = source.readUtf8()
+                    }
+                    reply.code
+                }
+            } catch (_: InterruptedIOException) { -1 }
+            catch (_: java.io.IOException) { 0 }
+            after(0) {
+                page.receive(status, json, body)
+                confirm = false
+                link = page.link
+                gone = page.gone
+                note = page.note
+                if (gone || (request.method == "POST" && link != null)) {
+                    stored = sessions.update(this)
+                    if (gone && !stored) note = "Could not remove the saved link from this phone."
+                }
+                busy = false
+            }
+        }
     }
 }

@@ -1,6 +1,6 @@
 import { attack, ourTurret, perspective } from '../us.ts'
 import type { Draft, Seat, View } from '@duck/contracts'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useContext, useEffect } from 'react'
 import { Why } from '../draw/Why.tsx'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../local/setup.ts'
@@ -8,6 +8,7 @@ import { SEATS, viewFor, apply, type Room } from '../local/room.ts'
 import { sealHash, secret } from '../local/fingerprint.ts'
 import { afterLock, matchingRecordings, recordingFor, runLabel } from '../local/recorded.ts'
 import type { Side, Step, StepLink, useSteps } from '../local/useSteps.ts'
+import { ExampleAnswers } from '../ui/SourceTag.tsx'
 import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -98,6 +99,7 @@ export type StepProps = {
 }
 
 export function Steps(props: StepProps) {
+  const example = useContext(ExampleAnswers)
   const { together, room, waiting, seat, coach, fault, saved, tell, restart, chooseRecording } = props
   const roundId = room.now.id
   const { world, places } = room.content
@@ -141,7 +143,7 @@ export function Steps(props: StepProps) {
             </section>}
             <section className="card" aria-label={together ? 'Phone' : undefined} data-viewer={together ? 'phone' : undefined}>
               {together && <b>Phone</b>}
-              <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-${world.madeUp ? 'alone' : 'match'}-${round.sealHash}-${seat}`} world={world} round={round} seat={seat!} places={places[round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
+              <DrawPad key={`${roundId}-${seat}`} slot={example ? undefined : `duck-draft-${world.madeUp ? 'alone' : 'match'}-${round.sealHash}-${seat}`} world={world} round={round} seat={seat!} places={places[round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
                 roundEndsAt={round.roundEndsAt} abilities={ABILITIES} button={waiting ? 'One moment' : undefined} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
                 <div className="seat-head"><Suspense fallback={<span className="head" />}><Head seat={seat!} /></Suspense><Title lines={[run ? 'Your arrow' : `Seat ${seat} of 5`]} size="md" /></div>
                 {run ? <b>{runLabel(run)}</b> : <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />}
@@ -152,7 +154,7 @@ export function Steps(props: StepProps) {
                 </label>}
                 <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
                 {run && <Suspense><DrawingVoice run={run} /></Suspense>}
-                <p className="m-0 text-base">{readable(round.notes.text)} {!together && !context && alone && <b>All five are you.</b>}</p>
+                <p className="m-0 text-base">{readable(round.notes.text)} {!example && !together && !context && alone && <b>All five are you.</b>}</p>
               </DrawPad>
               {run && <button type="button" className="toggle mt-3" disabled={waiting} onClick={reveal}>Skip drawing, show the five</button>}
               {alone && room.now.answers.length > 0 && <button type="button" className="toggle mt-3" onClick={reveal}>Show it with {room.now.answers.length} of 5</button>}
@@ -164,7 +166,7 @@ export function Steps(props: StepProps) {
             <Seats locked={SEATS} you={null} />
             <p className="m-0 text-xl">Same sentence, five seats. Now see them together.</p>
             <button type="button" className="button justify-self-start" onClick={reveal}>Show all five</button>
-            <Suspense fallback={null}><Five doing="draws" /></Suspense>
+            <Suspense fallback={<div className="five" />}><Five doing="draws" /></Suspense>
           </div>
         )}
         {startOver}

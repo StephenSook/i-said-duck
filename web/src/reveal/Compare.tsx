@@ -10,7 +10,7 @@ import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
 import { useStill } from '../ui/motion.ts'
 import { answerSource } from '../ui/source.ts'
-import { PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
+import { ExampleAnswers, PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { closeCall } from './closeCall.ts'
@@ -99,18 +99,20 @@ export function Compare(props: CompareProps) {
   const { now, alone, children } = props
   const still = useStill()
   const [notice, setNotice] = useState('')
+  const example = useContext(ExampleAnswers)
   const result = comparison(props)
   const { panels, pieces, same, change, note } = result
   const ends = panels.map(p => clockEnd(p.shown))
   const save = async () => {
-    setNotice(await savePicture(drawComparison(result, window.innerWidth < 768), 'side-by-side.png'))
+    const picture = example ? { ...result, panels: panels.map(p => ({ ...p, facts: 'Example answers' })) } : result
+    setNotice(await savePicture(drawComparison(picture, window.innerWidth < 768), 'side-by-side.png'))
   }
   return (
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
       <div className="result-options mb-4 flex min-w-0 flex-wrap items-center gap-2 print:hidden">
         {children}
-        <button type="button" className="toggle" onClick={save}>Save as picture</button>
+        {example !== 'watch' && <button type="button" className="toggle" onClick={save}>Save as picture</button>}
         <span role="status">{notice}</span>
       </div>
       <p className="big-line mb-4 me-32 min-h-24 w-fit lg:max-w-2xl">{change}</p>
@@ -138,7 +140,7 @@ export function Compare(props: CompareProps) {
                 {s.coachReading && <p className="m-0">{ourLine(s.reading)}</p>}
                 {status === 'uncertain' && !reason && <p className="m-0">{closeCall(s)}</p>}
                 {spent && <p className="m-0">{spent}</p>}
-                <p className="m-0 text-base">{facts}</p>
+                {!example && <p className="m-0 text-base">{facts}</p>}
               </div>
             </section>
           )

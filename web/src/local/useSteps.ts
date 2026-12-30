@@ -23,11 +23,11 @@ function savedSteps(): string[] {
   return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []
 }
 
-export function hasOpenPractice() {
+export function hasOpenPractice(ignore?: (room: PackedRoom) => boolean) {
   const finished = new Set<string>()
   for (const id of savedSteps().reverse()) {
     const room = storedStep(id)?.room
-    if (!room?.id || finished.has(room.id)) continue
+    if (!room?.id || finished.has(room.id) || ignore?.(room)) continue
     if (room.phase !== 'finished') return true
     finished.add(room.id)
   }

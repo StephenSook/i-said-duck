@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import { madeUp } from '../content.ts'
 import { sourceWords, type Source } from './source.ts'
 
+export const ExampleAnswers = createContext<false | 'watch' | 'try'>(false)
 export const RoundScenes = createContext(madeUp.scenes)
 
 export function PickedBecause({ sceneId }: { sceneId: string }) {
@@ -13,5 +14,6 @@ export function PickedBecause({ sceneId }: { sceneId: string }) {
 
 /** The small tag beside a fact. It is a quiet line and never a pill, because pills here are pressed. It is plain text, so a screen reader reads it with the rest. */
 export function SourceTag(source: Source) {
-  return <span className="source-tag">{sourceWords(source)}</span>
+  const example = useContext(ExampleAnswers)
+  return <span className="source-tag">{example && source.from === 'answered' ? 'Example answers' : sourceWords(source)}</span>
 }

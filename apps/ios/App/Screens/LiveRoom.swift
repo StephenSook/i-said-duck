@@ -103,7 +103,7 @@ struct LiveRoom: View {
             }
         case (.finished(let all, let card, _), nil):
             RoomCard(title: "Your last line", words: all, feelLine: card.feelLine,
-                     share: [all, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"))
+                     share: [all, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"), session: line.finishedSession)
         case (.finished(let all, let card, let mine), let seat?):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
                      detail: mine != nil ? "For everyone: \(all)" : nil, feelLine: card.feelLine, seat: seat)
@@ -125,6 +125,7 @@ struct RoomCard: View {
     let title, words: String
     var detail, feelLine, share: String?
     var seat: Seat?
+    var session: CoachSession?
 
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
@@ -136,6 +137,7 @@ struct RoomCard: View {
                 Text(Sentences.cardGuide).font(.small)
                 if let share { ShareLink("Share this card", item: share).buttonStyle(.quiet) }
             }.card().lookedOver(by: seat)
+            if let session { SaveSession(page: session) }
         } footer: { EmptyView() }
     }
 }
@@ -228,6 +230,11 @@ private struct LiveReveal: View {
             } else {
                 Page(tone: Look.paleSky) {
                     RevealBoard(now: facts, me: seat, onlineCoach: line.player.coaching, guess: line.player.revealGuess, clock: clock, position: $position) {
+                        if line.player.coaching {
+                            CoachRead(answered: now.answers.map(\.seat), corrected: now.coachReading != nil, busy: line.busy) { reading in
+                                line.handle(.command(.readRound(now.round.id, reading)))
+                            }
+                        }
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }
@@ -241,11 +248,12 @@ private struct LiveReveal: View {
                             Button("Change the words") { line.handle(.command(.next(now.round.id))) }
                                 .buttonStyle(.main).disabled(line.busy)
                         }
-                        Button("Finish") { finishing = true }.buttonStyle(.quiet)
+                        Button("Finish") { finishing = true }.buttonStyle(.quiet).disabled(line.busy)
                     }
                 } footer: { EmptyView() }
             }
         }
+        .onChange(of: now.coachReading, initial: true) { plan = facts.suggestedLine }
         .onChange(of: [now.coachReading, before?.coachReading, control?.coachReading]) { old, new in
             let update = facts.caption.isEmpty ? "Our reading. " + facts.title : facts.caption.joined(separator: " ")
             AccessibilityNotification.Announcement(old.first == new.first ? change ?? update : update).post()
@@ -334,15 +342,16 @@ private extension RoomLine {
 private struct OnlineCoach: View {
     let line: RoomLine
     let page: CoachPage
-    @State private var selected: Seat?
+    @State private var selected: String?
 
-    private func share(_ link: URL, _ number: Int) -> some View {
-        ShareLink(item: link, preview: SharePreview("Join the room")) { Text("Share seat \(number)") }
+    private func share(_ link: URL, _ title: String, _ label: String) -> some View {
+        ShareLink(item: link, preview: SharePreview("Join the room")) { Text(title) }
+            .accessibilityLabel(label)
     }
 
-    private func show(_ seat: Seat, _ number: Int) -> some View {
-        Button(selected == seat ? "Hide code" : "Show code") { selected = selected == seat ? nil : seat }
-            .accessibilityLabel(selected == seat ? "Hide code" : "Show code for seat \(number)")
+    private func show(_ key: String, _ name: String) -> some View {
+        Button(selected == key ? "Hide code" : "Show code") { selected = selected == key ? nil : key }
+            .accessibilityLabel(selected == key ? "Hide code" : "Show code for \(name)")
     }
 
     @ViewBuilder var body: some View {
@@ -354,15 +363,36 @@ private struct OnlineCoach: View {
                 ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
                     if !line.busy, let link = line.ticket?.link(place) {
                         let n = place.seat.rawValue
+                        let key = "seat-\(n)"
                         VStack(alignment: .leading, spacing: 8) {
                             // Side by side, all five seats fit on one phone screen. Large text puts them under each other.
                             ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 24) { share(link, n); show(place.seat, n) }
-                                VStack(alignment: .leading, spacing: 8) { share(link, n); show(place.seat, n) }
+                                HStack(spacing: 24) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
+                                VStack(alignment: .leading, spacing: 8) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                             }.buttonStyle(.quiet)
-                            if selected == place.seat { SeatCode(text: link.absoluteString, number: n) }
+                            if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)") }
                         }.card()
                     }
+                }
+                if !line.busy, let link = line.ticket?.screenLink {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Big screen").font(.strong)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 24) {
+                                share(link, "Share big screen link", "Share the big screen link")
+                                show("screen", "the big screen")
+                            }
+                            VStack(alignment: .leading, spacing: 8) {
+                                share(link, "Share big screen link", "Share the big screen link")
+                                show("screen", "the big screen")
+                            }
+                        }.buttonStyle(.quiet)
+                        if selected == "screen" {
+                            SeatCode(text: link.absoluteString, name: "Big screen")
+                        }
+                        Text("Open this on a TV or a laptop. Everybody can look at it.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.card()
                 }
                 if seats.contains(where: { !$0.joined }) { Text("Share seats before you pick a round.") }
                 Text("Pick a round").font(.quote).accessibilityAddTraits(.isHeader)
@@ -451,6 +481,116 @@ private struct OnlineWords: View {
         } footer: {
             Button("Start the round") { line.handle(.command(.seal(round.id, words, marks))) }
                 .buttonStyle(.main).disabled(line.busy || words.isEmpty || marks.isEmpty)
+        }
+    }
+}
+
+struct SavedSessionList: View {
+    let sessions: SavedSessions
+    @State private var selected: CoachSession?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Page(tone: Look.paleSky, maxWidth: 640) {
+            if let selected {
+                SaveSession(page: selected).id(ObjectIdentifier(selected))
+            } else {
+                Title(text: "Saved sessions")
+                ForEach(sessions.pages, id: \.link) { page in
+                    Button(page.name) { select(page) }.buttonStyle(.quiet)
+                }
+            }
+        } footer: {
+            Button("Back") {
+                if selected != nil && sessions.pages.count > 1 { selected = nil }
+                else { dismiss() }
+            }.buttonStyle(.quiet)
+        }
+        .onAppear {
+            if sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
+        }
+    }
+
+    private func select(_ page: CoachSession) {
+        selected = page
+        Task { await page.send(.open) }
+    }
+}
+
+private struct SaveSession: View {
+    let page: CoachSession
+    @Environment(Game.self) private var game
+    @State private var confirm = false
+    @State private var note = ""
+    private enum Target { case delete, keep, gone }
+    @AccessibilityFocusState private var spoken: Target?
+    @FocusState private var focus: Target?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(page.link == nil ? "Let someone new try it" : "Saved for someone new")
+                .font(.quote).accessibilityAddTraits(.isHeader)
+            if page.gone {
+                Text("This session is gone. The link no longer works.")
+                    .focusable().focused($focus, equals: .gone).accessibilityFocused($spoken, equals: .gone)
+            } else if let link = page.link {
+                Link(link.absoluteString, destination: link).buttonStyle(.quiet)
+                SeatCode(text: link.absoluteString, name: "Saved session")
+                    .frame(maxWidth: 280).accessibilityLabel("Code for the saved session")
+                Text("They draw first, then see the saved answers. Return to this app to delete the session.")
+                if !page.stored { Text("Storage is off. Keep this page open to delete the session.") }
+                Button("Copy the link") {
+                    UIPasteboard.general.string = link.absoluteString
+                    note = "Link copied."
+                }.buttonStyle(.main)
+                ShareLink(item: link, preview: SharePreview("Saved for someone new")) {
+                    Text("Share the link")
+                }.buttonStyle(.quiet)
+                if confirm {
+                    Text("Delete this session? Its link will stop working.")
+                    Button("Yes, delete it") { change(.remove) }.buttonStyle(.main).disabled(page.busy)
+                    Button("Keep it") { confirm = false }
+                        .buttonStyle(.quiet).disabled(page.busy)
+                        .focused($focus, equals: .keep).accessibilityFocused($spoken, equals: .keep)
+                } else {
+                    Button("Delete this session") { note = ""; confirm = true }
+                        .buttonStyle(.quiet).disabled(page.busy)
+                        .focused($focus, equals: .delete).accessibilityFocused($spoken, equals: .delete)
+                }
+            } else {
+                Text("Anyone with the link can read your words. If they hold a name, do not save.")
+                Button("Save for someone new") { change(.save) }.buttonStyle(.main).disabled(page.busy)
+            }
+            if !message.isEmpty { Text(message) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .card()
+        .onChange(of: message) { _, value in
+            if !value.isEmpty { AccessibilityNotification.Announcement(value).post() }
+        }
+        .onChange(of: confirm) { move() }
+        .onChange(of: page.link) { move() }
+    }
+
+    private var message: String { note.isEmpty ? page.note : note }
+
+    private func move() {
+        let target: Target = page.gone ? .gone : confirm ? .keep : .delete
+        spoken = target
+        focus = target
+    }
+
+    private func change(_ action: CoachSession.Action) {
+        guard !page.busy else { return }
+        note = ""
+        Task {
+            guard !page.busy else { return }
+            await page.send(action)
+            confirm = false
+            if page.gone || (action == .save && page.receipt != nil) {
+                page.stored = game.sessions.update(page)
+                if page.gone && !page.stored { note = "Could not remove the saved link from this phone." }
+            }
         }
     }
 }

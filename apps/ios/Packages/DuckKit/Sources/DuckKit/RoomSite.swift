@@ -21,7 +21,7 @@ public struct RoomSite: Sendable {
 
     The room makes a seat key for you. Your device sends it back each time you rejoin.
 
-    Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.
+    Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it. The coach's device keeps the link and the delete key until then.
 
     Keychain keeps the last online room you coach until you finish it or open another one. Forget rooms removes it too.
 

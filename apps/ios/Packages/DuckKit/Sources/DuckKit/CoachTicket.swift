@@ -7,6 +7,11 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     public var token: String { saved[2] }
     public var hasMatch: Bool { saved[3] == "match" }
 
+    public var screenLink: URL? {
+        guard saved.count == 10, let base = invite.site?.appending(path: "screen") else { return nil }
+        return URL(string: "\(base.absoluteString)#\(invite.room).\(saved[9])")
+    }
+
     public func record(match: Bool) -> [String] {
         var result = saved
         if match { result[3] = "match" }
@@ -14,9 +19,11 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     }
 
     public init(saved: [String], site: RoomSite) throws {
-        guard saved.count == 9, saved[0] == site.origin, !site.origin.isEmpty,
-              Set(saved[4...] + [saved[1], saved[2]]).count == 7,
-              saved[2].wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil,
+        guard saved.count == 9 || saved.count == 10 else { throw Invite.Fault.link }
+        let codes = [saved[1], saved[2]] + Array(saved[4...])
+        guard saved[0] == site.origin, !site.origin.isEmpty,
+              Set(codes).count == codes.count,
+              codes.allSatisfy({ $0.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil }),
               let base = URL(string: site.origin)?.appending(path: "play"),
               let url = URL(string: "\(base.absoluteString)#\(saved[1]).\(saved[4])"),
               let first = try? site.universalLink(url)
@@ -41,7 +48,7 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         let values = [reply.roomId, reply.coachToken, reply.screenCode] + reply.seatCodes
         guard Set(values).count == 8, values.allSatisfy({ $0.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil })
         else { throw Invite.Fault.link }
-        return try Self(saved: [site.origin, reply.roomId, reply.coachToken, "new"] + reply.seatCodes, site: site)
+        return try Self(saved: [site.origin, reply.roomId, reply.coachToken, "new"] + reply.seatCodes + [reply.screenCode], site: site)
     }
 
     public static func open(at site: RoomSite) async throws -> Self {

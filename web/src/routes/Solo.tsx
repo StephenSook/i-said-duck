@@ -48,6 +48,7 @@ const OtherMaps = later(async () => {
 })
 const chooseRound: Options['choose'] = (id, scene) => selected ? exampleFor(selected.examples, id, scene) : maps?.practice(id, scene) ?? madeUp
 
+const Tour = later(() => import('./Tour.tsx').then(m => m.Tour))
 const Example = later(() => import('./After.tsx').then(m => m.Example))
 const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
   function RecordedPractice() { return <Practice choose={() => recordings} /> },
@@ -62,10 +63,12 @@ export function Solo() {
   const extra = link ? !madeUp.scenes.some(r => r.scene.id === link.round)
     : habit && !madeUp.scenes.some(r => r.habitId === habit)
   const [fromLink] = useState(!selected && !!extra)
-  if (params.get('example') === 'reveal') return <Suspense fallback={moment}><Example.Page /></Suspense>
   const run = params.get('recording')
-  if (run && headers[Number(run)] && !window.duckDraft) return <Suspense fallback={moment}><Recorded.Page /></Suspense>
-  if (fromLink || (!selected && extra && !maps)) return <Suspense fallback={moment}><OtherMaps.Page /></Suspense>
+  const page = hash === '#tour' ? Tour
+    : params.get('example') === 'reveal' ? Example
+      : run && headers[Number(run)] && !window.duckDraft ? Recorded
+        : fromLink || (!selected && extra && !maps) ? OtherMaps : null
+  if (page) return <Suspense fallback={moment}><page.Page /></Suspense>
   return <Practice choose={chooseRound} WayIn={maps?.WayIn} />
 }
 
@@ -93,8 +96,6 @@ export function Practice(props: Options) {
 }
 
 function Session({ choose, WayIn, together = false, steps, old }: SessionProps) {
-  const navigate = useNavigate()
-  const navigation = useNavigationType()
   const { search } = useLocation()
   const start = (link: StepLink | null, habitId?: string | null) => {
     const content = choose(habitId, link?.round)
@@ -102,12 +103,21 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
     if (link) room.now.recordingId = link.run ?? new URLSearchParams(search).get('recording') ?? undefined
     return room
   }
-  const { step, link, go } = useSteps(steps, (packed, mine) => {
+  const session = useSteps(steps, (packed, mine) => {
     const content = choose(packed.habitId)
     if (!isOpening(packed)) return restore!(packed, content, mine)
     if (mine) throw Error('Unexpected drawing in saved opening')
     return { room: restoreOpening(packed, content) }
   }, start, old)
+  return <Round {...session} start={start} WayIn={WayIn} together={together} />
+}
+
+export function Round({ step, link, go, start, WayIn, together, tour }: ReturnType<typeof useSteps> & {
+  start: (link: StepLink | null, habitId?: string) => Room
+  WayIn?: Options['WayIn']; together?: boolean; tour?: boolean
+}) {
+  const navigate = useNavigate()
+  const navigation = useNavigationType()
   const { room, side, saved = true } = step
   const [fault, setFault] = useState<string | null>(null)
   const [waiting, setWaiting] = useState(false)
@@ -121,14 +131,14 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
   const drawing = coach.phase === 'coach-waiting' && seat !== null
   const previous = useRef(navigation === 'PUSH' ? '' : where)
   useLayoutEffect(() => {
-    if (top.current && previous.current !== where) {
+    if (!tour && top.current && previous.current !== where) {
       window.scrollTo(0, 0)
       if (drawing) top.current.focus({ preventScroll: true })
       else introduce(top.current)
     }
     previous.current = where
     setFault(null)
-  }, [where, drawing])
+  }, [where, drawing, tour])
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current || !play) return

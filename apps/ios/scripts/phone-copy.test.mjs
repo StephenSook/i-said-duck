@@ -9,6 +9,21 @@ const kit = '../Packages/DuckKit/Sources/DuckKit/'
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const web = read('../../../web/src/local/room.ts')
 
+const coachRead = read('../../../web/src/reveal/CoachRead.tsx')
+for (const [phone, live, form, words] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift', '../App/Screens/Reveal.swift', kit + 'Words.swift'],
+  ['Android', app + 'screens/OnlineCoachPages.kt', app + 'screens/Reveal.kt', room + 'Words.kt'],
+]) {
+  test(phone + ' offers the website reading choices in a live room', () => {
+    assert.ok(read(live).includes('CoachRead('), 'live coach form')
+    const source = read(form) + read(words)
+    for (const label of ['I read it differently', 'Use our reading', 'Who clears the spot?', 'One seat',
+      'Two or more seats', 'Nobody', 'I cannot tell', 'Which seat?', 'Which seats?', 'Use my reading', 'Cancel']) {
+      assert.ok(coachRead.includes(label) && source.includes('"' + label + '"'), label)
+    }
+  })
+}
+
 for (const [phone, file, seats] of [
   ['iPhone', '../App/Screens/TableScreen.swift', /^\s*seats$/m],
   ['Android', app + 'screens/TableScreen.kt', /for \(seat in Seat.all\)/],
@@ -138,3 +153,48 @@ test('both last-card widgets offer the same practice action', () => {
 test('starting again forgets the words, another opening keeps them', () => {
   assert.ok(read('../App/DuckApp.swift').includes('if next == nil { saved.clearSolo() }'))
 })
+
+test('coach big screen copy matches on both phones', () => {
+  const ios = read('../App/Screens/LiveRoom.swift')
+  const iosSeatCode = read('../App/Screens/NearbyCoach.swift')
+  const android = read(app + 'screens/OnlineCoachPages.kt')
+  for (const words of ['Big screen', 'Share big screen link', 'Share the big screen link', 'Hide code',
+    'Open this on a TV or a laptop. Everybody can look at it.']) {
+    assert.ok(ios.includes(words) && android.includes(words), words)
+  }
+  assert.ok(ios.includes('Text("Big screen"') && android.includes('Text("Big screen"'))
+  assert.ok(ios.includes('show("screen", "the big screen")') && ios.includes('"Show code for \\(name)"'))
+  assert.ok(android.includes('Show code for the big screen'))
+  assert.ok(ios.includes('SeatCode(text: link.absoluteString, name: "Big screen")') &&
+    iosSeatCode.includes('"\\(name) QR code"'))
+  assert.ok(android.includes('Big screen QR code'))
+})
+
+for (const [phone, screen, logic] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift', kit + 'CoachSession.swift'],
+  ['Android', app + 'screens/OnlineCoachPages.kt', room + 'live/CoachSession.kt'],
+]) {
+  test(phone + ' uses the live coach save and delete words from the website', () => {
+    const page = read(screen)
+    const website = read('../../../web/src/ui/SaveSession.tsx') + read('../../../web/src/local/session.ts')
+    for (const line of ['Let someone new try it', 'Save for someone new',
+      'Anyone with the link can read your words. If they hold a name, do not save.',
+      'Saved for someone new', 'They draw first, then see the saved answers.',
+      'Code for the saved session', 'Copy the link', 'Link copied.', 'Delete this session',
+      'Delete this session? Its link will stop working.', 'Yes, delete it', 'Keep it',
+      'This session is gone. The link no longer works.', 'Storage is off. Keep this page open to delete the session.']) {
+      assert.ok(website.includes(line) && page.includes(line), line)
+    }
+    // A browser opened from a phone link does not have the app's delete key.
+    assert.ok(website.includes('Open the link in this browser to delete the session.'))
+    assert.ok(page.includes('Return to this app to delete the session.'))
+    assert.ok(page.includes('Share the link'))
+    assert.ok(page.includes('SeatCode('))
+    const client = read(logic)
+    for (const line of ['The link may still work. Try deleting it again.', 'Check your connection.',
+      'The room server took too long to answer.', 'The room server could not do that. Try again.',
+      'We could not read the room server reply.', 'This session is missing or was deleted.', 'There is no room server here.']) {
+      assert.ok(website.includes(line) && client.includes(line), line)
+    }
+  })
+}

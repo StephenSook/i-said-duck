@@ -17,8 +17,9 @@ export function hostSettings(headers: string) {
   return {
     $schema: 'https://openapi.vercel.sh/vercel.json',
     framework: null, installCommand: '', buildCommand: '', outputDirectory: '.',
-    rewrites: [{ source: '/((?!api/|assets/).*)', destination: '/index.html' }],
-    headers: [{ source: '/(.*)', headers: list }],
+    rewrites: [{ source: '/((?!api/|assets/|fonts/|duck[.]svg$|offline[.]js$).*)', destination: '/index.html' }],
+    headers: [{ source: '/(.*)', headers: list },
+      { source: '/offline.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }],
   }
 }
 

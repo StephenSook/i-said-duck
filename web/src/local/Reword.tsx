@@ -10,9 +10,9 @@ type Props = Omit<ComponentProps<typeof NewWords>, 'onGo'> & {
 }
 
 export function Reword({ onGo, ...props }: Props) {
-  const slot = props.slot + '-goals'
+  const slot = props.slot && props.slot + '-goals'
   const [picked, setPicked] = useState(() => {
-    const saved = kept<number[]>(slot)
+    const saved = slot && kept<number[]>(slot)
     if (Array.isArray(saved) && saved.every(i => Number.isInteger(i) && GOALS[i])) return saved
     const previous = props.rounds.at(-1) ?? props.old
     return GOALS.flatMap(({ goal }, i) => previous.goals.some(g => g.who === goal.who && g.how === goal.how) ? [i] : [])
@@ -20,7 +20,7 @@ export function Reword({ onGo, ...props }: Props) {
   const [saved, setSaved] = useState(true)
   return (
     <NewWords {...props} onGo={words => onGo(words, picked.map(i => GOALS[i]!.goal))}>
-      <PickGoals disabled={props.busy} picked={picked} onChange={next => { setPicked(next); setSaved(keep(slot, next)) }} />
+      <PickGoals disabled={props.busy} picked={picked} onChange={next => { setPicked(next); if (slot) setSaved(keep(slot, next)) }} />
       {!saved && <p role="status" className="fault m-0">These choices will be lost if you close this page.</p>}
     </NewWords>
   )

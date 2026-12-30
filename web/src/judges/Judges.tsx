@@ -27,7 +27,7 @@ const examples = [
 
 const points = [
   [1, 'Use of JetBrains tools', `Air or Junie ran ${tasks.length} of ${total} tasks logged from ${date(dates[0]!)} to ${date(dates.at(-1)!)}.`, '/judges#built', 'See the tasks'],
-  [2, 'Product experience', 'You can play a whole round alone.', '/', 'Play a round'],
+  [2, 'Product experience', 'A whole round plays by itself in about a minute. You can also play it alone.', '/#tour', 'Watch a round'],
   [3, 'Real problem and audience', 'A coach can give five players one sentence to act on.', '/coach', 'Try coaching'],
   [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table', 'Try the table'],
   [5, 'Video demonstration', 'No film yet. The story shows the round in pictures.', '/story', 'See the story'],

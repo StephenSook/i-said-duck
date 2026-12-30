@@ -45,21 +45,21 @@ async function paper() {
   return { canvas, g, font, wrap, size }
 }
 
-export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false, sawBefore?: boolean, recording?: CardRecording): Promise<HTMLCanvasElement> {
+export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false, sawBefore?: boolean, recording?: CardRecording, example = false): Promise<HTMLCanvasElement> {
   const { canvas, g, font, wrap, size } = await paper()
   const tag = (source: Source, top: number) => {
     font(26, 700)
     g.fillStyle = SKY
     g.beginPath(); g.arc(EDGE + 8, top + 20, 8, 0, Math.PI * 2); g.fill()
     g.fillStyle = INK
-    g.fillText(sourceWords(source), EDGE + 28, top + 29)
+    g.fillText(example && source.from === 'answered' ? 'Example answers' : sourceWords(source), EDGE + 28, top + 29)
   }
   font(44, 900)
   const width = WIDE - EDGE * 2
   const said = wrap(line, width)
   if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone, shown.answers.length) + ' Courtyard, near Bakery door.', width))
   font(26, 700)
-  const group = cardCaption(shown, alone, sawBefore, recording, line).split('\n').flatMap(row => wrap(row, width))
+  const group = example ? [] : cardCaption(shown, alone, sawBefore, recording, line).split('\n').flatMap(row => wrap(row, width))
   const scale = (WIDE - EDGE * 2) / world.size.w
   const gone = shown.habit.state === 'dead' && !newPlan(card)
   const plan = gone && !card.leftOpen ? wrap('The plan was: ' + finalLine(card), width) : []
