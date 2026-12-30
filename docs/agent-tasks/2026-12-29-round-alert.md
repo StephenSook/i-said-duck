@@ -50,7 +50,10 @@ We ran what the agent could not, and read every line.
 - On Android the alert used the quiet channel, so nobody would notice it. A new round now has its own channel that can make a sound. The offer in the app says so.
 - An iPhone that comes back also checks at once whether the line is still alive.
 - NearbyKit passed all 65 tests here. The Android unit tests and lint passed. `RoundAlertTest` checks the real notification and a real tap on an emulator. `NearbyRoundTest` passed on it too.
+- Two reviewers found that a tap opened the join page, not the room, when the iPhone app had been closed. Only a running room stops the tap now.
+- A reviewer found that a second new round could replace the first alert without a sound on Android. The emulator test failed for that and passes now.
+- The iPhone tests of nearby rooms passed on two simulators, 3 of 3, before these two fixes. The app was built again after them.
 
-Not checked yet: a locked real phone, and a round that arrives over Bluetooth while the phone is locked.
+Not checked yet: a locked real phone, and a round that arrives over Bluetooth while the phone is locked, and a tap on the iPhone alert after the app was closed.
 
-Commits: e1e6d45130fd, 410905e4eb68
+Commits: e1e6d45130fd, 410905e4eb68, ef7a6559a69b
