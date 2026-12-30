@@ -73,3 +73,16 @@ Android now gives the online sentence field a new identity for each round and sc
 - Node 24 ran `pnpm check`. The sandbox blocked the local tsx pipe at `check:facts`. Approval requests for that command and the first Swift type check failed. The Swift check worked with the compiler's nested sandbox off.
 - `pnpm lint`, `pnpm typecheck`, `pnpm build` and `git diff --check` passed. Vitest reported 2,080 passed and one skipped. All 55 shared phone checks passed. They read source. I ran the facts, words, look, test routes, scenes, leak and size scripts directly with `pnpm exec node --import tsx`. They passed. Facts still lists 19 manual checks and 6 missing items.
 - I read the Kotlin changes twice. I did not build Android or run its native tests here. No phone, simulator, emulator or browser run. I did not test an installed 0.1.6 upgrade, Bluetooth, live server recovery, device storage failures, screen widths, keyboard use or reduced motion. No app or server was left running.
+
+## After the agent
+
+We read both changes in full and changed four things.
+
+- The list of rounds, with teams and counts, was written to the phone. It now stays in memory.
+- The coach's sentence was written at every letter. It is now written once, after a short pause or when the app is left.
+- The iPhone app did not build. One guard had no way out.
+- Forget rooms did nothing, and said nothing, when the iPhone could not read its files. It now always erases, says so if it cannot, and tries again before it shows anything old.
+
+Then every package test on both phones passed, and the Android lint. The simulator needs a signed app, because an unsigned one has no Keychain. Leaving a live room now keeps the drawing, so one test changed.
+
+Commits: 3aceb3dae0bd, 89ddcc29b82c, 9ddd3a340f7e, 59e20ae663be
