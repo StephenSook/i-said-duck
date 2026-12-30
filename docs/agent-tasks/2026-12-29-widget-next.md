@@ -17,7 +17,8 @@ Junie worked from the command line in its own copy of the repo.
 
 ## After the agent
 
-- We stopped Junie. Its Android test run had hung for half an hour with no work going on. It had not written a record, so this one is ours. The same tests finished when we ran them, 285 of 285.
+- We stopped Junie. Its Android test run had hung for half an hour. It had not written a record, so this one is ours.
+- One new line caused the hang: `setIntent(intent)` in `MainActivity`. The test runner finds a screen by its first intent, so it waited for ever. With the line back, one test class ran past 100 seconds. Without it, the class passes.
 - The iPhone widget had the button but not the action behind it. The app and the widget now share one file.
 - On Android the button worked once. The second tap only opened the app. A new test taps twice. It failed on the old code first.
 - An online room run by a coach on the phone did not count as an open room. It does now.
