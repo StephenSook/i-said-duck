@@ -780,7 +780,8 @@ import XCTest
         for name in plainButtons {
             let button = app.buttons[name]
             let bar = app.buttons["Close"].frame.maxY
-            for _ in 0..<10 {
+            // The words above them are long at the largest text size.
+            for _ in 0..<30 {
                 if button.frame.minY < bar { app.swipeDown(velocity: .slow) } else if button.frame.maxY > app.frame.maxY { app.swipeUp(velocity: .slow) } else { break }
                 wait()
             }
