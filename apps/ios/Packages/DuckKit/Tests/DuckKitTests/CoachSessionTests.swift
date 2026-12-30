@@ -288,9 +288,9 @@ import Testing
             #expect(refused.waiting != nil)
             #expect(refused.save() != nil)
         }
-        refused.receive(410, json: true, body: Data(#"{"why":"The match files are switched off."}"#.utf8))
+        refused.receive(410, json: true, body: Data(#"{"why":"The match files are closed now."}"#.utf8))
         #expect(refused.waiting != nil && !refused.shouldClearWaiting)
-        #expect(refused.note == "The match files are switched off. Try again later.")
+        #expect(refused.note == "The match files are closed now. Try again later.")
         #expect(refused.save() != nil)
         refused.receive(410, json: true, body: Data(#"{"why":"This session was deleted."}"#.utf8))
         #expect(refused.save()?.httpMethod == nil && refused.shouldClearWaiting)

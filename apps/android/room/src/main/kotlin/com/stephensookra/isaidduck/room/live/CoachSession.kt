@@ -115,7 +115,7 @@ class CoachSession private constructor(
             return
         }
         // An earlier try may have saved the room before the files went off. The other 410 says the session was deleted.
-        val off = method == "POST" && status == 410 && json && body.contains("The match files are switched off.")
+        val off = method == "POST" && status == 410 && json && body.contains("The match files are closed now.")
         // 408 and 429 only ask us to wait. The room may still be saved later.
         if (method == "POST" && status in 400..499 && status != 408 && status != 429 && !off && json) {
             ticket = null
@@ -126,7 +126,7 @@ class CoachSession private constructor(
             status == 0 -> "Check your connection."
             status == -1 -> "The room server took too long to answer."
             !json -> "There is no room server here."
-            off -> "The match files are switched off. Try again later."
+            off -> "The match files are closed now. Try again later."
             status == 404 -> "This session is missing or was deleted."
             status !in 200..299 -> "The room server could not do that. Try again."
             method == "GET" -> return

@@ -77,10 +77,10 @@ class CoachSessionTest {
             assertNotNull(refused.waiting)
             assertNotNull(refused.save())
         }
-        refused.receive(410, true, """{"why":"The match files are switched off."}""")
+        refused.receive(410, true, """{"why":"The match files are closed now."}""")
         assertNotNull(refused.waiting)
         assertFalse(refused.shouldClearWaiting)
-        assertEquals("The match files are switched off. Try again later.", refused.note)
+        assertEquals("The match files are closed now. Try again later.", refused.note)
         assertNotNull(refused.save())
         refused.notSent()
         assertEquals(earlier, refused.note)

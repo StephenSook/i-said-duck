@@ -137,7 +137,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         }
         // An earlier try may have saved the room before the files went off. The other 410 says the session was deleted.
         let off = action == .save && status == 410 && json
-            && String(decoding: body, as: UTF8.self).contains("The match files are switched off.")
+            && String(decoding: body, as: UTF8.self).contains("The match files are closed now.")
         // 408 and 429 only ask us to wait. The room may still be saved later.
         if action == .save && (400...499).contains(status) && ![408, 429].contains(status) && !off && json {
             ticket = nil
@@ -147,7 +147,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         if status == 0 { note = "Check your connection." }
         else if status == -1 { note = "The room server took too long to answer." }
         else if !json { note = "There is no room server here." }
-        else if off { note = "The match files are switched off. Try again later." }
+        else if off { note = "The match files are closed now. Try again later." }
         else if status == 404 { note = "This session is missing or was deleted." }
         else if !(200...299).contains(status) { note = "The room server could not do that. Try again." }
         else if action == .open { return }

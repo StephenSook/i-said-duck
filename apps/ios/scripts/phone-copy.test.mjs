@@ -221,7 +221,7 @@ for (const [phone, screen, logic] of [
     }
     // A browser opened from a phone link does not have the app's delete key.
     // The room server has two 410 answers. Only its own words tell a switch from a deleted session.
-    const off = 'The match files are switched off.'
+    const off = 'The match files are closed now.'
     assert.ok(read('../../../server/src/room.ts').includes("no(410, 'session', '" + off + "'") && read(logic).includes(off))
     assert.ok(website.includes('Open the link in this browser to delete the session.'))
     assert.ok(page.includes('Return to this app to delete the session.'))
