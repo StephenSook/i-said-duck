@@ -29,3 +29,9 @@ Tests first (madeUp: true). Both copy tests failed. Swift lacked CoachSession. A
 Check retries, double taps, QR, sharing, visitor drawing, restart after expiry, deletion, offline rooms, match cutoff, VoiceOver, TalkBack, keyboard, reduced motion, touch targets and large text at 320/390/768/1366.
 
 No simulator, emulator, commit or deployment.
+
+## After the agent
+
+We read every changed line. The privacy words needed a change, as it said. We wrote them on the site and in both apps.
+
+Commits: 3cbdd5659421, 7da0d043e387
