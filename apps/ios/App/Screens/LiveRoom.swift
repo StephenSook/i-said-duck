@@ -496,10 +496,11 @@ struct SavedSessionList: View {
                 SaveSession(page: selected).id(ObjectIdentifier(selected))
             } else {
                 Title(text: "Saved sessions")
-                if sessions.waiting != nil {
-                    Button("One room may be saved. Try again.") {
+                let count = sessions.waiting.count
+                if count > 0 {
+                    Button(count == 1 ? "One room may be saved. Try again." : "\(count) rooms may be saved. Try again.") {
                         Task { await sessions.retryPending() }
-                    }.buttonStyle(.quiet).disabled(sessions.waiting?.busy == true)
+                    }.buttonStyle(.quiet).disabled(sessions.busy)
                 }
                 if !tryWords.isEmpty { Text(tryWords) }
                 ForEach(sessions.pages, id: \.link) { page in
@@ -508,12 +509,12 @@ struct SavedSessionList: View {
             }
         } footer: {
             Button("Back") {
-                if selected != nil && sessions.pages.count > 1 { selected = nil }
+                if selected != nil && (sessions.pages.count > 1 || !sessions.waiting.isEmpty) { selected = nil }
                 else { dismiss() }
             }.buttonStyle(.quiet)
         }
         .onAppear {
-            if sessions.waiting == nil, sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
+            if sessions.waiting.isEmpty, sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
         }
         .task { await sessions.retryPending() }
         .onChange(of: tryWords) { _, value in
@@ -521,7 +522,7 @@ struct SavedSessionList: View {
         }
     }
 
-    private var tryWords: String { sessions.tried.map { $0.busy ? "Trying again." : $0.note } ?? "" }
+    private var tryWords: String { sessions.busy ? "Trying again." : sessions.reason }
 
     private func select(_ page: CoachSession) {
         selected = page
@@ -597,14 +598,9 @@ private struct SaveSession: View {
         note = ""
         Task {
             guard !page.busy else { return }
-            await page.send(action, beforeSave: {
-                game.sessions.storeWaiting(page)
-            })
+            await game.sessions.send(action, on: page)
             confirm = false
-            if page.gone || (action == .save && (page.receipt != nil || page.shouldClearWaiting)) {
-                page.stored = game.sessions.update(page)
-                if page.gone && !page.stored { note = "Could not remove the saved link from this phone." }
-            }
+            if page.gone && !page.stored { note = "Could not remove the saved link from this phone." }
         }
     }
 }

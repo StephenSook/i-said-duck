@@ -51,6 +51,24 @@ class CoachSessionTest {
         assertNull(later.link)
     }
 
+    private val earlier = "This phone could not keep the delete key. An earlier try may still have saved this room. Try again."
+
+    @Test fun storageFailureDistinguishesAnEarlierSend() {
+        val page = CoachSession(old)
+        repeat(2) {
+            assertNotNull(page.save())
+            page.notSent()
+            assertEquals("This phone could not keep the delete key, so we did not save it. Try again.", page.note)
+        }
+        assertNotNull(page.save())
+        page.receive(0, false)
+        for (retry in listOf(page, CoachSession(assertNotNull(page.waiting)))) {
+            assertNotNull(retry.save())
+            retry.notSent()
+            assertEquals(earlier, retry.note)
+        }
+    }
+
     @Test fun refusedLostAndMalformedSavesCanRetry() {
         val refused = CoachSession(old)
         assertNotNull(refused.save())
@@ -65,7 +83,7 @@ class CoachSessionTest {
         assertEquals("The match files are switched off. Try again later.", refused.note)
         assertNotNull(refused.save())
         refused.notSent()
-        assertTrue(refused.note.contains("we did not save it"))
+        assertEquals(earlier, refused.note)
         assertNotNull(refused.save())
         refused.receive(410, true, """{"why":"This session was deleted."}""")
         assertNull(refused.save())

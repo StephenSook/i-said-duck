@@ -273,24 +273,89 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals("made-up-e", open().read()?.token)
     }
 
-    @Test fun waitingSessionHasOneReplaceableSlotAndExpiresAfterADay() {
+    // madeUp: true
+    @Test fun oldSingleWaitingSessionAndNewerRoomExpireSeparately() {
         var now = System.currentTimeMillis()
         val site = "https://example.org"
         val codes = (0..9).map { it.toString().repeat(22) }
         fun ticket(start: Int) = CoachTicket(site, codes[start], codes[start + 1], codes.slice(start + 2..start + 6), now)
         fun open() = SeatStore(page.activity) { now }
         val first = WaitingSession(ticket(0), now)
-        assertTrue(open().saveWaitingSession(site, first))
         val name = "waiting-session:$site"
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        assertTrue(prefs.edit().putString(name, Json.encodeToString(first)).commit())
         assertTrue(page.activity.getSharedPreferences("live-seat", 0).contains(name))
-        assertEquals(codes[0], open().readWaitingSession(site)?.ticket?.invite?.room)
+        assertTrue(codes[0] == open().readWaitingSession(site).single().ticket.invite.room)
         now++
         val newer = WaitingSession(ticket(3), now)
-        assertTrue(open().saveWaitingSession(site, newer))
-        assertEquals(codes[3], open().readWaitingSession(site)?.ticket?.invite?.room)
-        now += 86_400_000L
-        assertNull(open().readWaitingSession(site))
+        assertTrue(open().saveWaitingSession(site, open().readWaitingSession(site) + newer))
+        assertTrue(open().readWaitingSession(site).map { it.ticket.invite.room } == listOf(codes[0], codes[3]))
+        now += 86_399_999L
+        assertTrue(codes[3] == open().readWaitingSession(site).single().ticket.invite.room)
+        now++
+        assertTrue(open().readWaitingSession(site).isEmpty())
         assertFalse(page.activity.getSharedPreferences("live-seat", 0).contains(name))
+    }
+
+    // madeUp: true
+    @Test fun retryStorageFailureKeepsTheOldTicketAndSendsNothing() {
+        val site = "https://example.org"
+        val codes = (0..6).map { it.toString().repeat(22) }
+        val now = System.currentTimeMillis()
+        val old = WaitingSession(CoachTicket(site, codes[0], codes[1], codes.slice(2..6), now), now)
+        assertTrue(SeatStore(page.activity).saveWaitingSession(site, listOf(old)))
+        val sessions = SavedSessions(site, SeatStore(failFirstSave())) { _, _ -> error("Unexpected save") }
+        sessions.retryPending()
+        assertFalse(sessions.busy)
+        assertEquals("This phone could not keep the delete key. An earlier try may still have saved this room. Try again.", sessions.reason)
+        assertEquals(now, SeatStore(page.activity).readWaitingSession(site).single().savedAt)
+    }
+
+    // madeUp: true
+    @Test fun receiptWriteFailureKeepsTicketUntilTheNextSuccessfulWrite() {
+        val site = "https://example.org"
+        val store = SeatStore(failFirstSave(skip = 1))
+        val codes = (0..9).map { it.toString().repeat(22) }
+        val replies = mutableListOf<(Int, Boolean, String) -> Unit>()
+        val sessions = SavedSessions(site, store) { _, reply -> replies.add(reply) }
+        fun room(c: Char) = SessionPanel(CoachSession(CoachTicket(site, c.toString().repeat(22),
+            codes[1], codes.slice(2..6), System.currentTimeMillis())), sessions)
+        val a = room('a')
+        a.save()
+        replies.last()(201, true, """{"id":"${codes[7]}","deleteKey":"${codes[8]}"}""")
+        assertFalse(a.stored)
+        room('b').save()
+        assertEquals(2, store.readWaitingSession(site).size)
+        replies.last()(201, true, """{"id":"${codes[9]}","deleteKey":"${codes[0]}"}""")
+        assertTrue(a.stored)
+        assertEquals(2, store.readSessions(site).size)
+        assertTrue(store.readWaitingSession(site).isEmpty())
+    }
+
+    // madeUp: true
+    @Test fun forgetClearsEverySiteAndKeepsReceipts() {
+        val store = SeatStore(page.activity)
+        val codes = (0..9).map { it.toString().repeat(22) }
+        val sites = listOf("https://example.org", "https://example.net")
+        for (site in sites) {
+            val ticket = CoachTicket(site, codes[0], codes[1], codes.slice(2..6), System.currentTimeMillis())
+            val sessions = store.sessions(site)
+            val saved = CoachSession(ticket)
+            val panel = SessionPanel(saved, sessions)
+            assertNotNull(saved.save())
+            assertTrue(sessions.storeWaiting(panel))
+            saved.receive(201, true, """{"id":"${codes[8]}","deleteKey":"${codes[9]}"}""")
+            assertTrue(sessions.update(panel))
+            val next = CoachSession(CoachTicket(site, codes[7], codes[1], codes.slice(2..6), System.currentTimeMillis()))
+            assertNotNull(next.save())
+            assertTrue(sessions.storeWaiting(SessionPanel(next, sessions)))
+        }
+        store.sessions(sites.first()).forgetWaiting()
+        for (site in sites) {
+            assertTrue(store.sessions(site).pending.isEmpty())
+            assertTrue(store.readWaitingSession(site).isEmpty())
+            assertEquals(1, store.readSessions(site).size)
+        }
     }
 
     private fun saved(room: Char, seat: Int = 1): SavedSeat {
@@ -313,13 +378,13 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals(saved('b').token, reopened.read(saved('b').link)?.token)
     }
 
-    private fun failFirstSave(count: Int = 1): ContextWrapper {
+    private fun failFirstSave(count: Int = 1, skip: Int = 0): ContextWrapper {
         val prefs = page.activity.getSharedPreferences("live-seat", 0)
         var attempts = 0
         return object : ContextWrapper(page.activity) {
             override fun getSharedPreferences(name: String, mode: Int) = object : SharedPreferences by prefs {
                 override fun edit(): SharedPreferences.Editor {
-                    if (++attempts > count) return prefs.edit()
+                    if (++attempts <= skip || attempts > skip + count) return prefs.edit()
                     return object : SharedPreferences.Editor by prefs.edit() {
                         override fun commit() = false
                     }
@@ -435,7 +500,7 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         val panel = SessionPanel(CoachSession(CoachTicket(site, codes[0], codes[1], codes.slice(2..6), System.currentTimeMillis())), sessions)
         panel.save()
         assertFalse(panel.busy)
-        assertNull(sessions.pending)
+        assertTrue(sessions.pending.isEmpty())
         assertTrue(panel.note.contains("we did not save it"))
         assertFalse(panel.note.contains(codes[1]))
     }

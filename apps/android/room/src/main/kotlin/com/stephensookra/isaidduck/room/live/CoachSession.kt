@@ -43,6 +43,8 @@ class CoachSession private constructor(
     constructor(waiting: WaitingSession) : this(waiting.ticket.invite.origin, waiting.ticket, null, waiting)
 
     companion object {
+        const val RETRY_STORAGE_FAILED = "This phone could not keep the delete key. An earlier try may still have saved this room. Try again."
+
         fun restore(saved: SessionReceipt, site: String): CoachSession? =
             if (saved.origin == site.removeSuffix("/")) CoachSession(saved.origin, null, saved, null) else null
 
@@ -50,6 +52,7 @@ class CoachSession private constructor(
             if (waiting.ticket.invite.origin == site.removeSuffix("/") && waiting.isFresh(now)) CoachSession(waiting) else null
     }
 
+    private var triedBefore = waiting != null
     var waiting = waiting
         private set
     var shouldClearWaiting = false
@@ -81,15 +84,27 @@ class CoachSession private constructor(
         return request
     }
 
-    /** Without the ticket on this phone, a lost reply would leave a link nobody can delete. So nothing is sent. */
-    fun notSent() {
+    fun notSent(full: Boolean = false, earlier: Boolean = false) {
+        if (pending != "POST") return
         pending = null
-        note = "This phone could not keep the delete key, so we did not save it. Try again."
+        if (!triedBefore) waiting = null
+        note = when {
+            full -> "Four rooms still wait for an answer. Try those again first."
+            triedBefore || earlier -> RETRY_STORAGE_FAILED
+            else -> "This phone could not keep the delete key, so we did not save it. Try again."
+        }
+    }
+
+    fun forgetWaiting() {
+        if (pending == "POST") pending = null
+        ticket = null
+        waiting = null
     }
 
     fun receive(status: Int, json: Boolean, body: String = "") {
         val method = pending ?: return
         pending = null
+        if (method == "POST") triedBefore = true
         if (method == "DELETE") {
             if (status == 204 || (status == 404 && json)) {
                 receipt = null

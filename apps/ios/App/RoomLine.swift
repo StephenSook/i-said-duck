@@ -370,73 +370,11 @@ private struct Locked {
     }
 }
 
-/// Keep receipts apart from the short-lived ticket, even when the next room opens.
-@MainActor @Observable final class SavedSessions {
-    private let item: Locked
-    private let waitingItem: Locked
-    private(set) var pages: [CoachSession] = []
-    private(set) var waiting: CoachSession?
-    /// The last try. A refusal takes the button away, and the reason must stay.
-    private(set) var tried: CoachSession?
-    private(set) var unreadable = false
-    var hasSessions: Bool { !pages.isEmpty || waiting != nil }
+extension Locked: SessionItem {}
 
-    init(site: RoomSite) {
-        item = Locked(name: "saved sessions " + site.origin)
-        waitingItem = Locked(name: "waiting session " + site.origin)
-        do {
-            if let data = try item.readData() {
-                let receipts = try JSONDecoder().decode([SessionReceipt].self, from: data)
-                pages = receipts.compactMap { CoachSession($0, site: site) }
-                unreadable = pages.count != receipts.count
-            }
-        } catch { unreadable = true }
-        do {
-            if let data = try waitingItem.readData() {
-                let record = try JSONDecoder().decode(WaitingSession.self, from: data)
-                if record.isFresh() {
-                    waiting = CoachSession(record, site: site)
-                    if waiting == nil { unreadable = true }
-                } else if !waitingItem.remove() { unreadable = true }
-            }
-        } catch { unreadable = true }
-    }
-
-    /// Forget rooms already took it out of the keychain. A save on its way may still answer, but it cannot come back here.
-    func forgetWaiting() { waiting = nil; tried = nil }
-
-    func storeWaiting(_ page: CoachSession) -> Bool {
-        guard let record = page.waiting else { return false }
-        guard waitingItem.write(record) else { return false }
-        waiting = page
-        return true
-    }
-
-    func retryPending() async {
-        guard let page = waiting else { return }
-        if page.receipt != nil {
-            _ = update(page)
-            return
-        }
-        tried = page
-        await page.send(.save, beforeSave: { self.storeWaiting(page) })
-        if page.receipt != nil || page.shouldClearWaiting { _ = update(page) }
-    }
-
-    func update(_ page: CoachSession) -> Bool {
-        pages.removeAll { $0 === page || $0.link == page.link }
-        if page.receipt != nil { pages.insert(page, at: 0) }
-        if page.shouldClearWaiting && page.receipt == nil {
-            guard waiting === page else { return true }
-            let removed = waitingItem.remove()
-            if removed { waiting = nil }
-            return removed
-        }
-        guard !unreadable else { return false }
-        let stored = pages.isEmpty ? item.remove() : item.write(pages.compactMap(\.receipt))
-        guard stored, page.shouldClearWaiting, waiting === page else { return stored }
-        let removed = waitingItem.remove()
-        if removed { waiting = nil }
-        return removed
+extension SavedSessions {
+    convenience init(site: RoomSite) {
+        self.init(site: site, item: Locked(name: "saved sessions " + site.origin),
+                  waitingItem: Locked(name: "waiting session " + site.origin))
     }
 }
