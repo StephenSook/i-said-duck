@@ -44,7 +44,8 @@ test('the coach button plays a test tone only on request and stops on leaving', 
     await page.setViewportSize({ width, height: 800 })
     await fits(page)
   }
-  await tab(page, button)
+  // The reveal moves the focus below the sentence, so the button is one of the stops before it.
+  await tab(page, button, true)
   expect(requests).toBe(0)
   await page.keyboard.press('Enter')
   const audio = await page.locator('audio').elementHandle()

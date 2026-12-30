@@ -9,7 +9,7 @@ export default function DrawingVoice({ run }: { run: Run }) {
 }
 
 export function CoachVoice({ voice }: { voice?: Voice }) {
-  if (!voice || !date(voice.consent) || !/^[a-f0-9]{64}\.(mp3|m4a)$/.test(voice.file)) return null
+  if (!voice || !date(voice.consent) || !/^[a-f0-9]{64}\.mp3$/.test(voice.file)) return null
   return <Clip key={voice.file} {...voice} />
 }
 

@@ -80,12 +80,10 @@ it('requires separate voice consent, a matching round and a checked caption for 
     expect(read()[0]!.meta).toMatchObject({ consent: '2030-01-04', round: 1 })
     const renamed = join(dir, 'test.m4a')
     writeFileSync(renamed, testTone())
-    expect(() => read(['1:2030-01-04:' + renamed])).toThrow(/MP3.*M4A/i)
-    writeFileSync(renamed, Buffer.from([0, 0, 0, 8, ...Buffer.from('meta')]))
-    expect(() => read(['1:2030-01-04:' + renamed])).toThrow(/remove.*tags/i)
+    expect(() => read(['1:2030-01-04:' + renamed])).toThrow(/Use an MP3 file/)
     for (const [bytes, message] of [
       [Buffer.alloc(400001), /400 KB/], [testTone(556), /20 seconds/],
-      [Buffer.from('not a sound'), /MP3.*M4A/i], [testTone().subarray(0, 200), /MP3.*M4A/i],
+      [Buffer.from('not a sound'), /complete MP3/], [testTone().subarray(0, 200), /complete MP3/],
       [Buffer.concat([Buffer.from('ID3'), testTone()]), /remove.*tags/i],
       [Buffer.concat([testTone(), Buffer.from('TAG'), Buffer.alloc(125)]), /remove.*tags/i],
     ] as const) {
