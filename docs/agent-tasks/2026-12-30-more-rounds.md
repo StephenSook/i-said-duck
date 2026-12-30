@@ -15,6 +15,7 @@ Asked, from Pravin: rooms play the 24 rounds of `content/made-up/room-rounds.jso
 - The new tests failed first: 8 of 9. All 24 rounds pass the round check.
 - Planted and caught: a repeat, the same round again, a round of another habit, always the first round, a room that never draws, an old room left without rounds, the old habit offered again, another habit offered first, later counts in the lobby, goals sent to players, a dot inside a wall, one gap for all, a round not marked made up, a round standing as a solo round does, a round that is not whole.
 - All 24 rounds were played to the end on a local server, one room for each habit.
+- The thirty leaks of `server/plants/list.ts` were planted again on the 24 rounds: 30 of 30 caught. Fault S4 was refitted first, because its line had moved.
 - Browser tests on a local server: the broken visitor lock walk fails here and on main.
 
 **Not checked:** no person has reviewed the code, and nothing was deployed.
