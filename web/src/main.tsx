@@ -82,7 +82,8 @@ function Pages() {
   return (
     <Suspense fallback={<div className={blank(pathname)} />}>
       <RouteScroll />
-      <RoundQuestion key={pathname} />
+      {/* It waits on its own. The page must not stay empty until this file is here. */}
+      <Suspense><RoundQuestion key={pathname} /></Suspense>
       <Broken key={pathname}>
         <Routes>{Object.entries(PAGES).map(([path, { Page }]) => <Route key={path} path={path} element={<Page />} />)}</Routes>
       </Broken>

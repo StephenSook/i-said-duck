@@ -205,7 +205,7 @@ test.describe('live ways back', () => {
       await route.abort()
     }, { times: 1 })
     await press(coach, 'Save for someone new')
-    await expect(coach.getByText('Check your connection.')).toBeVisible()
+    await expect(coach.getByText('Check your connection.', { exact: true })).toBeVisible()
     await coach.reload()
     await expect(coach.locator('.result-card')).toBeVisible()
     await press(coach, 'Save for someone new')

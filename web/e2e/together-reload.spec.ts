@@ -312,5 +312,5 @@ test('judges and story links ask before leaving a locked arrow', async ({ page }
   await enter(page.getByRole('link', { name: 'Play a round' }).first())
   await enter(ask.getByRole('button', { name: 'Start over' }))
   await expect(page).toHaveURL('/')
-  expect(await page.evaluate(() => sessionStorage.getItem('duck-together'))).toBeNull()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('duck-together'))).toBeNull()
 })
