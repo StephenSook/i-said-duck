@@ -21,6 +21,7 @@ struct WriteLastLine: View {
     var nearbyFinish: ((LastLine) throws -> Void)?
     var nearbyBack: (() -> Void)?
     var emptyTitle = "Nobody answered."
+    var fault: Refusal?
     @State private var nearbyFault: Refusal?
     private var refusal: Refusal? { nearbyFinish == nil ? game.refusal : nearbyFault }
     private var redo: Bool { nearbyFinish == nil && game.room.needsNewCard }
@@ -107,6 +108,11 @@ struct WriteLastLine: View {
                     message("phase")
                 }
                 .card()
+            }
+            // A room answers later than the press.
+            .onChange(of: fault) {
+                nearbyFault = fault
+                if let target { focus = target; spokenFocus = target }
             }
             .onChange(of: line) {
                 if nearbyFinish != nil { nearbyFault = nil } else { game.forgetRefusal() }

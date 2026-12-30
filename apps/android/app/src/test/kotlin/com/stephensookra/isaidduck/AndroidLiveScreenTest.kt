@@ -28,6 +28,7 @@ import androidx.compose.ui.test.*
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
+import com.stephensookra.isaidduck.room.live.CoachTicket
 import com.stephensookra.isaidduck.room.live.Events
 import com.stephensookra.isaidduck.room.live.Line
 import com.stephensookra.isaidduck.room.live.ServerMsg
@@ -321,6 +322,27 @@ class AndroidLiveScreenTest : Hands<MainActivity>(MainActivity::class.java) {
     }
 
     @Config(qualifiers = "w768dp-h1024dp")
+    @Test fun anInviteAsksBeforeItEndsTheRoomYouCoach() {
+        val keys = "cdefghi".map { it.toString().repeat(22) }
+        val ticket = CoachTicket(site, keys[0], keys[1], keys.drop(2), System.currentTimeMillis())
+        page.runOnIdle {
+            fakeLine()
+            assertTrue(room.store(page.activity).saveCoach(ticket))
+            room.hostOnline(page.activity, page.activity.bundled(), site)
+        }
+        sees("Go back to your room")
+        val coach = requireNotNull(room.coach)
+        deliver()
+        sees("Open this invite?")
+        press("Stay")
+        assertSame(coach, room.coach)
+        deliver()
+        press("Open invite")
+        sees("Joining")
+        assertNull(room.coach)
+        assertNotNull(room.session)
+    }
+
     @Test fun stillRevealScrubsRotatesAndBackClosesTheTableFirst() {
         Settings.Global.putFloat(page.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         deliver()

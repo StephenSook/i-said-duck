@@ -14,8 +14,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /** One room across rotations. Only the ticket goes to disk. */
 internal class OnlineCoach(
     private val store: SeatStore, private val content: Content, private val dial: (Invite, Events) -> Line,
+    address: String = BuildConfig.ROOM_SITE,
 ) {
-    private val site = BuildConfig.ROOM_SITE.removeSuffix("/")
+    private val site = address.removeSuffix("/")
     private var call: Call? = null
     private var live: LiveSeat? = null
     private var active = false

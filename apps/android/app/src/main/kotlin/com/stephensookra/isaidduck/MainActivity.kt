@@ -220,7 +220,6 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
     if (session != null) return CompositionLocalProvider(LocalBigScreen provides screen) {
         WithAlerts(session.alerts) { NearbyPages(game, session) }
     }
-    room.coach?.let { return OnlineCoachPages(it, room::leave) }
     val next = room.incoming
     val problem = room.invalid
     if (problem != null) {
@@ -239,7 +238,7 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
             joining = true
         }
         val coach = game.coach
-        if (room.session != null || coach !is View.Writing || coach.before != null || game.desk.sentence != null) {
+        if (room.session != null || room.coach != null || coach !is View.Writing || coach.before != null || game.desk.sentence != null) {
             AlertDialog(
                 onDismissRequest = { room.incoming = null },
                 title = { Text("Open this invite?") },
@@ -249,6 +248,7 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
             )
         } else LaunchedEffect(next) { join() }
     }
+    room.coach?.let { return OnlineCoachPages(it, room::leave) }
     if (nearby.saved && remind && next == null && problem == null && room.session == null) {
         AlertDialog(
             onDismissRequest = { remind = false },

@@ -27,6 +27,7 @@ import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.readable
 import com.stephensookra.isaidduck.room.share
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
@@ -158,7 +159,7 @@ private fun StartButton(coach: OnlineCoach, page: CoachPage.Writing) =
 private fun open(page: CoachPage.Waiting): Boolean {
     val ready by produceState(page.ready(System.currentTimeMillis()), page) {
         value = page.ready(System.currentTimeMillis())
-        delay((page.opensAt - System.currentTimeMillis()).coerceAtLeast(0L))
+        delay((page.opensAt - System.currentTimeMillis()).coerceAtLeast(0L).milliseconds)
         value = true
     }
     return ready || page.lockedCount == 5
