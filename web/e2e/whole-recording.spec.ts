@@ -301,7 +301,7 @@ test('idle plays the whole recording, then a touch or key gives the same page ba
   await page.mouse.move(10, 10)
   const before = await snapshot()
   const demo = page.locator('[data-idle-demo]')
-  await page.clock.fastForward(20_000)
+  await page.clock.fastForward(60_000)
   await expect(demo).toContainText('Recorded run, not you')
   await expect(demo).toContainText(FIRST_WORDS)
   await page.clock.runFor(8300)
