@@ -284,7 +284,7 @@ public struct Shown: Sendable, Identifiable {
     private var verdict: (GoalResult, String?) {
         if coachReading == .unsure { return (.uncertain, Sentences.cannotTell) }
         let verdict = goalResult(goals, goalsMet, coachReading != nil || sure, answers.map(\.draft.hold))
-        guard coachReading == nil, verdict.1 == nil, goals.contains(.oneClears), clears.isEmpty else { return verdict }
+        guard sure, coachReading == nil, verdict.1 == nil, goals.contains(.oneClears), clears.isEmpty else { return verdict }
         let timely = zip(answers, reading.visits).compactMap { $1.timely ? $0.seat : nil }
         return (verdict.0, toolReason(arrows, timely: timely, device: habit.ability))
     }

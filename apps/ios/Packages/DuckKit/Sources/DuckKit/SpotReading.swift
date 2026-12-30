@@ -18,7 +18,7 @@ struct SpotReading: Sendable {
             self.arrival = arrival
             used = draft.stamp.map { draft.leaveAt + $0.at * draft.path.metres / constants.runSpeed }
             if draft.endLevel == level, let stamp = draft.stamp, let place = draft.path.point(at: stamp.at) {
-                reaches = spot.containsSpotPoint(place, grow: constants.abilityReach + grow)
+                reaches = spot.containsSpotPoint(place, grow: constants.abilityReach + grow + 1e-9)
             } else {
                 reaches = false
             }
@@ -74,6 +74,7 @@ struct SpotReading: Sendable {
         for grow in [constants.spotSlack, -constants.spotSlack] {
             let other = SpotReading(record: record, constants: constants, answers: answers, goals: goals, grow: grow)
             if min(2, other.owners.count) != plain || other.readerMarks != readerMarks { return false }
+            if other.goalsMet != goalsMet { return false }
         }
         var random = Shake(seed: constants.seed)
         let changed = (0..<constants.shakes).count { _ in

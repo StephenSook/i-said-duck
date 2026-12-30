@@ -10,6 +10,38 @@ class LiveRoundTest {
 
     private fun reveal(name: String) = assertIs<View.Revealed>(assertIs<ServerMsg.Page>(serverMsg(fixture(name))).view)
 
+    @Test fun droneReachOfflineAndOnline() {
+        val record = madeUp.scenes.first()
+        val edge = record.spot.minBy { it.x }
+        fun check(distance: Double, smokes: Int, expected: GoalResult) {
+            val answers = (1..(smokes + 1)).map { number ->
+                val end = edge.copy(x = edge.x - if (number == 1) distance else 1.5)
+                val stamp = Stamp(if (number == 1) "Drone" else "Smoke", 1.0)
+                LiveAnswer(Seat(number), now.id, listOf(end.copy(x = end.x - 2), end), 0.0, stamp, record.spotLevel)
+            }
+            val offline = madeUp.shown(now.id, record.scene.id, now.wording, Kind.First, listOf(Goal.OneClears),
+                answers.map { Answer(it.seat, it.draft) })
+            val arrivals = answers.map {
+                LiveShown.Arrival(null, it.seat, it.seat != Seat(1) || distance <= madeUp.constants.abilityReach)
+            }
+            val live = now.copy(notes = now.notes.copy(spot = record.spot, spotLevel = record.spotLevel),
+                entryAt = record.entryAt, answers = answers, goals = listOf(LiveShown.Mark("clear-with-ability")),
+                reading = LiveShown.Reading(emptyList(), arrivals,
+                    sure = true, goalsMet = listOf(false), usedAbility = answers.map { it.seat }))
+            for (facts in listOf(offline.details, live.details(madeUp))) {
+                assertEquals(expected, facts.result)
+                if (expected == GoalResult.Uncertain) {
+                    assertEquals(TableWords.UNSURE, facts.spotWord)
+                    assertNotNull(facts.closeCall)
+                }
+            }
+        }
+        check(1.5, 1, GoalResult.Met)
+        check(1.5, 2, GoalResult.Met)
+        check(2.9, 2, GoalResult.Uncertain)
+        check(3.1, 2, GoalResult.Uncertain)
+    }
+
     @Test fun liveCorrectionAndOldRound() {
         val shown = reveal("view-revealed-corrected").now
         val facts = shown.details(madeUp)

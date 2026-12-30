@@ -91,7 +91,7 @@ data class Shown(
     private val habit = content.habit(record.habitId)
     val lastAction get() = if (reading.canAssign) Sentences.WRITE else Sentences.FINISH
     val reading = coachReading?.apply(original, goals, paths) ?: when {
-        original.reason != null || Goal.OneClears !in goals || original.visits.any { it.clears } -> original
+        !original.sure || original.reason != null || Goal.OneClears !in goals || original.visits.any { it.clears } -> original
         else -> {
             val timely = paths.filterIndexed { i, _ -> original.visits[i].timely(record.entryAt) }
             original.copy(reason = toolReason(timely, habit.ability))

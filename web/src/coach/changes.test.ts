@@ -50,6 +50,21 @@ it.each([[1, 5, -1], [2, 0, 1]] as const)('finds a minimal legal change with %i 
   expect(s).toEqual(original)
 })
 
+it('leaving earlier cannot settle a drone at the edge of its reach', () => {
+  const s = round(3, 0)
+  s.answers[0]!.stamp = { ability: 'Smoke', at: 1 }
+  s.answers[2]!.stamp = { ability: 'Smoke', at: 1 }
+  const drone = s.answers[1]!
+  drone.stamp = { ability: 'Drone', at: 0.8 }
+  drone.leaveAt = 4
+  const late = read(s)
+  expect(goalResult(late).status).toBe('missed')
+  expect(smallestChange(late)).toBeNull()
+  drone.leaveAt = 0
+  expect(read(s).reading.sure).toBe(true)
+  expect(jobsAt(s, s.notes.spot)).toEqual(['uncertain'])
+})
+
 it('keeps a done job, a coach decision and an impossible job quiet', () => {
   const done = round(1, 0)
   expect(goalResult(done).status).toBe('met')

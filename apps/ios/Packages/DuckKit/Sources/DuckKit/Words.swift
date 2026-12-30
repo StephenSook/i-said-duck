@@ -198,7 +198,7 @@ func goalResult(_ goals: [Goal], _ met: [Bool], _ sure: Bool, _ holds: [Bool]) -
     if holds.count < 5 && !matches.contains(.oneClears) && goals.contains(where: { $0 != .oneClears }) {
         return (.uncertain, holds.isEmpty ? "Nobody answered, so there are too few to tell." : "\(holds.count) of 5 answered, too few to tell.")
     }
-    if holds.count == 5 && !holds.contains(false) && goals.contains(.goAround) && !matches.contains(where: { $0 != .goAround }) {
+    if sure && holds.count == 5 && !holds.contains(false) && goals.contains(.goAround) && !matches.contains(where: { $0 != .goAround }) {
         return (.missed, "All five stayed put, so nobody went around it.")
     }
     return (!sure ? .uncertain : matches.isEmpty ? .missed : .met, nil)
@@ -253,6 +253,20 @@ extension Shown {
 }
 
 extension LiveShown {
+    private func steadyClears(_ constants: Constants) -> Bool {
+        let marks = goals.indices.filter { goals[$0] == .oneClears }
+        guard !marks.isEmpty else { return true }
+        func met(_ grow: Double) -> [Bool] {
+            let count = answers.count { answer in
+                SpotReading.Visit(answer.draft, arrival: nil, spot: round.notes.spot, level: spotLevel,
+                                  entry: entryAt, constants: constants, grow: grow).clears
+            }
+            return marks.map { clearOne[$0] ? count == 1 : count > 0 }
+        }
+        let plain = met(0)
+        return met(constants.spotSlack) == plain && met(-constants.spotSlack) == plain
+    }
+
     public func reveal(in content: some PlayingMap) -> RevealFacts {
         let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { answer in
             let at = reading.arrivals.first { $0.seat == answer.seat }?.at
@@ -267,10 +281,11 @@ extension LiveShown {
             if goals[i] == .oneClears { return clearOne[i] ? original.count == 1 : !original.isEmpty }
             return reading.goalsMet.indices.contains(i) && reading.goalsMet[i]
         }
+        let sure = coachReading != nil || (reading.sure && steadyClears(content.constants))
         let (result, why) = coachReading == .unsure
             ? (GoalResult.uncertain, Sentences.cannotTell)
-            : goalResult(goals, met, coachReading != nil || reading.sure, answers.map(\.draft.hold))
-        let reason = why ?? (coachReading == nil && original.isEmpty && goals.contains(.oneClears)
+            : goalResult(goals, met, sure, answers.map(\.draft.hold))
+        let reason = why ?? (sure && coachReading == nil && original.isEmpty && goals.contains(.oneClears)
             ? toolReason(arrows, timely: timely, device: habit?.ability) : nil)
         let owners = Set(reading.seats).intersection(answered).sorted()
         var explanation: String?

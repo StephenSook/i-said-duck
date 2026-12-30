@@ -85,6 +85,30 @@ for (const width of [320, 1366]) test('the coach uses the keyboard at ' + width,
   expect(errors).toEqual([])
 })
 
+test('two smokes cannot make a drone at the edge of its reach look certain', async ({ page }) => {
+  await page.goto('/')
+  await enter(page.getByRole('button', { name: 'Draw what you would do' }))
+  for (let seat = 1; seat <= 5; seat++) {
+    await expect(page.getByRole('heading', { name: 'Seat ' + seat + ' of 5' })).toBeVisible()
+    await pick(page, seat <= 3 ? 'The corner' : 'Back yard')
+    if (seat <= 3) await page.getByLabel(/Use an ability/).selectOption(seat === 2 ? 'Drone' : 'Smoke')
+    if (seat === 2) {
+      const slider = page.getByLabel(/Where on your path/)
+      await slider.press('End')
+      for (let i = 0; i < 4; i++) await slider.press('ArrowLeft')
+      await expect(slider).toHaveValue('0.8')
+    }
+    await enter(lock(page))
+  }
+  await enter(page.getByRole('button', { name: 'Skip', exact: true }))
+  await expect(page.locator('main')).toContainText('Too close to call')
+  await expect(page.locator('main')).toContainText("Seat 2's ability is near the limit of its reach.")
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    await fits(page)
+  }
+})
+
 test('a smoke leaves the job open until the coach corrects the reading', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/')
