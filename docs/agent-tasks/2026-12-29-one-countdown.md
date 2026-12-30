@@ -43,3 +43,12 @@ Use made-up rounds. Swap the coach and player roles between iPhone and Android.
 6. Send a late answer. Drop the line during another count. Check the warning and use Back or Leave room during a count.
 7. In a test build, cross the match cutoff during the count. Check that the end message replaces the round immediately.
 8. Try VoiceOver and TalkBack. Listen for one count. Enable reduced motion and check for still digits. Try a keyboard and large text at widths 320, 390, 768 and 1366. Check the leave button and its 48-point or 48-dp target.
+
+## After the agent
+
+- We built both apps and ran every Android room and app test and 263 iPhone tests. All passed.
+- It had also taken away the short moment where the arrows draw themselves in. That moment is the point of the reveal, so it is back on both phones.
+
+Not checked: the count on a real phone, VoiceOver and TalkBack.
+
+Commits: 19239d1ecf59, 36e386ef00c6
