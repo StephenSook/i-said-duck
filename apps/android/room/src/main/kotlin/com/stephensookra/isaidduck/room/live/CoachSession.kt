@@ -53,6 +53,8 @@ class CoachSession private constructor(
     }
 
     private var triedBefore = waiting != null
+    /** The room this page saves. It stays the same after the ticket is gone. */
+    val room = ticket?.invite?.room
     var waiting = waiting
         private set
     var shouldClearWaiting = false

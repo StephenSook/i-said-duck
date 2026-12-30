@@ -333,6 +333,26 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
     }
 
     // madeUp: true
+    @Test fun comingBackToAWaitingRoomCanSaveItAgain() {
+        val site = "https://example.org"
+        val codes = (0..9).map { it.toString().repeat(22) }
+        val now = System.currentTimeMillis()
+        val ticket = CoachTicket(site, codes[0], codes[1], codes.slice(2..6), now)
+        val store = SeatStore(page.activity)
+        assertTrue(store.saveWaitingSession(site, listOf(WaitingSession(ticket, now))))
+        val replies = mutableListOf<(Int, Boolean, String) -> Unit>()
+        val sessions = SavedSessions(site, store) { _, reply -> replies.add(reply) }
+        val again = SessionPanel(CoachSession(ticket), sessions)
+        again.save()
+        assertEquals(1, replies.size)
+        assertEquals("", again.note)
+        assertEquals(listOf(again), sessions.pending)
+        replies.single()(201, true, """{"id":"${codes[7]}","deleteKey":"${codes[8]}"}""")
+        assertTrue(store.readWaitingSession(site).isEmpty())
+        assertEquals(1, store.readSessions(site).size)
+    }
+
+    // madeUp: true
     @Test fun forgetClearsEverySiteAndKeepsReceipts() {
         val store = SeatStore(page.activity)
         val codes = (0..9).map { it.toString().repeat(22) }

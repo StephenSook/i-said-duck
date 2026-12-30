@@ -126,6 +126,22 @@ import Testing
         #expect(sameRequest)
     }
 
+    @Test func comingBackToAWaitingRoomCanSaveItAgain() throws {
+        let sessions = restart()
+        let a = try room("a")
+        let first = try #require(a.save())
+        #expect(sessions.storeWaiting(a))
+        a.receive(0, json: false)
+        let back = restart()
+        let again = try room("a")
+        let same = try #require(again.save()).httpBody == first.httpBody
+        #expect(same)
+        #expect(back.storeWaiting(again) && back.waiting.count == 1 && again.note.isEmpty)
+        again.receive(201, json: true, body: response())
+        #expect(back.update(again))
+        #expect(restart().waiting.isEmpty && restart().pages.count == 1)
+    }
+
     @Test func deletePersistsOnThePageThatSaved() throws {
         let sessions = restart()
         let a = try room("a")

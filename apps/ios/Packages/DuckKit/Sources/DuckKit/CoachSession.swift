@@ -277,11 +277,13 @@ public protocol SessionItem {
         expire()
         guard !waitingUnreadable, let record = page.waiting, record.isFresh() else { return false }
         var next = entries
-        if let old = entries.first(where: { $0.record.ticket[1] == record.ticket[1] }) {
-            guard old.page === page else {
+        if let spot = entries.firstIndex(where: { $0.record.ticket[1] == record.ticket[1] }) {
+            // The coach can come back to a room that already waits here. This page then takes the older one's place.
+            guard next[spot].page === page || !next[spot].page.busy else {
                 page.notSent(earlier: true)
                 return false
             }
+            next[spot].page = page
         } else {
             guard entries.count < 4 else {
                 page.notSent(full: true)

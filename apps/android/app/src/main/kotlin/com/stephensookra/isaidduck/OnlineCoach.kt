@@ -215,18 +215,16 @@ internal class SavedSessions(
         expire()
         val record = page.waiting ?: return false
         if (waitingUnreadable || !record.isFresh(store.now())) return false
-        if (page !in entries) {
-            if (alreadyWaiting(page)) return false
-            if (entries.size >= 4) return false
-        }
-        val next = entries + (page to record)
+        // The coach can come back to a room that already waits here. This page then takes the older one's place.
+        val older = entries.keys.find { it !== page && it.sameRoom(page) }
+        if (older?.busy == true || (older == null && page !in entries && entries.size >= 4)) return false
+        val next = (if (older == null) entries else entries - older) + (page to (older?.let { entries[it] } ?: record))
         if (!store.saveWaitingSession(site, next.values.toList())) return false
         entries = next
         return true
     }
 
-    fun alreadyWaiting(page: SessionPanel) =
-        entries.values.any { it.ticket.invite.room == page.waiting?.ticket?.invite?.room }
+    fun alreadyWaiting(page: SessionPanel) = pending.any { it.sameRoom(page) }
 
     fun retryPending() {
         if (busy) return
@@ -274,6 +272,7 @@ internal class SavedSessions(
 internal class SessionPanel(private val page: CoachSession, private val sessions: SavedSessions) {
     val receipt get() = page.receipt
     fun sameSession(other: SessionPanel) = page.link == other.page.link
+    fun sameRoom(other: SessionPanel) = page.room != null && page.room == other.page.room
     var confirm by mutableStateOf(false)
     var busy by mutableStateOf(false)
         private set
