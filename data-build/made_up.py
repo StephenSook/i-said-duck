@@ -152,6 +152,55 @@ class Season:
         whole = [pl.col(c).cast(pl.Int32) for c in ("session", "round_number", "second")]
         return pl.DataFrame(self.walks, schema=names, orient="row").with_columns(whole)
 
+    def example_walks(self, casts: pl.DataFrame, starts: dict[tuple, set[tuple[int, str]]]) -> pl.DataFrame:
+        """Script the made-up line-ups in the same position table as the big weapon walks."""
+        maps = read_maps()
+        walks = Season()
+        walks.walks = self.walks.copy()
+        recorded = {r[:6] for r in self.walks}
+        uses = {}
+        fields = [*load.ROUND, "player_id", "round_seconds", "x", "y", "ability"]
+        for row in casts.select(fields).iter_rows():
+            uses.setdefault(row[:5], []).append(row[5:])
+        for r in self.walks:
+            uses.setdefault(r[:5], []).append((r[5], r[7], r[8], "walk"))
+        # Five paths on each side. Centre a walk on the agent's nearest use in these ten seconds.
+        lanes = {
+            "attacker": [(18, 76), (37, 66), (55, 72), (76, 83), (104, 76)],
+            "defender": [(21, 17), (39, 27), (58, 23), (86, 22), (99, 13)],
+        }
+        for p in self.rows["player_round"]:
+            key = tuple(p[k] for k in load.ROUND)
+            if key not in starts:
+                continue
+            who = (*key, p["player_id"])
+            i = self.players[p["team_id"]].index(p["player_id"])
+            board = next(m["map"] for m in self.rows["maps"] if m["game_id"] == p["game_id"])
+            for start, ability in sorted(starts[key]):
+                near = [a for a in uses.get(who, []) if start <= a[0] <= start + 10]
+                at, (x, y) = start, lanes[p["side"]][i]
+                dx, dy = [(1, 0), (0, -1), (-1, 0), (0, 1), (1, -1)][i]
+                path = [a for a in near if a[3] == "walk"]
+                if path:
+                    at, x, y, _ = path[0]
+                    if len(path) == 2:
+                        dx, dy = (path[1][1] - x) / 10, (path[1][2] - y) / 10
+                elif near:
+                    at, x, y, _ = min(near, key=lambda a: (a[3] != ability, abs(a[0] - start - 2)))
+                for second in range(start, start + 11):
+                    if (*who, second) in recorded:
+                        continue
+                    a, b = round(x), round(y)
+                    direction = 1 if second > at else -1
+                    for step in range(1, int(abs(second - at)) + 1):
+                        u, v = round(x + dx * direction * step), round(y + dy * direction * step)
+                        if not (2 <= u <= 118 and 2 <= v <= 88) or in_wall(u, v, maps[board]["walls"]):
+                            break
+                        a, b = u, v
+                    walks.walks.append((*who, second, board, a, b))
+                    recorded.add((*who, second))
+        return walks.positions().with_columns(round_seconds=pl.col("second").cast(pl.Float64))
+
     def loaded(self) -> tuple[pl.DataFrame, pl.DataFrame]:
         """casts and rounds, through the real loader."""
         t = self.tables()

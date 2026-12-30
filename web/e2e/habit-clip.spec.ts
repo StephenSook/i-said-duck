@@ -1,0 +1,88 @@
+import { expect, test, type Locator } from '@playwright/test'
+import { shipped } from '../src/habits/testing.ts'
+import { exampleLine, roundExamples } from '../src/habits/say.ts'
+
+const habit = shipped().habits.find(h => h.id === 'teapots-courtyard-defence-turret')!
+const early = habit.boxes.filter(b => b.part === 'early')
+const watch = 'Watch these 10 seconds'
+const positions = (group: Locator) => group.locator('circle[data-agent]').evaluateAll(dots =>
+  dots.map(dot => [dot.getAttribute('cx'), dot.getAttribute('cy')]))
+
+test('open both examples and play from two seconds before the turret', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', req => { if (/\/clips-.*\.json/.test(req.url())) requests.push(req.url()) })
+  await page.goto('/habits?habit=' + habit.id)
+  const region = page.getByRole('region', { name: 'See it yourself' })
+  const yes = region.getByRole('group', { name: 'With it', exact: true })
+  const no = region.getByRole('group', { name: 'Without it' })
+  const [hit, other] = roundExamples(early)
+  await yes.getByRole('button', { name: exampleLine(other!, habit.map) }).press('Enter')
+  await expect(yes.locator('.hb-open')).toBeVisible()
+  await expect(yes.getByRole('button', { name: watch })).toHaveCount(0)
+  await yes.getByRole('button', { name: exampleLine(hit!, habit.map) }).press('Enter')
+  const open = yes.getByRole('button', { name: watch })
+  await expect(open).toBeVisible()
+  expect(requests).toHaveLength(0)
+  await open.press('Enter')
+  const slider = yes.getByRole('slider')
+  await expect(slider).toHaveAttribute('aria-valuetext', '2 seconds before')
+  expect(requests).toHaveLength(1)
+  const first = await positions(yes)
+  expect(first).toHaveLength(10)
+  await no.getByRole('button', { name: exampleLine(roundExamples(early, false)[0]!, habit.map) }).click()
+  await no.getByRole('button', { name: watch }).click()
+  await expect(no).toContainText('Same seconds')
+  await expect(no.getByRole('slider')).toHaveValue('0')
+  expect(requests).toHaveLength(1)
+  expect(await positions(no)).toHaveLength(10)
+  expect(await positions(yes)).toEqual(first)
+  await expect(slider).toHaveValue('0')
+  await yes.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect.poll(() => positions(yes)).not.toEqual(first)
+  await slider.press('Home')
+  await slider.press('ArrowRight')
+  await expect(slider).toHaveValue('0.5')
+  await slider.press('End')
+  await expect(slider).toHaveAttribute('aria-valuetext', '8 seconds after')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('a missing download leaves the original dot and round details', async ({ page }) => {
+  await page.route('**/assets/clips-*.json', route => route.fulfill({ status: 404 }))
+  await page.goto('/habits?habit=' + habit.id)
+  const group = page.getByRole('region', { name: 'See it yourself' }).getByRole('group', { name: 'With it', exact: true })
+  await group.getByRole('button').first().click()
+  const open = group.getByRole('button', { name: watch })
+  await open.click()
+  await expect(open).toHaveCount(0)
+  await expect(group.locator('.hb-open')).toBeVisible()
+  await expect(group.getByRole('img').locator('circle')).toHaveCount(1)
+  await expect(group.getByRole('slider')).toHaveCount(0)
+})
+
+test('reduced motion steps through the still picture', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?habit=' + habit.id)
+  const group = page.getByRole('region', { name: 'See it yourself' }).getByRole('group', { name: 'With it', exact: true })
+  await group.getByRole('button').first().press('Enter')
+  const open = group.getByRole('button', { name: watch })
+  await expect(open).toBeVisible()
+  await open.press('Enter')
+  const step = group.getByRole('button', { name: 'Step 1 s' })
+  await expect(step).toBeVisible()
+  await expect(group.getByRole('slider')).toHaveValue('0')
+  const start = await positions(group)
+  await step.press('Enter')
+  await expect(group.getByRole('slider')).toHaveValue('1')
+  expect(await positions(group)).not.toEqual(start)
+  await step.press('Enter')
+  const dot = group.locator('circle[data-agent="killjoy"][data-side="defence"]')
+  const spot = roundExamples(early)[0]!.stood!
+  await expect(dot).toHaveAttribute('cx', String(spot.x))
+  await expect(dot).toHaveAttribute('cy', String(spot.y))
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+  }
+})
