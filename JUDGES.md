@@ -4,11 +4,11 @@
 
 **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)** shows where teams set traps. All rounds are made up (`madeUp: true`).
 
-**[Open the practice round](https://i-said-duck.stephensookra.workers.dev)** and press **Play the example**. About 14 seconds, no drawing. Five plans each time. [Run locally](README.md#run-it).
+**[Open the practice round](https://i-said-duck.stephensookra.workers.dev)** and press **Play the example**. About 14 seconds, no drawing. Five plans each time. Site down? Use [the copy](https://i-said-duck-backup.vercel.app) without rooms, or [run it](README.md#run-it).
 
 1. **Try it yourself**, then **Draw what you would do**. Draw or pick a place. Lock each seat's arrow.
 2. **Change the words**. Name a seat. **Try it on a similar round**. Answer again. **Put both side by side**.
-3. **Write the last line** or **Finish with these words**. Check the job or leave it open if asked. **Make the card**, then **Copy for team chat**.
+3. **Write the last line** or **Finish with these words**. Check the job if asked. **Make the card**, then **Copy for team chat**.
 
 Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and share a seat code. **Save for someone new** lets a substitute try it.
 
