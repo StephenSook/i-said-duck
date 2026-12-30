@@ -48,3 +48,18 @@ Run each direction with an iPhone coach and then an Android coach. Use made-up r
 7. Drop the connection during a send. Background the app, rotate, force close and reopen. Return to the same room. Check the current round and that each action happened once. Check a closed room cannot reopen.
 8. Use a test clock and marked test data to cross the player cutoff while waiting, on the result and on the card. Reopen after the cutoff. Check that made-up rounds still work.
 9. Check widths 320, 390, 768 and 1366 in both orientations. Try the largest text, reduced motion and a keyboard. Check focus order, 48-point or 48-dp targets, scrolling, QR size and the last button above the keyboard.
+
+## After the agent
+
+- The seven failures it saw in NearbyKit came from its own sandbox. On this computer all 65 tests pass, and so do 252 in DuckKit.
+- A phone with a slow clock could keep "Show the arrows" closed for minutes. The wait now ends after 30 seconds at the latest, on both phones and on the website. A test failed first.
+- "Join a room" had moved out of sight on the first page. It is back at the bottom, beside "Play the example", on both phones.
+- On Android the keyboard hid "Start the round". That button and "Show the arrows" now stay at the bottom.
+- Five seats fit on one screen. The page says "All five are in" when they are.
+- "Share this card" works for the coach too.
+- The privacy page says that a phone keeps one coach key, and when it goes.
+- We ran two whole rounds from each app against the live site, on an iPhone simulator and an Android emulator. Five web players joined with the codes on the screen and seat 5 never answered. The arrows opened after the wait. We closed each app by force in the middle and came back to the same room.
+
+Not done yet: a real iPhone and a real Android phone, VoiceOver, TalkBack, and a room that crosses the match cutoff.
+
+Commits: 378c9ac1aff3, 00a76599423e, 679283056a2a, 0704a0ed82c0, 049dd32dc22f
