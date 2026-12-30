@@ -133,7 +133,7 @@ test('a cold slow phone: the press works in time, and only the files we weigh co
   }
   expect(excess({ critical: needed.critical, fonts: needed.fonts })).toEqual([])
   // The limit is for the whole action. A button that takes a press and then waits is not a first button that works.
-  timing(tries.map((t) => t.seat), phoneLimit, 'Slow phone')
+  timing(tries.map((t) => t.seat), phoneLimit, 'Slow phone, seat 1')
 })
 
 test('a cold slow phone: the largest picture or text paints in time', async ({ browser }, info) => {
@@ -153,7 +153,7 @@ test('a cold laptop: the press works in time', async ({ browser }, info) => {
   // A home line: 40 ms there and back, 10 Mbit a second, and the processor as it is.
   for (let i = 0; i < 5; i++) tries.push(await coldStart(browser, info, { latency: 40, bytes: 1250 * 1000, cpu: 1 }))
   console.log('Laptop in ms: button there', round(tries.map((t) => t.there)), '| button works', round(tries.map((t) => t.action)), '| seat 1 on the screen', round(tries.map((t) => t.seat)), '| limit', laptopLimit)
-  timing(tries.map((t) => t.seat), laptopLimit, 'Laptop')
+  timing(tries.map((t) => t.seat), laptopLimit, 'Laptop, seat 1')
 })
 
 test('the first button works with the weighed files alone, while the fonts and all others never come', async ({ page }) => {
@@ -799,9 +799,9 @@ test('browser faults trigger their own diagnostics', async ({ page }, info) => {
   expect((await audit(page)).looked).toEqual({ words: 0, controls: 0 })
   expect(() => coverage(new Set())).toThrow('unvisited route')
   expect(() => coverage(new Set(['/']))).toThrow('unvisited route')
-  expect(() => timing([2501, 1, 3000], phoneLimit, 'Slow phone')).toThrow('Slow phone: seat 1 after 2501 ms')
-  expect(() => timing([1, 1001, 2, 1100, 1002], laptopLimit, 'Laptop')).toThrow('Laptop: seat 1 after 1001 ms')
-  expect(() => timing([1], laptopLimit, 'Laptop')).toThrow()
+  expect(() => timing([2501, 1, 3000], phoneLimit, 'Slow phone, seat 1')).toThrow('Slow phone, seat 1: 2501 ms')
+  expect(() => timing([1, 1001, 2, 1100, 1002], laptopLimit, 'Laptop, seat 1')).toThrow('Laptop, seat 1: 1001 ms')
+  expect(() => timing([1], laptopLimit, 'Laptop, seat 1')).toThrow()
 })
 
 test('a low button and a narrow gap are two different faults', async ({ page }, info) => {
