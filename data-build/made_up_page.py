@@ -199,7 +199,7 @@ def page_files() -> dict[str, str]:
         side: (
             habits.count_cases(casts, rounds, side),
             build_all.checks(casts, rounds, side, [h for h in found if h["side"] == side]),
-            habits.luck_units(casts, rounds, side),
+            habits.passes(habits.luck_units(casts, rounds, side), "match"),
         )
         for side in ("defence", "attack")
     }
