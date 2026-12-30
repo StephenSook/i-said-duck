@@ -76,11 +76,13 @@ import Observation
             let freshScan = expected == nil && !state.needsReopen
             do {
                 let saved = try RoomFile.read(file.id, in: folder)
+                file.tool = saved.tool
                 room = try open(text, file: file, saved: saved.state)
                 file.readFlags(saved.state)
             } catch CocoaError.fileReadNoSuchFile where freshScan,
                     DuckError.CannotComeBack(why: .keyGone) where freshScan {
                 try forget(file)
+                file.tool = nil
                 room = try open(text, file: file, saved: nil)
             }
             store = file
@@ -135,11 +137,22 @@ import Observation
         line.send(request, to: peer)
     }
 
-    public func draw(_ draft: Draft) { apply { try $0.draw(draftJson: encode(draft)) } }
+    public var toolChoice: ToolChoice? {
+        guard let tool = store?.tool, tool.round == state.round?.round.id,
+              ToolChoice.steps.contains(tool.choice.at ?? 1) else { return nil }
+        return tool.choice
+    }
 
-    public func askReason(_ draft: Draft) {
+    public func draw(_ draft: Draft, choice: ToolChoice? = nil) {
+        if let id = state.round?.round.id {
+            store?.tool = choice.map { SavedTool(round: id, choice: $0) }
+        }
+        apply { try $0.draw(draftJson: encode(draft)) }
+    }
+
+    public func askReason(_ draft: Draft, choice: ToolChoice? = nil) {
         guard state.page == .draw else { return }
-        if state.drawing != draft { draw(draft) }
+        if state.drawing != draft || choice != toolChoice { draw(draft, choice: choice) }
         if state.page == .draw, state.drawing == draft { state.askingReason = true }
     }
 

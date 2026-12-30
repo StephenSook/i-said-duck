@@ -1,16 +1,28 @@
 import CryptoKit
 import DuckCore
+import DuckKit
 import Foundation
 import Synchronization
 
+struct SavedTool: Codable, Sendable {
+    let round: String
+    let choice: ToolChoice
+}
+
 struct SavedRoom: Codable {
     let invite, state: String
+    var tool: SavedTool?
 }
 
 final class RoomFile: RoomStore {
     static var folder: URL { URL.applicationSupportDirectory.appending(path: "NearbyRooms") }
     let id, invite: String
     private let file, next: URL
+    private let setting = Mutex<SavedTool?>(nil)
+    var tool: SavedTool? {
+        get { setting.withLock { $0 } }
+        set { setting.withLock { $0 = newValue } }
+    }
 
     // PhoneState exposes seats when this phone opens, before the coach sends
     // even an empty list. The core saves the arrival flag in its round.
@@ -82,7 +94,7 @@ final class RoomFile: RoomStore {
 
     func save(state: String) throws {
         do {
-            let bytes = try JSONEncoder().encode(SavedRoom(invite: invite, state: state))
+            let bytes = try JSONEncoder().encode(SavedRoom(invite: invite, state: state, tool: tool))
             #if os(iOS)
             try bytes.write(to: next, options: .completeFileProtectionUntilFirstUserAuthentication)
             #else

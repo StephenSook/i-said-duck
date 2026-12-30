@@ -15,6 +15,15 @@ public actor RoomWalks {
 }
 
 extension World {
+    @concurrent public func markedSpot(in scene: PublicScene, seat: Seat, spot: [Point], level: Int, places: [Place]) async -> Place? {
+        guard !spot.isEmpty, !places.contains(where: { ($0.level ?? 0) == level && spot.containsSpotPoint($0.at) }) else { return nil }
+        let middle = spot.middle
+        var neighbours: [Point: [Point]] = [:]
+        let path = route(from: scene.start(of: seat), to: middle, neighbours: &neighbours)
+        guard path.count >= 2, !FollowMap(self).throughWall(path) else { return nil }
+        return Place(name: "Where they set up", at: middle, level: level, routeFrom: [seat: path])
+    }
+
     func walks(in scene: PublicScene) -> [Place] {
         var neighbours: [Point: [Point]] = [:]
         return places.map { place in

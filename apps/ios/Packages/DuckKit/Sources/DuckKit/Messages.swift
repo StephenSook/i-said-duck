@@ -150,8 +150,6 @@ public struct LiveRound: Decodable, Sendable {
 
     public init(from decoder: Decoder) throws {
         struct Limits: Decodable {
-            struct Notes: Decodable { let spotLevel: Int? }
-            let notes: Notes
             let roundEndsAt: Double
         }
         round = try Round(from: decoder)
@@ -163,7 +161,7 @@ public struct LiveRound: Decodable, Sendable {
               round.id.utf16.count <= 256, round.scene.id.utf16.count <= 256, (round.scene.map?.utf16.count ?? 0) <= 256,
               round.wording.utf16.count <= 200, round.notes.text.utf16.count <= 2048,
               (3...512).contains(round.notes.spot.count), round.notes.spot.allSatisfy(validPoint),
-              validLevel(limits.notes.spotLevel ?? 0), (0...600).contains(roundEndsAt) else { throw invalid(decoder) }
+              validLevel(round.notes.spotLevel), (0...600).contains(roundEndsAt) else { throw invalid(decoder) }
     }
 }
 
@@ -212,12 +210,10 @@ public struct LiveShown: Decodable, Sendable {
 
     public init(from decoder: Decoder) throws {
         struct Result: Decodable {
-            struct Notes: Decodable { let spotLevel: Int? }
             struct Scene: Decodable { let map: String? }
             let scene: Scene
             let habit: Habit?
             let entryAt: Double
-            let notes: Notes
             let answers: [LiveAnswer]
             let reading: Reading
             let reasons: [Why]
@@ -236,7 +232,7 @@ public struct LiveShown: Decodable, Sendable {
         habit = result.habit
         map = result.scene.map
         entryAt = result.entryAt
-        spotLevel = result.notes.spotLevel ?? 0
+        spotLevel = live.round.notes.spotLevel
         answers = result.answers
         reading = result.reading
         feelCount = result.feelCount ?? FeelCount.count(result.reasons, seats: answers.map(\.seat))

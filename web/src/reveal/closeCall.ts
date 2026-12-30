@@ -1,10 +1,11 @@
 import type { Shown } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { inSpot, metresToSpot, pointAlong } from '@duck/reader'
+import { about } from '../ui/words.ts'
 import { hundredths, runTime } from './replay.ts'
 
 // The reader returns a flag, not a cause. Check the same two spot sizes before naming an arrow.
-export function closeCall({ answers, notes, reading, entryAt, goals }: Shown) {
+export function closeCall({ answers, notes, reading, entryAt, goals, scene }: Shown) {
   const { spot, spotLevel } = notes
   const paths = answers.filter(a => a.endLevel === spotLevel)
   const { spotSlack, runSpeed, abilityReach } = constants
@@ -25,7 +26,7 @@ export function closeCall({ answers, notes, reading, entryAt, goals }: Shown) {
     const { path, seat, hold } = changed[0]!
     const at = reading.arrivals.find(a => a.seat === seat)?.at
     if (timing && at != null && Math.abs(at - entryAt) <= spotSlack / runSpeed) {
-      return `Seat ${seat} reaches the spot at ${hundredths(at)} s, close to when the first attacker goes in at ${hundredths(entryAt)} s.`
+      return `Seat ${seat} reaches the spot at ${hundredths(at)} s, close to when the first attacker goes in at ${about(scene)}${hundredths(entryAt)} s.`
     }
     const end = path.at(-1)!
     const near = inSpot(end, spot, spotSlack) && !inSpot(end, spot, -spotSlack)

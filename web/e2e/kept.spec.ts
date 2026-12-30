@@ -101,3 +101,67 @@ test('the page with every screen prints the card alone, on one page', async ({ p
   const pdf = (await page.pdf({ format: 'Letter' })).toString('latin1')
   expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
 })
+
+test('a drawing kept before we chose the place of a tool still sends a drone to the spot', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await seat(page, 1)
+  await pick(page, 'The corner')
+  await lock(page).click()
+  await seat(page, 2)
+  await pick(page, 'Top stairs')
+  // The older page wrote the end of the path for everybody.
+  expect(await page.evaluate(() => {
+    let changed = 0
+    for (const store of [localStorage, sessionStorage]) for (const key of Object.keys(store)) {
+      const text = store.getItem(key)!
+      if (!text.includes('"at":null')) continue
+      store.setItem(key, text.replaceAll('"at":null', '"at":1').replaceAll(',"auto":true', ''))
+      changed++
+    }
+    return changed
+  })).toBeGreaterThan(0)
+  await page.reload()
+  await seat(page, 2)
+  await expect(page.getByLabel(/No drawing/).locator('option:checked')).toHaveText('Top stairs')
+  await page.getByLabel(/Use an ability/).selectOption('Drone')
+  await expect(page.getByText(/Where on your path\?/)).toContainText('% of the way')
+})
+
+test('a chosen place for a tool stays through a reload and a change of mind', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await seat(page, 1)
+  await pick(page, 'The corner')
+  await lock(page).click()
+  await seat(page, 2)
+  await pick(page, 'Top stairs')
+  const tool = page.getByLabel(/Use an ability/)
+  const where = page.getByLabel(/Where on your path\?/)
+  await tool.selectOption('Drone')
+  // The slider shows the place that will be sent, and not the nearest step.
+  await expect(where).toHaveAttribute('step', 'any')
+  const said = Number((await page.getByText(/Where on your path\?/).innerText()).match(/(\d+)%/)![1])
+  expect(Math.round(Number(await where.inputValue()) * 100)).toBe(said)
+  // The end is a choice too, when the player makes it.
+  const again = async (said: string) => {
+    await tool.selectOption('')
+    await page.reload()
+    await seat(page, 2)
+    await tool.selectOption('Drone')
+    await expect(page.getByText(/Where on your path\?/)).toContainText(said)
+  }
+  await again(said + '% of the way')
+  // The first key press moves it, to the next step on that side.
+  await where.press('ArrowLeft')
+  const lower = Number(await where.inputValue()) * 100
+  expect(lower).toBeLessThan(said)
+  expect(lower % 5).toBeCloseTo(0)
+  await where.press('ArrowRight')
+  expect(Number(await where.inputValue()) * 100).toBeCloseTo(lower + 5)
+  await where.fill('0.25')
+  await expect(page.getByText(/Where on your path\?/)).toContainText('25% of the way')
+  await again('25% of the way')
+  await where.press('End')
+  await again('At the end')
+})

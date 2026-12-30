@@ -594,13 +594,32 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertTrue(tapped.fits(content, dot))
     }
 
+    @Test fun savedDrawingFollowsTheSpotUntilThePlayerChooses() {
+        val content = page.activity.bundled()
+        val dot = content.scenes.first().scene.dot(Seat(1))
+        val step = if (dot.x > content.world.size.w / 2) -1.0 else 1.0
+        fun point(metres: Int) = Point(dot.x + step * metres, dot.y)
+        val notes = Notes("", "", "", List(3) { point(10) })
+        fun line(length: Int) = Stroke(listOf(dot, point(length)))
+        fun reopened(sketch: Sketch): Sketch = Json.decodeFromString<Sketch>(Json.encodeToString(sketch))
+            .also { assertTrue(it.fits(content, dot)) }
+        fun at(sketch: Sketch) = sketch.draft(dot, notes, content.constants).stamp!!.at
+        val auto = reopened(Sketch(line(23), ability = "Drone"))
+        assertEquals(10.0 / 23, at(auto), 1e-12)
+        assertEquals(1.0, at(auto.walk(line(23), level = 1)), 0.0)
+        for (choice in listOf(0.65, 1.0)) {
+            assertEquals(choice, at(reopened(auto.copy(useAt = choice)).walk(line(20))), 0.0)
+        }
+    }
+
     @Test fun untouchedSketchClearsTheCorner() {
         val content = page.activity.bundled()
         val a = cases.getValue("ability").jsonObject
         val scene = cases.getValue("scene").jsonPrimitive.content
         val seat = Seat(1)
         val path = content.places.getValue(scene).first { it.name == a.getValue("place").jsonPrimitive.content }.routeFrom.getValue(seat)
-        val draft = Sketch(ability = a.getValue("ability").jsonPrimitive.content).walk(Stroke(path)).draft(path.first())
+        val notes = content.notes(content.scenes.first { it.scene.id == scene })
+        val draft = Sketch(ability = a.getValue("ability").jsonPrimitive.content).walk(Stroke(path)).draft(path.first(), notes, content.constants)
         assertEquals(a.getValue("at").jsonPrimitive.double, draft.stamp!!.at, 0.0)
         val game = Game(content)
         assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Go", listOf(Goal.OneClears)) })

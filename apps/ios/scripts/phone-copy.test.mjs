@@ -235,3 +235,28 @@ for (const [phone, screen, logic] of [
     }
   })
 }
+
+for (const [phone, screen, logic, walks] of [
+  ['iPhone', '../App/Screens/Draw.swift', kit + 'ToolAt.swift', kit + 'Walks.swift'],
+  ['Android', app + 'screens/Draw.kt', room + 'ToolAt.kt', room + 'Walks.kt'],
+]) {
+  test(phone + ' offers the marked spot in the draw menu', () => {
+    assert.ok(read(screen).includes('markedSpot('))
+    const label = 'Where they set up'
+    assert.ok(read(walks).includes(label) && read('../../../web/src/draw/DrawPad.tsx').includes(label))
+  })
+  test(phone + ' names the actual tool position on the accessible control', () => {
+    const page = read(screen)
+    if (phone === 'iPhone') {
+      assert.ok(page.includes('Choice(name: "Use it", value: toolPosition(useAt))'))
+      assert.ok(page.includes('.accessibilityValue(value)'))
+    } else {
+      assert.ok(page.includes('toolPosition(game.desk.sketch.position('))
+      assert.ok(page.includes('Pick("Use it", position, uses)'))
+      assert.ok(page.includes('contentDescription = if (hint == null) "$name, $value"'))
+    }
+    for (const label of ['At the start', 'At the end', '% of the way']) {
+      assert.ok(read(logic).includes(label) && read('../../../web/src/draw/DrawPad.tsx').includes(label))
+    }
+  })
+}

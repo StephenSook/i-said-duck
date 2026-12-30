@@ -10,16 +10,17 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.READ
 import kotlinx.serialization.json.*
 
-class SavedRoom(val invite: String, val text: String)
+data class ToolSetting(val round: String, val at: Double?)
+class SavedRoom(val invite: String, val text: String, val tool: ToolSetting? = null)
 
 interface RoomStorage {
     fun read(): SavedRoom?
-    fun save(invite: String, text: String)
+    fun save(invite: String, text: String, tool: ToolSetting? = null)
     fun clear()
 }
 
-internal fun RoomStorage.store(invite: String): RoomStore = object : RoomStore {
-    override fun save(state: String) = storeStep { this@store.save(invite, state) }
+internal fun RoomStorage.store(invite: String, tool: () -> ToolSetting? = { null }): RoomStore = object : RoomStore {
+    override fun save(state: String) = storeStep { this@store.save(invite, state, tool()) }
     override fun clear() = storeStep { this@store.clear() }
 
     private fun storeStep(action: () -> Unit) {
@@ -40,13 +41,20 @@ class RoomFile(private val folder: File) : RoomStorage {
     override fun read(): SavedRoom? {
         if (Files.notExists(file.toPath())) return null
         val saved = Json.parseToJsonElement(file.readBytes().decodeToString(throwOnInvalidSequence = true)).jsonObject
-        return SavedRoom(saved.getValue("invite").jsonPrimitive.content, saved.getValue("text").jsonPrimitive.content)
+        val tool = (saved["toolRound"] as? JsonPrimitive)?.contentOrNull?.let {
+            ToolSetting(it, (saved["toolAt"] as? JsonPrimitive)?.doubleOrNull)
+        }
+        return SavedRoom(saved.getValue("invite").jsonPrimitive.content, saved.getValue("text").jsonPrimitive.content, tool)
     }
 
-    override fun save(invite: String, text: String) {
+    override fun save(invite: String, text: String, tool: ToolSetting?) {
         val saved = buildJsonObject {
             put("invite", invite)
             put("text", text)
+            if (tool != null) {
+                put("toolRound", tool.round)
+                put("toolAt", tool.at)
+            }
         }
         try {
             FileOutputStream(next).use {

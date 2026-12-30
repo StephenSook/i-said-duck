@@ -85,7 +85,7 @@ public final class PlayFiles: PlayStore {
     }
 }
 
-public struct DrawingID: Codable, Equatable {
+public struct DrawingID: Codable, Equatable, Sendable {
     fileprivate var map: String?
     fileprivate let room: URL?
     fileprivate let round: String
@@ -146,6 +146,7 @@ public struct DrawingID: Codable, Equatable {
         var boot: String? = Self.started
         let id: DrawingID
         let draft: Draft
+        var choice: ToolChoice?
         var inviteTag: Data?
         var reason: Reason?
 
@@ -504,25 +505,32 @@ public struct DrawingID: Codable, Equatable {
         if readDrawing(.liveDrawing)?.id.room == invite.socket { write(nil, to: .liveDrawing) }
     }
 
-    public func save(_ draft: Draft, for id: DrawingID) {
-        write(try JSONEncoder().encode(Drawing(id: id, draft: draft)), to: id.file)
+    public func save(_ draft: Draft, for id: DrawingID, choice: ToolChoice? = nil) {
+        write(try JSONEncoder().encode(Drawing(id: id, draft: draft, choice: choice)), to: id.file)
     }
 
     public func drawing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> Draft? {
+        editing(id, scene: scene, endsAt: endsAt, content: content)?.draft
+    }
+
+    public func editing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> (draft: Draft, choice: ToolChoice)? {
         guard let saved = readDrawing(id.file) else { return nil }
-        guard saved.id == id,
+        // An automatic stamp can be anywhere. Only a menu choice has fixed steps.
+        let choice = saved.choice ?? saved.draft.legacyChoice
+        guard saved.id == id, ToolChoice.steps.contains(choice.at ?? 1),
               valid(saved.draft, start: scene.start(of: id.guessingAbout ?? id.seat), endsAt: endsAt, content: content)
         else {
             discard(id.file, after: Self.drawingLost)
             return nil
         }
-        return saved.draft
+        // Older drawings saved only the stamp. Keep every moving stamp, even an explicit end.
+        return (saved.draft, choice)
     }
 
     // A short or late line is still being edited. Only reject values the controls cannot display.
     private func valid(_ draft: Draft, start: Point, endsAt: Double, content: Content) -> Bool {
         if let stamp = draft.stamp {
-            guard Sentences.abilities.contains(stamp.ability), [0, 0.5, 0.8, Stamp.destination].contains(stamp.at) else { return false }
+            guard Sentences.abilities.contains(stamp.ability), (0...1).contains(stamp.at) else { return false }
         }
         return draft.path.first == start && draft.path.count <= content.constants.maxPoints
             && draft.path.allSatisfy(content.world.contains)
@@ -532,7 +540,8 @@ public struct DrawingID: Codable, Equatable {
 
 extension Draft {
     // Staying uses the ability at once. That zero was not a choice for a walk.
-    public var useAtWhenMoving: Double { hold ? Stamp.destination : stamp?.at ?? Stamp.destination }
+    public var legacyChoice: ToolChoice { ToolChoice(at: hold ? nil : stamp?.at) }
+    public var useAtWhenMoving: Double { legacyChoice.at ?? Stamp.destination }
 }
 
 extension Room {

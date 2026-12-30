@@ -52,5 +52,8 @@ export function goalsUsed(goals: Goal[]) {
   return (names.length === 1 ? 'Goal used: ' : 'Goals used: ') + names.join('. ') + '.'
 }
 
+/** In real rounds the time of the first attacker is a whole second, and often our estimate from earlier matches. */
+export const about = (scene: { madeUp: boolean }) => scene.madeUp ? '' : 'about '
+
 /** The time on this device, for "locked at". */
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })

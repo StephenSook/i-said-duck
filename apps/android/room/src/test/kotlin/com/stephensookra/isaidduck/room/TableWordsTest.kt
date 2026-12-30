@@ -28,7 +28,7 @@ class TableWordsTest {
         assertEquals("10 s", seconds(10.0))
         for (name in listOf("The corner", "Back yard")) {
             val sample = Table(madeUp, Room(madeUp).sealed().lock(2, name).shown().revealed.now)
-            val sentence = window(sample).replace(seconds(sample.start), "\${seconds(start)}")
+            val sentence = window(sample).replace(seconds(sample.start), "\${about(shown.scene)}\${seconds(start)}")
                 .replace(seconds(sample.covered - sample.start), "\${seconds(open)}")
             assertContains(page, sentence)
         }

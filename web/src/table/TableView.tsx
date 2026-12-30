@@ -8,6 +8,7 @@ import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
 import { coverageAt, finish, openSeconds, position, timeline } from './model.ts'
 import type { buildScene, Projection } from './scene.ts'
+import { about } from '../ui/words.ts'
 
 type Props = {
   world: World
@@ -194,8 +195,8 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
       <span role="status" className="sr-only">{seat ? `Following seat ${seat}.` : 'Showing all paths.'}</span>
     </div>
     {!shown.coachReading && <p className="text-xl font-extrabold">{!shown.reading.sure && 'Too close to call. '}{open > 0
-      ? `The spot stays open for ${seconds(open)} after the first attacker goes in at ${seconds(start)}.`
-      : `The spot is covered when the first attacker goes in at ${seconds(start)}.`}</p>}
+      ? `The spot stays open for ${seconds(open)} after the first attacker goes in at ${about(shown.scene)}${seconds(start)}.`
+      : `The spot is covered when the first attacker goes in at ${about(shown.scene)}${seconds(start)}.`}</p>}
     <FeelLine shown={shown} />
     <Paths shown={shown} world={world} />
     <table className="w-full text-left text-base [&_td]:px-1 [&_th]:px-1 [&_tbody_th]:py-1">

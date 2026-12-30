@@ -150,6 +150,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.stephensookra.isaidduck.widgets
         APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DUCK_WIDGET
         SKIP_INSTALL: YES
     entitlements:
       path: Generated/Group.entitlements

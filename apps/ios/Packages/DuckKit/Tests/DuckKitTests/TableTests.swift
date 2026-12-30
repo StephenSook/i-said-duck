@@ -265,7 +265,7 @@ import Testing
 
         // Put the website's own numbers back into our sentence, and it is the website's line.
         func line(_ table: TableModel) -> String {
-            TableWords.window(table).replacing(TableWords.seconds(table.start), with: "${seconds(start)}")
+            TableWords.window(table).replacing(TableWords.seconds(table.start), with: "${about(shown.scene)}${seconds(start)}")
                 .replacing(TableWords.seconds(table.covered - table.start), with: "${seconds(open)}")
         }
         let record = content.scenes[0]

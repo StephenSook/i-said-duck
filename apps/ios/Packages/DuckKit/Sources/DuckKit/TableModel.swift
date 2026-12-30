@@ -63,6 +63,7 @@ public struct Ribbon: Identifiable, Sendable {
 public struct TableModel: Sendable {
     public let world: World
     let madeUpMap: String?
+    let madeUp: Bool
     public let spot: [Point]
     /// The second the entry comes.
     public let start: Double
@@ -100,6 +101,7 @@ public struct TableModel: Sendable {
     private init(content: some PlayingMap, reveal: RevealFacts, entry: Double, covered: Double, visits: [SpotReading.Visit]) {
         world = content.world
         let scene = reveal.round.scene
+        madeUp = scene.madeUp
         madeUpMap = scene.madeUp && world.madeUp ? (scene.map ?? world.name) : nil
         spot = reveal.round.notes.spot
         start = entry

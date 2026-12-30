@@ -294,7 +294,7 @@ extension LiveShown {
         if result == .uncertain && reason == nil {
             var times: [Seat: Double] = [:]
             for visit in visits { times[visit.seat] = visit.at }
-            explanation = closeCall(arrows, spot: round.notes.spot, level: spotLevel, entry: entryAt,
+            explanation = closeCall(arrows, spot: round.notes.spot, level: spotLevel, entry: entryAt, madeUp: round.scene.madeUp,
                                     goals: goals, owners: owners, arrivals: times, constants: content.constants)
         }
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,

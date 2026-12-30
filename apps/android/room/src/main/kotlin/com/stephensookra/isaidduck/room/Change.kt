@@ -20,7 +20,7 @@ fun jobChange(before: RevealDetails, after: RevealDetails, control: RevealDetail
 
 // Compare the two spot sizes against the actual reading, including a live room's arrival times.
 internal fun closeCall(
-    arrows: List<Shown.Arrow>, spot: List<Point>, level: Int, entry: Double, goals: List<Goal>,
+    arrows: List<Shown.Arrow>, spot: List<Point>, level: Int, entry: Double, madeUp: Boolean, goals: List<Goal>,
     owners: List<Seat>, arrivals: Map<Seat, Double>, c: Constants,
 ): String {
     val paths = arrows.filter { it.draft.endLevel == level }
@@ -41,7 +41,7 @@ internal fun closeCall(
         val seat = arrow.seat.number
         val at = arrivals[arrow.seat]
         if (timing && at != null && abs(at - entry) <= c.spotSlack / c.runSpeed) {
-            return "Seat $seat reaches the spot at ${TableWords.seconds(at)}, close to when the first attacker goes in at ${TableWords.seconds(entry)}."
+            return "Seat $seat reaches the spot at ${TableWords.seconds(at)}, close to when the first attacker goes in at ${TableWords.entry(entry, madeUp)}."
         }
         if (arrow.draft.hold) return "Seat $seat stands near the edge of the spot."
         val end = arrow.draft.path.last()
