@@ -10,6 +10,7 @@ import { viewFor } from '../server/src/view.ts'
 import { REASON, SEATS, audit, freeShare, mark, name, type Heard, type Played, type Role } from './crowd_audit.ts'
 import { madeUpOnly } from './made_up_only.ts'
 import { options } from './room_crowd.ts'
+import { address } from './walk_live.ts'
 
 const key = (room: number, what: string) => `${room}${what}`.padEnd(22, 'x')
 
@@ -114,13 +115,26 @@ it('counts the most it can have used of a free day', () => {
   ])
 })
 
-it('starts only when the site says clearly that match files are off', async () => {
+it('plays when a normal visitor gets made-up rounds, skips when everyone gets match files, and fails when the site does not say', async () => {
   const site = (reply: () => Response) => madeUpOnly('https://duck.example', async () => reply())
-  expect(await site(() => Response.json({ address: null }))).toBe(true)
+  expect(await site(() => Response.json({ address: null }))).toBe(true) // the switch on made-up, and on judges
+  expect(await site(() => Response.json({ address: '/solo/v1/' }))).toBe(false)
   for (const reply of [
-    () => Response.json({ address: '/solo/v1/' }), () => Response.json({}), () => Response.json(null), () => Response.json({ address: null }, { status: 503 }),
+    () => Response.json({}), () => Response.json(null), () => Response.json({ address: null }, { status: 503 }), () => Response.json({ address: '/solo/v1/' }, { status: 503 }),
+    () => Response.json({ address: '' }), () => Response.json({ address: 'https://other.example/' }), () => Response.json({ address: '/solo/v1/', judge: true }),
     () => new Response('<!doctype html>'), () => { throw new Error('silence') },
-  ]) expect(await site(reply)).toBe(false)
+  ]) await expect(site(reply)).rejects.toThrow()
+})
+
+it('asks as a normal visitor, without a key or a cookie, and neither script takes the judge link', async () => {
+  const asked: [unknown, RequestInit | undefined][] = []
+  await madeUpOnly('https://duck.example', async (url, init) => { asked.push([url, init]); return Response.json({ address: null }) })
+  expect(asked).toHaveLength(1)
+  expect(asked[0]![0]).toBe('https://duck.example/solo/now')
+  expect(asked[0]![1]).toMatchObject({ credentials: 'omit', redirect: 'error' })
+  expect(asked[0]![1]).not.toHaveProperty('headers')
+  const link = 'https://duck.example/solo/judge/' + 'a'.repeat(22)
+  expect([options(['--site', link, '--stephen-agreed']), address([link])]).toEqual(['address', null])
 })
 
 it('takes one address, and asks for agreement before it leaves this computer', () => {

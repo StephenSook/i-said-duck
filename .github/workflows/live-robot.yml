@@ -13,6 +13,7 @@ on:
       - .github/workflows/live-robot.yml
       - .github/workflows/live-robot-watch.yml
       - scripts/live_alarm.ts
+      - scripts/made_up_only.ts
       - scripts/walk_live.ts
   pull_request:
     paths: *files

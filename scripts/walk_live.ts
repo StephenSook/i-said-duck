@@ -108,7 +108,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     await context.route('**/*', route => {
       const request = route.request()
       const { origin, pathname } = new URL(request.url())
-      if (origin !== site ||
+      // The robot is a normal visitor, so it never opens the judge link.
+      if (origin !== site || pathname.startsWith('/solo/judge/') ||
           (request.method() === 'POST' && pathname === '/api/rooms' && ++rooms > 1) ||
           (request.method() === 'POST' && pathname === '/api/sessions' && ++sessions > 1)) {
         unexpected = true
@@ -196,9 +197,10 @@ async function walk(browser: Browser, site: string, mode: Mode) {
   }
   let build = ''
   if (mode !== 'all') {
-    // The room is for made-up rounds only. The robot must not play match files, and its walk does not fit them.
-    let six = false
-    const skipped = () => (!six ? '(skipped, the site did not say that match files are off)' : '')
+    // The robot plays made-up rounds only, and gets them as long as match files are not on for everyone.
+    // It skips the room only when the site says that they are. No clear answer fails the room.
+    let six: boolean | null = null
+    const skipped = () => (six === false ? '(skipped, the site says that match files are on for everyone)' : '')
     return runParts([
       ['health', async () => { build = await healthBuild(site) }],
       ['solo touch', async () => {
@@ -225,7 +227,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
           await room()
         }, skipped],
         // Saving the room and deleting it again is what removes the room, so the robot leaves nothing behind.
-        ['session', async () => { if (six) await session() }, () => skipped() || cleanup],
+        ['session', async () => { if (six !== false) await session() }, () => skipped() || cleanup],
       ] satisfies Part[] : []),
       ['requests', async () => { if (unexpected || rooms !== Number(six) || sessions !== Number(six)) throw Error() }],
     ])

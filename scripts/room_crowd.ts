@@ -1,4 +1,4 @@
-// pnpm rooms:crowd --site <address>   Plays two full rounds in 20 rooms with six screens each, all at once, with made-up rounds only.
+// pnpm -s rooms:crowd --site <address>   Plays two full rounds in 20 rooms with six screens each, all at once, with made-up rounds only.
 // It never prints the address, a key or what a room said. It ends every room it opened and deletes it.
 // Any address but this computer also needs --stephen-agreed, because it uses the free limits of the live site.
 import type { ClientMsg, Draft, Goal, PublicScene, RoomCreated, Seat, ServerMsg, SessionCreated, View } from '@duck/contracts'
@@ -291,7 +291,8 @@ async function open(site: string, n: number): Promise<Room> {
 
 async function main(site: string, say: (line: string) => void): Promise<number> {
   spent.http++
-  if (!await madeUpOnly(site)) { say('Refused to start: the site did not say that match files are off.'); return 1 }
+  const madeUp = await madeUpOnly(site).catch(() => null)
+  if (!madeUp) { say(madeUp === null ? 'Refused to start: the site did not say which rounds it gives.' : 'Refused to start: match files are on for everyone.'); return 1 }
   const start = performance.now()
   const rooms: Room[] = []
   let missing = 0
