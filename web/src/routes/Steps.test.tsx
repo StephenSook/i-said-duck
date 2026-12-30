@@ -13,6 +13,7 @@ vi.mock(import('../map/curve.ts'), async original => { curves(); return original
 vi.mock(import('../map/route.ts'), async original => { routes(); return original() })
 vi.mock('../reveal/Reveal.tsx', () => { loaded(); return { Reveal: () => 'Loaded' } })
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true }))
 
 it('opens the form and pad without smoothing arrows or finding live walks', async () => {
   await import('./Solo.tsx')
@@ -42,6 +43,21 @@ it('shows a wait instead of an empty screen when the locked round opens before t
     saved fault={null} tell={vi.fn()} show={vi.fn()} restart={vi.fn()} onRead={vi.fn()} chooseRecording={vi.fn()} /></Suspense>)
   expect(html).toContain('One moment')
   expect(html).not.toContain('data-arrow')
+})
+
+it('offers a partial reveal on the next shared pad without showing the first arrow', async () => {
+  const { Steps } = await import('./Steps.tsx')
+  const room = newRoom(sample, { sceneId: before.scene.id, revealAfter: 0 })
+  room.phase = 'drawing'
+  room.passing = true
+  room.now.wording = before.wording
+  room.now.answers = [before.answers.find(a => a.seat === 1)!]
+  const html = renderToStaticMarkup(<MemoryRouter><Steps room={room} coach={viewFor('coach', room)} side="" seat={2} take={vi.fn()}
+    saved fault={null} tell={vi.fn()} show={vi.fn()} restart={vi.fn()} onRead={vi.fn()} chooseRecording={vi.fn()} /></MemoryRouter>)
+  expect(html).toContain('Seat 1 taken')
+  expect(html).toContain('Take seat 3')
+  expect(html).not.toContain('data-arrow=')
+  expect(html.includes('Show it with 1 of 5')).toBe(true)
 })
 
 it('shows a wait on a direct link to the example reveal', async () => {

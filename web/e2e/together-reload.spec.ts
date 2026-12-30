@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { finish, fits, lock, pick, press, sayWhy, watch } from './help.ts'
+import { enter, finish, fits, lock, pick, press, sayWhy, watch } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 let faults: string[]
@@ -180,7 +180,56 @@ test('an early reveal keeps the only answered seat on reload', async ({ page }) 
   await fits(page)
 })
 
-test('the back button opens the same round, and a link or a typed address starts a new one', async ({ page }) => {
+test('any empty seat can take a clean pad before the first answer', async ({ page }) => {
+  await page.goto('/together')
+  await press(page, /Lock the words/)
+  await pick(page, 'The corner')
+  await expect(page.locator('[data-arrow="1"]')).toBeVisible()
+  const second = page.getByRole('button', { name: 'Take seat 2' })
+  await expect(second).toBeEnabled()
+  await enter(second)
+  await expect(page.getByLabel('Phone, seat 2')).toBeVisible()
+  await hidden(page)
+  await press(page, 'Take seat 1')
+  await expect(lock(page)).toBeDisabled()
+  await hidden(page)
+  await enter(second)
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  const big = page.getByLabel('Big screen')
+  await expect(big.locator('[data-arrow]')).toHaveCount(1)
+  await expect(big.locator('[data-arrow="2"]')).toBeVisible()
+})
+
+test('the logo offers to keep custom words but skips an untouched round', async ({ page }) => {
+  await page.goto('/together')
+  const words = page.getByLabel('One sentence for tomorrow')
+  await words.fill('Watch the gate.')
+  const logo = page.getByRole('link', { name: 'I Said Duck, first page' })
+  await enter(logo)
+  const ask = page.getByRole('dialog')
+  await expect(ask.getByRole('button', { name: 'Go on' })).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    await fits(page)
+    for (const name of ['Go on', 'Start over']) {
+      const box = (await ask.getByRole('button', { name }).boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(48)
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    }
+  }
+  await enter(ask.getByRole('button', { name: 'Go on' }))
+  await expect(words).toHaveValue('Watch the gate.')
+  await press(page, 'Start over')
+  await expect(words).not.toHaveValue('Watch the gate.')
+  await press(page, /Lock the words/)
+  await expect(lock(page)).toBeVisible()
+  await enter(logo)
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
+})
+
+test('Back resumes, Together asks before replacing a round and a typed address starts fresh', async ({ page }) => {
   await page.goto('/together')
   await page.getByLabel('One sentence for tomorrow').fill('Wait here.')
   await press(page, /Lock the words/)
@@ -196,9 +245,25 @@ test('the back button opens the same round, and a link or a typed address starts
   await ready.press('Enter')
   await expect(page.getByText('"Wait here."')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Seat 1' })).toBeDisabled()
-  await go(page, 'How it works')
-  await go(page, 'Together')
+  await go(page, 'Habit map')
+  const menu = page.getByRole('button', { name: 'Menu' })
+  const together = async () => {
+    if (await menu.isVisible()) await menu.click()
+    await enter(page.getByRole('link', { name: 'Together', exact: true }).first())
+  }
+  await together()
+  const ask = page.getByRole('dialog')
+  await expect(ask.getByRole('button', { name: 'Go on' })).toBeVisible()
+  await enter(ask.getByRole('button', { name: 'Go on' }))
+  await expect(ready).toBeVisible()
+  await hidden(page)
+  await enter(ready)
+  await expect(page.getByRole('button', { name: 'Seat 1 taken' })).toBeDisabled()
+  await go(page, 'Habit map')
+  await together()
+  await enter(ask.getByRole('button', { name: 'Start over' }))
   await expect(page.getByLabel('One sentence for tomorrow')).toBeVisible()
+  await expect(page.getByLabel('One sentence for tomorrow')).not.toHaveValue('Wait here.')
   await hidden(page)
   await press(page, /Lock the words/)
   await expect(lock(page)).toBeVisible()

@@ -2,10 +2,18 @@ import type { Draft, SessionClosed, SessionCreated, SessionOpened, Shown, View }
 import { parseDraft, parseServerMsg } from '@duck/contracts/parse'
 import { feelCounted } from './feel.ts'
 import { savedHere } from '../ui/SaveSession.tsx'
+import { keep } from './keep.ts'
+import { SEATS } from './setup.ts'
 import { forgetSession, savedSentences } from './library.ts'
 
 export const sessionId = (value: unknown): value is string => typeof value === 'string' && value.length === 22 && /^[\w-]{22}$/.test(value)
 export const savedLink = (id: string) => new URL('/saved#' + id, location.origin).href
+
+export function restartVisit(id: string) {
+  const slot = 'duck-visit-' + id
+  for (const seat of SEATS) keep(slot + '-draft-' + seat, null)
+  keep(slot, null)
+}
 
 const messages = {
   missing: 'This session is missing or was deleted.',

@@ -41,7 +41,6 @@ function restore({ season, room: packed, turn, pastGuess }: Saved) {
     (withCoach && (demo || phase !== 'drawing' || !answered.length)) ||
     !['', 'compare', 'last'].includes(side) || (side && phase !== 'revealed') ||
     (side === 'compare' && room.shown.length < 2) ||
-    (phase === 'drawing' && !demo && answered.some(s => s !== seat && !said.includes(s))) ||
     !Array.isArray(pastGuess) || pastGuess.some(s => !said.includes(s)) ||
     new Set(said).size !== said.length || new Set(pastGuess).size !== pastGuess.length) throw Error('Invalid turn')
 

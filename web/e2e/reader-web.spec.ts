@@ -65,7 +65,7 @@ test('Forward cannot bring back a card after the coach undoes the reading', asyn
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
 })
 
-test('the logo clears a shared laptop before Back', async ({ page }) => {
+test('the logo clears a shared laptop only after Start over', async ({ page }) => {
   await page.goto('/together')
   const words = page.getByLabel('One sentence for tomorrow')
   await words.fill('Watch the gate.')
@@ -73,6 +73,7 @@ test('the logo clears a shared laptop before Back', async ({ page }) => {
   await one(page)
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)
   await enter(page.getByRole('link', { name: 'I Said Duck, first page' }))
+  await enter(page.getByRole('dialog').getByRole('button', { name: 'Start over' }))
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
   await page.goBack()
   await expect(words).toBeVisible()
@@ -96,7 +97,7 @@ test('the card keeps the open end of a drawn route', async ({ page }) => {
   await expect(page.locator('.result-card section li').first()).toContainText('Go to open ground.')
 })
 
-test('only an unsent lock can be tried again after a reload', async ({ page, context }) => {
+test('a lost reply needs an explicit new drawing after a reload', async ({ page, context }) => {
   const room = newRoom(madeUp)
   room.now.wording = 'Wait by the gate.'
   room.now.sealHash = 'a'.repeat(64)
@@ -121,12 +122,27 @@ test('only an unsent lock can be tried again after a reload', async ({ page, con
   await press(page, 'Seat 1')
   await expect(page.getByRole('button', { name: 'Stay here' })).toHaveAttribute('aria-pressed', 'true')
   await enter(lock(page))
-  await expect(page.locator('main')).toContainText('We cannot tell')
+  const redraw = page.getByRole('button', { name: 'Draw it again' })
+  await expect(redraw).toBeVisible()
   await page.reload()
-  await expect(page.locator('main')).toContainText('Ask the coach')
+  await expect(page.locator('main')).toContainText('Your first arrow may have arrived too.')
   await expect(page.getByRole('button', { name: 'Seat 1' })).toHaveCount(0)
   expect(posts).toBe(1)
   await sizes(page)
+  await enter(redraw)
+  await press(page, 'Seat 1')
+  await expect(lock(page)).toBeDisabled()
+  expect(posts).toBe(1)
+  await press(page, 'Stay here')
+  await enter(lock(page))
+  await expect(redraw).toBeVisible()
+  expect(posts).toBe(2)
+  // A stored visitor key can also come back with just the closed round.
+  await page.evaluate(id => sessionStorage.setItem('duck-visit-' + id, JSON.stringify('k'.repeat(22))), id)
+  await page.reload()
+  await enter(redraw)
+  await expect(page.getByRole('button', { name: 'Seat 1' })).toBeEnabled()
+  expect(posts).toBe(2)
 })
 
 test('a full store warns on a card edit', async ({ page }) => {
