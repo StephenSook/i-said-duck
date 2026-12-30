@@ -18,10 +18,11 @@ class CoachTicket(
     // The list holds team names and counts, so it is never written to the phone.
     @kotlinx.serialization.Transient val choices: List<CoachPage.Choice> = emptyList(),
     val taken: Set<Int> = emptySet(),
-    val draft: CoachDraft? = null,
+    @kotlinx.serialization.SerialName("draft") private var savedDraft: CoachDraft? = null,
     private val offered: Set<Int>? = null,
 ) {
     init {
+        if (match) savedDraft = null
         val keys = seatCodes + roomId + coachToken + listOfNotNull(screenCode)
         require(seatCodes.size == 5 && keys.distinct().size == keys.size && keys.all(ticketCode::matches))
         require(appInvite(url(seatCodes.first()), origin) != null)
@@ -30,10 +31,11 @@ class CoachTicket(
     internal fun containsCode(value: String) =
         value == roomId || value == coachToken || value == screenCode || value in seatCodes
 
+    val draft get() = savedDraft
     val invite get() = Invite(origin, roomId, "", false)
     val screenLink get() = screenCode?.let { "$origin/screen#$roomId.$it" }
-    fun valid(site: String, now: Long) = origin == site.removeSuffix("/") && now - savedAt in 0L until 86_400_000L
-    fun withMatch() = CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, true, screenCode, choices, taken, draft, offered)
+    fun valid(site: String, now: Long) = origin == site.removeSuffix("/") && now - savedAt < 86_400_000L
+    fun withMatch() = CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, true, screenCode, choices, taken, offered = offered)
     fun withDraft(value: CoachDraft?) =
         CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, match, screenCode, choices, taken, value, offered)
     fun withLobby(list: List<CoachPage.Choice>, seats: Set<Int>) =

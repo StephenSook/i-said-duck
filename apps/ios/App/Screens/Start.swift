@@ -257,7 +257,7 @@ private struct OnlineHostButton: View {
         Button(opening ? "Opening room" : "Coach a room online") {
             fault = nil
             do {
-                previous = try RoomLine.previousCoach(site: game.site)
+                previous = try RoomLine.previousCoach(site: game.site, sessions: game.sessions)
                 if previous == nil { opening = true } else { choose = true }
             } catch {
                 fault = Refusal(why: "Could not read your room.", fix: "Try again or use Forget rooms.")

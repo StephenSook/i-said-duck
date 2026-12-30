@@ -71,7 +71,7 @@ extension Content {
     func forgetRooms() {
         line?.leave()
         line = nil
-        LastRoom.clear(saved)
+        LastRoom.clear(saved, site: site)
         sessions.forgetWaiting()
         forgets += 1
     }
@@ -176,7 +176,7 @@ final class Sides: NSObject, UIApplicationDelegate {
     }
 }
 
-private struct SaveNotice: View {
+struct SaveNotice: View {
     let saved: SavedPlay
 
     var body: some View {

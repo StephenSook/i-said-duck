@@ -144,6 +144,7 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
 @Composable
 private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
     var selected by remember { mutableIntStateOf(0) }
+    if (page == null && coach.saveFailed) Text("Could not save the room. Keep the app open.")
     val taken = coach.ticket?.taken.orEmpty()
     for (number in taken.sorted()) Text("Seat $number taken")
     var showing by remember { mutableStateOf<View.Lobby.Place?>(null) }
@@ -164,9 +165,9 @@ private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
                 ShareSeat(link, "Share seat $number") { coach.offer(number) }
                 QuietButton(if (selected == number) "Hide code" else "Show code",
                     spoken = if (selected == number) "Hide code" else "Show code for seat $number") {
+                    if (selected != number && !coach.offer(number)) return@QuietButton
                     selected = if (selected == number) 0 else number
                     showing = place
-                    coach.offer(number)
                 }
             }
             if (selected == number) SeatCode(link, "QR code for seat $number", follow = true)
@@ -214,7 +215,11 @@ private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
         MapPicture(floor.world, page.scene, page.notes.spot, "They set up here",
             Modifier.picture("They set up at ${floor.world.nearestPlace(page.notes.spot.middle)}."))
         Text(readable(page.notes.text))
-        CoachSentence(if (page.before == null) "Your sentence" else "Change the words", coach.words) { coach.edit(it, coach.goals) }
+        key(page.roundId, page.scene.id) {
+            CoachSentence(if (page.before == null) "Your sentence" else "Change the words", coach.words) {
+                if (coach.state.coachPage === page) coach.edit(it, coach.goals)
+            }
+        }
         Goals(coach.goals) { coach.edit(coach.words, it) }
     }
 }

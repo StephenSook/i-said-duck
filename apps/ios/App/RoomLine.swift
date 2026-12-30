@@ -34,9 +34,9 @@ enum LastRoom {
     static let writeFailed = "Could not change your saved seat."
     @MainActor static let writes = SeatWrites()
 
-    @MainActor static func clear(_ saved: SavedPlay) {
+    @MainActor static func clear(_ saved: SavedPlay, site: RoomSite) {
         writes.cancelAll()
-        if !Locked.removeRooms() { saved.tell(writeFailed) }
+        if !Locked.removeRooms(keeping: "waiting session " + site.origin) { saved.tell(writeFailed) }
         saved.clearRooms()
     }
 
@@ -94,7 +94,7 @@ private struct Locked {
          kSecAttrAccount as String: name]
     }
 
-    static func removeRooms() -> Bool {
+    static func removeRooms(keeping: String? = nil) -> Bool {
         var rooms = Locked(name: "").query
         rooms[kSecAttrAccount as String] = nil
         // Nearby keys share this service. List attributes only, then delete by account.
@@ -106,7 +106,7 @@ private struct Locked {
         guard result == errSecSuccess, let items = found as? [[String: Any]] else { return false }
         var ok = true
         for item in items {
-            guard let name = item[kSecAttrAccount as String] as? String else { continue }
+            guard let name = item[kSecAttrAccount as String] as? String, name != keeping else { continue }
             if ["last room", "damaged link", "damaged seat", "online coach"].contains(name) ||
                 name.hasPrefix("waiting session ") ||
                 name.wholeMatch(of: #/wss?://[^/]+/api/rooms/[a-zA-Z0-9_-]{22}/socket/#) != nil {
@@ -203,14 +203,14 @@ private struct Locked {
         super.init()
     }
 
-    private static let coachKey = Locked(name: "online coach")
+    fileprivate static let coachKey = Locked(name: "online coach")
     private(set) var ticket: CoachTicket?
     private(set) var finishedSession: CoachSession?
 
-    static func previousCoach(site: RoomSite) throws -> CoachTicket? {
+    static func previousCoach(site: RoomSite, sessions: SavedSessions) throws -> CoachTicket? {
         guard let record = try coachKey.read() else { return nil }
         let ticket = try CoachTicket(saved: record, site: site)
-        guard (0..<86_400).contains(Date.now.timeIntervalSince(ticket.notes.opened)) else {
+        guard !sessions.containsRoom(ticket.saved[1]), Date.now.timeIntervalSince(ticket.notes.opened) < 86_400 else {
             _ = coachKey.remove()
             return nil
         }
@@ -236,6 +236,7 @@ private struct Locked {
         guard case .writing(let current, _) = player.coachPage,
               current.id == round.id, current.scene.id == round.scene.id else { return }
         ticket?.notes.draft = CoachTicket.Draft(round, words: words, goals: goals)
+        guard !player.hasMatch, round.scene.madeUp else { return }
         // One write after the coach stops typing. Leaving the app writes at once.
         draftSave?.cancel()
         draftSave = Task { [weak self] in
@@ -244,22 +245,24 @@ private struct Locked {
         }
     }
 
-    func offer(_ seat: Seat) {
-        guard ticket?.notes.offered?.contains(seat) == false else { return }
-        ticket?.notes.offered?.insert(seat)
-        saveCoach()
+    func offer(_ seat: Seat) -> Bool {
+        let lobby = if case .lobby = player.coachPage { true } else { false }
+        guard let next = ticket?.offering(seat, lobby: lobby, save: saveCoach) else { return false }
+        ticket = next
+        return true
     }
 
     private var draftSave: Task<Void, Never>?
 
-    private func saveCoach() {
+    @discardableResult private func saveCoach(_ candidate: CoachTicket? = nil) -> Bool {
         draftSave?.cancel()
         draftSave = nil
-        guard let ticket else { return }
+        guard let ticket = candidate ?? ticket else { return false }
         guard let record = try? ticket.stored(match: player.hasMatch), Self.coachKey.write(record) else {
             saved.tell("Could not save this room. Keep the app open.")
-            return
+            return false
         }
+        return true
     }
 
     private var seatToken: String?
@@ -436,6 +439,6 @@ extension Locked: SessionItem {}
 extension SavedSessions {
     convenience init(site: RoomSite) {
         self.init(site: site, item: Locked(name: "saved sessions " + site.origin),
-                  waitingItem: Locked(name: "waiting session " + site.origin))
+                  waitingItem: Locked(name: "waiting session " + site.origin), activeItem: RoomLine.coachKey)
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Synchronization
 @testable import DuckKit
 
 @Suite struct PhoneTests {
@@ -210,6 +211,61 @@ import Testing
         SavedPlay(store: files).save(.staying(at: room.scene.start(of: .two)), for: ids[1])
         let back = SavedPlay(store: files)
         #expect(back.drawing(ids[0], scene: room.scene, endsAt: 10, content: room.content) == first)
+    }
+
+    @Test(arguments: [SaveFile.liveDrawing, .locks])
+    func failedReadMergesSeatsOnRecovery(_ file: SaveFile) throws {
+        final class Store: PlayStore {
+            let files = MemoryStore()
+            let blocked = Mutex<SaveFile?>(nil)
+            func read(_ key: SaveFile) throws -> Data? {
+                if blocked.withLock({ $0 }) == key { throw CocoaError(.fileReadUnknown) }
+                return files[key]
+            }
+            func write(_ data: Data?, to key: SaveFile) throws { try files.write(data, to: key) }
+        }
+        let room = Room(content: try madeUp())
+        let store = Store()
+        let saved = SavedPlay(store: store)
+        func invite(_ code: String) throws -> Invite {
+            try Invite("http://localhost/play#abcdefghijklmnopqrstuv." + String(repeating: code, count: 22), site: "", local: true)
+        }
+        let first = try invite("a"), second = try invite("b")
+        func save(_ seat: Seat, _ link: Invite) {
+            let draft = Draft.staying(at: room.scene.start(of: seat))
+            if file == .locks {
+                var player = LiveSeat(code: link.code)
+                _ = player.step(.start, at: 0)
+                _ = player.step(.message(.welcome(seat, "made-up")), at: 1)
+                player.restoreLock(seat: seat, round: room.roundID, draft: draft, reason: nil)
+                saved.sync(player, in: link)
+            } else {
+                saved.save(draft, for: DrawingID(round: room.roundID, seat: seat, invite: link))
+            }
+        }
+        save(.one, first)
+        let bytes = try #require(store.files[file])
+        let json = try JSONSerialization.jsonObject(with: bytes)
+        let row = try #require((json as? [[String: Any]])?.first ?? json as? [String: Any])
+        var stale = row
+        stale["boot"] = "another start"
+        stale["savedAt"] = Date.now.timeIntervalSinceReferenceDate - 86_401
+        let original = try JSONSerialization.data(withJSONObject: [row, stale])
+        store.files[file] = original
+        store.blocked.withLock { $0 = file }
+        save(.two, second)
+        #expect(store.files[file] == original)
+        #expect(saved.notice == "Could not restore your drawing.")
+        store.blocked.withLock { $0 = nil }
+        func has(_ play: SavedPlay, _ seat: Seat, _ link: Invite) -> Bool {
+            if file == .locks { return play.resume(link, token: "made-up").held }
+            let id = DrawingID(round: room.roundID, seat: seat, invite: link)
+            return play.drawing(id, scene: room.scene, endsAt: 10, content: room.content) != nil
+        }
+        #expect(has(saved, .two, second))
+        let back = SavedPlay(store: store)
+        #expect(has(back, .one, first))
+        #expect(has(back, .two, second))
     }
 
     @Test func aLostLiveDraftIsDifferentFromALock() throws {

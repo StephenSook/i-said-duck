@@ -2,6 +2,7 @@ import DuckKit
 import SwiftUI
 
 struct LiveRoom: View {
+    @Environment(Game.self) private var game
     let line: RoomLine
     @State private var sharing = false
     @Environment(\.dynamicTypeSize) private var textSize
@@ -22,6 +23,7 @@ struct LiveRoom: View {
                 Button("Seats and big screen") { opened = nil; sharing = true }.buttonStyle(.quiet)
                     .sheet(isPresented: $sharing) {
                         Page(tone: Look.paleSky, opened: opened) {
+                            SaveNotice(saved: game.saved)
                             Invitations(line: line, selected: $opened)
                         } footer: {
                             Button("Back") { sharing = false }.buttonStyle(.main)
@@ -384,7 +386,7 @@ private struct Invitations: View {
 
     private func send(_ place: ServerMsg.Place, _ link: URL) -> some View {
         Button("Share seat \(place.seat.rawValue)") {
-            line.offer(place.seat)
+            guard line.offer(place.seat) else { return }
             sending = link
         }
     }
@@ -396,9 +398,9 @@ private struct Invitations: View {
 
     private func show(_ key: String, _ name: String, _ place: ServerMsg.Place? = nil) -> some View {
         Button(selected == key ? "Hide code" : "Show code") {
+            if selected != key, let place, !line.offer(place.seat) { return }
             selected = selected == key ? nil : key
             showing = selected == nil ? nil : place
-            if let showing { line.offer(showing.seat) }
         }
             .accessibilityLabel(selected == key ? "Hide code" : "Show code for \(name)")
     }

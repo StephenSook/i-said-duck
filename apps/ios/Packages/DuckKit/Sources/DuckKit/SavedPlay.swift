@@ -193,7 +193,8 @@ public struct DrawingID: Codable, Equatable, Sendable {
 
     private func recoveryExpired(_ bytes: Data) -> Bool {
         if let drawing = try? JSONDecoder().decode(Drawing.self, from: bytes) { return drawing.expired }
-        guard let data = read(.damagedLiveDate), let date = try? JSONDecoder().decode(Date.self, from: data) else { return true }
+        guard let data = read(.damagedLiveDate) else { return !unreadable.contains(.damagedLiveDate) }
+        guard let date = try? JSONDecoder().decode(Date.self, from: data) else { return true }
         return -date.timeIntervalSinceNow >= 86_400
     }
 
@@ -204,6 +205,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
     private var notices: [String] = []
     private var failed: Set<SaveFile> = []
     private var unreadable: Set<SaveFile> = []
+    private var pendingRows: [SaveFile: [Drawing]] = [:]
     private static let backups: [(file: SaveFile, key: SaveFile, reason: String)] = [
         (.solo, .damagedSolo, roundLost),
         (.soloDrawing, .damagedRoundDrawing, roundLost),
@@ -214,6 +216,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
     public var notice: String? { notices.first }
 
     public func clearRooms() {
+        pendingRows.removeAll()
         pendingBackups[.liveDrawing] = nil
         for file in [SaveFile.liveDrawing, .damagedLiveDrawing, .damagedLiveDate, .locks] { write(nil, to: file) }
     }
@@ -250,6 +253,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
     }
 
     private func canReplace(_ file: SaveFile) -> Bool {
+        guard !unreadable.contains(file) else { return false }
         guard let backup = pendingBackups[file] else { return true }
         do {
             if file == .liveDrawing, (try? JSONDecoder().decode(Drawing.self, from: backup.bytes)) == nil {
@@ -292,7 +296,28 @@ public struct DrawingID: Codable, Equatable, Sendable {
         }
     }
 
+    // Newest first. A failed read leaves only new edits in memory until we can merge by seat.
+    private func merged(_ edits: [Drawing], with saved: [Drawing]) -> [Drawing] {
+        var rooms = Set<URL>()
+        return (edits + saved.filter { old in
+            !edits.contains { $0.id.room == old.id.room && $0.id.seat == old.id.seat }
+        }).filter { row in
+            guard let room = row.id.room, !row.expired else { return false }
+            if rooms.count < 4 { rooms.insert(room) }
+            return rooms.contains(room)
+        }
+    }
+
     private func liveDrawings() -> [Drawing] {
+        let rows = readDrawings()
+        guard let edits = pendingRows[.liveDrawing] else { return rows }
+        if unreadable.contains(.liveDrawing) { return edits }
+        let next = merged(edits, with: rows)
+        keepDrawings(next)
+        return next
+    }
+
+    private func readDrawings() -> [Drawing] {
         guard let data = read(.liveDrawing) else { return [] }
         let decoder = JSONDecoder()
         let rows = (try? decoder.decode([Drawing].self, from: data))
@@ -302,14 +327,17 @@ public struct DrawingID: Codable, Equatable, Sendable {
             return []
         }
         let fresh = rows.filter { !$0.expired }
-        if fresh.count < rows.count { keepDrawings(fresh) }
+        if fresh.count < rows.count && pendingRows[.liveDrawing] == nil { keepDrawings(fresh) }
         return fresh
     }
 
     private func keepDrawings(_ rows: [Drawing]) {
-        if rows.isEmpty { write(nil, to: .liveDrawing) }
-        else if rows.count == 1 { write(try JSONEncoder().encode(rows[0]), to: .liveDrawing) }
-        else { write(try JSONEncoder().encode(rows), to: .liveDrawing) }
+        if unreadable.contains(.liveDrawing) { pendingRows[.liveDrawing] = rows; return }
+        let kept: Bool
+        if rows.isEmpty { kept = write(nil, to: .liveDrawing) }
+        else if rows.count == 1 { kept = write(try JSONEncoder().encode(rows[0]), to: .liveDrawing) }
+        else { kept = write(try JSONEncoder().encode(rows), to: .liveDrawing) }
+        if kept { pendingRows[.liveDrawing] = nil }
     }
 
     private func removeDrawing(_ id: DrawingID, lost: Bool = false) {
@@ -434,19 +462,29 @@ public struct DrawingID: Codable, Equatable, Sendable {
     public func removeInstructions() { write(nil, to: .instructions) }
 
     private func locks() -> [Drawing] {
+        let rows = readLocks()
+        guard let edits = pendingRows[.locks] else { return rows }
+        if unreadable.contains(.locks) { return edits }
+        let next = merged(edits.reversed(), with: rows.reversed())
+        keepLocks(next.reversed())
+        return next.reversed()
+    }
+
+    private func readLocks() -> [Drawing] {
         guard let data = read(.locks) else { return [] }
         guard let saved = try? JSONDecoder().decode([Drawing].self, from: data) else {
             tell(Self.drawingLost)
-            keepLocks([])
+            if pendingRows[.locks] == nil { keepLocks([]) }
             return []
         }
         let active = saved.filter { !$0.expired && $0.version == 1 && $0.id.guessingAbout == nil }
-        if saved.count != active.count { keepLocks(active) }
+        if saved.count != active.count && pendingRows[.locks] == nil { keepLocks(active) }
         return active
     }
 
     private func keepLocks(_ rows: [Drawing]) {
-        write(rows.isEmpty ? nil : try JSONEncoder().encode(rows), to: .locks)
+        if unreadable.contains(.locks) { pendingRows[.locks] = rows; return }
+        if write(rows.isEmpty ? nil : try JSONEncoder().encode(rows), to: .locks) { pendingRows[.locks] = nil }
     }
 
     // Match the invite before the welcome without storing a seat code outside the Keychain.
@@ -485,15 +523,8 @@ public struct DrawingID: Codable, Equatable, Sendable {
             let id = DrawingID(round: round, seat: seat, invite: invite)
             let saved = locks()
             if !saved.contains(where: { $0.id == id && $0.draft == draft && $0.reason == reason }) {
-                let others = saved.filter { $0.id.room != invite.socket || $0.id.seat != seat }
-                let updated = others + [Drawing(id: id, draft: draft, inviteTag: tag(invite), reason: reason)]
-                var rooms = Set<URL>()
-                let kept = updated.reversed().filter { row in
-                    guard let room = row.id.room else { return false }
-                    if rooms.count < 4 { rooms.insert(room) }
-                    return rooms.contains(room)
-                }
-                keepLocks(kept.reversed())
+                let row = Drawing(id: id, draft: draft, inviteTag: tag(invite), reason: reason)
+                keepLocks(merged([row], with: saved.reversed()).reversed())
             }
             return
         }
@@ -538,14 +569,8 @@ public struct DrawingID: Codable, Equatable, Sendable {
 
     public func save(_ draft: Draft, for id: DrawingID, choice: ToolChoice? = nil) {
         let row = Drawing(id: id, draft: draft, choice: choice)
-        guard let room = id.room else { write(try JSONEncoder().encode(row), to: id.file); return }
-        let others = liveDrawings().filter { $0.id.room != room || $0.id.seat != id.seat }
-        var rooms: Set<URL> = [room]
-        keepDrawings([row] + others.filter {
-            guard let key = $0.id.room else { return false }
-            if rooms.count < 4 { rooms.insert(key) }
-            return rooms.contains(key)
-        })
+        guard id.room != nil else { write(try JSONEncoder().encode(row), to: id.file); return }
+        keepDrawings(merged([row], with: liveDrawings()))
     }
 
     public func drawing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> Draft? {

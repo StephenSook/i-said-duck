@@ -22,7 +22,8 @@ internal class OnlineCoach(
     private var call: Call? = null
     private var live: LiveSeat? = null
     private var active = false
-    var ticket by mutableStateOf(store.savedCoach(site))
+    val sessions = store.sessions(site)
+    var ticket by mutableStateOf(store.savedCoach(site)?.takeUnless { sessions.containsRoom(it.invite.room) })
         private set
     var state by mutableStateOf(SeatState())
         private set
@@ -43,7 +44,6 @@ internal class OnlineCoach(
     var finishing by mutableStateOf(false)
     var line by mutableStateOf<LastLine?>(null)
 
-    val sessions = store.sessions(site)
     var finishedSession by mutableStateOf<SessionPanel?>(null)
         private set
 
@@ -160,12 +160,21 @@ internal class OnlineCoach(
         line = null
     }
 
-    fun offer(number: Int) { ticket?.let { save(it.offering(number)) } }
+    fun offer(number: Int): Boolean {
+        val room = ticket ?: return false
+        val lobby = state.coachPage is CoachPage.Lobby
+        if (!lobby && room.unused.none { it.seat.number == number }) return false
+        save(room.offering(number))
+        if (!saveFailed || lobby) return true
+        ticket = room
+        return false
+    }
 
     fun edit(sentence: String, answers: List<Goal>) {
         val current = state.coachPage as? CoachPage.Writing ?: return
         words = sentence
         goals = answers
+        if (!madeUp || !current.scene.madeUp) return
         ticket = ticket?.withDraft(CoachDraft(current.roundId, current.scene.id, words, goals))
         // One write after the coach stops typing. Leaving the app writes at once.
         draftSave?.invoke()
@@ -195,7 +204,7 @@ internal class OnlineCoach(
 }
 
 internal class SavedSessions(
-    private val site: String, private val store: SeatStore,
+    val site: String, private val store: SeatStore,
     val send: (SessionRequest, (Int, Boolean, String) -> Unit) -> Unit = ::sendSession,
 ) {
     var pages by mutableStateOf(emptyList<SessionPanel>())
@@ -225,7 +234,7 @@ internal class SavedSessions(
     fun discard(panel: SessionPanel) {
         if (panel !in finished || panel.busy) return
         val next = entries - panel
-        if (waitingUnreadable || !store.saveWaitingSession(site, next.values.toList())) {
+        if (waitingUnreadable || !removeDuplicate() || !store.saveWaitingSession(site, next.values.toList())) {
             panel.note = "Could not forget this room."
             return
         }
@@ -250,13 +259,26 @@ internal class SavedSessions(
             CoachSession.restore(record, site, now)?.let { SessionPanel(it, this) to record }
         }.toMap()
         waitingUnreadable = waiting == null || entries.size != waiting.size
+        if (!removeDuplicate()) reason = "Could not remove the saved room."
+    }
+
+    fun containsRoom(room: String) = entries.values.any { it.ticket.invite.room == room }
+
+    private fun removeDuplicate(): Boolean {
+        if (entries.isEmpty()) return true
+        return runCatching {
+            val active = store.savedCoach(site)
+            active == null || !containsRoom(active.invite.room) || store.saveCoach(null)
+        }.getOrDefault(false)
     }
 
     fun forgetWaiting() = store.forgetWaiting(this)
 
+    val recovery get() = entries.filterKeys { it.receipt != null }
+
     fun clearWaiting(removed: Boolean) {
-        for (panel in entries.keys) panel.forgetWaiting()
-        entries = emptyMap()
+        for (panel in entries.keys) if (panel.receipt == null) panel.forgetWaiting()
+        entries = recovery
         batch = null
         waitingUnreadable = !removed
         reason = if (removed) "" else "Could not forget the waiting rooms."

@@ -30,7 +30,7 @@ class SessionRequest internal constructor(
 
 @Serializable
 class WaitingSession(val ticket: CoachTicket, val savedAt: Long, val unsent: Boolean = false) {
-    fun isFresh(now: Long) = now - savedAt in 0L until 86_400_000L
+    fun isFresh(now: Long) = now - savedAt < 86_400_000L
 
     override fun toString() = "Waiting session"
 }

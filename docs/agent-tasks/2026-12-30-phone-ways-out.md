@@ -39,3 +39,37 @@ The privacy text covers the extra saved data and the time limits. The tests cove
 - With Node 24, `pnpm check` stopped at `check:facts` because the sandbox refused a local tsx pipe. Approval requests for broader access failed. Running the facts and words scripts with `pnpm exec node --import tsx` passed. The facts script leaves 19 web checks to a person and flags 6 missing items.
 - `pnpm lint`, `pnpm typecheck`, `pnpm build` and `git diff --check` passed. `pnpm test` reported 2,080 passed and one skipped in Vitest. `pnpm exec node --test apps/ios/scripts/*.test.mjs` passed all 48. The shared checks read source. They do not tap the screens.
 - No browser run, real Bluetooth handoff, live lost-reply exercise, installed 0.1.6 upgrade, width, keyboard or reduced-motion checks. No app or server was left running.
+
+## After a second reading
+
+I worked outside JetBrains Air because this review ran in the Codex repo copy.
+
+I checked the ten findings against the phone code. The request was to fix the phone paths, keep 0.1.6 saves readable and leave the server alone.
+
+| Finding | What changed |
+| --- | --- |
+| 6 | Both phones wrote the scene ID with the coach's draft. In a match room the words and answers now stay in memory. Whole-ticket tests check for the draft, words and scene ID. |
+| 1 | Forget rooms could hide Delete after a receipt write failed. Both phones keep that page and its recovery ticket. Delete stays available after a failed delete request. |
+| 2 | A failed read looked like an empty list. Both phones show the existing warning and hold new seat work in memory until a good read merges it. This covers both iPhone drawing and waiting-arrow files. Damaged drawings still use the backup path. |
+| 3 | Active and waiting tickets could expire when the clock moved back. Both phones treat future dates as fresh. |
+| 4 | A finished ticket could coexist with its active copy. Both phones remove the duplicate at startup and check again before throwing the room away. A different room stays. |
+| 5 | On iPhone, "They do not match" now asks the same question as Leave room. Android already asked. |
+| 7 | After the lobby, both phones save the invitation record before showing a seat code or opening Share. A failed write leaves the code hidden, shows the storage message and allows another try. |
+| 9 | Only the iPhone privacy sentence changed. Drawings and waiting arrows each have a separate four-room limit. Android already uses one list. |
+| 10 | Android now shows the save fault on both nearby card layouts. On iPhone, Page already shows the fault in NearbyBar above the card. No iPhone card change. |
+
+Android now gives the online sentence field a new identity for each round and scene. It ignores edits from an old writing page. I did not reproduce a late speech result on a phone.
+
+### Open limits
+
+- Finding 8 also affects new rooms. After reopening, "Pick another round" stays hidden. Only the lobby gets choices from the server. The writing view needs server support to offer them again. See `server/src/view.ts:18-22,33-35`. No code change for this finding.
+- A phone that closes before a good read can lose edits still in memory. A recovery ticket still needs the room to be open if the phone loses an unwritten receipt. The earlier limits on late joins and server expiry still apply.
+- No version change, new library or commit.
+
+### Checks on this pass
+
+- I wrote tests first. I saw Swift failures for the full match ticket, lost Delete, future dates, duplicate rooms and both unreadable seat files. A test with an expired row also caught cleanup dropping a pending edit. Tests for the new Swift interfaces first failed to compile. Six shared screen checks failed before the changes. The iPhone card check passed from the start.
+- DuckKit passed 301 tests. The iPhone SDK type check passed after I fixed access to the room ID. The existing warning in `Look.swift:258` remains. I did not run an Xcode build or repeat NearbyKit.
+- Node 24 ran `pnpm check`. The sandbox blocked the local tsx pipe at `check:facts`. Approval requests for that command and the first Swift type check failed. The Swift check worked with the compiler's nested sandbox off.
+- `pnpm lint`, `pnpm typecheck`, `pnpm build` and `git diff --check` passed. Vitest reported 2,080 passed and one skipped. All 55 shared phone checks passed. They read source. I ran the facts, words, look, test routes, scenes, leak and size scripts directly with `pnpm exec node --import tsx`. They passed. Facts still lists 19 manual checks and 6 missing items.
+- I read the Kotlin changes twice. I did not build Android or run its native tests here. No phone, simulator, emulator or browser run. I did not test an installed 0.1.6 upgrade, Bluetooth, live server recovery, device storage failures, screen widths, keyboard use or reduced motion. No app or server was left running.

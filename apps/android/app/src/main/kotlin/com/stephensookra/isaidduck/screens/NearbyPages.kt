@@ -186,10 +186,10 @@ private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
 }
 
 @Composable
-internal fun ShareSeat(code: String, label: String = "Send this code", spoken: String = label, onShare: () -> Unit = {}) {
+internal fun ShareSeat(code: String, label: String = "Send this code", spoken: String = label, onShare: () -> Boolean = { true }) {
     val context = LocalContext.current
     QuietButton(label, spoken = spoken) {
-        onShare()
+        if (!onShare()) return@QuietButton
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code)
         // Keep Copy in the system chooser sensitive too.
         val sensitive = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE
@@ -520,10 +520,11 @@ internal fun PlayerScreen(
             val mine = card.personal[seat.number - 1]
             val record = rounds.content.scenes.find { it.scene.id == round.scene.id }
             if (record != null) {
-                return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine)
+                return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine, fault = view.fault)
             }
             return Page(ROOM, Paint.night, null, footer = {}) {
                 JobCard(null) {
+                    view.fault?.let { Text(it, style = Type.strong) }
                     Text(mine, style = Type.quote)
                     Text(card.text)
                     Text(Sentences.MADE_UP, style = Type.small)

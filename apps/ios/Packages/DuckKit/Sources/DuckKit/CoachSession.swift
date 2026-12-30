@@ -27,7 +27,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
     }
 
     public func isFresh(at now: Date = .now) -> Bool {
-        now.timeIntervalSince(savedAt) >= 0 && now.timeIntervalSince(savedAt) < 86_400
+        now.timeIntervalSince(savedAt) < 86_400
     }
 }
 
@@ -226,6 +226,7 @@ public protocol SessionItem {
 @MainActor @Observable public final class SavedSessions {
     private let item: any SessionItem
     private let waitingItem: any SessionItem
+    private let activeItem: (any SessionItem)?
     // Keep the original record even after the page gets a receipt, until the write succeeds.
     private typealias Entry = (page: CoachSession, record: WaitingSession)
     private var entries: [Entry] = []
@@ -256,7 +257,7 @@ public protocol SessionItem {
     public func discard(_ page: CoachSession) {
         guard finished.contains(where: { $0 === page }), !page.busy else { return }
         let next = entries.filter { $0.page !== page }
-        guard !waitingUnreadable && write(next) else { reason = "Could not forget this room."; return }
+        guard !waitingUnreadable && removeDuplicate() && write(next) else { reason = "Could not forget this room."; return }
         entries = next
         page.forgetWaiting()
     }
@@ -264,7 +265,8 @@ public protocol SessionItem {
     public var unreadable: Bool { receiptsUnreadable || waitingUnreadable }
     public var hasSessions: Bool { !pages.isEmpty || !entries.isEmpty }
 
-    public init(site: RoomSite, item: any SessionItem, waitingItem: any SessionItem) {
+    public init(site: RoomSite, item: any SessionItem, waitingItem: any SessionItem, activeItem: (any SessionItem)? = nil) {
+        self.activeItem = activeItem
         self.item = item
         self.waitingItem = waitingItem
         let decoder = JSONDecoder()
@@ -287,8 +289,22 @@ public protocol SessionItem {
                 }
                 entries.append((page, record))
             }
+            if !removeDuplicate() { reason = "Could not remove the saved room." }
             if records.count != entries.count { waitingUnreadable = !write(entries) }
         } catch { waitingUnreadable = true }
+    }
+
+    public func containsRoom(_ room: String) -> Bool {
+        entries.contains { $0.record.ticket[1] == room }
+    }
+
+    private func removeDuplicate() -> Bool {
+        guard let activeItem, !entries.isEmpty else { return true }
+        do {
+            guard let data = try activeItem.readData() else { return true }
+            let active = try JSONDecoder().decode([String].self, from: data)
+            return active.count < 2 || !containsRoom(active[1]) || activeItem.remove()
+        } catch { return false }
     }
 
     private func write(_ next: [Entry]) -> Bool {
@@ -296,10 +312,10 @@ public protocol SessionItem {
     }
 
     public func forgetWaiting() {
-        for entry in entries { entry.page.forgetWaiting() }
-        entries = []
+        for entry in entries where entry.page.receipt == nil { entry.page.forgetWaiting() }
+        entries.removeAll { $0.page.receipt == nil }
         reason = ""
-        waitingUnreadable = !waitingItem.remove()
+        waitingUnreadable = !write(entries)
     }
 
     private func expire() {

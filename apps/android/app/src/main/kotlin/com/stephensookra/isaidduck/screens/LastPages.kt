@@ -226,10 +226,14 @@ fun CardPage(game: Game, page: View.Finished) {
 }
 
 @Composable
-internal fun NearbyCardPage(card: CardCopy, world: World, exit: () -> Unit, mine: String? = null, digits: (() -> Unit)? = null) {
+internal fun NearbyCardPage(
+    card: CardCopy, world: World, exit: () -> Unit, mine: String? = null,
+    digits: (() -> Unit)? = null, fault: String? = null,
+) {
     if (mine == null) Project(BigPage.Last(card.text))
     Page(card.title, Paint.night, onAbout = null, footer = { CopyButton(card) }) {
         JobCard(null) {
+            fault?.let { Text(it, style = Type.strong) }
             if (mine == null) {
                 Text(card.title, style = Type.small)
                 Title("Read this out loud.")

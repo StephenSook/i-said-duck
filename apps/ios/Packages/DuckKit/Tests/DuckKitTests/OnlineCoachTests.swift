@@ -201,7 +201,17 @@ private struct Desk {
     let ticket = try CoachTicket.created(JSONSerialization.data(withJSONObject: body), site: site)
     var coach = ticket
     coach.notes.taken = [.two]
-    coach.notes.offered?.insert(.one)
+    let failed = coach.offering(.one, lobby: false) { _ in false }
+    #expect(failed == nil && coach.unused.contains { $0.seat == .one })
+    var savedInvite: [String]?
+    let offered = coach.offering(.one, lobby: false) { next in
+        savedInvite = try? next.stored(match: false)
+        return savedInvite != nil
+    }
+    coach = try #require(offered)
+    let storedInvite = try CoachTicket(saved: #require(savedInvite), site: site)
+    #expect(!storedInvite.unused.contains { $0.seat == .one })
+    #expect(coach.offering(.one, lobby: false) { _ in true } == nil)
     var desk = Desk()
     try desk.join()
     try desk.receive(sample("view-writing"))
@@ -210,6 +220,19 @@ private struct Desk {
     let reopened = try CoachTicket(saved: coach.stored(match: false), site: site)
     #expect(reopened.unused.map(\.seat) == [.three, .four, .five])
     #expect(reopened.notes.draft?.words == "Stay here.")
+    let stored = try coach.stored(match: true)
+    for value in ["draft", round.scene.id, "Stay here."] {
+        #expect(!stored.joined().contains(value))
+    }
+    #expect(coach.notes.draft?.words == "Stay here.")
+    var marked = try CoachTicket(saved: stored, site: site)
+    marked.notes.draft = coach.notes.draft
+    #expect(try !marked.stored(match: false).joined().contains(round.scene.id))
+    try desk.receive(sample("view-writing").replacingOccurrences(of: #""madeUp":true"#, with: #""madeUp":false"#))
+    guard case .writing(let other, _) = desk.room.coachPage else { Issue.record("Expected writing"); return }
+    #expect(!other.scene.madeUp)
+    coach.notes.draft = .init(other, words: "Stay here.", goals: [])
+    #expect(try !coach.stored(match: false).joined().contains(other.scene.id))
     #expect(reopened.notes.draft?.goals.isEmpty == true)
     #expect(try CoachTicket(saved: ticket.saved, site: site).unused.isEmpty)
     let place = ServerMsg.Place(seat: .one, joined: false, code: values[3])

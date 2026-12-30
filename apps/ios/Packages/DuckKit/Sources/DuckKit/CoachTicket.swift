@@ -10,11 +10,14 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     public struct Draft: Codable, Sendable {
         public let round, scene, words: String
         private let answers: [String]
+        fileprivate var madeUp = true
+        private enum CodingKeys: CodingKey { case round, scene, words, answers }
         public var goals: [Goal] { answers.compactMap(Goal.init(rawValue:)) }
 
         public init(_ round: Round, words: String, goals: [Goal]) {
             self.round = round.id
             scene = round.scene.id
+            madeUp = round.scene.madeUp
             self.words = words
             answers = goals.map(\.rawValue)
         }
@@ -34,7 +37,9 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     public var notes = Notes()
 
     public func stored(match: Bool) throws -> [String] {
-        record(match: match) + [String(decoding: try JSONEncoder().encode(notes), as: UTF8.self)]
+        var notes = notes
+        if match || hasMatch || notes.draft?.madeUp == false { notes.draft = nil }
+        return record(match: match) + [String(decoding: try JSONEncoder().encode(notes), as: UTF8.self)]
     }
 
     public var screenLink: URL? {
@@ -73,6 +78,13 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
             guard !offered.contains(seat), notes.taken?.contains(seat) != true else { return nil }
             return .init(seat: seat, joined: false, code: saved[3 + seat.rawValue])
         }
+    }
+
+    public func offering(_ seat: Seat, lobby: Bool, save: (Self) -> Bool) -> Self? {
+        guard unused.contains(where: { $0.seat == seat }) else { return lobby ? self : nil }
+        var next = self
+        next.notes.offered?.insert(seat)
+        return save(next) || lobby ? next : nil
     }
 
     public func link(_ place: ServerMsg.Place) -> URL? {

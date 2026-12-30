@@ -43,10 +43,7 @@ struct NearbyBar: View {
                 Button("Back") { player.back(); dismiss() }.buttonStyle(.quiet)
                 if let seat = player.state.seat {
                     Button("Leave room") { confirming = true }.buttonStyle(.quiet)
-                        .alert("Leave the room you saved as seat \(seat.rawValue)?", isPresented: $confirming) {
-                            Button("Leave that room", role: .destructive) { leave(player) }
-                            Button("Keep it", role: .cancel) {}
-                        }
+                        .confirmLeave(player, seat: seat, showing: $confirming, dismiss: dismiss)
                 }
             } else if let desk, desk.state.page != .mismatch {
                 if let notice = desk.state.codeNotice { Text(notice).font(.strong) }
@@ -76,10 +73,17 @@ struct NearbyBar: View {
             if let message = next.message { AccessibilityNotification.Announcement(message).post() }
         }
     }
+}
 
-    func leave(_ player: PlayerRoom) {
-        player.leave()
-        if player.state.fault == nil { dismiss() }
+private extension View {
+    func confirmLeave(_ player: PlayerRoom, seat: Seat, showing: Binding<Bool>, dismiss: DismissAction) -> some View {
+        alert("Leave the room you saved as seat \(seat.rawValue)?", isPresented: showing) {
+            Button("Leave that room", role: .destructive) {
+                player.leave()
+                if player.state.fault == nil { dismiss() }
+            }
+            Button("Keep it", role: .cancel) {}
+        }
     }
 }
 
@@ -162,6 +166,7 @@ struct NearbyPlayer: View {
     let player: PlayerRoom
     @Environment(Game.self) private var game
     @Environment(\.dismiss) private var dismiss
+    @State private var leaving = false
     @State private var asking = false
     @State private var visibleRound: String?
     private var state: PlayerState { player.state }
@@ -186,10 +191,8 @@ struct NearbyPlayer: View {
                     Button("Open the room again") { player.comeBack(id) }.buttonStyle(.main)
                 }
             } else if state.page == .digits, let digits = state.digits {
-                RoomDigits(digits: digits, match: player.sameDigits) {
-                    player.leave()
-                    if player.state.fault == nil { dismiss() }
-                }
+                RoomDigits(digits: digits, match: player.sameDigits) { leaving = true }
+                    .confirmLeave(player, seat: seat, showing: $leaving, dismiss: dismiss)
             } else if let current = state.round, state.confirmed {
                 round(current, seat: seat).id(current.round.id)
             } else {
