@@ -34,8 +34,8 @@ const points = [
 ] as const
 
 const codeIn = (hash: string) => hash.match(/^#([\w-]{22})$/)?.[1]
-/** What came behind the #. index.html has already taken a code out of the address. The address still has one when somebody opens the link in a page that is already here. */
-const given = (hash: string) => globalThis.window?.duckCode ?? (hash[9] ? hash : '')
+/** What came behind the #. index.html has already taken a code out of the address. The address still has one when somebody opens a link in a page that is already here, and that one is the newer. */
+const given = (hash: string) => hash[9] ? hash : globalThis.window?.duckCode ?? ''
 /** The private link is /judges#<code>. The code leaves the address at once and goes to the server in the body, so no address with it is ever asked for. */
 export async function openLink(code: string, ask: typeof fetch = fetch): Promise<'open' | 'closed' | 'lost'> {
   try {

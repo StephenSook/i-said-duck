@@ -121,3 +121,18 @@ test('a private link opens once, and one that is not whole says so', async ({ pa
   await expect(page).toHaveURL('/judges')
   expect(sent).toHaveLength(2)
 })
+
+test('the newer of two private links counts, also when the first is still loading', async ({ page }) => {
+  const sent: (string | null)[] = []
+  await page.route('**/solo/judge', route => { sent.push(route.request().postData()); return route.fulfill({ status: 403 }) })
+  let resume!: () => void
+  const held = new Promise<void>(resolve => { resume = resolve })
+  await page.route('**/assets/*.js', async route => { await held; await route.continue() })
+  await page.goto('/judges#' + 'x'.repeat(22), { waitUntil: 'commit' })
+  await expect(page).toHaveURL('/judges')
+  await page.evaluate(() => { location.hash = '#' + 'y'.repeat(22) })
+  resume()
+  await expect(page.getByText('That private link does not work any more.')).toBeVisible()
+  await expect(page).toHaveURL('/judges')
+  expect(sent).toEqual(['y'.repeat(22)])
+})

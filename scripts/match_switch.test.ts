@@ -64,52 +64,90 @@ test('status names the end of judging, and delete touches match rows only', asyn
   for (const line of db.mock.calls[0]![0].split('\n').filter((l) => l.includes('session'))) expect(line).toContain('from_match = 1')
 })
 
+const fingerprint = (text: string) => createHash('sha256').update(text).digest('hex')
+/** Keeps the fingerprint of the link as the real database does. `fault` breaks the next write before or after it is kept. */
+const linkBase = () => {
+  const kept = { print: null as string | null, fault: null as null | 'before' | 'after', writes: 0 }
+  const db = vi.fn<Database>((sql) => {
+    if (sql.startsWith('SELECT')) return kept.print ? [{ name: 'JUDGE_LINK', value: kept.print }] : []
+    const { fault } = kept
+    kept.fault = null
+    if (fault === 'before') throw Error('private')
+    kept.print = /SELECT 'JUDGE_LINK', '([0-9a-f]{64})' WHERE true/.exec(sql)![1]!
+    kept.writes++
+    if (fault === 'after') throw Error('private')
+    return []
+  })
+  return { kept, db }
+}
+
 test('the judge link goes to the clipboard, its fingerprint to the database, and the code to nobody else', async () => {
-  const place = secret()
+  const mac = secret()
+  const { kept, db } = linkBase()
   const say = vi.fn()
-  const make = async (...more: string[]) => {
-    const db = fake()
-    expect(await run(['judge-link', 'https://duck.test/some/page', ...more], { db, say, secret: place })).toBe(0)
-    const code = place.kept.code!
-    expect(code).toMatch(/^[\w-]{22}$/)
-    expect(place.kept.copied).toBe('https://duck.test/judges#' + code)
-    expect(db.mock.calls.slice(more.length ? 0 : 1)).toEqual([[expect.stringContaining(`SELECT 'JUDGE_LINK', '${createHash('sha256').update(code).digest('hex')}' WHERE true`), '--remote']])
-    expect(db.mock.calls.join() + say.mock.calls.join()).not.toContain(code)
-    return code
+  const link = (...more: string[]) => run(['judge-link', 'https://duck.test/some/page', ...more], { db, say, secret: mac })
+  const works = () => {
+    expect(mac.kept.code).toMatch(/^[\w-]{22}$/)
+    expect(mac.kept.copied).toBe('https://duck.test/judges#' + mac.kept.code)
+    expect(kept.print).toBe(fingerprint(mac.kept.code!))
+    expect(db.mock.calls.join() + say.mock.calls.join()).not.toContain(mac.kept.code)
   }
-  const first = await make()
-  expect(await make()).toBe(first)
+  expect(await link()).toBe(0)
+  works()
+  const first = mac.kept.code
+  mac.kept.copied = ''
+  expect(await link()).toBe(0)
+  works()
+  expect([mac.kept.code, kept.writes]).toEqual([first, 1])
   expect(say.mock.calls.at(-1)![0]).toMatch(/^The same judge link/)
-  expect(await make('--new')).not.toBe(first)
+  expect(await link('--new')).toBe(0)
+  works()
+  expect(mac.kept.code).not.toBe(first)
   expect(say.mock.calls.at(-1)![0]).toBe('Every older judge link has stopped working.')
-  // Every fault says which step stopped and how to go on.
-  for (const [broken, said] of [
-    [{ db: () => { throw Error('private') } }, 'The site did not take the link. Until it does, only an older one works. Run this again with --new.'],
-    [{ secret: { ...place, read: place.read, copy() { throw Error('private') } } }, 'The site has the link, but it did not reach your clipboard. Run this again without --new.'],
+})
+
+test('after every fault the printed words lead to a link that works', async () => {
+  for (const start of ['none', 'a link in use'] as const) for (const [fault, said, next] of [
+    ['before', 'The site did not confirm the new link. Run this again with --new.', ['--new']],
+    ['after', 'The site did not confirm the new link. Run this again with --new.', ['--new']],
+    ['copy', 'The link works, but it did not reach your clipboard. Run this again without --new.', []],
   ] as const) {
+    const mac = secret()
+    const { kept, db } = linkBase()
+    const link = (tools = mac, ...more: string[]) => run(['judge-link', 'https://duck.test', ...more], { db, say, secret: tools })
+    const say = vi.fn()
+    if (start !== 'none') expect(await link()).toBe(0)
     say.mockClear()
-    expect(await run(['judge-link', 'https://duck.test', '--new'], { db: fake(), say, secret: place, ...broken })).toBe(1)
-    expect(say.mock.calls[0]![0]).toMatch(new RegExp('^' + said))
+    if (fault !== 'copy') kept.fault = fault
+    expect(await link(fault === 'copy' ? { ...mac, copy() { throw Error('private') } } : mac, '--new')).toBe(1)
+    expect(say.mock.calls[0]).toEqual([said])
     expect(say.mock.calls.join()).not.toContain('private')
-    expect(await make()).toBe(place.kept.code)
+    expect(await link(mac, ...next)).toBe(0)
+    expect(kept.print).toBe(fingerprint(mac.kept.code!))
+    expect(mac.kept.copied).toBe('https://duck.test/judges#' + mac.kept.code)
   }
-  // After a change by hand on another computer, this Mac still holds the old code. It must not come back.
-  const site = (held: string) => vi.fn<Database>((sql) => sql.startsWith('SELECT') ? [{ name: 'JUDGE_LINK', value: createHash('sha256').update(held).digest('hex') }] : [])
-  for (const mac of [place, secret()]) {
-    const before = { ...mac.kept }
-    const db = site('made by hand')
-    say.mockClear()
-    expect(await run(['judge-link', 'https://duck.test'], { db, say, secret: mac })).toBe(1)
-    expect(say.mock.calls[0]![0]).toMatch(/^The site has another judge link than this Mac\. Nothing was changed\./)
-    expect(db).toHaveBeenCalledOnce()
-    expect(mac.kept).toEqual(before)
-    expect(await run(['judge-link', 'https://duck.test', '--new'], { db, say, secret: mac })).toBe(0)
-  }
-  expect(await run(['judge-link', 'https://duck.test'], { db: site(place.kept.code!), say, secret: place })).toBe(0)
   // A Keychain that did not keep it must not leave a link that works and that nobody has.
-  const db = fake()
+  const { kept, db } = linkBase()
+  const say = vi.fn()
   expect(await run(['judge-link', 'https://duck.test'], { db, say, secret: { ...secret(), write() {} } })).toBe(1)
-  for (const [sql] of db.mock.calls) expect(sql).toMatch(/^SELECT /)
+  expect([kept.writes, say.mock.calls[0]![0]]).toEqual([0, 'The Keychain did not keep the new code. The site was not changed.'])
+})
+
+test('a code that somebody took off the site by hand never comes back from this Mac', async () => {
+  const leaked = 'leaked-code-of-22-char'
+  // Another link made by hand, the link only deleted (step 1 of the page), and a Mac that never had one.
+  for (const [mac, print] of [[secret(leaked), fingerprint('made by hand')], [secret(leaked), null], [secret(), fingerprint('made by hand')]] as const) {
+    const { kept, db } = linkBase()
+    const say = vi.fn()
+    const before = { ...mac.kept }
+    kept.print = print
+    expect(await run(['judge-link', 'https://duck.test'], { db, say, secret: mac })).toBe(1)
+    expect(say.mock.calls[0]![0]).toMatch(/Nothing was changed\. Use --new/)
+    expect([kept.print, kept.writes, mac.kept]).toEqual([print, 0, before])
+    expect(await run(['judge-link', 'https://duck.test', '--new'], { db, say, secret: mac })).toBe(0)
+    expect(kept.print).toBe(fingerprint(mac.kept.code!))
+    expect(mac.kept.code).not.toBe(leaked)
+  }
 })
 
 const root = mkdtempSync(join(tmpdir(), 'check-site-'))

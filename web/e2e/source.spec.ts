@@ -528,6 +528,24 @@ test('a slow address lets the coach write immediately and choose after the deadl
   await expect(page.locator('footer')).toContainText('made-up')
 })
 
+test('words stay when the match files are taken away while the coach still writes', async ({ page }) => {
+  const source = await serve(page)
+  let resume!: () => void
+  source.wait = new Promise(resolve => { resume = resolve })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Use my words' }).click()
+  await page.getByLabel('Your sentence').fill('Wait at the gate.')
+  resume()
+  await expect(page.getByRole('button', { name: 'See the round' })).toBeVisible()
+  source.address = null
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByRole('alert')).toContainText('Season unavailable', { timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'See the round' })).toHaveCount(0)
+  await page.getByRole('button', { name: sample }).click()
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Wait at the gate.')
+  await expect(page.locator('footer')).toContainText('made-up')
+})
+
 test('retry reads a fresh complete set at the same address', async ({ page }) => {
   const source = await serve(page)
   source.fault = 'missing'

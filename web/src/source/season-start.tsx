@@ -55,6 +55,10 @@ function Gate({ address, choose, wanted }: Props) {
   useEffect(() => {
     if (ready && !ready.data.madeUp) return watchMatchEnd(() => choose(ready))
   }, [choose, ready])
+  // Somebody can write here for a while after the files came. The words stay when the files go.
+  useEffect(() => {
+    if (ready && !ready.data.madeUp) return watchStillOpen(() => setResult('failed'))
+  }, [ready])
   const failed = result === 'failed' || result === 'slow'
   return <div className="page bg-sun">
     <div className="page-first">

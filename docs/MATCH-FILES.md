@@ -29,7 +29,7 @@ pnpm data:switch check judges https://ADDRESS-OF-THE-SITE
 pnpm data:switch status
 ```
 
-The first command puts the judge link on your clipboard. It never prints it. Paste it in the private testing notes for judges, and nowhere else: not in this repo, an issue, a message or a film. Its code stays in the Keychain of this Mac, and the database holds only a fingerprint of it. Run the command again to copy the same link. With `--new` it makes another one. Every older link stops working at the next request, and so does every match room and saved match session that was made with it. If a step fails, the command says which one and how to run it again. When the site holds another link than this Mac, the command stops and changes nothing until you add `--new`.
+The first command puts the judge link on your clipboard. It never prints it. Paste it in the private testing notes for judges, and nowhere else: not in this repo, an issue, a message or a film. Its code stays in the Keychain of this Mac, and the database holds only a fingerprint of it. Run the command again to copy the same link. With `--new` it makes another one. Every older link stops working at the next request, and so does every match room and saved match session that was made with it. If a step fails, the command says which one and how to run it again. Without `--new` it never changes a link: when the site and this Mac do not hold the same one, it stops.
 
 The check fails when the site is in any other state than the one you name (`judges`, `everyone` or `made-up`). For `judges` it first proves that nobody without the link gets in: every file answers 404 and a new room is made up. Then it opens the files with the link, and reads the maps of a new room the way a phone does. It prints status codes, sizes and whether the shape is right, never what is in a file. It opens two empty rooms, which are gone after a day.
 
@@ -46,14 +46,14 @@ The check fails when the site is in any other state than the one you name (`judg
 
 A room and a saved session keep the maps of the upload they were played on, also after a newer upload. Under `judges` they stay open only while the judge link they were made with is the one in use. `everyone` opens them all. When you go back to `judges`, one that was made without the judge link in use closes.
 
-A page that was already open holds its match files. It asks the site again when somebody comes back to it, and every five minutes. When the site says twice that there are none, the page loads again with made-up rounds. Without a connection it cannot ask, so it keeps them until judging ends.
+A page that was already open holds its match files. It asks the site again when somebody comes back to it, and every five minutes. When the site says twice that there are none, the page loads again with made-up rounds. A page that the Back button brings back from memory loads again at once. Without a connection it cannot ask, so it keeps them until judging ends.
 
 **If the link leaks**, run `pnpm data:switch judge-link SITE --new` on the Mac that holds it. Without that Mac, do this from any computer:
 
 1. In the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings WHERE name IN ('DATA_MODE', 'JUDGE_LINK');`. A missing switch means off. Open `/solo/now` on the site: it must say `{"address":null}`.
 2. To let judges in again, make a new code in your own terminal. It prints the code and then its fingerprint: `node -e "const c=require('crypto'),k=c.randomBytes(16).toString('base64url');console.log(k,c.createHash('sha256').update(k).digest('hex'))"`
 3. In the same Console run `INSERT OR REPLACE INTO settings (name, value) VALUES ('JUDGE_LINK', 'THE-FINGERPRINT');`. Only the fingerprint goes there. The new link is the address of the site, `/judges#` and the code. Then turn the switch on again: `INSERT OR REPLACE INTO settings (name, value) VALUES ('DATA_MODE', 'judges');`.
-4. Always use `--new` for the next `judge-link` command on the Mac. Without it the command stops, because the Mac still holds the old code.
+4. Always use `--new` for the next `judge-link` command on the Mac. Without it the command stops, also after step 1 alone, because the Mac still holds the old code.
 
 `pnpm data:switch everyone` takes the lock away. Do not use it unless Cloud9 staff said that the open site may show match files.
 

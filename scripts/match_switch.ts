@@ -126,26 +126,35 @@ export async function checkSite(wanted: string, site: string, say: Tools['say'],
   return good ? 0 : 1
 }
 
-/** The database gets the fingerprint alone, so nobody can read the link out of it. */
+/** The database gets the fingerprint alone, so nobody can read the link out of it.
+ *  Without --new this never changes a link: it copies the one in use, or makes the very first one. So a code that leaked and was taken off the site by hand,
+ *  on a computer without this Keychain, cannot come back from here. */
 function judgeLink(site: string, fresh: boolean, { db, say, secret }: Tools, place: Place) {
   const { origin } = new URL(site)
-  const old = fresh ? null : secret.read()
   const print = (text: string) => createHash('sha256').update(text).digest('hex')
-  // Somebody without this Mac may have made another link by hand, because this one leaked. Never bring the old one back.
-  const held = fresh ? null : db("SELECT name, value FROM settings WHERE name = 'JUDGE_LINK'", place).find(r => r.name === 'JUDGE_LINK')?.value
-  if (held && (!old || held !== print(old))) {
-    say('The site has another judge link than this Mac. Nothing was changed. Use --new to make one that works, which closes the one in use.')
-    throw Error()
-  }
-  const code = old && CODE.test(old) ? old : randomBytes(16).toString('base64url')
-  if (code !== old) secret.write(code)
-  if (secret.read() !== code) throw Error()
-  // The Keychain first, because a link that nobody has cannot be copied again.
   const step = (what: string, job: () => void) => { try { job() } catch { say(what); throw Error() } }
-  step('The site did not take the link. Until it does, only an older one works. Run this again with --new.', () => { db(set('JUDGE_LINK', print(code)), place) })
-  step('The site has the link, but it did not reach your clipboard. Run this again without --new.', () => secret.copy(origin + '/judges#' + code))
-  say((code === old ? 'The same judge link' : 'A new judge link') + ' is on your clipboard. Paste it in the private testing notes and nowhere else.')
-  if (code !== old) say('Every older judge link has stopped working.')
+  const copy = (code: string) => step('The link works, but it did not reach your clipboard. Run this again without --new.', () => secret.copy(origin + '/judges#' + code))
+  const where = 'is on your clipboard. Paste it in the private testing notes and nowhere else.'
+  if (!fresh) {
+    const old = secret.read()
+    const held = db("SELECT name, value FROM settings WHERE name = 'JUDGE_LINK'", place).find(r => r.name === 'JUDGE_LINK')?.value
+    if (old && held === print(old)) {
+      copy(old)
+      say('The same judge link ' + where)
+      return
+    }
+    if (old || held) {
+      say('This Mac and the site do not hold the same judge link. Nothing was changed. Use --new to make one that works. It closes any link in use.')
+      throw Error()
+    }
+  }
+  const code = randomBytes(16).toString('base64url')
+  // The Keychain first, because a link that nobody has cannot be copied again.
+  step('The Keychain did not keep the new code. The site was not changed.', () => { secret.write(code); if (secret.read() !== code) throw Error() })
+  step('The site did not confirm the new link. Run this again with --new.', () => { db(set('JUDGE_LINK', print(code)), place) })
+  copy(code)
+  say('A new judge link ' + where)
+  say('Every older judge link has stopped working.')
 }
 
 export async function matchSwitch(args: string[], tools: Tools): Promise<number> {
