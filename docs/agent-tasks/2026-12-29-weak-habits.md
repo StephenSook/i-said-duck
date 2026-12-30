@@ -1,3 +1,5 @@
+# Weak habits never sound sure
+
 ### Result
 - Added one fixed-seed wording audit covering 288 made-up habits, with few and many samples, no later test, and held, faded, or unclear later results.
 - The audit uses every numeric value in `rule.ts` for round-count cases on both sides, plus hit counts on both sides of `OFTEN` and `GONE`. It finished in 1,347 ms in the final run, under five seconds.
@@ -29,3 +31,12 @@
 - No browser test or full `pnpm check` was run. `OldNote.test.tsx`, `honest.test.tsx`, `held.test.ts`, `count.test.ts`, and `scripts/check_words.test.ts` were not run, to avoid repeating the existing coverage described above.
 - The combined command containing `say.test.ts` ran twice; the second run was unnecessary because that suite had not changed.
 - No files in `server`, `contracts`, `core`, `spec`, `web/src/net`, or `reader` were changed. `docs/JETBRAINS-LOG.md`, `AI_SHOWCASE.md`, `JUDGES.md`, and `docs/facts.json` were not edited.
+
+## After the agent
+
+- The new button text told a coach that a habit had faded before the coach could guess. We keep "Practise this" until the later matches are open. After that a faded habit says "Try an old round".
+- We added a test that the page before the guess is the same whatever the later matches say. It failed on the agent's version and passes now.
+- The agent changed "No count." to "Not tested yet." when we have no habit at all. Two older browser tests failed for that. We put it back.
+- We kept its other findings: a habit with too few later rounds now says so, and an old note without a later test says "Not tested yet."
+
+Commits: 7b1cfbd9581f, d5c7f09b4627
