@@ -1,0 +1,195 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { expect, test } from 'vitest'
+
+const scanner = join(process.cwd(), 'scripts/check_private_push.ts')
+const zero = '0'.repeat(40)
+
+function makeRepo(names?: string[], allowed?: string[]) {
+  const root = mkdtempSync(join(process.cwd(), '.private-push-'))
+  const repo = join(root, 'repo')
+  const globalConfig = join(root, 'global-config')
+  mkdirSync(repo)
+  writeFileSync(globalConfig, '')
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),
+    GIT_CONFIG_GLOBAL: globalConfig,
+    GIT_CONFIG_NOSYSTEM: '1',
+  }
+  const git = (args: string[]) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim()
+  git(['init', '-q', '-b', 'main'])
+  git(['config', 'user.name', 'Made Up User'])
+  git(['config', 'user.email', 'made-up@example.invalid'])
+  if (names) {
+    const file = join(root, 'private-names.txt')
+    writeFileSync(file, names.join('\n'))
+    git(['config', 'duck.privateNames', file])
+  }
+  if (allowed) {
+    const file = join(root, 'allowed-words.txt')
+    writeFileSync(file, allowed.join('\n'))
+    git(['config', 'duck.allowedWords', file])
+  }
+  const commit = (file: string, text: string, message = 'made up change') => {
+    mkdirSync(dirname(join(repo, file)), { recursive: true })
+    writeFileSync(join(repo, file), text)
+    git(['add', '--', file])
+    git(['commit', '-qm', message])
+    return git(['rev-parse', 'HEAD'])
+  }
+  const run = (head = git(['rev-parse', 'HEAD'])) => spawnSync(
+    process.execPath,
+    ['--import', import.meta.resolve('tsx'), scanner],
+    {
+      cwd: repo,
+      env,
+      encoding: 'utf8',
+      input: `refs/heads/main ${head} refs/heads/main ${zero}\n`,
+    },
+  )
+  return { root, repo, env, git, commit, run }
+}
+
+test('the private push check reads only its repo settings and checks every pushed commit', () => {
+  const clean = makeRepo(['Quillfeather', 'Zorkex'])
+  try {
+    clean.commit('notes.txt', 'zorkexy is not a whole word\nordinary text')
+    const result = clean.run()
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+  } finally {
+    rmSync(clean.root, { recursive: true })
+  }
+
+  const inFile = makeRepo(['Quillfeather'])
+  try {
+    const head = inFile.commit('notes.txt', 'ordinary text\nQUILLFEATHER was here')
+    const result = inFile.run(head)
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(`${head} notes.txt:2`)
+    expect(result.stdout).not.toContain('Quillfeather')
+  } finally {
+    rmSync(inFile.root, { recursive: true })
+  }
+
+  const inMessage = makeRepo(['Zorkex'])
+  try {
+    const head = inMessage.commit('notes.txt', 'ordinary text', 'Zorkex moved the made-up note')
+    const result = inMessage.run(head)
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(`${head} commit message:1`)
+    expect(result.stdout).not.toContain('Zorkex')
+  } finally {
+    rmSync(inMessage.root, { recursive: true })
+  }
+
+  const removedLater = makeRepo(['Quillfeather'])
+  try {
+    const added = removedLater.commit('notes.txt', 'Quillfeather was added')
+    const head = removedLater.commit('notes.txt', 'ordinary text', 'removed the old made-up line')
+    const result = removedLater.run(head)
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(`${added} notes.txt:1`)
+    expect(result.stdout).not.toContain('Quillfeather')
+  } finally {
+    rmSync(removedLater.root, { recursive: true })
+  }
+
+  const noSetting = makeRepo()
+  try {
+    noSetting.commit('notes.txt', 'ordinary text')
+    const result = noSetting.run()
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim().split('\n')).toEqual(['private check did not run'])
+  } finally {
+    rmSync(noSetting.root, { recursive: true })
+  }
+
+  for (const names of [undefined, []]) {
+    const invalid = makeRepo(names)
+    try {
+      invalid.commit('notes.txt', 'ordinary text')
+      if (!names) {
+        const missing = join(invalid.root, 'missing-names.txt')
+        invalid.git(['config', 'duck.privateNames', missing])
+      }
+      const result = invalid.run()
+      expect(result.status).toBe(1)
+      expect(result.stdout).toContain('names file')
+    } finally {
+      rmSync(invalid.root, { recursive: true })
+    }
+  }
+
+  const allowedWord = makeRepo(['Hope'])
+  try {
+    const file = join(allowedWord.repo, 'allowed-words.txt')
+    writeFileSync(file, 'hope')
+    allowedWord.git(['config', 'duck.allowedWords', file])
+    allowedWord.commit('notes.txt', 'Hope gave the duck a made-up name')
+    expect(allowedWord.run().status).toBe(0)
+  } finally {
+    rmSync(allowedWord.root, { recursive: true })
+  }
+
+  const personalPath = makeRepo(['Quillfeather'])
+  try {
+    const head = personalPath.commit('notes.txt', 'Saved in ' + ['', 'Users', 'madeup-home', 'Documents', 'note.txt'].join('/'))
+    const result = personalPath.run(head)
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(`${head} notes.txt:1`)
+    expect(result.stdout).not.toContain('madeup-home')
+  } finally {
+    rmSync(personalPath.root, { recursive: true })
+  }
+}, 30_000)
+
+test('a name added while resolving a merge blocks the push', () => {
+  const repo = makeRepo(['Quillfeather'])
+  try {
+    repo.commit('notes.txt', 'base line')
+    repo.git(['checkout', '-q', '-b', 'side'])
+    repo.commit('notes.txt', 'side line')
+    repo.git(['checkout', '-q', 'main'])
+    repo.commit('notes.txt', 'main line')
+    const merge = spawnSync('git', ['merge', '--no-ff', 'side', '-m', 'made up merge'], { cwd: repo.repo, env: repo.env, stdio: 'ignore' })
+    expect(merge.status).toBe(1)
+    writeFileSync(join(repo.repo, 'notes.txt'), 'Quillfeather resolved the conflict')
+    repo.git(['add', 'notes.txt'])
+    repo.git(['commit', '-qm', 'made up resolution'])
+    const head = repo.git(['rev-parse', 'HEAD'])
+    const result = repo.run(head)
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(`${head} notes.txt:1`)
+    expect(result.stdout).not.toContain('Quillfeather')
+  } finally {
+    rmSync(repo.root, { recursive: true })
+  }
+}, 30_000)
+
+test('a private name in an added file name stops the push without showing the name', () => {
+  const repo = makeRepo(['Quillfeather'])
+  try {
+    const head = repo.commit('Quillfeather.txt', 'ordinary text')
+    const result = repo.run(head)
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain(`${head} ***.txt:1`)
+    expect(result.stdout).not.toContain('Quillfeather')
+  } finally {
+    rmSync(repo.root, { recursive: true })
+  }
+})
+
+test('a thousand invented names and fifty commits take under five seconds', () => {
+  const repo = makeRepo(Array.from({ length: 1_000 }, (_, i) => `InventedName${i.toString().padStart(4, '0')}`))
+  try {
+    for (let i = 0; i < 50; i++) repo.commit('notes.txt', `ordinary text ${i}`, `made up commit ${i}`)
+    const start = performance.now()
+    const result = repo.run()
+    const took = performance.now() - start
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    expect(took).toBeLessThan(5_000)
+  } finally {
+    rmSync(repo.root, { recursive: true })
+  }
+}, 30_000)

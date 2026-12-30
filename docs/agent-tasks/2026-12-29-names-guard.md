@@ -1,0 +1,27 @@
+# Push checks look for private names
+
+## Request
+
+Check every new pushed line and commit message for private names and personal paths, using lists from local Git settings.
+
+## What changed
+
+The pre-push hook passes its ref updates to a scanner. The scanner checks added lines and each commit message, including merge resolutions, and shows only the commit, file and line. `duck.privateNames` must point outside this repo. Optional `duck.allowedWords` ignores exact normal words.
+
+The README now explains how the private check works. Tests use temporary Git repos, invented names and isolated Git settings.
+
+## Checks
+
+- `pnpm exec vitest run scripts/leak_scan_packed.test.ts scripts/private_push_scan.test.ts`: 2 test files passed, 26 tests passed.
+- `pnpm exec eslint scripts/leak_scan.ts scripts/check_private_push.ts scripts/private_push_scan.test.ts`: exited 0 with no output.
+- `bash -n .githooks/pre-push`: exited 0 with no output.
+
+## Why this was done outside Air
+
+This task changed the pre-push hook and its temporary-repo tests in this checkout.
+
+Commits: not committed as requested.
+
+## Not checked
+
+The real hook and this computer's Git settings were not run or read. `pnpm check` was not run because its history check requires a commit for this record, and this work must stay uncommitted.
