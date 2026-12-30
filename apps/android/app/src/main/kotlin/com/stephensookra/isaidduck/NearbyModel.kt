@@ -105,7 +105,16 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
             }
         }
 
-        fun close() {
+        fun restart() {
+            val view = host ?: return
+            if (view.phase == DeskPhase.KEYS && view.secondsLeft == 0 && !view.room?.missing.isNullOrEmpty()) {
+                finish(restart = true)
+            }
+        }
+
+        fun close() = finish(restart = false)
+
+        private fun finish(restart: Boolean) {
             if (closed) return
             closed = true
             alerts.update(null)
@@ -116,7 +125,7 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
                 val kept = file.exists()
                 main.execute {
                     saved = kept
-                    if (session === this@Session) session = null
+                    if (session === this@Session) session = if (restart) Session(true, null) else null
                 }
                 loop.close()
             }

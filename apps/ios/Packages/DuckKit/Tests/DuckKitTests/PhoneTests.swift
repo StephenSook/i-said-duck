@@ -198,6 +198,20 @@ import Testing
         #expect(try files.read(.solo) == nil)
     }
 
+    @Test @MainActor func keepOldSingleDrawingWhenAnotherSeatDraws() throws {
+        let room = Room(content: try madeUp())
+        let files = MemoryStore()
+        let invite = try CoachSessionTests().ticket().invite
+        let ids = [Seat.one, .two].map { DrawingID(round: room.roundID, seat: $0, invite: invite) }
+        let first = Draft.staying(at: room.scene.start(of: .one))
+        SavedPlay(store: files).save(first, for: ids[0])
+        let legacy = try #require(files[.liveDrawing])
+        #expect(legacy.first == 123)
+        SavedPlay(store: files).save(.staying(at: room.scene.start(of: .two)), for: ids[1])
+        let back = SavedPlay(store: files)
+        #expect(back.drawing(ids[0], scene: room.scene, endsAt: 10, content: room.content) == first)
+    }
+
     @Test func aLostLiveDraftIsDifferentFromALock() throws {
         let files = MemoryStore()
         let saved = SavedPlay(store: files)
@@ -297,4 +311,22 @@ import Testing
         #expect(saved.notice == "Could not save your changes.")
         #expect(files[.soloDrawing] == latest)
     }
+}
+
+@Test func cancelRewriteRestoresTheLastResultAfterRestart() throws {
+    let content = try madeUp()
+    var room = Room(content: content)
+    try room.send("Wait.", goals: [.ignore])
+    try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
+    try room.reveal()
+    try room.next()
+    room.markGoals([])
+    var back = try Room.Snapshot(room).restore(content)
+    back.cancelRewrite()
+    guard case .revealed(let result, _) = back.view else { Issue.record("Missing result"); return }
+    #expect(result.goals == [.ignore] && result.answers.count == 1)
+    try back.next()
+    try back.send("Go.")
+    back.cancelRewrite()
+    if case .drawing = back.view {} else { Issue.record("Already started") }
 }

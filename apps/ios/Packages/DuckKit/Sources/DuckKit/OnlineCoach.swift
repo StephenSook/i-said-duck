@@ -57,7 +57,7 @@ public enum CoachPage: Sendable {
     case writing(Round, LiveShown?)
     case waiting(Round, locked: Int, said: Int, revealFrom: Date)
 
-    public struct Choice: Decodable, Identifiable, Sendable {
+    public struct Choice: Codable, Identifiable, Sendable {
         public let id, team, map, side, ability: String
         public let early: Count
     }
@@ -83,6 +83,7 @@ extension CoachAction {
     func fits(_ page: CoachPage?, _ view: ServerMsg.View?, at now: Date) -> Bool {
         switch (self, page, view) {
         case (.pick(let id), .lobby(_, let choices), _): choices.contains { $0.id == id }
+        case (.pick(let id), .writing(_, nil), _): !id.isEmpty
         case (.seal(let id, _, let goals), .writing(let round, _), _): id == round.id && !goals.isEmpty
         case (.reveal(let id), .waiting(let round, let locked, _, let from), _):
             id == round.id && (locked == Seat.allCases.count || now >= from)

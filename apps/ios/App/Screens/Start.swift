@@ -165,6 +165,7 @@ struct GoalChoices: View {
                 ))
                 .toggleStyle(CheckStyle())
             }
+            if goals.isEmpty { Text("Choose at least one answer.").font(.strong) }
             if practice, let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
         }
         .onChange(of: goals) { if practice { game.forgetRefusal() } }
@@ -285,7 +286,7 @@ private struct OnlineHostButton: View {
     }
 
     private func enter(_ ticket: CoachTicket) {
-        game.line = RoomLine(coach: ticket, saved: game.saved, content: game.content)
+        game.line = RoomLine(coach: ticket, saved: game.saved, content: game.content, sessions: game.sessions)
         game.joining = true
         previous = nil
     }

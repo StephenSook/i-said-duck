@@ -37,7 +37,7 @@ internal class OnlineCoach(
     val ready get() = state.status == Status.Online && !state.sending
     val expired get() = live?.matchEnded == true
     val madeUp get() = live?.hasMatch != true
-    private var draftId: String? = null
+    private var draftId: Pair<String, String>? = null
     var words by mutableStateOf("")
     var goals by mutableStateOf(listOf(Goal.OneClears))
     var finishing by mutableStateOf(false)
@@ -49,7 +49,7 @@ internal class OnlineCoach(
 
     init {
         if (sessions.pending.isNotEmpty()) sessions.retryPending()
-        else if (ticket == null && sessions.pages.isEmpty() && !sessions.unreadable) create()
+        else if (ticket == null && sessions.finished.isEmpty() && sessions.pages.isEmpty() && !sessions.unreadable) create()
     }
 
     fun create() {
@@ -108,11 +108,17 @@ internal class OnlineCoach(
         val shown = (next.view as? View.Revealed)?.now
         if (shown != null && (previous == null || previous.id != shown.id || previous.coachReading != shown.coachReading)) {
             line = null
+            ticket?.let { save(it.withLobby(it.choices, it.taken + shown.answers.map { answer -> answer.seat.number })) }
         }
         state = next
         if (next.token == null) {
             if (next.status == Status.Finished && next.view is View.Finished) {
-                ticket?.let { finishedSession = SessionPanel(CoachSession(it), sessions) }
+                ticket?.let { finishedSession = sessions.keepFinished(it.withDraft(null)) }
+                if (finishedSession?.stored == false) {
+                    saveFailed = true
+                    forgetDraft()
+                    return
+                }
             }
             maps?.clear()
             save(null)
@@ -121,16 +127,23 @@ internal class OnlineCoach(
         }
         ticket?.let { if (!it.match && live?.hasMatch == true) save(it.withMatch()) }
         when (val page = next.coachPage) {
+            is CoachPage.Lobby -> ticket?.let { save(it.withLobby(page.habits, page.seats.filter { p -> p.joined }.map { p -> p.seat.number }.toSet())) }
             is CoachPage.Writing -> {
                 maps?.showWriting(page)
-                if (page.roundId != draftId) {
+                val key = page.roundId to page.scene.id
+                if (key != draftId) {
                     forgetDraft()
-                    draftId = page.roundId
-                    words = page.before?.wording.orEmpty()
-                    goals = page.before?.goals?.map { it.goal } ?: listOf(Goal.OneClears)
+                    draftId = key
+                    val draft = ticket?.draft?.takeIf { it.round == page.roundId && it.scene == page.scene.id }
+                    if (draft == null && ticket?.draft != null) save(ticket?.withDraft(null))
+                    words = draft?.words ?: page.before?.wording.orEmpty()
+                    goals = draft?.goals ?: page.before?.goals?.map { it.goal } ?: listOf(Goal.OneClears)
                 }
             }
-            is CoachPage.Waiting -> forgetDraft()
+            is CoachPage.Waiting -> {
+                if (ticket?.draft != null) save(ticket?.withDraft(null))
+                forgetDraft()
+            }
             else -> maps?.show(next.view)
         }
     }
@@ -141,6 +154,15 @@ internal class OnlineCoach(
         goals = emptyList()
         finishing = false
         line = null
+    }
+
+    fun offer(number: Int) { ticket?.let { save(it.offering(number)) } }
+
+    fun edit(sentence: String, answers: List<Goal>) {
+        val current = state.coachPage as? CoachPage.Writing ?: return
+        words = sentence
+        goals = answers
+        save(ticket?.withDraft(CoachDraft(current.roundId, current.scene.id, words, goals)))
     }
 
     fun send(action: CoachAction) { live?.command(action) }
@@ -172,7 +194,36 @@ internal class SavedSessions(
         private set
     // Keep each original ticket until its receipt is on disk, even after a successful reply.
     private var entries by mutableStateOf(emptyMap<SessionPanel, WaitingSession>())
-    val pending get() = entries.keys.toList()
+    val pending get() = entries.filterValues { !it.unsent }.keys.toList()
+    val finished get() = entries.filterValues { it.unsent && it.isFresh(store.now()) }.keys.toList()
+
+    fun label(panel: SessionPanel): String {
+        val date = entries[panel]?.savedAt ?: return ""
+        return "Room opened " + java.text.DateFormat.getDateTimeInstance(
+            java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(date))
+    }
+
+    fun keepFinished(ticket: CoachTicket): SessionPanel {
+        expire()
+        val panel = SessionPanel(CoachSession(ticket), this)
+        entries.keys.firstOrNull { it.sameRoom(panel) }?.let { return it }
+        val next = entries + (panel to WaitingSession(ticket, ticket.savedAt, unsent = true))
+        panel.stored = ticket.valid(site, store.now()) && !waitingUnreadable &&
+            store.saveWaitingSession(site, next.values.toList())
+        if (panel.stored) entries = next
+        return panel
+    }
+
+    fun discard(panel: SessionPanel) {
+        if (panel !in finished || panel.busy) return
+        val next = entries - panel
+        if (waitingUnreadable || !store.saveWaitingSession(site, next.values.toList())) {
+            panel.note = "Could not forget this room."
+            return
+        }
+        entries = next
+        panel.forgetWaiting()
+    }
     private val receiptsUnreadable: Boolean
     private var waitingUnreadable by mutableStateOf(false)
     val unreadable get() = receiptsUnreadable || waitingUnreadable
@@ -196,7 +247,7 @@ internal class SavedSessions(
     fun forgetWaiting() = store.forgetWaiting(this)
 
     fun clearWaiting(removed: Boolean) {
-        for (panel in pending) panel.forgetWaiting()
+        for (panel in entries.keys) panel.forgetWaiting()
         entries = emptyMap()
         batch = null
         waitingUnreadable = !removed
@@ -216,9 +267,10 @@ internal class SavedSessions(
         val record = page.waiting ?: return false
         if (waitingUnreadable || !record.isFresh(store.now())) return false
         // The coach can come back to a room that already waits here. This page then takes the older one's place.
-        val older = entries.keys.find { it !== page && it.sameRoom(page) }
-        if (older?.busy == true || (older == null && page !in entries && entries.size >= 4)) return false
-        val next = (if (older == null) entries else entries - older) + (page to (older?.let { entries[it] } ?: record))
+        val older = entries.keys.find { it.sameRoom(page) }
+        if (older !== page && older?.busy == true) return false
+        if ((older == null || older !in pending) && pending.size >= 4) return false
+        val next = (if (older == null) entries else entries - older) + (page to (older?.let { entries[it] }?.takeUnless { it.unsent } ?: record))
         if (!store.saveWaitingSession(site, next.values.toList())) return false
         entries = next
         return true
@@ -271,6 +323,7 @@ internal class SavedSessions(
 
 internal class SessionPanel(private val page: CoachSession, private val sessions: SavedSessions) {
     val receipt get() = page.receipt
+    val screenLink get() = if (unsent) page.screenLink else null
     fun sameSession(other: SessionPanel) = page.link == other.page.link
     fun sameRoom(other: SessionPanel) = page.room != null && page.room == other.page.room
     var confirm by mutableStateOf(false)
@@ -286,7 +339,20 @@ internal class SessionPanel(private val page: CoachSession, private val sessions
     val waiting get() = page.waiting
     val shouldClearWaiting get() = page.shouldClearWaiting
 
-    fun forgetWaiting() = page.forgetWaiting()
+    var discarded by mutableStateOf(false)
+        private set
+    val unsent get() = this in sessions.finished
+    fun discard() = sessions.discard(this)
+    fun forgetWaiting() {
+        page.forgetWaiting()
+        discarded = true
+    }
+
+    fun saveFromTap() {
+        save {
+            if (waiting != null && this in sessions.pending && page.lostReply) save()
+        }
+    }
 
     fun save(done: () -> Unit = {}) {
         if (page.shouldClearWaiting) {

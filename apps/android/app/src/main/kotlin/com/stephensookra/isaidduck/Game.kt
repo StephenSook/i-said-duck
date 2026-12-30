@@ -284,6 +284,10 @@ class Game private constructor(val first: Content, private var pending: String?,
     fun back() = show(open.dropLast(1))
     fun backToArrows() = show(emptyList())
 
+    fun cancelRewrite() {
+        if (!busy) accept(Step.Done(room.cancelRewrite()))
+    }
+
     var onLift: ((Sketch) -> Unit)? = null
     var onSketch: ((Sketch) -> Unit)? = null
 

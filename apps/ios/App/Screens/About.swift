@@ -21,10 +21,10 @@ struct About: View {
                 Button("Clear the widget") { LastCardFile.save(nil) }.buttonStyle(.quiet)
                 section("Live room", RoomSite.notice)
                 Button("Forget rooms") { forgetting = true }.buttonStyle(.quiet)
-                    .alert("Remove all live seats and waiting arrows?", isPresented: $forgetting) {
+                    .alert("Forget all live seats, drafts and finished rooms?", isPresented: $forgetting) {
                         Button("Cancel", role: .cancel) {}
                         Button("Forget rooms", role: .destructive) { game.forgetRooms() }
-                    } message: { Text("You may not get these seats back.") }
+                    } message: { Text("You may lose seats or the chance to delete a pending save.") }
                 section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
                 Link("Report a problem", destination: Self.issues)
                     .buttonStyle(.quiet).foregroundStyle(Look.deepSky)
@@ -34,7 +34,7 @@ struct About: View {
                     })
                 if noBrowser { Text("No browser is available.") }
                 section("Camera", "Scan a seat code or see the arrows on the printed card. You can paste the code or use the table instead. The app never saves or sends camera pictures.")
-                section("Room with no internet", "Bluetooth connects the phones. The coach keeps the room in memory. Your phone saves the room and your drawing outside backups until you tap Leave room or Leave it. A damaged file can leave a key in Keychain.")
+                section("Room with no internet", "Bluetooth connects the phones. The coach keeps the room in memory. Your phone saves the room, your drawing and the final card outside backups until you tap Leave room or Leave it. A damaged file can leave a key in Keychain.")
                 if let privacy = game.site.privacy {
                     Link("Privacy policy", destination: privacy).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
                 }

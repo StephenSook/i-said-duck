@@ -7,6 +7,34 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     public var token: String { saved[2] }
     public var hasMatch: Bool { saved[3] == "match" }
 
+    public struct Draft: Codable, Sendable {
+        public let round, scene, words: String
+        private let answers: [String]
+        public var goals: [Goal] { answers.compactMap(Goal.init(rawValue:)) }
+
+        public init(_ round: Round, words: String, goals: [Goal]) {
+            self.round = round.id
+            scene = round.scene.id
+            self.words = words
+            answers = goals.map(\.rawValue)
+        }
+
+        public func matches(_ other: Round) -> Bool { round == other.id && scene == other.scene.id }
+    }
+
+    public struct Notes: Codable, Sendable {
+        public var choices: [CoachPage.Choice] = []
+        public var offered: Set<Seat>?
+        public var taken: Set<Seat>?
+        public var draft: Draft?
+        public var opened = Date.now
+    }
+    public var notes = Notes()
+
+    public func stored(match: Bool) throws -> [String] {
+        record(match: match) + [String(decoding: try JSONEncoder().encode(notes), as: UTF8.self)]
+    }
+
     public var screenLink: URL? {
         guard saved.count == 10, let base = invite.site?.appending(path: "screen") else { return nil }
         return URL(string: "\(base.absoluteString)#\(invite.room).\(saved[9])")
@@ -19,6 +47,10 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     }
 
     public init(saved: [String], site: RoomSite) throws {
+        var saved = saved
+        if saved.count == 11 || (saved.count == 10 && saved.last?.first == "{") {
+            notes = try JSONDecoder().decode(Notes.self, from: Data(saved.removeLast().utf8))
+        }
         guard saved.count == 9 || saved.count == 10 else { throw Invite.Fault.link }
         let codes = [saved[1], saved[2]] + Array(saved[4...])
         guard saved[0] == site.origin, !site.origin.isEmpty,
@@ -30,6 +62,15 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         else { throw Invite.Fault.link }
         self.invite = first
         self.saved = saved
+    }
+
+    // After the lobby, only invitations never shown on the creating phone are known to be unused.
+    public var unused: [ServerMsg.Place] {
+        guard let offered = notes.offered else { return [] }
+        return Seat.allCases.compactMap { seat in
+            guard !offered.contains(seat), notes.taken?.contains(seat) != true else { return nil }
+            return .init(seat: seat, joined: false, code: saved[3 + seat.rawValue])
+        }
     }
 
     public func link(_ place: ServerMsg.Place) -> URL? {
@@ -48,7 +89,9 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         let values = [reply.roomId, reply.coachToken, reply.screenCode] + reply.seatCodes
         guard Set(values).count == 8, values.allSatisfy({ $0.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil })
         else { throw Invite.Fault.link }
-        return try Self(saved: [site.origin, reply.roomId, reply.coachToken, "new"] + reply.seatCodes + [reply.screenCode], site: site)
+        var ticket = try Self(saved: [site.origin, reply.roomId, reply.coachToken, "new"] + reply.seatCodes + [reply.screenCode], site: site)
+        ticket.notes.offered = []
+        return ticket
     }
 
     public static func open(at site: RoomSite) async throws -> Self {

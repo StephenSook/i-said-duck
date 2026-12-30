@@ -86,6 +86,8 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         sees("Nobody moved.")
         press("Change the words")
         closed()
+        press("Back to the arrows")
+        sees("Nobody moved.")
     }
 
     @Test fun earlyRevealLeavesMissingSeatsEmpty() {

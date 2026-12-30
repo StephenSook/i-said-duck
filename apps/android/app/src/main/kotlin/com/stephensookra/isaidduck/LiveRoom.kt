@@ -157,7 +157,7 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
                 null
             }
         }
-        seats = (0..3).mapNotNull { index ->
+        seats = (0 until 4 * Seat.all.size).mapNotNull { index ->
             val text = entries[slot(index)]?.toString() ?: return@mapNotNull null
             runCatching {
                 val seat = Json.decodeFromString<SavedSeat>(text)
@@ -169,7 +169,7 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
                 if (now() - date < DAY) backup(damagedSeat, text, date)
                 null
             }
-        }.distinctBy { it.room }
+        }.distinctBy { it.room to it.seat }
         // The previous version kept one seat without a date. Give it one day on first read.
         if (changed || seats.any { it.savedAt == 0L }) {
             seats = seats.map { if (it.savedAt == 0L) it.copy(savedAt = now()) else it }
@@ -255,7 +255,7 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
     @SuppressLint("UseKtx")
     fun saveWaitingSession(site: String, waiting: List<WaitingSession>): Boolean = CompletableFuture.supplyAsync({
         runCatching {
-            require(waiting.size <= 4)
+            require(waiting.count { !it.unsent } <= 4)
             val key = "waiting-session:$site"
             val edit = prefs.edit()
             if (waiting.isEmpty()) edit.remove(key) else edit.putString(key, Json.encodeToString(waiting))
@@ -298,8 +298,10 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
     fun save(value: SavedSeat, dragging: Boolean = false) {
         load()
         val time = now()
-        val others = seats.filter { it.room != value.room && time - it.savedAt < DAY }
-        seats = listOf(value.copy(savedAt = time)) + others.take(3)
+        val others = seats.filter { (it.room != value.room || it.seat != value.seat) && time - it.savedAt < DAY }
+        val latest = listOf(value.copy(savedAt = time)) + others
+        val rooms = latest.map { it.room }.distinct().take(4)
+        seats = latest.filter { it.room in rooms }
         write(dragging)
     }
 
@@ -318,7 +320,7 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
                     edit.putString(key, copy?.text)
                     if (copy == null) edit.remove("${key}At") else edit.putLong("${key}At", copy.savedAt)
                 }
-                for (index in 0..3) edit.putString(slot(index), rooms.getOrNull(index)?.let { Json.encodeToString(it) })
+                for (index in 0 until 4 * Seat.all.size) edit.putString(slot(index), rooms.getOrNull(index)?.let { Json.encodeToString(it) })
                 edit.putString("line", instructions?.let { Json.encodeToString(it) })
                 edit.commit()
             }.getOrDefault(false)

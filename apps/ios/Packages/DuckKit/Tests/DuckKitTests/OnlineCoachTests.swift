@@ -199,6 +199,19 @@ private struct Desk {
     let body: [String: Any] = ["madeUp": true, "roomId": values[0], "coachToken": values[1],
                                "screenCode": values[2], "seatCodes": Array(values.suffix(5))]
     let ticket = try CoachTicket.created(JSONSerialization.data(withJSONObject: body), site: site)
+    var coach = ticket
+    coach.notes.taken = [.two]
+    coach.notes.offered?.insert(.one)
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-writing"))
+    guard case .writing(let round, _) = desk.room.coachPage else { Issue.record("Expected writing"); return }
+    coach.notes.draft = .init(round, words: "Stay here.", goals: [])
+    let reopened = try CoachTicket(saved: coach.stored(match: false), site: site)
+    #expect(reopened.unused.map(\.seat) == [.three, .four, .five])
+    #expect(reopened.notes.draft?.words == "Stay here.")
+    #expect(reopened.notes.draft?.goals.isEmpty == true)
+    #expect(try CoachTicket(saved: ticket.saved, site: site).unused.isEmpty)
     let place = ServerMsg.Place(seat: .one, joined: false, code: values[3])
     let url = try #require(ticket.link(place))
     let player = try site.universalLink(url)
@@ -291,4 +304,14 @@ private struct Desk {
     #expect(desk.give(.command(.reveal(round.id))).isEmpty)
     desk.wall += 10
     #expect(desk.give(.command(.reveal(round.id))) == [.post(.reveal(round.id))])
+}
+
+@Test func pickAgainOnlyBeforeTheFirstSeal() throws {
+    var desk = Desk()
+    try desk.join()
+    let pick = CoachAction.pick("made-up-habit-1")
+    for (name, allowed) in [("view-writing", true), ("view-coach-waiting", false), ("view-writing-again", false)] {
+        try desk.receive(sample(name))
+        #expect(pick.fits(desk.room.coachPage, desk.room.view, at: desk.wall) == allowed)
+    }
 }

@@ -230,6 +230,10 @@ struct Loop: View {
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
         .onOpenURL(perform: receive)
+        .onChange(of: phase, initial: true) {
+            guard phase == .active, !game.sessions.waiting.isEmpty else { return }
+            Task { await game.sessions.retryPending() }
+        }
         .onChange(of: practice.pending, initial: true) {
             guard practice.pending else { return }
             practice.pending = false

@@ -12,12 +12,25 @@ struct SavedTool: Codable, Sendable {
 struct SavedRoom: Codable {
     let invite, state: String
     var tool: SavedTool?
+    var packet: String?
 }
 
 final class RoomFile: RoomStore {
     static var folder: URL { URL.applicationSupportDirectory.appending(path: "NearbyRooms") }
     let id, invite: String
     private let file, next: URL
+    private let card = Mutex<String?>(nil)
+    var packet: String? {
+        get { card.withLock { $0 } }
+        set { card.withLock { $0 = newValue } }
+    }
+    func keepCard(_ text: String) throws {
+        let saved = try Self.read(id, in: file.deletingLastPathComponent())
+        guard saved.invite == invite else { throw RoomFault.damaged }
+        packet = text
+        try save(state: saved.state)
+    }
+
     private let setting = Mutex<SavedTool?>(nil)
     var tool: SavedTool? {
         get { setting.withLock { $0 } }
@@ -94,7 +107,7 @@ final class RoomFile: RoomStore {
 
     func save(state: String) throws {
         do {
-            let bytes = try JSONEncoder().encode(SavedRoom(invite: invite, state: state, tool: tool))
+            let bytes = try JSONEncoder().encode(SavedRoom(invite: invite, state: state, tool: tool, packet: packet))
             #if os(iOS)
             try bytes.write(to: next, options: .completeFileProtectionUntilFirstUserAuthentication)
             #else

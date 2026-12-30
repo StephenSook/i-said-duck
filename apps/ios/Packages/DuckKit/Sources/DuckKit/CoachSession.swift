@@ -18,7 +18,10 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
     public var description: String { "Waiting session" }
     public var debugDescription: String { "Waiting session" }
 
-    public init(_ ticket: CoachTicket, savedAt: Date = .now) {
+    public let unsent: Bool?
+
+    public init(_ ticket: CoachTicket, savedAt: Date = .now, unsent: Bool = false) {
+        self.unsent = unsent ? true : nil
         self.ticket = ticket.record(match: ticket.hasMatch)
         self.savedAt = savedAt
     }
@@ -28,17 +31,20 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
     }
 }
 
-@MainActor @Observable public final class CoachSession: CustomStringConvertible {
+@MainActor @Observable public final class CoachSession: CustomStringConvertible, Identifiable {
     nonisolated public var description: String { "Coach session" }
     private let origin: URL
     private var ticket: CoachTicket?
     private var triedBefore = false
+    fileprivate private(set) var lostReply = false
     public private(set) var waiting: WaitingSession?
     public private(set) var shouldClearWaiting = false
     public private(set) var receipt: SessionReceipt?
     public private(set) var note = ""
     public private(set) var gone = false
     public var stored = true
+    public private(set) var discarded = false
+    public var screenLink: URL? { ticket?.screenLink }
     public var link: URL? {
         guard let receipt else { return nil }
         return URL(string: origin.appending(path: "saved").absoluteString + "#" + receipt.id)
@@ -57,8 +63,10 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
               let ticket = try? CoachTicket(saved: waiting.ticket, site: site) else { return nil }
         origin = ticket.invite.site!
         self.ticket = ticket
-        self.waiting = waiting
-        triedBefore = true
+        if waiting.unsent != true {
+            self.waiting = waiting
+            triedBefore = true
+        }
     }
 
     public init?(_ receipt: SessionReceipt, site: RoomSite) {
@@ -74,6 +82,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
 
     func save() -> URLRequest? {
         guard let ticket, !busy else { return nil }
+        lostReply = false
         waiting = waiting ?? WaitingSession(ticket)
         shouldClearWaiting = false
         var post = request(.save, "POST", key: ticket.token)
@@ -119,6 +128,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
     }
 
     fileprivate func forgetWaiting() {
+        discarded = true
         if pending == .save { pending = nil }
         ticket = nil
         waiting = nil
@@ -162,6 +172,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
             return
         } else { note = "We could not read the room server reply." }
         if action == .save && (status <= 0 || status >= 500 || (200...299).contains(status)) {
+            lostReply = true
             note += " The link may still work. Try again."
         }
     }
@@ -223,7 +234,32 @@ public protocol SessionItem {
     public private(set) var pages: [CoachSession] = []
     public private(set) var reason = ""
     private var retrying = false
-    public var waiting: [CoachSession] { entries.map(\.page) }
+    public var waiting: [CoachSession] { entries.filter { $0.record.unsent != true }.map(\.page) }
+    public var finished: [CoachSession] { entries.filter { $0.record.unsent == true && $0.record.isFresh() }.map(\.page) }
+
+    public func label(_ page: CoachSession) -> String {
+        guard let entry = entries.first(where: { $0.page === page }) else { return "" }
+        return "Room opened " + sessionTime(entry.record.savedAt)
+    }
+
+    public func keepFinished(_ ticket: CoachTicket) -> CoachSession {
+        expire()
+        if let existing = entries.first(where: { $0.record.ticket[1] == ticket.invite.room }) { return existing.page }
+        let page = CoachSession(ticket)
+        let record = WaitingSession(ticket, savedAt: ticket.notes.opened, unsent: true)
+        let next = entries + [(page, record)]
+        page.stored = record.isFresh() && !waitingUnreadable && write(next)
+        if page.stored { entries = next }
+        return page
+    }
+
+    public func discard(_ page: CoachSession) {
+        guard finished.contains(where: { $0 === page }), !page.busy else { return }
+        let next = entries.filter { $0.page !== page }
+        guard !waitingUnreadable && write(next) else { reason = "Could not forget this room."; return }
+        entries = next
+        page.forgetWaiting()
+    }
     public var busy: Bool { retrying || waiting.contains { $0.busy } }
     public var unreadable: Bool { receiptsUnreadable || waitingUnreadable }
     public var hasSessions: Bool { !pages.isEmpty || !entries.isEmpty }
@@ -260,7 +296,7 @@ public protocol SessionItem {
     }
 
     public func forgetWaiting() {
-        for page in waiting { page.forgetWaiting() }
+        for entry in entries { entry.page.forgetWaiting() }
         entries = []
         reason = ""
         waitingUnreadable = !waitingItem.remove()
@@ -283,9 +319,13 @@ public protocol SessionItem {
                 page.notSent(earlier: true)
                 return false
             }
+            if next[spot].record.unsent == true {
+                guard waiting.count < 4 else { page.notSent(full: true); return false }
+                next[spot].record = record
+            }
             next[spot].page = page
         } else {
-            guard entries.count < 4 else {
+            guard waiting.count < 4 else {
                 page.notSent(full: true)
                 return false
             }
@@ -298,6 +338,11 @@ public protocol SessionItem {
 
     public func send(_ action: CoachSession.Action, on page: CoachSession) async {
         await page.send(action, beforeSave: { self.storeWaiting(page) })
+        // A lost reply can strand the delete key when the room expires. Repeat the same save once.
+        if action == .save, page.waiting != nil, waiting.contains(where: { $0 === page }),
+           !page.busy, page.lostReply {
+            await page.send(.save, beforeSave: { self.storeWaiting(page) })
+        }
         if page.gone || (action == .save && page.shouldClearWaiting) {
             page.stored = update(page)
         }

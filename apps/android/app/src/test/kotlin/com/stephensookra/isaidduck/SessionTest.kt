@@ -953,6 +953,34 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertTrue(back.pending.isEmpty() && back.pages.isEmpty() && !back.unreadable)
     }
 
+    @Test fun lostReplyRetriesOnceThenKeepsTheRequest() {
+        val site = "https://example.org"
+        val store = SeatStore(page.activity)
+        val codes = (0..6).map { it.toString().repeat(22) }
+        var attempts = 0
+        val sessions = SavedSessions(site, store) { _, done ->
+            attempts++
+            done(0, false, "")
+        }
+        val room = sessions.keepFinished(CoachTicket(site, codes[0], codes[1], codes.drop(2), store.now()))
+        room.saveFromTap()
+        assertEquals(2, attempts)
+        assertEquals(1, SavedSessions(site, store).pending.size)
+    }
+
+    @Test fun finishedIsNeverSentUntilChosen() {
+        val site = "https://example.org"
+        val codes = (0..6).map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity) { wall }
+        val sessions = SavedSessions(site, store)
+        sessions.keepFinished(CoachTicket(site, codes[0], codes[1], codes.drop(2), wall))
+        val restored = SavedSessions(site, store) { _, _ -> fail("No permission to publish") }
+        restored.retryPending()
+        assertTrue(restored.pending.isEmpty())
+        restored.discard(restored.finished.single())
+        assertTrue(SavedSessions(site, store).finished.isEmpty())
+    }
+
     @Test fun waitingTicketIsStoredBeforeSendAndRepeatedReceiptStaysOneRow() {
         val site = "https://example.org"
         val codes = (0..9).map { it.toString().repeat(22) }

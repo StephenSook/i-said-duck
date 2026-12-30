@@ -34,16 +34,18 @@ public final class PlayFiles: PlayStore {
 }
 
 @MainActor public final class SeatWrites {
-    private var pending: [URL: (Bool) -> Bool] = [:]
-    private var latest: URL?
+    private struct Key: Hashable { let room: URL; let seat: String }
+    private var pending: [Key: (Bool) -> Bool] = [:]
+    private var latest: Key?
     private var resolved: (() -> Void)?
     private var timer: Task<Void, Never>?
     public init() {}
 
-    public func save(_ room: URL, saved: SavedPlay? = nil, write: @escaping (Bool) -> Bool) {
-        latest = room
-        pending[room] = write(true) ? nil : write
-        if pending[room] != nil, let saved {
+    public func save(_ room: URL, seat: String = "", saved: SavedPlay? = nil, write: @escaping (Bool) -> Bool) {
+        let key = Key(room: room, seat: seat)
+        latest = key
+        pending[key] = write(true) ? nil : write
+        if pending[key] != nil, let saved {
             let warning = "Could not save your seat. Keep the app open. We will try again."
             saved.tell(warning)
             resolved = { [weak saved] in saved?.resolve(warning) }
@@ -56,8 +58,8 @@ public final class PlayFiles: PlayStore {
         schedule()
     }
 
-    public func forget(_ room: URL) {
-        pending[room] = nil
+    public func forget(_ room: URL, seat: String? = nil) {
+        pending = pending.filter { $0.key.room != room || (seat != nil && $0.key.seat != seat) }
         schedule()
     }
 
@@ -184,7 +186,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
             tell(backup.reason)
         }
         // The room may have expired while the app was closed, even if nobody tries to rejoin.
-        _ = readDrawing(.liveDrawing)
+        _ = liveDrawings()
         _ = locks()
         _ = instructions()
     }
@@ -290,15 +292,39 @@ public struct DrawingID: Codable, Equatable, Sendable {
         }
     }
 
+    private func liveDrawings() -> [Drawing] {
+        guard let data = read(.liveDrawing) else { return [] }
+        let decoder = JSONDecoder()
+        let rows = (try? decoder.decode([Drawing].self, from: data))
+            ?? (try? decoder.decode(Drawing.self, from: data)).map { [$0] }
+        guard let rows, rows.allSatisfy({ $0.version == 1 && $0.id.room != nil }) else {
+            discard(.liveDrawing, after: Self.drawingLost)
+            return []
+        }
+        let fresh = rows.filter { !$0.expired }
+        if fresh.count < rows.count { keepDrawings(fresh) }
+        return fresh
+    }
+
+    private func keepDrawings(_ rows: [Drawing]) {
+        if rows.isEmpty { write(nil, to: .liveDrawing) }
+        else if rows.count == 1 { write(try JSONEncoder().encode(rows[0]), to: .liveDrawing) }
+        else { write(try JSONEncoder().encode(rows), to: .liveDrawing) }
+    }
+
+    private func removeDrawing(_ id: DrawingID, lost: Bool = false) {
+        let rows = liveDrawings()
+        guard rows.contains(where: { $0.id == id }) else { return }
+        if lost && rows.count == 1 { discard(.liveDrawing, after: Self.drawingLost); return }
+        if lost { tell(Self.drawingLost) }
+        keepDrawings(rows.filter { $0.id != id })
+    }
+
     private func readDrawing(_ file: SaveFile) -> Drawing? {
         guard let data = read(file) else { return nil }
         guard let saved = try? JSONDecoder().decode(Drawing.self, from: data),
               saved.version == 1, saved.id.file == file else {
             discard(file, after: Self.drawingLost)
-            return nil
-        }
-        if file == .liveDrawing && saved.expired {
-            write(nil, to: file)
             return nil
         }
         return saved
@@ -479,34 +505,47 @@ public struct DrawingID: Codable, Equatable, Sendable {
         guard !player.canRejoin else { return }
         if player.status == .finished || player.status == .stopped { leave(invite); return }
         guard player.status == .online,
-              let id = readDrawing(.liveDrawing)?.id, id.room == invite.socket else { return }
+              let id = liveDrawings().first(where: { $0.id.room == invite.socket && $0.id.seat == seat })?.id else { return }
         if id == player.drawingID(in: invite) { return }
         if id.guessingAbout == nil && player.seat == id.seat && player.pendingLockRound == id.round {
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
             return
         }
-        if player.drawingID(in: invite) != nil { return }
+        if let current = player.drawingID(in: invite) {
+            if current.round != id.round || current.guessingAbout != nil { removeDrawing(id) }
+            return
+        }
         switch player.view {
         case .revealed(let now, let before, let control) where id.guessingAbout == nil &&
             [now, before, control].contains(where: { shown in
                 shown?.answers.contains { $0.roundId == id.round && $0.seat == id.seat } == true
             }):
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
         case .drawing(_, let mine?, _) where id.guessingAbout == nil && mine.roundId == id.round && mine.seat == id.seat:
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
         case .guessing(let round, let about, .some) where round.round.id == id.round && about == id.guessingAbout:
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
         default:
-            discard(.liveDrawing, after: Self.drawingLost)
+            removeDrawing(id, lost: true)
         }
     }
 
     public func leave(_ invite: Invite) {
-        if readDrawing(.liveDrawing)?.id.room == invite.socket { write(nil, to: .liveDrawing) }
+        let rows = liveDrawings()
+        let others = rows.filter { $0.id.room != invite.socket }
+        if others.count < rows.count { keepDrawings(others) }
     }
 
     public func save(_ draft: Draft, for id: DrawingID, choice: ToolChoice? = nil) {
-        write(try JSONEncoder().encode(Drawing(id: id, draft: draft, choice: choice)), to: id.file)
+        let row = Drawing(id: id, draft: draft, choice: choice)
+        guard let room = id.room else { write(try JSONEncoder().encode(row), to: id.file); return }
+        let others = liveDrawings().filter { $0.id.room != room || $0.id.seat != id.seat }
+        var rooms: Set<URL> = [room]
+        keepDrawings([row] + others.filter {
+            guard let key = $0.id.room else { return false }
+            if rooms.count < 4 { rooms.insert(key) }
+            return rooms.contains(key)
+        })
     }
 
     public func drawing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> Draft? {
@@ -514,13 +553,15 @@ public struct DrawingID: Codable, Equatable, Sendable {
     }
 
     public func editing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> (draft: Draft, choice: ToolChoice)? {
-        guard let saved = readDrawing(id.file) else { return nil }
+        let current = id.room == nil ? readDrawing(id.file) : liveDrawings().first { $0.id == id }
+        guard let saved = current else { return nil }
         // An automatic stamp can be anywhere. Only a menu choice has fixed steps.
         let choice = saved.choice ?? saved.draft.legacyChoice
         guard saved.id == id, ToolChoice.steps.contains(choice.at ?? 1),
               valid(saved.draft, start: scene.start(of: id.guessingAbout ?? id.seat), endsAt: endsAt, content: content)
         else {
-            discard(id.file, after: Self.drawingLost)
+            if id.room == nil { discard(id.file, after: Self.drawingLost) }
+            else { removeDrawing(id, lost: true) }
             return nil
         }
         // Older drawings saved only the stamp. Keep every moving stamp, even an explicit end.

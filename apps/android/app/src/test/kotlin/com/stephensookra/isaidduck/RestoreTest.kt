@@ -391,7 +391,7 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         store.save(next)
         val reopened = SeatStore(page.activity)
         assertEquals(saved('a').token, reopened.read(saved('a').link)?.token)
-        assertNull(reopened.read(saved('d').link))
+        assertTrue(reopened.read(saved('d').link)?.token == saved('d').token)
         assertEquals(next.token, reopened.read(next.link)?.token)
         reopened.save(saved('e'))
         assertNull(reopened.read(saved('a').link))

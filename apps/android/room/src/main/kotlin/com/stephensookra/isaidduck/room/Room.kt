@@ -353,6 +353,11 @@ class Room private constructor(private val content: Content, private val state: 
         return Step.Done(Room(content, state.copy(plays = plays, coachReads = if (choice == null) coachReads else coachReads + 1), rounds))
     }
 
+    fun cancelRewrite(): Room {
+        if (state.phase != Phase.Writing || shown.isEmpty()) return this
+        return Room(content, state.copy(phase = Phase.Revealed, plays = state.plays.dropLast(1)), shown)
+    }
+
     private fun next(): Step {
         if (state.phase != Phase.Revealed) return Step.Refused("phase", "Show this round first.", "Then change the words.")
         if (!canChangeWords) return Step.Refused("phase", "This room has used all its rounds.", "Write the last line, or open a new room.")

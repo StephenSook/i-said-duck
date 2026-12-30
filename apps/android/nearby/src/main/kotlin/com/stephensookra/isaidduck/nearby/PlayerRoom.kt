@@ -81,6 +81,7 @@ class PlayerRoom(
     private val show: (PlayerView) -> Unit = {},
 ) : AutoCloseable {
     private var requested: String? = null
+    private var packet: String? = null
     private var card: NearbyCard? = null
     private var tool: ToolSetting? = null
     private var number: Long? = null
@@ -126,7 +127,8 @@ class PlayerRoom(
                 return publish()
             }
             tool = saved?.tool
-            val disk = file.store(invite) { tool }
+            packet = saved?.packet
+            val disk = file.store(invite, { packet }) { tool }
             val store = object : RoomStore {
                 override fun save(state: String) = disk.save(state).also { progress = progress(state) }
                 override fun clear() = disk.clear().also { progress = Progress(closed = false, shown = false) }
@@ -145,9 +147,17 @@ class PlayerRoom(
             seat = place
             fault = null
             stopped = false
-            link.start(serviceId(room))
             // Show the stored drawing even if the coach is still out of reach.
-            if (saved != null) step { tick() }
+            if (saved != null) {
+                step { tick() }
+                val signed = phone?.roundJson
+                if (signed != null && saved.packet != null && !stopped) {
+                    val id = Json.parseToJsonElement(signed).jsonObject.getValue("id").jsonPrimitive.content
+                    card = CardKey.read(saved.packet, id)
+                    if (card != null) return publish()
+                }
+            }
+            if (!stopped) link.start(serviceId(room))
             return
         } catch (bad: BadCode) {
             fault = bad.message
@@ -208,6 +218,13 @@ class PlayerRoom(
             val round = requested ?: return
             if (card == null && progress.shown && phone?.seats != null) {
                 card = CardKey.read(text, round) ?: return
+                packet = text
+                try {
+                    val saved = requireNotNull(file.read())
+                    file.save(saved.invite, saved.text, saved.tool, text)
+                } catch (_: Exception) {
+                    fault = "Could not save your last line."
+                }
                 publish()
             }
             return

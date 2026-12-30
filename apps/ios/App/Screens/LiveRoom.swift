@@ -3,14 +3,30 @@ import SwiftUI
 
 struct LiveRoom: View {
     let line: RoomLine
+    @State private var sharing = false
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.dismiss) private var dismiss
+    @State private var opened: String?
     private var player: LiveSeat { line.player }
+    private var canShare: Bool {
+        if case .lobby = player.coachPage { return false }
+        return player.coaching && (!line.busy || line.finishedSession?.screenLink != nil)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if !textSize.isAccessibilitySize {
                 LiveBar(line: line).frame(maxWidth: pageWidth).padding(.horizontal, 16)
+            }
+            if canShare {
+                Button("Seats and big screen") { opened = nil; sharing = true }.buttonStyle(.quiet)
+                    .sheet(isPresented: $sharing) {
+                        Page(tone: Look.paleSky, opened: opened) {
+                            Invitations(line: line, selected: $opened)
+                        } footer: {
+                            Button("Back") { sharing = false }.buttonStyle(.main)
+                        }
+                    }
             }
             if player.matchEnded || !LiveSeat.mayShow(madeUp: !player.hasMatch, at: .now) {
                 Page(tone: Look.sun) {
@@ -168,6 +184,7 @@ struct LockedArrow: View {
 }
 
 struct LiveBar: View {
+    @State private var asking = false
     let line: RoomLine
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var textSize
@@ -183,9 +200,13 @@ struct LiveBar: View {
                 }
                 if !large { Spacer() }
                 Button("Leave room") {
-                    line.leave()
-                    dismiss()
+                    if line.maps.packed == nil && line.player.drawingID(in: line.invite) != nil { asking = true }
+                    else { line.leave(); dismiss() }
                 }.buttonStyle(.quiet)
+                    .alert("Leave the room?", isPresented: $asking) {
+                        Button("Leave", role: .destructive) { line.leave(); dismiss() }
+                        Button("Stay", role: .cancel) {}
+                    } message: { Text("You will lose this drawing.") }
             }
             // The last line shows a refusal beside its own field, so it does not say it here too.
             if let fault = line.player.fault, line.player.status != .stopped, !(line.player.coaching && ["who", "withWhat", "when", "skipIf", "leftOpen"].contains(fault.field)) {
@@ -197,6 +218,7 @@ struct LiveBar: View {
 }
 
 private struct LiveReveal: View {
+    @State private var advancing = false
     let now: LiveShown
     let before, control: LiveShown?
     let floor: LiveMap
@@ -245,8 +267,12 @@ private struct LiveReveal: View {
                     }
                     if line.player.coaching {
                         if now.round.id != "round-6" {
-                            Button("Change the words") { line.handle(.command(.next(now.round.id))) }
+                            Button("Change the words") { advancing = true }
                                 .buttonStyle(.main).disabled(line.busy)
+                                .alert("Start a new round and leave these arrows?", isPresented: $advancing) {
+                                    Button("Change the words") { line.handle(.command(.next(now.round.id))) }
+                                    Button("Stay", role: .cancel) {}
+                                }
                         }
                         Button("Finish") { finishing = true }.buttonStyle(.quiet).disabled(line.busy)
                     }
@@ -339,77 +365,117 @@ private extension RoomLine {
     var busy: Bool { player.status != .online || player.waiting }
 }
 
-private struct OnlineCoach: View {
+private struct SendSeat: UIViewControllerRepresentable {
+    let link: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [link], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+private struct Invitations: View {
     let line: RoomLine
-    let page: CoachPage
-    @State private var selected: String?
+    var seats: [ServerMsg.Place] = []
+    @Binding var selected: String?
+    @State private var sending: URL?
+    @State private var showing: ServerMsg.Place?
+
+    private func send(_ place: ServerMsg.Place, _ link: URL) -> some View {
+        Button("Share seat \(place.seat.rawValue)") {
+            line.offer(place.seat)
+            sending = link
+        }
+    }
 
     private func share(_ link: URL, _ title: String, _ label: String) -> some View {
         ShareLink(item: link, preview: SharePreview("Join the room")) { Text(title) }
             .accessibilityLabel(label)
     }
 
-    private func show(_ key: String, _ name: String) -> some View {
-        Button(selected == key ? "Hide code" : "Show code") { selected = selected == key ? nil : key }
+    private func show(_ key: String, _ name: String, _ place: ServerMsg.Place? = nil) -> some View {
+        Button(selected == key ? "Hide code" : "Show code") {
+            selected = selected == key ? nil : key
+            showing = selected == nil ? nil : place
+            if let showing { line.offer(showing.seat) }
+        }
             .accessibilityLabel(selected == key ? "Hide code" : "Show code for \(name)")
     }
 
+    var body: some View {
+        ForEach(Seat.allCases, id: \.self) { seat in
+            if line.ticket?.notes.taken?.contains(seat) == true {
+                Text("Seat \(seat.rawValue) taken")
+            }
+        }
+        let available = seats.isEmpty ? line.ticket?.unused ?? [] : seats.filter { !$0.joined }
+        if seats.isEmpty && line.ticket != nil {
+            Text("After you pick, each invite can be shown once.")
+            if let showing, line.ticket?.notes.taken?.contains(showing.seat) != true,
+               let link = line.ticket?.link(showing) {
+                Button("Hide code") { selected = nil; self.showing = nil }.buttonStyle(.quiet)
+                SeatCode(text: link.absoluteString, name: "Seat \(showing.seat.rawValue)").id("seat-\(showing.seat.rawValue)")
+            }
+        }
+        ForEach(available, id: \.seat) { place in
+            if !line.busy, let link = line.ticket?.link(place) {
+                let n = place.seat.rawValue
+                let key = "seat-\(n)"
+                VStack(alignment: .leading, spacing: 8) {
+                    // Side by side, all five seats fit on one phone screen. Large text puts them under each other.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 24) { send(place, link); show(key, "seat \(n)", place) }
+                        VStack(alignment: .leading, spacing: 8) { send(place, link); show(key, "seat \(n)", place) }
+                    }.buttonStyle(.quiet)
+                    if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key) }
+                }.card()
+            }
+        }
+        .sheet(isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } })) {
+            if let sending { SendSeat(link: sending) }
+        }
+        if let link = line.busy ? line.finishedSession?.screenLink : line.ticket?.screenLink {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Big screen").font(.strong)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) {
+                        share(link, "Share big screen link", "Share the big screen link")
+                        show("screen", "the big screen")
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        share(link, "Share big screen link", "Share the big screen link")
+                        show("screen", "the big screen")
+                    }
+                }.buttonStyle(.quiet)
+                if selected == "screen" {
+                    SeatCode(text: link.absoluteString, name: "Big screen").id("screen")
+                }
+                Text("Open this on a TV or a laptop. Everybody can look at it.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }.card()
+        }
+    }
+}
+
+private struct OnlineCoach: View {
+    let line: RoomLine
+    let page: CoachPage
+    @State private var selected: String?
+    @State private var expanded = true
     @ViewBuilder var body: some View {
         switch page {
         case .lobby(let seats, let habits):
             Page(tone: Look.paleSky, maxWidth: 760, opened: selected) {
                 Title(text: seats.allSatisfy(\.joined) ? "All five are in" : "Open the five seats")
                 Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
-                ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
-                    if !line.busy, let link = line.ticket?.link(place) {
-                        let n = place.seat.rawValue
-                        let key = "seat-\(n)"
-                        VStack(alignment: .leading, spacing: 8) {
-                            // Side by side, all five seats fit on one phone screen. Large text puts them under each other.
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 24) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
-                                VStack(alignment: .leading, spacing: 8) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
-                            }.buttonStyle(.quiet)
-                            if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key) }
-                        }.card()
-                    }
-                }
-                if !line.busy, let link = line.ticket?.screenLink {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Big screen").font(.strong)
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 24) {
-                                share(link, "Share big screen link", "Share the big screen link")
-                                show("screen", "the big screen")
-                            }
-                            VStack(alignment: .leading, spacing: 8) {
-                                share(link, "Share big screen link", "Share the big screen link")
-                                show("screen", "the big screen")
-                            }
-                        }.buttonStyle(.quiet)
-                        if selected == "screen" {
-                            SeatCode(text: link.absoluteString, name: "Big screen").id("screen")
-                        }
-                        Text("Open this on a TV or a laptop. Everybody can look at it.")
-                            .fixedSize(horizontal: false, vertical: true)
-                    }.card()
-                }
-                if seats.contains(where: { !$0.joined }) { Text("Share seats before you pick a round.") }
-                Text("Pick a round").font(.quote).accessibilityAddTraits(.isHeader)
-                ForEach(habits) { choice in
-                    Button {
-                        line.handle(.command(.pick(choice.id)))
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text("\(choice.team), \(choice.map), \(choice.side), \(choice.ability)")
-                            Text("\(choice.early.share), \(choice.early.dates)").font(.small)
-                        }
-                    }.buttonStyle(.main).disabled(line.busy)
-                }
-                if habits.isEmpty { Text("No round is ready.") }
+                Button("Seats and big screen") { expanded.toggle() }.buttonStyle(.quiet)
+                    .accessibilityValue(expanded ? "Open" : "Closed")
+                if expanded { Invitations(line: line, seats: seats, selected: $selected) }
+                RoundChoices(line: line, habits: habits)
             } footer: { EmptyView() }
         case .writing(let round, let before):
-            OnlineWords(line: line, round: round, before: before).id(round.id)
+            OnlineWords(line: line, round: round, before: before).id([round.id, round.scene.id])
         case .waiting(let round, let locked, let said, let from):
             Page(tone: Look.paleSky, maxWidth: 760, waitingForRoom: true) {
                 Title(text: "\(locked) of 5 locked")
@@ -451,17 +517,43 @@ private struct Once<Content: View>: View {
     }
 }
 
+private struct RoundChoices: View {
+    let line: RoomLine
+    let habits: [CoachPage.Choice]
+    var picked: () -> Void = {}
+
+    var body: some View {
+        Text("Pick a round").font(.quote).accessibilityAddTraits(.isHeader)
+        ForEach(habits) { choice in
+            Button {
+                line.handle(.command(.pick(choice.id)))
+                picked()
+            } label: {
+                VStack(alignment: .leading) {
+                    Text("\(choice.team), \(choice.map), \(choice.side), \(choice.ability)")
+                    Text("\(choice.early.share), \(choice.early.dates)").font(.small)
+                }
+            }.buttonStyle(.main).disabled(line.busy)
+        }
+        if habits.isEmpty { Text("No round is ready.") }
+    }
+}
+
 private struct OnlineWords: View {
+    @State private var picking = false
     let line: RoomLine
     let round: Round
     let before: LiveShown?
-    @State private var sentence: String?
-    @State private var goals: [Goal]?
-
     var body: some View {
-        let words = sentence ?? before?.round.wording ?? ""
-        let marks = goals ?? before?.goals ?? [.oneClears]
+        let saved = line.ticket?.notes.draft
+        let draft = saved?.matches(round) == true ? saved : nil
+        let words = draft?.words ?? before?.round.wording ?? ""
+        let marks = draft?.goals ?? before?.goals ?? [.oneClears]
         Page(tone: Look.paleSky) {
+            if before == nil, let choices = line.ticket?.notes.choices, !choices.isEmpty {
+                Button(picking ? "Cancel" : "Pick another round") { picking.toggle() }.buttonStyle(.quiet)
+                if picking { RoundChoices(line: line, habits: choices) { picking = false } }
+            }
             SideBySide {
                 VStack(alignment: .leading, spacing: 8) {
                     if let world = line.maps.current?.world {
@@ -474,8 +566,8 @@ private struct OnlineWords: View {
             } right: {
                 VStack(alignment: .leading, spacing: 12) {
                     SentenceField(name: before == nil ? "Your sentence" : "Change the words",
-                                  text: Binding(get: { words }, set: { sentence = $0 }))
-                    GoalChoices(goals: Binding(get: { marks }, set: { goals = $0 }), sentence: words, practice: false)
+                                  text: Binding(get: { words }, set: { line.edit(round, words: $0, goals: marks) }))
+                    GoalChoices(goals: Binding(get: { marks }, set: { line.edit(round, words: words, goals: $0) }), sentence: words, practice: false)
                 }.card()
             }
         } footer: {
@@ -496,8 +588,13 @@ struct SavedSessionList: View {
                 SaveSession(page: selected).id(ObjectIdentifier(selected))
             } else {
                 Title(text: "Saved sessions")
+                ForEach(sessions.finished) { page in
+                    Text(sessions.label(page)).font(.strong)
+                    SaveSession(page: page)
+                }
                 let count = sessions.waiting.count
                 if count > 0 {
+                    Text("Try again before the room closes or you may lose the delete key.")
                     Button(count == 1 ? "One room may be saved. Try again." : "\(count) rooms may be saved. Try again.") {
                         Task { await sessions.retryPending() }
                     }.buttonStyle(.quiet).disabled(sessions.busy)
@@ -509,12 +606,12 @@ struct SavedSessionList: View {
             }
         } footer: {
             Button("Back") {
-                if selected != nil && (sessions.pages.count > 1 || !sessions.waiting.isEmpty) { selected = nil }
+                if selected != nil && (sessions.pages.count > 1 || !sessions.finished.isEmpty || !sessions.waiting.isEmpty) { selected = nil }
                 else { dismiss() }
             }.buttonStyle(.quiet)
         }
         .onAppear {
-            if sessions.waiting.isEmpty, sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
+            if sessions.finished.isEmpty, sessions.waiting.isEmpty, sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
         }
         .task { await sessions.retryPending() }
         .onChange(of: tryWords) { _, value in
@@ -533,6 +630,7 @@ struct SavedSessionList: View {
 private struct SaveSession: View {
     let page: CoachSession
     @Environment(Game.self) private var game
+    @State private var discard = false
     @State private var confirm = false
     @State private var note = ""
     private enum Target { case delete, keep, gone }
@@ -543,7 +641,11 @@ private struct SaveSession: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(page.link == nil ? "Let someone new try it" : "Saved for someone new")
                 .font(.quote).accessibilityAddTraits(.isHeader)
-            if page.gone {
+            if page.link == nil && !page.gone && page.waiting == nil && page.shouldClearWaiting == false && discard == false && !page.stored {
+                Text("Could not save this room. Keep the app open.")
+            }
+            if page.discarded { Text("Room removed.") }
+            else if page.gone {
                 Text("This session is gone. The link no longer works.")
                     .focusable().focused($focus, equals: .gone).accessibilityFocused($spoken, equals: .gone)
             } else if let link = page.link {
@@ -571,7 +673,18 @@ private struct SaveSession: View {
                         .focused($focus, equals: .delete).accessibilityFocused($spoken, equals: .delete)
                 }
             } else {
+                if game.sessions.finished.contains(where: { $0 === page }) {
+                    Text("Save or throw this room away within 24 hours of opening it.")
+                    Button("Throw away") { discard = true }.buttonStyle(.quiet)
+                        .alert("Throw away this room?", isPresented: $discard) {
+                            Button("Throw away", role: .destructive) { game.sessions.discard(page) }
+                            Button("Keep it", role: .cancel) {}
+                        }
+                }
                 Text("Anyone with the link can read your words. If they hold a name, do not save.")
+                if page.waiting != nil && !page.busy {
+                    Text("Try again before the room closes or you may lose the delete key.")
+                }
                 Button("Save for someone new") { change(.save) }.buttonStyle(.main).disabled(page.busy)
             }
             if !message.isEmpty { Text(message) }

@@ -300,6 +300,8 @@ fun ChangeWords(game: Game, before: Shown) {
         "Change the words", Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Try it on a similar round") { game.send(Coach) { ClientMsg.Seal(it, sentence, game.desk.goals) } } },
     ) {
+        androidx.activity.compose.BackHandler { game.cancelRewrite() }
+        QuietButton("Back to the arrows", onClick = game::cancelRewrite)
         CoachCard(listOf("Change", "the words")) {
             Text("You said: \"${before.wording}\"")
             Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {

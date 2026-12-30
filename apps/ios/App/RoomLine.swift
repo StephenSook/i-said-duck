@@ -9,17 +9,22 @@ private struct SeatKey {
     var item: Locked { Locked(name: invite.socket.absoluteString) }
 
     func load() throws -> (token: String, packedSeat: Seat?)? {
-        guard let pair = try item.read() else { return nil }
-        guard (2...3).contains(pair.count), !pair.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
-        else { throw CocoaError(.fileReadCorruptFile) }
-        guard pair[0] == invite.code else { return nil }
+        guard let pair = try SeatKeys(item.readData()).row(invite.code) else { return nil }
         return (pair[1], pair.dropFirst(2).first.flatMap { Int($0) }.flatMap(Seat.init(rawValue:)))
     }
 
     func save(_ token: String, packedSeat: Seat?) -> Bool {
-        item.write([invite.code, token] + (packedSeat.map { [String($0.rawValue)] } ?? []))
+        guard var keys = try? SeatKeys(item.readData()) else { return false }
+        keys.set(invite.code, token: token, packed: packedSeat)
+        return keys.rows.count <= 5 && item.write(keys.rows)
     }
-    func forget() -> Bool { item.remove() }
+
+    func forget(closed: Bool) -> Bool {
+        if closed { return item.remove() }
+        guard var keys = try? SeatKeys(item.readData()) else { return false }
+        keys.remove(invite.code)
+        return keys.rows.isEmpty ? item.remove() : item.write(keys.rows)
+    }
 }
 
 /// The link of the last room with a seat on this phone. It holds a seat code, so it stays in the keychain too.
@@ -163,7 +168,6 @@ private struct Locked {
         left = true
         maps.end()
         handle(.pause)
-        if !player.coaching { saved.leave(key.invite) }
     }
 
     private let link: String
@@ -205,10 +209,18 @@ private struct Locked {
 
     static func previousCoach(site: RoomSite) throws -> CoachTicket? {
         guard let record = try coachKey.read() else { return nil }
-        return try CoachTicket(saved: record, site: site)
+        let ticket = try CoachTicket(saved: record, site: site)
+        guard (0..<86_400).contains(Date.now.timeIntervalSince(ticket.notes.opened)) else {
+            _ = coachKey.remove()
+            return nil
+        }
+        return ticket
     }
 
-    init(coach: CoachTicket, saved: SavedPlay, content: Content) {
+    private var sessions: SavedSessions?
+
+    init(coach: CoachTicket, saved: SavedPlay, content: Content, sessions: SavedSessions) {
+        self.sessions = sessions
         self.saved = saved
         key = SeatKey(invite: coach.invite)
         link = ""
@@ -220,8 +232,22 @@ private struct Locked {
         saveCoach()
     }
 
+    func edit(_ round: Round, words: String, goals: [Goal]) {
+        guard case .writing(let current, _) = player.coachPage,
+              current.id == round.id, current.scene.id == round.scene.id else { return }
+        ticket?.notes.draft = CoachTicket.Draft(round, words: words, goals: goals)
+        saveCoach()
+    }
+
+    func offer(_ seat: Seat) {
+        guard ticket?.notes.offered?.contains(seat) == false else { return }
+        ticket?.notes.offered?.insert(seat)
+        saveCoach()
+    }
+
     private func saveCoach() {
-        if let ticket, !Self.coachKey.write(ticket.record(match: player.hasMatch)) {
+        guard let ticket else { return }
+        guard let record = try? ticket.stored(match: player.hasMatch), Self.coachKey.write(record) else {
             saved.tell("Could not save this room. Keep the app open.")
         }
     }
@@ -229,7 +255,7 @@ private struct Locked {
     private var seatToken: String?
 
     private func saveSeat(_ token: String) {
-        LastRoom.writes.save(invite.socket, saved: saved) { [key, link, packedSeat = maps.packedSeat] latest in
+        LastRoom.writes.save(invite.socket, seat: invite.code, saved: saved) { [key, link, packedSeat = maps.packedSeat] latest in
             key.save(token, packedSeat: packedSeat) && (!latest || LastRoom.save(link))
         }
     }
@@ -256,6 +282,25 @@ private struct Locked {
         #endif
         let hadMatch = player.hasMatch
         let effects = player.step(event, at: now)
+        if let draft = ticket?.notes.draft {
+            switch event {
+            case .coachView(.writing(let round, _)) where draft.matches(round): break
+            case .coachView, .message(.view):
+                ticket?.notes.draft = nil
+                saveCoach()
+            default: break
+            }
+        }
+        if case .coachView(.lobby(let seats, let choices)) = event {
+            ticket?.notes.taken = Set(seats.filter(\.joined).map(\.seat))
+            ticket?.notes.choices = choices
+            saveCoach()
+        }
+        if case .message(.view(.revealed(let shown, _, _))) = event, player.coaching {
+            let taken = ticket?.notes.taken ?? []
+            ticket?.notes.taken = taken.union(shown.answers.map(\.seat))
+            saveCoach()
+        }
         if player.hasMatch && !hadMatch && !player.matchEnded { saveCoach() }
         switch event {
         case .coachView, .submit(.lock), .submit(.reason), .message(.view), .message(.refused):
@@ -282,17 +327,22 @@ private struct Locked {
                 seatToken = token
                 saveSeat(token)
             case .forget where player.coaching:
-                if player.status == .finished, let ticket { finishedSession = CoachSession(ticket) }
+                if player.status == .finished, let ticket, let sessions {
+                    let page = sessions.keepFinished(ticket)
+                    finishedSession = page
+                    if !page.stored { saved.tell("Could not save this room. Keep the app open."); break }
+                }
                 ticket = nil
                 if !Self.coachKey.remove() { saved.tell("Could not remove the saved room.") }
             case .forget:
                 seatToken = nil
-                LastRoom.writes.forget(invite.socket)
-                saved.forgetLock(invite, seat: player.seat, closed: player.fault?.field != "token")
-                if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }
-                saved.leave(key.invite)
+                let closed = player.fault?.field != "token"
+                LastRoom.writes.forget(invite.socket, seat: closed ? nil : invite.code)
+                saved.forgetLock(invite, seat: player.seat, closed: closed)
+                if closed { saved.leave(key.invite) }
+                else { saved.tell(LastRoom.readFailed) }
                 let removed = LastRoom.forget(link)
-                if !key.forget() || !removed { saved.tell(LastRoom.writeFailed) }
+                if !key.forget(closed: closed) || !removed { saved.tell(LastRoom.writeFailed) }
             case .ping: send("ping")
             case .post(let action):
                 if let data = try? JSONEncoder().encode(action) { send(String(decoding: data, as: UTF8.self)) }

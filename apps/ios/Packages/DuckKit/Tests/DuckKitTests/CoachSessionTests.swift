@@ -98,6 +98,28 @@ import Testing
         SavedSessions(site: site, item: receipts, waitingItem: tickets)
     }
 
+    @Test func finishedIsNeverSentUntilChosen() async throws {
+        let sessions = restart()
+        let old = try CoachTicket(saved: ticket().saved + [codes[7]], site: site)
+        let restored = try CoachTicket(saved: old.stored(match: false), site: site)
+        #expect(restored.notes.choices.isEmpty)
+        _ = sessions.keepFinished(restored)
+        let back = restart()
+        await back.retryPending { _ in Issue.record("No permission to publish") }
+        let page = try #require(back.finished.first)
+        #expect(back.waiting.isEmpty)
+        let available = page.screenLink != nil
+        #expect(available)
+        back.discard(page)
+        let removed = page.screenLink == nil
+        #expect(removed)
+        #expect(restart().finished.isEmpty)
+        let another = sessions.keepFinished(old)
+        #expect(another.save() != nil)
+        #expect(sessions.storeWaiting(another))
+        #expect(restart().waiting.count == 1 && restart().finished.isEmpty)
+    }
+
     private func room(_ letter: String) throws -> CoachSession {
         var record = try ticket().saved
         record[1] = String(repeating: letter, count: 22)

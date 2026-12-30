@@ -32,7 +32,8 @@ sealed class CoachAction(private val type: String, private val id: String? = nul
     internal fun fits(state: SeatState, now: Long): Boolean {
         val page = state.coachPage
         return when (this) {
-            is Pick -> page is CoachPage.Lobby && page.habits.any { it.id == habitId }
+            is Pick -> (page is CoachPage.Lobby && page.habits.any { it.id == habitId }) ||
+                (page is CoachPage.Writing && page.before == null && habitId.isNotEmpty())
             is Seal -> page is CoachPage.Writing && page.roundId == id && goals.isNotEmpty()
             is Reveal -> page is CoachPage.Waiting && page.round.id == id && page.ready(now)
             is ReadRound -> state.view is View.Revealed && state.view.now.id == id &&

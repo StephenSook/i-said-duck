@@ -35,6 +35,17 @@ class OnlineCoachTest {
         assertEquals(1, sent.size)
     }
 
+    @Test fun pickAgainOnlyBeforeTheFirstSeal() {
+        join()
+        val pick = CoachAction.Pick("made-up-habit-1")
+        events.message(fixture("view-writing"))
+        assertTrue(pick.fits(desk.state, wall))
+        events.message(fixture("view-coach-waiting"))
+        assertFalse(pick.fits(desk.state, wall))
+        events.message(fixture("view-writing-again"))
+        assertFalse(pick.fits(desk.state, wall))
+    }
+
     @Test fun coachReadingMessages() {
         val cases = listOf(
             CoachReading(listOf(Seat(2))) to "[2]", CoachReading(listOf(Seat(1), Seat(2))) to "[1,2]",
@@ -193,6 +204,15 @@ class OnlineCoachTest {
         val keys = (0..7).map { it.toString().repeat(22) }
         val body = """{"roomId":"${keys[0]}","coachToken":"${keys[1]}","screenCode":"${keys[2]}","seatCodes":${Json.encodeToString(keys.drop(3))}}"""
         val ticket = CoachTicket.created("https://example.org", body, wall)
+        val finished = CoachSession(ticket)
+        assertTrue(finished.screenLink != null)
+        finished.forgetWaiting()
+        assertTrue(finished.screenLink == null)
+        val edited = ticket.withLobby(emptyList(), setOf(2)).offering(1)
+            .withDraft(CoachDraft("made-up", "made-up", "Stay here.", emptyList()))
+        val reopened = Json.decodeFromString<CoachTicket>(Json.encodeToString(edited))
+        assertEquals(listOf(3, 4, 5), reopened.unused.map { it.seat.number })
+        assertTrue(reopened.draft?.goals?.isEmpty() == true && reopened.draft?.words == "Stay here.")
         val saved = Json.parseToJsonElement(Json.encodeToString(ticket)).jsonObject
         assertEquals(keys[2], saved["screenCode"]?.jsonPrimitive?.content)
         assertEquals("https://example.org/screen#${keys[0]}.${keys[2]}", ticket.screenLink)
@@ -210,6 +230,7 @@ class OnlineCoachTest {
         val saved = """{"origin":"https://example.org","roomId":"${keys[0]}","coachToken":"${keys[1]}","seatCodes":${Json.encodeToString(keys.drop(2))},"savedAt":$wall}"""
         val ticket = Json.decodeFromString<CoachTicket>(saved)
         assertTrue(ticket.valid("https://example.org", wall))
+        assertTrue(ticket.unused.isEmpty())
         assertNull(ticket.screenLink)
         val place = View.Lobby.Place(com.stephensookra.isaidduck.room.Seat(1), false, keys[2])
         assertNotNull(ticket.link(place))
