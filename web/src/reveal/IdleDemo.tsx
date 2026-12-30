@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { madeUp, type Content } from '../content.ts'
 import { cardJob, goalResult, lastLine } from '../local/lines.ts'
 import { recordingsForScene, runFacts } from '../local/recorded.ts'
@@ -107,7 +108,10 @@ export function Example({ paused = false, onClose, recording }: { paused?: boole
       {!still && <button className="toggle px-3" onClick={done ? replay : () => hold(!held)}>
         {done ? 'Play again' : held ? 'Resume' : 'Pause'}
       </button>}
-      {done && <button className="button px-3" onClick={() => dialog.current?.close('try')}>Try it yourself</button>}
+      {done && <>
+        <button className="button px-3" onClick={() => dialog.current?.close('try')}>Try it yourself</button>
+        <Link className="toggle px-3" to="/#tour">Watch the whole round</Link>
+      </>}
     </div>}
   </div>
 

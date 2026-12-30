@@ -16,13 +16,20 @@ import { Practice, Solo } from './Solo.tsx'
 import { Start } from './Start.tsx'
 
 vi.mock('../ui/later.tsx', () => ({ later: () => ({ Page: () => 'Waiting for file' }) }))
-vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
+vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ above, children }: { above?: React.ReactNode; children: React.ReactNode }) => <>{children}{above}</> }))
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 beforeEach(() => { vi.stubGlobal('window', { location: { pathname: '/', search: '', hash: '' } }) })
 afterEach(() => vi.unstubAllGlobals())
 
 const words = 'Wait at the gate.'
 const hash = '#round=pond-1&step=draw&words=Go.'
+it('offers one link to the tour and loads the tour only on request', () => {
+  const home = render(<MemoryRouter><Solo /></MemoryRouter>)
+  expect(home.match(/href="\/#tour"/g) ?? []).toHaveLength(1)
+  expect(home).toContain('Play the example')
+  expect(render(<MemoryRouter initialEntries={['/#tour']}><Solo /></MemoryRouter>)).toBe('Waiting for file')
+})
+
 it('opens the draft from the season form ahead of a drawing link', () => {
   const open = (step?: string) => render(<MemoryRouter initialEntries={[{ pathname: '/', hash, state: { step } }]}><Solo /></MemoryRouter>)
   expect(open()).toBe('Waiting for file')

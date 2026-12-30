@@ -3,7 +3,7 @@ import { useLayoutEffect } from 'react'
 /** Focus a short introduction, never the whole page. A room can have three independent views. */
 export function introduce(scope: HTMLElement, selector = 'h1', keepPlace = false) {
   const target = scope.querySelector<HTMLElement>(selector)
-  if (!target || target.closest('[inert]') || document.querySelector('dialog[open]')) return
+  if (!target || target.closest('[inert], [data-tour]') || document.querySelector('dialog[open]')) return
   if (!target.matches('button, input, textarea, select')) target.tabIndex = -1
   target.focus({ preventScroll: true })
   if (!keepPlace) target.scrollIntoView({ block: 'nearest' })

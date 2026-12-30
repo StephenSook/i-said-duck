@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the actual map without a browser
+import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { line } from '../map/MapView.tsx'
 import { after, before, world } from '../story/example.ts'
@@ -63,7 +64,7 @@ it('gives the dialog one description for the whole example, even on pause', () =
     after.wording, jobLine(after), countPlans(after.reading)].join(' ')
   for (const time of [0, 8, 14]) {
     Object.assign(clock, { time, still: false })
-    const html = renderToStaticMarkup(<Example onClose={vi.fn()} />)
+    const html = renderToStaticMarkup(<MemoryRouter><Example onClose={vi.fn()} /></MemoryRouter>)
     const id = html.match(/<dialog aria-label="Example" aria-describedby="([^"]+)"/)?.[1]
     expect(id).toBeTruthy()
     expect(html.includes('id="' + id + '">' + text + '</p>')).toBe(true)
@@ -71,10 +72,11 @@ it('gives the dialog one description for the whole example, even on pause', () =
     expect(html).not.toContain('aria-live')
   }
   clock.time = 0
-  const paused = renderToStaticMarkup(<Example paused onClose={vi.fn()} />)
+  const paused = renderToStaticMarkup(<MemoryRouter><Example paused onClose={vi.fn()} /></MemoryRouter>)
   expect(paused.match(/data-arrow=/g)).toHaveLength(10)
   expect(paused).toContain(text)
   expect(paused).toContain('Try it yourself')
+  expect(paused).toContain('href="/#tour"')
   expect(paused).not.toContain('>Pause<')
 })
 
