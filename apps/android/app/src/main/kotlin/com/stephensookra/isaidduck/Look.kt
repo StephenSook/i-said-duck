@@ -112,6 +112,9 @@ object Paint {
     val deepCoral = Color(0xFFC2321A)
     val paleCoral = Color(0xFFFBE3DD)
     val night = Color(0xFF2B2A7C)
+    /** A main button that is off, in the website's colours. */
+    val off = Color(0xFFCFD3DC)
+    val offText = Color(0xFF46506A)
     val wall = Color(0xFFD9D3BD)
     val quietText = Color(0xFF5F5C48)
 }
@@ -268,12 +271,12 @@ fun MainButton(
     val pressed by touch.collectIsPressedAsState()
     val size by animateFloatAsState(if (pressed) 0.97f else 1f, tween(120), label = "press")
     val shape = RoundedCornerShape(28.dp)
-    CompositionLocalProvider(LocalContentColor provides colour) {
+    CompositionLocalProvider(LocalContentColor provides if (enabled) colour else Paint.offText) {
         Box(
             Modifier.widthIn(max = 520.dp).fillMaxWidth().graphicsLayer {
                 scaleX = size
                 scaleY = size
-            }.clip(shape).background(if (enabled) fill else Paint.night).clickable(touch, ripple(), enabled = enabled, role = Role.Button) { if (awake()) onClick() }
+            }.clip(shape).background(if (enabled) fill else Paint.off).clickable(touch, ripple(), enabled = enabled, role = Role.Button) { if (awake()) onClick() }
                 .heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp),
             Alignment.Center,
         ) {

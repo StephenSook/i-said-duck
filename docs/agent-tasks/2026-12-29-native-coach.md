@@ -59,8 +59,10 @@ Run each direction with an iPhone coach and then an Android coach. Use made-up r
 - "Share this card" works for the coach too.
 - The privacy page says that a phone keeps one coach key, and when it goes.
 - We ran two whole rounds from each app against the live site, on an iPhone simulator and an Android emulator. Five web players joined with the codes on the screen and seat 5 never answered. The arrows opened after the wait. We closed each app by force in the middle and came back to the same room.
-- Two faults came up in review. On Android a new invite did nothing while you coached. It now asks first, and a test failed on the old code. On iPhone a refused card did not point to its field. It does now, checked by a build only.
+- Two faults came up in review. On Android a new invite did nothing while you coached. It now asks first, and a test failed on the old code. On iPhone a refused card did not point to its field. It does now.
+- Then we ran two rounds from a real iPhone 17 Pro on the live site, with five web players and seat 5 silent. It found a fault that no simulator showed. A SwiftUI timer missed the end of the 30 seconds, so "Show the arrows" stayed off for good. A plain wait that reads the clock again replaced it, and the same run then passed. In that run we also closed the app by force, came back, and made the card after a refusal.
+- That button looked ready while it was off. Main buttons that are off are now grey on both phones, as on the website. The refusal showed twice, and now it shows once, beside its box.
 
-Not done yet: a real iPhone and a real Android phone, VoiceOver, TalkBack, and a room that crosses the match cutoff.
+Not done yet: a real Android phone as the coach, VoiceOver, TalkBack, and a room that crosses the match cutoff.
 
 Commits: 378c9ac1aff3, 00a76599423e, 679283056a2a, 0704a0ed82c0, 049dd32dc22f, d0ffb1092799
