@@ -6,6 +6,7 @@ import { mixedPatches, share } from '../ui/words.ts'
 import type { Room } from './room.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
+export const ABILITIES = ['Drone', 'Flash', 'Smoke']
 export const REVEAL_AFTER = 30_000
 
 export const fresh = (n: number, sceneId: string): Room['now'] => ({

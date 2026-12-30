@@ -1,7 +1,6 @@
 import type { Reason, Round } from '@duck/contracts'
-import { useContext, useId, useState } from 'react'
-import { InLiveRoom } from '../local/inLiveRoom.ts'
-import { liveParts, reasonParts } from '../local/words.ts'
+import { useId, useState } from 'react'
+import { reasonParts } from '../local/words.ts'
 
 /** Asked right after the lock, before anybody sees another arrow. It never changes the reading. */
 export function Why({ round, busy, onSay }: { round: Pick<Round, 'wording'>; busy: boolean; onSay: (reason: Reason) => void }) {
@@ -9,7 +8,7 @@ export function Why({ round, busy, onSay }: { round: Pick<Round, 'wording'>; bus
   const [word, setWord] = useState('')
   const [feel, setFeel] = useState<Reason['feel']>()
   const send = (basis: Reason['basis']) => onSay(feel ? { word, basis, feel } : { word, basis })
-  const parts = (useContext(InLiveRoom) ? liveParts : reasonParts)(round.wording)
+  const parts = reasonParts(round.wording)
   const seen = new Set<string>()
   return (
     <div className="grid gap-4">

@@ -1,6 +1,7 @@
 import type { Point } from '@duck/contracts'
 import { useRef } from 'react'
-import { hitsWall, inWorld, type World } from '../map/route.ts'
+import { hitsWall, inWorld } from '@duck/contracts/walls'
+import type { World } from '../map/world.ts'
 
 const metres = (n: number) => +n.toFixed(2)
 export const coordinates = (p: Point) => `${metres(p.x)} across, ${metres(p.y)} down`
