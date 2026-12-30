@@ -313,6 +313,126 @@ def call(root, capsys, *, success=False, **changes):
     return json.loads(out) if out else {}, err
 
 
+@pytest.mark.parametrize("limit", [1, 5])
+def test_proof_counts_only_published_habits_on_both_maps(copy, capsys, limit):
+    call(copy, capsys, success=True, habitsPerTeam=limit)
+    site = copy / "output"
+    season = read(site / "season/habits.json")
+    shown = read(site / "habits.json")["habits"] + season["habits"]
+    tests = season["tests"]
+    assert tests["madeUp"] is True
+    states = Counter(h["state"] for h in shown)
+    assert tests["habits"] == {
+        "held": states["alive"],
+        "faded": states["dead"],
+        "unclear": states["unclear"],
+        "total": len(shown),
+        "from": min(h["later"]["from"] for h in shown),
+        "to": max(h["later"]["to"] for h in shown),
+        "countedBy": "habits.py",
+    }
+    luck = tests["luck"]
+    assert luck["total"] == len(shown)
+    assert luck["from"] == min(min(h["early"]["from"], h["others"]["from"]) for h in shown)
+    assert luck["to"] == max(max(h["early"]["to"], h["others"]["to"]) for h in shown)
+    depth = read(site / "tried.json")["depth"]
+    assert luck["match"] == sum(c["moreThanChance"] for c in depth["checks"].values())
+    if limit == 5:
+        totals = read(copy / "counts/totals.json")
+        for unit, name in [("round", "round"), ("team", "team in each match"), ("match", "match")]:
+            assert luck[unit] == sum(totals[side]["beatLuck"][name] for side in ("defence", "attack"))
+
+
+def test_luck_decisions_are_reused_for_the_page(sample, copy, monkeypatch):
+    # madeUp: true. The same set of cases should only go through each correction once.
+    import habits
+
+    seen = []
+    passes = habits.passes
+
+    def record(units, unit):
+        assert not any(previous is units and name == unit for previous, name in seen)
+        seen.append((units, unit))
+        return passes(units, unit)
+
+    monkeypatch.setattr(habits, "passes", record)
+    monkeypatch.setenv("DUCK_DATA", str(sample / "tables"))
+    monkeypatch.setenv("DUCK_OUT", str(copy / "counts"))
+    assert build_all.main() == 0
+    assert {name for _, name in seen} == {"round", "team in each match", "match"}
+
+
+def test_renamed_team_loses_both_device_and_standing_comparisons(sample, copy, monkeypatch):
+    # madeUp: true. Change only the first name, keeping the same team id.
+    tables = copy / "tables"
+    copytree(sample / "tables", tables)
+    maps = pl.read_parquet(tables / "maps.parquet").to_dicts()
+    first = next(m for m in maps if "Lanterns" in (m["team1_name"], m["team2_name"]))
+    first["team1_name" if first["team1_name"] == "Lanterns" else "team2_name"] = "Old Lanterns"
+    pl.DataFrame(maps).write_parquet(tables / "maps.parquet")
+    monkeypatch.setenv("DUCK_DATA", str(tables))
+    monkeypatch.setenv("DUCK_OUT", str(copy / "counts"))
+    assert build_all.main() == 0
+    folder = copy / "counts"
+    raw = page.counts(folder, read(folder / "page-inputs.json")["madeUp"])
+    assert any(h["team"] == "Lanterns" for h in raw["habits-defence"])
+    assert any(s["team"] == "Lanterns" for s in raw["tried"]["depth"]["stands"])
+    shown, tried, *_ = page.select(raw, page.settings(copy / "settings.json", raw), Counter())
+    assert shown
+    assert all(h["team"] != "Lanterns" for h in shown)
+    assert not tried["depth"]["stands"]
+
+
+def test_without_dates_publish_totals_only(copy, capsys):
+    call(copy, capsys, success=True, dates=False)
+    tests = read(copy / "output/season/habits.json")["tests"]
+    assert tests["habits"]["from"] == tests["habits"]["to"] == ""
+    assert tests["habits"]["total"] == 11
+    assert "luck" not in tests
+
+
+def test_an_approved_pair_cannot_override_the_roster_check(copy, capsys):
+    doc = read(copy / "counts/tried.json")
+    key = read(copy / "counts/candidates/example-1.json")[0]["rounds"][0]["record"]["habitId"]
+    assert doc["proof"][key]["oneTeam"]
+    doc["proof"][key]["oneTeam"] = False
+    recount(copy, "tried", doc)
+    totals, err = call(copy, capsys)
+    assert "approved pair" in err
+    assert totals["leftOut"]["roster"] == 1
+    call(copy, capsys, success=True, roundPairs=False)
+    site = copy / "output"
+    assert key not in read(site / "tried.json")["depth"]["checks"]
+    assert key not in {h["id"] for h in read(site / "habits.json")["habits"]}
+    assert read(site / "season/habits.json")["tests"]["habits"]["total"] == 10
+
+
+def test_video_verdicts_reach_the_habit_without_publishing_the_file(copy, capsys):
+    folder = copy / "counts"
+    a, b = [read(folder / f"habits-{side}.json")[0]["id"] for side in ("defence", "attack")]
+    rows = [{"habitId": a, "verdict": "confirmed"}, {"habitId": b, "verdict": "disagreed"}]
+    save(folder / "video-checks.json", {"madeUp": True, "checks": rows})
+    call(copy, capsys, success=True, singleRounds=False)
+    site = copy / "output"
+    shown = read(site / "habits.json")["habits"] + read(site / "season/habits.json")["habits"]
+    assert {h["id"]: h["byEye"] for h in shown if h["byEye"]["watched"]} == {
+        a: {"watched": 1, "confirmed": 1},
+        b: {"watched": 1, "confirmed": 0},
+    }
+    assert not (site / "video-checks.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [({"habitId": "missing"}, "unknown"), ({}, "twice"), ({"verdict": "maybe"}, "verdict")],
+)
+def test_bad_video_file_stops_before_export(copy, capsys, change, reason):
+    folder = copy / "counts"
+    row = {"habitId": read(folder / "habits-defence.json")[0]["id"], "verdict": "confirmed"}
+    save(folder / "video-checks.json", {"madeUp": True, "checks": [row, row | change]})
+    assert reason in call(copy, capsys)[1]
+
+
 @pytest.mark.parametrize(("by", "label"), [("us", "person"), ("coach", "coach"), ("agent", "agent")])
 def test_pair_credit_comes_from_the_approval_file(copy, capsys, by, label):
     path = copy / "counts/approved.json"
@@ -415,6 +535,7 @@ def test_limit_is_for_the_whole_team(copy):
     rules = page.settings(copy / "settings.json", data)
     original = data["habits-defence"][0]
     data["habits-attack"].append(original | {"id": "another", "side": "attack", "range": [0, 1]})
+    data["tried"]["proof"]["another"] = data["tried"]["proof"][original["id"]]
     left = Counter()
     got, doc, *_ = page.select(data, rules | {"habitsPerTeam": 1}, left)
     assert len(got) == 5
