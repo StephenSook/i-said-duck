@@ -85,4 +85,6 @@ We read both changes in full and changed four things.
 
 Then every package test on both phones passed, and the Android lint. The simulator needs a signed app, because an unsigned one has no Keychain. Leaving a live room now keeps the drawing, so one test changed.
 
-Commits: 3aceb3dae0bd, 89ddcc29b82c, 9ddd3a340f7e, 59e20ae663be
+Commits: 3aceb3dae0bd, 89ddcc29b82c, 9ddd3a340f7e, 59e20ae663be, babf6a99dfce, a540d5dd48da
+
+The review on GitHub found one more. In a nearby room on iPhone, going back to the arrows reset the answers the coach had ticked. They now come from the saved round, and a simulator test goes back twice. On Android the seats button touched the edge of the screen and the questions used another font. A real Pixel showed both.
