@@ -1,12 +1,13 @@
 // Who may see match files: people with the judge link, and whoever they let into a room, who gets only its floors. Every "match" round here is a made-up one.
 import { env } from 'cloudflare:workers'
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { createHash } from 'node:crypto'
 import type { RoomCreated } from '@duck/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import made from '../rounds/made-up.json' with { type: 'json' }
 import worker, { type Env } from '../src/index.ts'
 import { MATCH_ENDS, SOLO_FILES } from '../src/match.ts'
-import { Phone } from './help.ts'
+import { Phone, lock, startRound, waitThirtySeconds, type Table } from './help.ts'
 
 const CODE = 'abcdefghijklmnopqrstu_'
 const OTHER = 'ABCDEFGHIJKLMNOPQRSTU_'
@@ -37,7 +38,7 @@ const visit = (path: string, cookie = '', init: RequestInit = {}, using: Env = e
 const pass = (code = CODE) => `__Host-judge=${code}`
 const season = async (path = '/solo/now', cookie = '') => (await (await visit(path, cookie)).json() as { address: string | null }).address
 /** What the page does with the code behind the # of the judge link. */
-const enter = (code: string, init: RequestInit = {}, using?: Env) => visit('/solo/judge', '', { method: 'POST', body: code, ...init }, using)
+const enter = (code: string, init: RequestInit = {}, using?: Env) => visit('/solo/judge', '', { method: 'POST', body: code, headers: { origin: 'https://duck.test' }, ...init }, using)
 /** Every way to a match file that somebody without the link could try. */
 async function seen(cookie = ''): Promise<string[]> {
   const found: string[] = []
@@ -87,12 +88,20 @@ describe('the link', () => {
     const refused = async (code: string, init?: RequestInit) => { const reply = await enter(code, init); return [reply.status, reply.headers.get('set-cookie'), await reply.text()] }
     const no = [403, null, '']
     for (const code of [OTHER, '', 'x', CODE + 'x', ' ' + CODE, CODE + '\n', JSON.stringify(CODE), 'x'.repeat(100_000)]) expect(await refused(code)).toEqual(no)
-    expect(await refused(CODE, { headers: { origin: 'https://elsewhere.test' } })).toEqual(no)
+    for (const headers of [{}, { origin: '' }, { origin: 'null' }, { origin: 'http://duck.test' }, { origin: 'https://elsewhere.test' }] as HeadersInit[]) expect(await refused(CODE, { headers })).toEqual(no)
     await set('DATA_MODE', 'made-up')
     expect(await refused(CODE)).toEqual(no)
     vi.spyOn(Date, 'now').mockReturnValue(MATCH_ENDS)
     await set('DATA_MODE', 'judges')
     expect(await refused(CODE)).toEqual(no)
+  })
+  it('may come in pieces, but never with more behind it, and a body that breaks is refused', async () => {
+    const parts = (...texts: string[]) => new ReadableStream({ start(c) { for (const t of texts) c.enqueue(new TextEncoder().encode(t)); c.close() } })
+    const send = async (body: ReadableStream) => (await enter('', { body, duplex: 'half' } as RequestInit)).status
+    expect(await send(parts(...CODE))).toBe(204)
+    expect(await send(parts(CODE, 'x'))).toBe(403)
+    expect(await send(parts(CODE.slice(0, 10)))).toBe(403)
+    expect(await send(new ReadableStream({ pull(c) { c.error(new Error('gone')) } }))).toBe(403)
   })
   it('never works as an address, because servers write addresses down', async () => {
     for (const path of ['/solo/judge/' + CODE, '/solo/judge?' + CODE, '/solo/judge?code=' + CODE]) {
@@ -246,6 +255,59 @@ describe('somebody with a saved match session', () => {
   })
 })
 
+describe('people who are already in a match room when the judge link changes', () => {
+  /** A whole table in a room that was opened with the judge link. */
+  const table = async () => {
+    const room = await (await visit('/api/rooms', pass(), { method: 'POST' })).json() as RoomCreated
+    const [coach, screen, ...players] = await Promise.all([{ token: room.coachToken }, { seatCode: room.screenCode }, ...room.seatCodes.map((seatCode) => ({ seatCode }))].map((key) => Phone.join(room.roomId, key)))
+    return { room, stub: env.ROOMS.getByName(room.roomId), coach: coach!, screen: screen!, players } satisfies Table
+  }
+  const all = (t: Table) => [t.coach, t.screen, ...t.players]
+  const shut = (t: Table) => vi.waitFor(() => { for (const p of all(t)) expect(p.closed).toBe(4004) }, 5000)
+  it('are all sent away at the next message, and the coach cannot come back', async () => {
+    const t = await table()
+    expect(t.coach.heard.join()).toContain(TEAM)
+    await set('JUDGE_LINK', hash(OTHER))
+    for (const p of all(t)) p.heard.length = 0
+    t.coach.raw('{')
+    await shut(t)
+    expect(all(t).flatMap((p) => p.heard)).toEqual([])
+    const back = await Phone.open(t.room.roomId)
+    await vi.waitFor(() => expect(back.closed).toBe(4004), 5000)
+    expect(back.heard).toEqual([])
+  })
+  it('are all sent away when nobody does anything, because the room looks for itself', async () => {
+    const t = await table()
+    await runDurableObjectAlarm(t.stub)
+    expect(t.coach.closed).toBe(null)
+    await set('JUDGE_LINK', hash(OTHER))
+    await runDurableObjectAlarm(t.stub)
+    await shut(t)
+  })
+  it('a room from before this rule has no key, and is shut under judges', async () => {
+    const t = await table()
+    await runInDurableObject(t.stub, (room) => { delete (room as unknown as { saved: { key?: string } }).saved.key })
+    t.coach.raw('{')
+    await shut(t)
+  })
+  it('the session that such a room saves is shut with it, also after made-up and judges again', async () => {
+    const t = await table()
+    await startRound(t)
+    for (const seat of [2, 3, 4, 5] as const) await lock(t, seat)
+    await waitThirtySeconds(t)
+    await t.coach.ask({ type: 'reveal', roundId: 'round-1' })
+    await t.coach.ask({ type: 'finish', roundId: 'round-1', who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone', leftOpen: true })
+    const saving = () => visit('/api/sessions', '', { method: 'POST', headers: { authorization: `Bearer ${t.room.coachToken}` }, body: JSON.stringify({ roomId: t.room.roomId }) })
+    const { id } = await (await saving()).json() as { id: string }
+    expect((await visit(`/api/sessions/${id}`)).status).toBe(200)
+    await set('JUDGE_LINK', hash(OTHER))
+    for (const word of ['judges', 'made-up', 'judges']) {
+      await set('DATA_MODE', word)
+      expect([word, (await visit(`/api/sessions/${id}`)).status, (await saving()).status]).toEqual([word, 404, 410])
+    }
+  })
+})
+
 it('an open room and a saved session keep the maps they were played on after a new upload', async () => {
   const { roomId } = await (await visit('/api/rooms', pass(), { method: 'POST' })).json() as RoomCreated
   const save = (id: string, version: string | null) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version, match_key) VALUES (?, ?, 'key', '{}', '{}', '', '2030-01-01', 1, ?, ?)").bind(id, id, version, hash(CODE)).run()
@@ -267,5 +329,5 @@ it('a dead database lets nobody in and never says why', async () => {
   expect(await (await visit('/solo/now', pass(), {}, using)).json()).toEqual({ address: null })
   expect(await (await visit(`/solo/now?saved=${CODE}`, pass(), {}, using)).json()).toEqual({ address: null })
   const reply = await enter(CODE, {}, using)
-  expect([reply.status, reply.headers.get('set-cookie')]).toEqual([403, null])
+  expect([reply.status, reply.headers.get('set-cookie')]).toEqual([503, null]) // the page says to try again, not that the link is dead
 })

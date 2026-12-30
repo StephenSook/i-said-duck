@@ -97,15 +97,24 @@ const cookie = (code: string, seconds: number) => `${COOKIE}=${code}; Path=/; Se
 /** The judge link is /judges#<code>. A browser never sends what is behind the #, so the page sends the code here, in the body of a POST, and no server writes it down.
  *  The code then stays in a cookie until judging ends. */
 async function judge(db: D1Database, request: Request): Promise<Response> {
-  const origin = request.headers.get('origin')
-  if (origin && origin !== new URL(request.url).origin) return empty(403)
-  // Read no more than a code, whatever comes.
-  const body = request.body?.getReader()
-  const code = new TextDecoder().decode((await body?.read())?.value?.subarray(0, 23))
-  void body?.cancel().catch(() => {})
-  const { version, link } = await askSwitch(db)
-  if (!version || !/^[\w-]{22}$/.test(code) || link !== fingerprint(code)) return empty(403)
+  if (request.headers.get('origin') !== new URL(request.url).origin) return empty(403)
+  const code = await codeOf(request)
+  const { mode, link } = await askSwitch(db)
+  // Nobody answered. That says nothing about the link, so the page asks for another try.
+  if (mode === 'unknown') return empty(503)
+  if (mode === 'off' || code === null || link !== fingerprint(code)) return empty(403)
   return empty(204, { 'set-cookie': cookie(code, Math.floor((MATCH_ENDS - Date.now()) / 1000)) })
+}
+/** A code can come in pieces. Whatever is longer than one is not read to its end. */
+async function codeOf(request: Request): Promise<string | null> {
+  let text = ''
+  try {
+    for await (const part of request.body ?? []) {
+      if (text.length + part.byteLength > 22) return null
+      text += new TextDecoder().decode(part)
+    }
+  } catch { return null }
+  return /^[\w-]{22}$/.test(text) ? text : null
 }
 
 /** Somebody who was let into a match room, or got the link of a saved match session, needs its map to draw on. The id is that link, and nobody can guess it.
