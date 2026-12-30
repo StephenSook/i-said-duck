@@ -2,9 +2,9 @@
 
 ## Start here
 
-**[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)** shows where teams set traps. All rounds are made up (`madeUp: true`).
+**[Watch the whole round](https://i-said-duck.stephensookra.workers.dev/#tour)** from sentence to card. Example answers on made-up rounds (`madeUp: true`).
 
-**[Open the practice round](https://i-said-duck.stephensookra.workers.dev)** and press **Play the example**. About 14 seconds, no drawing. Five plans each time. Site down? Use [the copy](https://i-said-duck-backup.vercel.app) without rooms, or [run it](README.md#run-it).
+On [Start](https://i-said-duck.stephensookra.workers.dev), press **Play the example**. About 14 seconds, no drawing. [Habit map](https://i-said-duck.stephensookra.workers.dev/habits) shows trap spots. Site down? Use [the copy](https://i-said-duck-backup.vercel.app) without rooms, or [run it](README.md#run-it).
 
 1. **Try it yourself**, then **Draw what you would do**. Draw or pick a place. Lock each seat's arrow.
 2. **Change the words**. Name a seat. **Try it on a similar round**. Answer again. **Put both side by side**.

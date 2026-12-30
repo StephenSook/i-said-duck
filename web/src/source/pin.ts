@@ -1,6 +1,7 @@
 // Only public deployment metadata. Never derive this from a habit, scene or room.
 export const bundled = 'sample'
-export const isRoundLink = (url: Pick<Location, 'pathname' | 'search'>) => url.pathname === '/saved' && url.search === '?round'
+export const isRoundLink = (url: Pick<Location, 'pathname' | 'search' | 'hash'>) =>
+  url.pathname === '/saved' && url.search === '?round' || url.pathname === '/' && url.hash === '#tour'
 export const pin = (address: string, madeUp: boolean) => JSON.stringify([new URL(address, location.origin).href, madeUp])
 
 // A room can ask for a sibling version, never a different host or directory.
