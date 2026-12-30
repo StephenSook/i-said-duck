@@ -15,8 +15,8 @@ const FASTER = 2
 const STEPS = 24
 const KEYS: Record<string, number> = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }
 
-export function useReplay(end: number, { autoplay = false, step = false, sound }: {
-  autoplay?: boolean; step?: boolean; sound?: LocalShown
+export function useReplay(end: number, { autoplay = false, step = false, speed = FASTER, sound }: {
+  autoplay?: boolean; step?: boolean; speed?: number; sound?: LocalShown
 }) {
   const [playing, setPlaying] = useState(autoplay)
   const [at, setAt] = useState<number | null>(null)
@@ -32,7 +32,7 @@ export function useReplay(end: number, { autoplay = false, step = false, sound }
     let last = 0
     const tick = (stamp: number) => {
       const from = now.current
-      now.current = Math.min(end, from + (last ? (stamp - last) / 1000 : 0) * FASTER)
+      now.current = Math.min(end, from + (last ? (stamp - last) / 1000 : 0) * speed)
       last = stamp
       beats?.forEach((t, i) => { if ((t > from || (t === 0 && from === 0)) && t <= now.current) softNote(i) })
       setAt(now.current)
@@ -41,7 +41,7 @@ export function useReplay(end: number, { autoplay = false, step = false, sound }
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, end, sound])
+  }, [playing, end, speed, sound])
 
   const finished = at !== null && at >= end
   const press = () => {

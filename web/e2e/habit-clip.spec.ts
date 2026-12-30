@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { shipped } from '../src/habits/testing.ts'
+import { enter } from './help.ts'
 import { exampleLine, roundExamples } from '../src/habits/say.ts'
 
 const habit = shipped().habits.find(h => h.id === 'teapots-courtyard-defence-turret')!
@@ -16,14 +17,14 @@ test('open both examples and play from two seconds before the turret', async ({ 
   const yes = region.getByRole('group', { name: 'With it', exact: true })
   const no = region.getByRole('group', { name: 'Without it' })
   const [hit, other] = roundExamples(early)
-  await yes.getByRole('button', { name: exampleLine(other!, habit.map) }).press('Enter')
+  await enter(yes.getByRole('button', { name: exampleLine(other!, habit.map) }))
   await expect(yes.locator('.hb-open')).toBeVisible()
   await expect(yes.getByRole('button', { name: watch })).toHaveCount(0)
-  await yes.getByRole('button', { name: exampleLine(hit!, habit.map) }).press('Enter')
+  await enter(yes.getByRole('button', { name: exampleLine(hit!, habit.map) }))
   const open = yes.getByRole('button', { name: watch })
   await expect(open).toBeVisible()
   expect(requests).toHaveLength(0)
-  await open.press('Enter')
+  await enter(open)
   const slider = yes.getByRole('slider')
   await expect(slider).toHaveAttribute('aria-valuetext', '2 seconds before')
   expect(requests).toHaveLength(1)
@@ -39,6 +40,12 @@ test('open both examples and play from two seconds before the turret', async ({ 
   await expect(slider).toHaveValue('0')
   await yes.getByRole('button', { name: 'Play', exact: true }).click()
   await expect.poll(() => positions(yes)).not.toEqual(first)
+  // Real speed: one second of the round takes one second to watch.
+  const from = Number(await slider.inputValue())
+  await page.waitForTimeout(1000)
+  const went = Number(await slider.inputValue()) - from
+  expect(went).toBeGreaterThan(0.6)
+  expect(went).toBeLessThan(1.6)
   await slider.press('Home')
   await slider.press('ArrowRight')
   await expect(slider).toHaveValue('0.5')
@@ -64,18 +71,18 @@ test('reduced motion steps through the still picture', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/habits?habit=' + habit.id)
   const group = page.getByRole('region', { name: 'See it yourself' }).getByRole('group', { name: 'With it', exact: true })
-  await group.getByRole('button').first().press('Enter')
+  await enter(group.getByRole('button').first())
   const open = group.getByRole('button', { name: watch })
   await expect(open).toBeVisible()
-  await open.press('Enter')
+  await enter(open)
   const step = group.getByRole('button', { name: 'Step 1 s' })
   await expect(step).toBeVisible()
   await expect(group.getByRole('slider')).toHaveValue('0')
   const start = await positions(group)
-  await step.press('Enter')
+  await enter(step)
   await expect(group.getByRole('slider')).toHaveValue('1')
   expect(await positions(group)).not.toEqual(start)
-  await step.press('Enter')
+  await enter(step)
   const dot = group.locator('circle[data-agent="killjoy"][data-side="defence"]')
   const spot = roundExamples(early)[0]!.stood!
   await expect(dot).toHaveAttribute('cx', String(spot.x))
