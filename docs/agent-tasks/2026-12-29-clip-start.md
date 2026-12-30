@@ -21,3 +21,11 @@ Keep ten seconds of live play for early setups and keep listed rounds when the o
 - `pnpm check` passed releases and art. The sandbox then denied the local pipe for tsx. Facts, words, look, test routes, scenes, leak and size checks passed separately with `node --import tsx`. The server suite did not run.
 - Playwright listed 24 cases in `web/e2e/habit-clip.spec.ts`. The sandbox blocked preview port 4391 on both builds. Requests for approval failed. No browser opened. Playback, keyboard control, reduced motion, button sizes and layout at 320, 390, 768 and 1366 remain unchecked in a browser.
 - I did not open real files, upload a season or change the live site.
+
+## After the agent
+
+- The agent left two copies of the made-up replays. We kept one, `content/made-up/season/clips.json`, which now holds the new times. The path in the notes above is gone.
+- A security check asked who may be shown without a name. The agent had allowed every listed round. Now a round against a team we do not name gets no replay, unless `clipsWithoutName` is turned on. A test failed first.
+- We ran the replay page in a real browser, with keyboard and with reduced motion.
+
+Commits: 8f386240b112, aae7f2b1be4b

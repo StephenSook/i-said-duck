@@ -70,3 +70,13 @@ One local run used the season page test fixture and `example_walks` for both sid
 - `pnpm check` passed releases and art before the sandbox denied the local tsx pipe. Facts, words, look, test routes, scenes, leak and size checks passed separately with `node --import tsx`.
 - Playwright listed 18 cases in `web/e2e/habit-clip.spec.ts`. The sandbox denied preview port 4391 and the Cloudflare worker ports. Approval requests failed. Browser playback, keyboard, reduced motion and layout at 320, 390, 768 and 1366 remain unchecked. The server suite and proposed server test did not run.
 - I did not seek or open real files, upload a season or change the live site. With the current server, the page keeps the still view.
+
+## After the agent
+
+- We left out the extra `x-season-clips` header. The list of replays in `season/habits.json` is enough, so the server only needs the new file name. That one line and its tests are in the server, with Stephen's yes.
+- We ran what the agent could not: the server tests and the replay page in a real browser.
+- A hidden opponent has a rule of its own now. See [the next task](2026-12-29-clip-start.md).
+
+Not done: no real season with replays is online yet.
+
+Commits: 25755cc93945, ea1749ac4f94, b36ce736a34a
