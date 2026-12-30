@@ -42,7 +42,7 @@ extension LastCardFile {
         return ready?.attributes
     }
 
-    private static func publish(_ notice: LockNotice?, stale: Date? = nil, to id: String) async {
+    @concurrent private static func publish(_ notice: LockNotice?, stale: Date? = nil, to id: String) async {
         guard let activity = Activity<RoomAttributes>.activities.first(where: { $0.id == id }) else { return }
         if let notice {
             let alert = notice == .ready ? AlertConfiguration(title: "\(LockNotice.roundTitle)",
@@ -69,7 +69,8 @@ extension LastCardFile {
 
     func round(_ available: Bool, expires: Date?) {
         ready = available
-        publish(available ? .ready : .room, expires: expires)
+        // The room may have moved on while the alert was showing.
+        publish(available ? .ready : notice ?? .room, expires: expires)
     }
 
     func stop() { publish(nil) }
@@ -121,6 +122,8 @@ struct RoomExtras: ViewModifier {
                 rounds.away = next == .background
                 if next == .active {
                     live?.handle(.start)
+                    // The line may have died while the phone slept.
+                    live?.handle(.tick)
                     nearby?.setActive(true)
                 } else if !control.running {
                     live?.handle(.pause)

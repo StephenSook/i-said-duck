@@ -25,6 +25,7 @@ import androidx.lifecycle.LifecycleEventObserver
 private const val CHANNEL = "room"
 private const val WAITING = 1
 private const val OPEN = 2
+private const val ROUND = 3
 internal enum class RoundTap { Live, Nearby }
 
 // MainActivity is exported. Only a tap matching our current notification can restore a saved seat.
@@ -34,13 +35,14 @@ internal fun roundTap(context: Context, intent: Intent): RoundTap? {
     val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).setAction(action),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE) ?: return null
     val manager = context.getSystemService(NotificationManager::class.java) ?: return null
-    return target.takeIf { manager.activeNotifications.any { it.id == WAITING && it.notification.contentIntent == tap } }
+    return target.takeIf { manager.activeNotifications.any { it.id == ROUND && it.notification.contentIntent == tap } }
 }
 
 internal fun clearRoomAlerts(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
     manager.cancel(WAITING)
     manager.cancel(OPEN)
+    manager.cancel(ROUND)
 }
 
 // Room callbacks still run when the activity's Compose clock is stopped.
@@ -77,7 +79,11 @@ internal class RoomAlerts(private val nearby: Boolean = false) {
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val channel = NotificationChannel(CHANNEL, "Room updates", NotificationManager.IMPORTANCE_LOW).apply {
+        val id = if (room.opened) OPEN else if (notices.body != null) ROUND else WAITING
+        // The other lines only change quietly. A new round is waiting for this person, so it may make a sound.
+        val name = if (id == ROUND) "round" else CHANNEL
+        val channel = if (id == ROUND) NotificationChannel(name, "New rounds", NotificationManager.IMPORTANCE_HIGH)
+        else NotificationChannel(name, "Room updates", NotificationManager.IMPORTANCE_LOW).apply {
             setSound(null, null)
             enableVibration(false)
         }
@@ -88,7 +94,7 @@ internal class RoomAlerts(private val nearby: Boolean = false) {
             intent.action = "round.$target.${java.util.UUID.randomUUID()}"
         }
         val back = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        val note = Notification.Builder(context, CHANNEL)
+        val note = Notification.Builder(context, name)
             .setSmallIcon(R.drawable.icon_one_colour)
             .setContentTitle(text)
             .setContentText(notices.body)
@@ -100,9 +106,9 @@ internal class RoomAlerts(private val nearby: Boolean = false) {
             .setAutoCancel(notices.body == null)
             .setTimeoutAfter(minOf(86_400_000L, room.timeLeft.coerceAtLeast(1L)))
             .build()
-        manager.cancel(if (room.opened) WAITING else OPEN)
+        for (other in listOf(WAITING, OPEN, ROUND)) if (other != id) manager.cancel(other)
         try {
-            manager.notify(if (room.opened) OPEN else WAITING, note)
+            manager.notify(id, note)
         } catch (_: SecurityException) {
             notices.enabled = false
             enabled = false
@@ -148,8 +154,8 @@ internal fun TellMe(waiting: Boolean, available: Boolean = true, message: @Compo
     if (alerts.enabled) {
         QuietButton("Stop room alerts", colour = Paint.ink) { alerts.enable(activity, false) }
     } else {
-        val hint = "Get a quiet update on your lock screen."
-        val offer = "Tell me when the arrows open"
+        val hint = "See updates on your lock screen. A new round can make a sound."
+        val offer = "Tell me when something happens"
         fun request() {
             if (Build.VERSION.SDK_INT >= 33 &&
                 activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

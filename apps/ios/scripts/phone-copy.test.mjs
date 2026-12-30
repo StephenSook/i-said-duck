@@ -103,7 +103,7 @@ test('a round tap can reopen a saved seat without a player link on the Lock Scre
 test('the Lock Screen keeps the last update when the line stops', () => {
   const buttons = read('../App/RoomExtras.swift')
   assert.ok(buttons.includes('RoomActivityControl'))
-  assert.ok(!buttons.includes('Tell me when the arrows open'))
+  assert.ok(!buttons.includes('Tell me when something happens'))
   assert.ok(buttons.includes('Keep the app open'))
   // Locking the phone must not take it away: that is the only time anybody sees it.
   assert.ok(buttons.includes('control.old = next != .active'))

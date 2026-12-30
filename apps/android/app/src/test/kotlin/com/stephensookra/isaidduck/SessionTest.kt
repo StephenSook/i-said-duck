@@ -134,7 +134,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val session = guessing()
         page.setContent { Look { WithAlerts(session.alerts) { LiveView(session) } } }
         page.onNodeWithText("Drag where they go").assertExists()
-        doesNotSee("Get a quiet update on your lock screen.")
+        doesNotSee("See updates on your lock screen. A new round can make a sound.")
         sees("Someone clear the kettle first.")
         sees("Where will seat 2 go? Only you see this guess.")
         sees("Guess for seat 2")
@@ -164,7 +164,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertNull(SeatStore(page.activity).read()!!.pending)
         page.runOnIdle { events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = guess.draft)))) }
         sees("Your guess is kept on this page. Waiting for the others.")
-        sees("Get a quiet update on your lock screen.")
+        sees("See updates on your lock screen. A new round can make a sound.")
         doesNotSee("Seat 2 leaves")
         doesNotSee("The dashed line")
         doesNotSee("The coach asked for")
@@ -869,8 +869,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             events.message(JsonObject(locked + ("view" to JsonObject(view + ("myReason" to JsonNull)))).toString())
         }
         sees("Which word")
-        val offer = "Tell me when the arrows open"
-        val hint = "Get a quiet update on your lock screen."
+        val offer = "Tell me when something happens"
+        val hint = "See updates on your lock screen. A new round can make a sound."
         doesNotSee(hint)
         doesNotSee(offer)
         val sentence = (second.state.view as View.Drawing).round.wording
