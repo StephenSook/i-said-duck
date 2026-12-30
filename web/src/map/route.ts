@@ -1,15 +1,9 @@
 // Finds a walk around the walls. scripts/routes.ts stores them for the packed rounds. A live room works them out on the phone.
 import type { Point } from '@duck/contracts'
-import { hitsWall, insideWall, inWorld, touchesEdge, touchesWall } from '@duck/contracts/walls'
-export { hitsWall, insideWall, inWorld, touchesEdge, touchesWall }
-
-export type World = {
-  madeUp: boolean
-  name: string
-  size: { w: number; h: number }
-  walls: Point[][]
-  places: { name: string; at: Point; level: number }[]
-}
+import { hitsWall } from '@duck/contracts/walls'
+import { straighten, type World } from './world.ts'
+export { hitsWall, insideWall, inWorld, touchesEdge, touchesWall } from '@duck/contracts/walls'
+export type { World } from './world.ts'
 
 type Step = { x: number; y: number; at: number; total: number; turn: number }
 const before = (a: Step, b: Step) => a.total < b.total || (a.total === b.total && a.turn < b.turn)
@@ -88,16 +82,4 @@ export function route(from: Point, to: Point, world: World): Point[] {
     }
   }
   return []
-}
-
-export function straighten(line: Point[], world: World, blocked = hitsWall): Point[] {
-  const out = [line[0]!]
-  let at = 0
-  while (at < line.length - 1) {
-    let next = line.length - 1
-    while (next > at + 1 && blocked(line[at]!, line[next]!, world.walls)) next--
-    out.push(line[next]!)
-    at = next
-  }
-  return out
 }

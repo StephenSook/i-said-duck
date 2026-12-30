@@ -3,7 +3,7 @@ import { madeUp, sample } from './content.ts'
 import { route, type World } from './map/route.ts'
 
 export const world = madeUp.world
-export const ABILITIES = ['Drone', 'Flash', 'Smoke']
+export { ABILITIES } from './local/setup.ts'
 const worked = new WeakMap<PublicScene, Map<Seat | undefined, { world: World; places: Place[] }>>()
 
 export function fitsMap(scene: PublicScene, world: World) {

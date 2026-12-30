@@ -7,8 +7,23 @@ import { newRoom, viewFor } from '../local/room.ts'
 import { before } from '../story/example.ts'
 
 const loaded = vi.hoisted(() => vi.fn())
+const curves = vi.hoisted(() => vi.fn())
+const routes = vi.hoisted(() => vi.fn())
+vi.mock(import('../map/curve.ts'), async original => { curves(); return original() })
+vi.mock(import('../map/route.ts'), async original => { routes(); return original() })
 vi.mock('../reveal/Reveal.tsx', () => { loaded(); return { Reveal: () => 'Loaded' } })
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
+
+it('opens the form and pad without smoothing arrows or finding live walks', async () => {
+  await import('./Solo.tsx')
+  await import('./Steps.tsx')
+  const early = [curves.mock.calls.length, routes.mock.calls.length]
+  await import('../reveal/Picture.tsx')
+  await import('../ground.ts')
+  expect(curves).toHaveBeenCalledOnce()
+  expect(routes).toHaveBeenCalledOnce()
+  expect(early).toEqual([0, 0])
+})
 
 it('does not import the reveal when the opening form fetches Steps', async () => {
   await import('./Steps.tsx')

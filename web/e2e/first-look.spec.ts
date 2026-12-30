@@ -28,6 +28,31 @@ const start = async (page: Page) => {
   await press(page, 'Draw what you would do')
 }
 
+test('a draft fetches the result map in advance and can draw while it waits', async ({ page, context }) => {
+  // A typed draft has no idle example to fetch the picture for us.
+  await page.addInitScript(() => { window.duckDraft = { id: 'draft', text: 'Go to the corner.', picked: [0] } })
+  const curves = '**/assets/curve-*.js'
+  let send = () => {}
+  const held = new Promise<void>(done => { send = done })
+  await page.route(curves, async route => { await held; await route.continue() })
+  const requested = page.waitForRequest(curves)
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Go to the corner.')
+  await requested
+  await enter(page.locator('.main-button'))
+  await expect(page.locator('.solo')).toBeFocused()
+  await pick(page, 'The corner')
+  await expect(page.locator('.drawing [data-arrow]')).toBeVisible()
+  const ready = page.waitForResponse(curves)
+  send()
+  expect((await ready).ok()).toBe(true)
+  await page.waitForLoadState('networkidle')
+  await context.setOffline(true)
+  await enter(lock(page))
+  await enter(page.getByRole('button', { name: 'Show it with 1 of 5' }))
+  await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(1)
+})
+
 test('the pitch and first action fit above the footer', async ({ page }) => {
   await page.goto('/')
   for (const [width, height] of [[390, 844], [1440, 900]] as const) {
