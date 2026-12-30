@@ -33,5 +33,6 @@ The real hook and this computer's Git settings were not run or read. `pnpm check
 - We ran it with our real list on four branches. It took less than a second for each.
 - A security review found ways around it: an empty file with a name in its title, a file that git calls binary, a branch name, a tag message, a name with a hyphen, wide text with zero bytes, and a commit that only a private server has. Each has a test that failed first. A name inside a compressed file is still not seen here.
 - We ran it once over all 1,908 public commits. It found no private name. It first stopped at a seat label and at short words in the bytes of pictures. An allowed line may now be a phrase, and in bytes only a name of seven letters or more counts. Both the file type and the line must look like bytes. So a short name between the bytes of a picture or a built program is not seen.
+- It now skips only what the place we push to already has, so the same commits are read again for any other server.
 
-Commits: 138d615bbc25, 0ef6fbd2304e, ce0f9bbcdd26, 0ba112ba62f4, 8c0b9f60bcd3, 43a8411da158, f0eb3505a6fb
+Commits: 138d615bbc25, 0ef6fbd2304e, ce0f9bbcdd26, 0ba112ba62f4, 8c0b9f60bcd3, 43a8411da158, f0eb3505a6fb, 2e58e9a15257

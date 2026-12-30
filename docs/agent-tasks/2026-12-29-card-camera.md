@@ -44,5 +44,6 @@ Left `web/src/routes/Privacy.tsx:47` unchanged. Its exact text is "Offline rooms
 - We built the app and ran every iPhone test that opens the table on two simulators: 8 passed. The card check was skipped there, because a simulator has no ARKit.
 - The privacy page did not say that the camera reads the card. It does now.
 - Apple's own check of the card, and the nine steps above, still need a real iPhone and a printed card. So the view is not proven yet.
+- A reviewer saw that the solid shapes stayed the same after the coach corrected a reading. They are drawn again now. The test covers what decides them, not the camera picture.
 
-Commits: b9ef5bce139d, 8f1a4c81bf37
+Commits: b9ef5bce139d, 8f1a4c81bf37, 2e58e9a15257

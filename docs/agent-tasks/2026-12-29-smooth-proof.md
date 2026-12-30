@@ -41,4 +41,6 @@ I did not run the full test suite or a real GitHub CI machine. The laptop frame 
 
 We read the change and ran both checks again on the same laptop. Both passed. But it had shortened a fault message, and the test that plants a slow phone still expected the old one. We missed that, and GitHub stopped it. The message names the seat again.
 
-Commits: 759191046810, 78d3a3a4d910
+A reviewer saw that the frame count began after playback had started. It now begins before each press. Three runs on our laptop had no frame over 16.8 ms.
+
+Commits: 759191046810, 78d3a3a4d910, 2e58e9a15257
