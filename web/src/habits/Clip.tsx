@@ -77,7 +77,7 @@ export function ClipFrame({ players, habit, world, at }: {
 }
 
 function PlayerView({ clip, habit, world }: { clip: Clip; habit: Habit; world: World }) {
-  const clock = useReplay(10, { step: useStill(), speed: 1 })
+  const clock = useReplay(10, { step: useStill(), pace: 1 })
   const at = Math.floor((clock.at ?? 0) * 10) / 10
   const time = at === 2 ? (clip.hit ? nice(habit.ability) + ' used' : 'Same moment')
     : many(+Math.abs(at - 2).toFixed(1), 'second') + (at < 2 ? ' before' : ' after')
