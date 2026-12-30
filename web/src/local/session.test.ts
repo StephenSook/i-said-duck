@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
-import { lock, open, remove, save } from './session.ts'
+import { lock, open, remove, restartVisit, save } from './session.ts'
+import { keep, kept } from './keep.ts'
 
 const id = 'a'.repeat(22)
 const key = 'b'.repeat(22)
@@ -21,6 +22,21 @@ it('a known offline lock never starts a request, unlike a lost reply', async () 
   vi.stubGlobal('navigator', { onLine: true })
   await expect(lock(id, draft)).rejects.toMatchObject({ kind: 'connection' })
   expect(send).toHaveBeenCalledTimes(1)
+})
+
+it.each(['pending', key])('a fresh drawing clears only this visit and its drafts (%s)', marker => {
+  const slot = 'duck-visit-' + id
+  const other = 'duck-visit-' + key
+  keep(slot, marker)
+  keep(other, 'pending')
+  keep(slot + '-draft-1', draft)
+  keep(slot + '-draft-5', draft)
+  expect(kept(slot)).toBe(marker)
+  restartVisit(id)
+  expect(kept(slot)).toBeNull()
+  expect(kept(slot + '-draft-1')).toBeNull()
+  expect(kept(slot + '-draft-5')).toBeNull()
+  expect(kept(other)).toBe('pending')
 })
 
 it('sends keys only as bearer headers and sends only the draft to lock', async () => {

@@ -55,9 +55,25 @@ function RouteScroll() {
   return null
 }
 
+const { Page: RoundQuestion, first: loadQuestion } = page(() => import('./ui/Bar.tsx').then(m => m.RoundQuestion))
+
+// Another tab can change visits before this page first loads the room code.
+window.addEventListener('storage', event => {
+  if (event.key === 'duck-switch' && event.newValue) window.duckNow = Promise.resolve({})
+})
+
 function Pages() {
   const { pathname } = useLocation()
   useEffect(() => {
+    // A tab can leave a room before its keys expire.
+    for (const store of ['localStorage', 'sessionStorage'] as const) {
+      try {
+        if (Object.keys(window[store]).some(k => /^duck-(live-|(?:key|code|coach|joined)-[\w-]{22})/.test(k))) {
+          void import('./local/liveTicket.ts').catch(() => {})
+          break
+        }
+      } catch { /* Storage is off. */ }
+    }
     if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.onLine)
       (window.requestIdleCallback ?? setTimeout)(() => {
         void navigator.serviceWorker.register('/offline.js', { updateViaCache: 'none' }).catch(() => {})
@@ -66,6 +82,8 @@ function Pages() {
   return (
     <Suspense fallback={<div className={blank(pathname)} />}>
       <RouteScroll />
+      {/* It waits on its own. The page must not stay empty until this file is here. */}
+      <Suspense><RoundQuestion key={pathname} /></Suspense>
       <Broken key={pathname}>
         <Routes>{Object.entries(PAGES).map(([path, { Page }]) => <Route key={path} path={path} element={<Page />} />)}</Routes>
       </Broken>
@@ -79,7 +97,9 @@ const root = document.getElementById('root')!
 root.className = blank(location.pathname)
 const here = PAGES[location.pathname as keyof typeof PAGES] ?? PAGES['*']
 // When the file does not load, the page itself shows that and offers to try again.
-void here.first().catch(() => undefined).then(() => {
+// The question listens from the first press. Its code is in a file the page needs anyway. A stalled file never holds the page.
+const question = loadQuestion().catch(() => undefined)
+void here.first().catch(() => undefined).then(() => Promise.race([question, new Promise(done => setTimeout(done, 300))])).then(() => {
   root.className = ''
   const app = createRoot(root)
   if (!window.duckGuard?.(app)) app.render(<StrictMode><BrowserRouter useTransitions={false}><Pages /></BrowserRouter></StrictMode>)

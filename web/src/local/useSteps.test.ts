@@ -6,7 +6,7 @@ import { unpackRoom } from './pack.ts'
 import { practice } from '../table/practice.ts'
 import { goalResult } from './lines.ts'
 import { GOALS } from '../ui/words.ts'
-import { linkOf, readLink, saveStep, stepName, storedStep } from './useSteps.ts'
+import { linkOf, readLink, saveStep, stepName, storedStep, unfinishedPass } from './useSteps.ts'
 
 const room = newRoom(madeUp)
 it('shares the marked answers, including more than one, without sharing a drawing', () => {
@@ -26,6 +26,24 @@ it('shares the marked answers, including more than one, without sharing a drawin
     }
   }
   expect(readLink('#round=pond-1&words=Stay.')).toMatchObject({ goals: [GOALS[0]!.goal] })
+})
+
+it('protects the latest shared practice until the card is done', () => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+    removeItem: (key: string) => data.delete(key),
+  })
+  try {
+    const shared = { ...room, passing: true }
+    saveStep('first', { room: shared, side: '' })
+    expect(unfinishedPass()).toBeUndefined()
+    data.set('duck-words-' + shared.id + '-start', JSON.stringify({ text: 'Wait here.' }))
+    expect(unfinishedPass()?.step).toBe('first')
+    saveStep('card', { room: { ...shared, phase: 'finished' }, side: '' })
+    expect(unfinishedPass()).toBeUndefined()
+  } finally { vi.unstubAllGlobals() }
 })
 
 it('removes choices from earlier pads in Back history at reveal', () => {

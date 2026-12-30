@@ -7,6 +7,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Quiet } from '../art/Quiet.tsx'
 import type { LinkState } from '../local/link.ts'
+import { readInvite } from '../local/ticket.ts'
 import { Poster } from './Poster.tsx'
 import { Title } from './Title.tsx'
 
@@ -66,13 +67,14 @@ function SeatCode({ fault, onJoin }: { fault: string | null; onJoin: (text: stri
       <label className="seat-code grid gap-1" htmlFor={id}><b>Type the code from the coach's page</b>
         <input id={id} className="field text-2xl font-black" value={text} placeholder="ab2cd-x7qk" autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(e) => { setText(e.target.value); setBad(false) }} />
       </label>
-      {(bad || fault) && <p className="fault m-0" role="alert">{bad ? 'That code is not complete. It looks like ab2cd-x7qk.' : fault}</p>}
+      {(bad || fault) && <p className="fault m-0" role="alert">{!bad ? fault : readInvite(text)
+        ? 'Players and the big screen need different invites.' : 'That code is not complete. Ask the coach for it again.'}</p>}
       <button className="button justify-self-start">Take my seat</button>
     </form>
   )
 }
 
-type Status = Pick<LinkState, 'at' | 'held' | 'saved'> & { waiting?: boolean }
+type Status = Pick<LinkState, 'at' | 'held' | 'saved' | 'editWords'> & { waiting?: boolean }
 
 export const roomEnded = (at: LinkState['at']) => at === 'no-room' || at === 'refused'
 
@@ -96,6 +98,7 @@ export function LineNote({ link, live, retry }: { link: Status; live: boolean; r
   if (!words) return null
   return <div className="fault mb-3 flex flex-wrap items-center gap-3">
     <p className="m-0" role="status">{words}</p>
+    {!roomEnded(link.at) && link.editWords && <button type="button" className="toggle" onClick={link.editWords}>Edit the words</button>}
     {retry && roomEnded(link.at) &&
       <a className="toggle" href={retry} target="_blank" rel="noopener">Try another code in a new tab</a>}
   </div>

@@ -15,6 +15,13 @@ it('reads a code from the link, or from what somebody typed', () => {
   for (const text of [link, '#ab2cd.x7qk', 'ab2cd.x7qk', 'AB2CD-X7QK', ' ab2cd x7qk ', 'ab2cd - x7qk']) expect(readInvite(text)).toEqual({ roomId: 'ab2cd', seatCode: 'x7qk' })
   for (const text of ['', '#', 'ab2cd', 'https://example.test/play']) expect(readInvite(text)).toBeNull()
 })
+it('rejects a player on the big screen before joining', () => {
+  const ticket = openTicket()
+  const text = inviteLink('play', ticket.roomId, ticket.seatCodes[0]!, 'https://example.test')
+  expect(!!readInvite(text, 'play')).toBe(true)
+  expect(!!readInvite(text, 'screen')).toBe(false)
+  expect(!!readInvite(text.replace('#', '?return=/screen#'), 'screen')).toBe(false)
+})
 it('keeps the capitals and internal dashes in a typed live invite', () => {
   const roomId = 'Zk3-9aP_q1234567890123'
   const seatCode = 'T0x-_8Yw01234567890123'

@@ -386,6 +386,8 @@ test.describe('double press', () => {
       await expect(coach.locator('body')).toHaveAttribute('data-printed', '1')
       await coach.evaluate(() => { delete document.body.dataset.printed })
       await twice(coach, 'Write the sentence')
+      await twice(coach, 'Change habit')
+      await twice(coach, 'Write the sentence')
       await twice(coach, 'Use an example')
       await coach.getByLabel('One sentence for tomorrow').fill('Watch the corner.')
       await twice(coach, 'Lock the words and send them')

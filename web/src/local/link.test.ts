@@ -46,6 +46,94 @@ function coachRoom() {
   return { ...room, change, page, corrected }
 }
 
+const goals = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }] as const
+
+it('does not leave the reveal for a rewrite with no goal', () => {
+  const { link, sent, change } = coachRoom()
+  link.send({ type: 'seal', roundId: change.roundId, wording: 'Wait here.', goals: [] })
+  expect(sent).toHaveLength(0)
+  expect(link.get().fault).toContain('Pick')
+})
+
+it('cancels a waiting sentence before reconnecting', () => {
+  const { link, events, greet, sent } = line()
+  const page = fixture('view-writing')
+  if (page.type !== 'view' || page.view.phase !== 'writing') throw Error('Expected writing')
+  greet('coach')
+  events.message(page)
+  events.lost('left')
+  link.send({ type: 'seal', roundId: page.view.roundId, wording: 'Wait here.', goals: [...goals] })
+  expect(link.get().held).toBe(true)
+  link.get().editWords!()
+  expect(link.get().held).toBe(false)
+  greet('coach')
+  events.message(page)
+  expect(sent).toHaveLength(0)
+})
+
+it('drops waiting words if only the habit changed while away', () => {
+  const { link, events, greet, sent } = line()
+  const page = fixture('view-writing')
+  if (page.type !== 'view' || page.view.phase !== 'writing') throw Error('Expected writing')
+  greet('coach')
+  events.message(page)
+  events.lost('left')
+  link.send({ type: 'seal', roundId: page.view.roundId, wording: 'Wait here.', goals: [...goals] })
+  expect(link.get().held).toBe(true)
+  greet('coach')
+  events.message({ type: 'view', view: { ...page.view, habit: { ...page.view.habit, id: 'different' } } })
+  expect(link.get().held).toBe(false)
+  expect(sent).toHaveLength(0)
+})
+
+it('sends the rewrite only after the room names the new round', () => {
+  const { link, events, sent, change } = coachRoom()
+  const next = fixture('view-writing-again')
+  if (next.type !== 'view' || next.view.phase !== 'writing') throw Error('Expected writing')
+  link.send({ type: 'seal', roundId: change.roundId, wording: 'Wait here.', goals: [...goals] })
+  expect(sent.map(m => m.type)).toEqual(['next'])
+  events.message(next)
+  expect(sent[1]).toEqual({ type: 'seal', roundId: next.view.roundId, wording: 'Wait here.', goals })
+  expect(link.get().advancedFrom).toBe(change.roundId)
+  const other = coachRoom()
+  other.events.message(next)
+  expect(other.link.get().advancedFrom).toBeUndefined()
+})
+
+it('recognizes its own advance after a lost writing reply without resending the words', () => {
+  const { link, events, greet, sent, change } = coachRoom()
+  link.send({ type: 'seal', roundId: change.roundId, wording: 'Wait here.', goals: [...goals] })
+  events.lost('left')
+  greet('coach')
+  events.message(fixture('view-writing-again'))
+  expect(sent.map(m => m.type)).toEqual(['next'])
+  expect(link.get().advancedFrom).toBe(change.roundId)
+})
+
+it('never starts the next round after cancelling an offline rewrite', () => {
+  const { link, events, greet, sent, page, change } = coachRoom()
+  events.lost('left')
+  link.send({ type: 'seal', roundId: change.roundId, wording: 'Wait here.', goals: [...goals] })
+  link.get().editWords!()
+  greet('coach')
+  events.message(page)
+  expect(sent).toHaveLength(0)
+  expect(link.get().view?.phase).toBe('revealed')
+})
+
+it('warns a second tab with a draft even if it never tried to lock', () => {
+  const id = 'd'.repeat(22)
+  const { link, events, greet } = line(id)
+  const view = drawing(true)
+  const slot = `duck-draft-${id}-${view.round.id}-3-sample`
+  keep(slot, { madeUp: true, hold: true, path: [] })
+  greet()
+  events.message({ type: 'view', view: { ...view, mine: null } })
+  events.message({ type: 'view', view })
+  expect(link.get().fault).toContain('Another tab')
+  keep(slot, null)
+})
+
 function correcting() {
   const room = coachRoom()
   room.link.send(room.change)

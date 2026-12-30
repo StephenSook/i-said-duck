@@ -14,7 +14,7 @@ for (const width of [320, 390, 768, 1366]) test(`draw around a partition at ${wi
   // Enter where the season loader hands its snapshot to the app.
   const content = { madeUp: true, world: orchard, habits: [habit], scenes: [round], places: { [scene.id]: [] }, recorded: [] }
   await page.addInitScript(data => {
-    Object.assign(window, { duckSeason: { address: '/solo/orchard/', season: { content: data, examples: [data], data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/orchard/', season: { content: data, examples: [data], data: { madeUp: true, habits: [] } } } })
   }, content)
   await page.goto('/')
   await expect(page.locator('.sentence')).toContainText('Somebody clear the trapwire before we go in.')

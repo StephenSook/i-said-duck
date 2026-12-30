@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { keep } from './keep.ts'
 import { connect, useLink } from './link.ts'
 import { inviteLink, readInvite } from './ticket.ts'
+import { useVisitReady } from './liveTicket.ts'
 import { dialLive } from './liveRoom.ts'
-import { roomKind, roomSeason } from './roomKind.ts'
+import { roomKind } from './roomKind.ts'
 import { dialTab } from './wire.ts'
 
 type Seat = { roomId: string; seatCode?: string }
@@ -25,18 +25,19 @@ export function useSeat(page: 'play' | 'screen') {
     const next = readInvite(location.hash)
     if (next) setSeat(next)
   }
-  const make = useCallback(() => connect({ ...seat!, dial: roomKind(seat!.roomId) === 'live' ? dialLive : dialTab }), [seat])
-  const link = useLink(seat ? make : null)
+  const live = roomKind(seat?.roomId ?? null) === 'live'
+  const make = useCallback(() => connect({ ...seat!, dial: live ? dialLive : dialTab }), [seat, live])
+  const ready = useVisitReady(live ? seat : null)
+  const link = useLink(ready && seat ? make : null)
   const joined = link.role === null ? null : seat!.roomId
   // Once the page has its own key the code leaves the link, so nobody can copy it from there.
   useEffect(() => { if (joined) void navigate(`/${page}?room=${joined}`, { replace: true }) }, [joined, navigate, page])
   return {
     invite: seat?.seatCode ? inviteLink(page, seat.roomId, seat.seatCode) : undefined,
-    link, roomId: seat?.roomId ?? null, live: roomKind(seat?.roomId ?? null) === 'live',
+    link, roomId: seat?.roomId ?? null, live,
     join(text: string) {
-      const invite = readInvite(text)
+      const invite = readInvite(text, page)
       if (!invite) return false
-      keep(`duck-key-${invite.roomId}-${roomSeason(invite.roomId)}`, null)
       setSeat(invite)
       return true
     },

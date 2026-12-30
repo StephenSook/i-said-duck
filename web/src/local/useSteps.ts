@@ -6,7 +6,7 @@ import type { Draft, Goal } from '@duck/contracts'
 import { GOALS } from '../ui/words.ts'
 import { madeUp } from '../content.ts'
 import { withoutFeel } from './feel.ts'
-import { endVisit, keep, kept } from './keep.ts'
+import { endVisit, hasWork, keep, kept, unfinishedTable } from './keep.ts'
 import { openingFor } from './opening.ts'
 import { packRoom, type PackedRoom } from './snapshot.ts'
 import type { Room } from './room.ts'
@@ -23,15 +23,27 @@ function savedSteps(): string[] {
   return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []
 }
 
-export function hasOpenPractice(ignore?: (room: PackedRoom) => boolean) {
-  const finished = new Set<string>()
+function openPractice(ignore?: (room: PackedRoom) => boolean) {
+  const visited = new Set<string>()
   for (const id of savedSteps().reverse()) {
     const room = storedStep(id)?.room
-    if (!room?.id || finished.has(room.id) || ignore?.(room)) continue
-    if (room.phase !== 'finished') return true
-    finished.add(room.id)
+    if (!room?.id || visited.has(room.id)) continue
+    if (room.phase !== 'finished' && !ignore?.(room)) return { step: id, habit: room.habitId }
+    visited.add(room.id)
   }
-  return false
+}
+
+export const hasOpenPractice = (ignore?: (room: PackedRoom) => boolean) => !!openPractice(ignore)
+export const unfinishedPass = () => openPractice(room => !room.passing || !room.now || !hasWork(room, 'start'))
+
+export function roundQuestion(to: string, here: string) {
+  const [address, hash] = to.split('#')
+  const [path, query] = address!.split('?')
+  if (path !== '/' && path !== '/together') return null
+  if (path === '/' && (hash === 'tour' || new URLSearchParams(query).has('example'))) return null
+  const table = unfinishedTable()
+  const pass = path === '/' && (!table || here === '/') ? unfinishedPass() : undefined
+  return pass || table ? { to, pass } : null
 }
 
 // Back can still open an earlier drawing pad. Forget the choices there too.

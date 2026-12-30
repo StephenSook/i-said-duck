@@ -1,4 +1,4 @@
-import type { Goal } from '@duck/contracts'
+import type { Goal, Seat } from '@duck/contracts'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { selected } from '../source/index.ts'
@@ -124,7 +124,8 @@ export function Round({ step, link, go, start, WayIn, together, tour }: ReturnTy
   const busy = useRef(false)
   const top = useRef<HTMLDivElement>(null)
   const coach = room.phase === 'writing' ? writingView(room) : play!.viewFor('coach', room)
-  const seat = SEATS.find((s) => !room.now.answers.some((a) => a.seat === s)) ?? null
+  const [picked, take] = useState<{ room: Room; seat: Seat } | null>(null)
+  const seat = picked?.room === room ? picked.seat : SEATS.find(s => !room.now.answers.some(a => a.seat === s)) ?? null
   const roundId = room.now.id
   const recording = play?.recordingFor(room)
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
@@ -199,7 +200,9 @@ export function Round({ step, link, go, start, WayIn, together, tour }: ReturnTy
             {WayIn && <WayIn room={room} waiting={waiting} go={go} />}
           </Start>
         : play && <RoundScenes.Provider value={room.content.scenes}>
-          <play.Steps together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} />
+          <play.Steps together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat}
+            take={room.passing ? seat => take({ room, seat }) : undefined}
+            coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} />
         </RoundScenes.Provider>}
     </div>
   )
