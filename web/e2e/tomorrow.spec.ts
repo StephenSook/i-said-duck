@@ -248,6 +248,7 @@ test('after too many new rooms the coach is told to wait, and Try again keeps th
   await widths(page)
   status = 503
   await press(page, 'Try again')
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused()
   await expect(page.getByText('The live room did not open. This room works only in this browser.')).toBeVisible()
   await expect(wait).toHaveCount(0)
   expect(await links()).toEqual(before)

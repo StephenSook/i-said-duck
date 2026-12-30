@@ -16,7 +16,7 @@ export function Qr({ text, label }: { text: string; label: string }) {
 }
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
-export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback, limit = false }: { ticket: RoomCreated; joined: Seat[] | null; uncertain?: boolean; fallback?: ReactNode; limit?: boolean }) {
+export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback, limit = false, trying = false }: { ticket: RoomCreated; joined: Seat[] | null; uncertain?: boolean; fallback?: ReactNode; limit?: boolean; trying?: boolean }) {
   const live = roomKind(ticket.roomId) === 'live'
   const active = useRef('')
   const [shown, setShown] = useState<string[]>([])
@@ -27,7 +27,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
   return (
     <div className="grid gap-3">
       {fallback && <>
-        <p className="m-0 font-bold" role="status">{limit ? 'Too many rooms were just opened from this internet connection. Wait one minute, then try again.' : 'The live room did not open. This room works only in this browser.'}</p>
+        <p className="m-0 font-bold" role="status">{trying ? 'Opening the room.' : limit ? 'Too many rooms were just opened from this internet connection. Wait one minute, then try again.' : 'The live room did not open. This room works only in this browser.'}</p>
         {fallback !== true && <div className="flex flex-wrap gap-2">{fallback}</div>}
       </>}
       <ul className="doors" data-live={live}>

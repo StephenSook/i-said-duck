@@ -104,8 +104,13 @@ test('with the room server off, a judge finishes alone and in a practice room, a
 
 test('a new room that does not open never costs the coach the room they had', async ({ browser }) => {
   let off = false
+  let slow = 0
   await walk(browser, site!, async (context) => {
-    await context.route('**/api/rooms', (route) => off ? route.abort() : route.continue())
+    await context.route('**/api/rooms', async (route) => {
+      if (off) return route.abort()
+      await new Promise((done) => setTimeout(done, slow))
+      await route.continue().catch(() => {})
+    })
   }, async (fresh) => {
     const before = await coachPage(fresh)
     const links = (page: Page) => page.locator('.doors a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))
@@ -130,10 +135,48 @@ test('a new room that does not open never costs the coach the room they had', as
     await press(coach, 'Open a new room')
     await expect(coach.getByText('The live room did not open.')).toBeVisible()
     off = false
+    // A late answer does not take the coach out of the room they went back to.
+    slow = 1500
+    const practiceRoom = coach.url()
     await coach.waitForTimeout(450)
     await press(coach, 'Try again')
+    await expect(coach.getByText('Opening the room.')).toBeVisible()
+    await press(coach, 'Go back to your room')
+    await coach.waitForTimeout(2200)
+    expect(await links(coach)).toEqual(first)
+    slow = 0
+    await coach.goto(practiceRoom)
+    await press(coach, 'Try again')
     await expect(coach.locator('.doors[data-live=true] a')).toHaveCount(6)
-    expect(await links(coach)).not.toEqual(first)
+    const second = await links(coach)
+    expect(second).not.toEqual(first)
+    await coach.goto('/coach')
+    await press(coach, 'Go back to your room')
+    await expect(coach.locator('.doors a')).toHaveCount(6)
+    expect(await links(coach)).toEqual(second)
+  })
+})
+
+test('with storage blocked, a new room that does not open still leaves the way back', async ({ browser }) => {
+  let off = false
+  await walk(browser, site!, async (context) => {
+    await context.addInitScript(() => { Storage.prototype.setItem = () => { throw Error('blocked') } })
+    await context.route('**/api/rooms', (route) => off ? route.abort() : route.continue())
+  }, async (fresh) => {
+    const coach = await coachPage(fresh)
+    const links = () => coach.locator('.doors a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))
+    const first = await links()
+    off = true
+    for (const after of ['the menu', 'a failed new room']) {
+      await coach.getByRole('link', { name: 'Coach room' }).first().click()
+      if (after === 'a failed new room') {
+        await press(coach, 'Open a new room')
+        await expect(coach.getByText('The live room did not open.')).toBeVisible()
+      }
+      await press(coach, 'Go back to your room')
+      await expect(coach.locator('.doors[data-live=true] a')).toHaveCount(6)
+      expect(await links()).toEqual(first)
+    }
   })
 })
 
