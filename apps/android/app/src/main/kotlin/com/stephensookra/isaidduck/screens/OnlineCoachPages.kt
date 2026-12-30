@@ -261,7 +261,7 @@ private fun SavedSessionList(sessions: SavedSessions) {
     } else if (sessions.pages.isNotEmpty()) {
         Text("Saved sessions", Modifier.semantics { heading() }, style = Type.quote)
         for (saved in sessions.pages) {
-            QuietButton(saved.link ?: continue) {
+            QuietButton(saved.receipt?.name() ?: continue) {
                 selected = saved
                 saved.open()
             }

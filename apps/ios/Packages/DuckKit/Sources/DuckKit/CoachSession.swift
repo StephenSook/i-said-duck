@@ -4,6 +4,7 @@ import Observation
 /// A receipt outlives its room. Never restore a delete key for a different site.
 public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
     fileprivate let origin, id, deleteKey: String
+    let savedAt: Date
     public var description: String { "Saved session" }
 
     fileprivate var valid: Bool {
@@ -23,6 +24,9 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
         guard let receipt else { return nil }
         return URL(string: origin.appending(path: "saved").absoluteString + "#" + receipt.id)
     }
+
+    /// A list of links looks the same on every line. The time tells them apart.
+    public var name: String { receipt.map { "Saved " + sessionTime($0.savedAt) } ?? "" }
 
     public init(_ ticket: CoachTicket) {
         origin = ticket.invite.site! // CoachTicket requires a trusted universal link.
@@ -89,7 +93,7 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
         else if let data = try? JSONDecoder().decode([String: String].self, from: body), data.count == 2,
                 let id = data["id"], let key = data["deleteKey"], let ticket,
                 !ticket.saved.contains(id), !ticket.saved.contains(key),
-                case let saved = SessionReceipt(origin: ticket.saved[0], id: id, deleteKey: key), saved.valid {
+                case let saved = SessionReceipt(origin: ticket.saved[0], id: id, deleteKey: key, savedAt: .now), saved.valid {
             receipt = saved
             self.ticket = nil
             return
@@ -124,4 +128,12 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
             receive(http.statusCode, json: json, body: body)
         } catch { receive((error as? URLError)?.code == .timedOut ? -1 : 0, json: false) }
     }
+}
+
+func sessionTime(_ date: Date, in zone: TimeZone = .current) -> String {
+    let clock = DateFormatter()
+    clock.locale = Locale(identifier: "en_US_POSIX")
+    clock.timeZone = zone
+    clock.dateFormat = "MMM d, h:mm a"
+    return clock.string(from: date)
 }

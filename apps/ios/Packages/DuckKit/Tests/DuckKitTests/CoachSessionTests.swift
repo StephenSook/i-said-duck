@@ -89,3 +89,7 @@ import Testing
         #expect(page.gone && page.receipt == nil && page.remove() == nil)
     }
 }
+
+@Test func aSavedSessionIsNamedByItsTime() {
+    #expect(sessionTime(Date(timeIntervalSince1970: 1_893_456_060), in: .gmt) == "Jan 1, 12:01 AM")
+}

@@ -79,4 +79,9 @@ class CoachSessionTest {
         assertNull(page.receipt)
         assertNull(page.remove())
     }
+
+    @Test fun aSavedSessionIsNamedByItsTime() {
+        val receipt = SessionReceipt("https://example.org", codes[7], codes[8], 1_893_456_060_000L)
+        assertEquals("Saved Jan 1, 12:01 AM", receipt.name(java.time.ZoneOffset.UTC))
+    }
 }

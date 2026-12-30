@@ -497,9 +497,7 @@ struct SavedSessionList: View {
             } else {
                 Title(text: "Saved sessions")
                 ForEach(sessions.pages, id: \.link) { page in
-                    if let link = page.link {
-                        Button(link.absoluteString) { select(page) }.buttonStyle(.quiet)
-                    }
+                    Button(page.name) { select(page) }.buttonStyle(.quiet)
                 }
             }
         } footer: {

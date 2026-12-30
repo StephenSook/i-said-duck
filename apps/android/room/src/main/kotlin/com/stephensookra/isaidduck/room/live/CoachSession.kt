@@ -2,9 +2,19 @@ package com.stephensookra.isaidduck.room.live
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val sessionTime = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US)
 
 @Serializable
-class SessionReceipt internal constructor(internal val origin: String, internal val id: String, internal val deleteKey: String) {
+class SessionReceipt internal constructor(internal val origin: String, internal val id: String, internal val deleteKey: String, val savedAt: Long) {
+    /** A list of links looks the same on every line. The time tells them apart. */
+    fun name(zone: ZoneId = ZoneId.systemDefault()): String =
+        "Saved " + sessionTime.format(Instant.ofEpochMilli(savedAt).atZone(zone))
+
     init {
         require(id != deleteKey && ticketCode.matches(id) && ticketCode.matches(deleteKey))
         require(origin.startsWith("https://"))
@@ -77,7 +87,7 @@ class CoachSession private constructor(private val origin: String, private var t
                     val key = fields.getValue("deleteKey")
                     val room = requireNotNull(ticket)
                     require(!room.containsCode(id) && !room.containsCode(key))
-                    SessionReceipt(origin, id, key)
+                    SessionReceipt(origin, id, key, System.currentTimeMillis())
                 }.getOrNull()
                 if (saved != null) {
                     receipt = saved
