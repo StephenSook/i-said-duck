@@ -15,8 +15,8 @@ it('uses the marked wall cases on every made-up wall shape', () => {
   }
 })
 
-it.each(wallCases.maps.map(({ world, cases }) => ({ world: world as World, path: cases.find(row => row.name === 'through')!.path })))
-  ('bends or stops a straight draw through $world.name', ({ world, path }) => {
+const through = wallCases.maps.map(({ world, cases }) => ({ world: world as World, path: cases.find(row => row.name === 'through')!.path }))
+it.each(through)('bends or stops a straight draw through $world.name', ({ world, path }) => {
     const [from, to] = [path[0]!, path.at(-1)!]
     expect(hitsWall(from, to, world.walls)).toBe(true)
 
