@@ -271,8 +271,9 @@ import Testing
         let record = content.scenes[0]
         #expect(view.contains("`\(line(try practice(record)))`"))
         #expect(view.contains("`\(line(table(record, [.staying(at: record.spot.middle)])))`"))
-        #expect(view.contains("{!shown.reading.sure && '\(TableWords.unsure) '}"))
-        #expect(TableWords.window(try practice(content.scenes[1])) == "Too close to call. The spot stays open for 3.77 s after the first attacker goes in at 8 s.")
+        #expect(view.contains("{close ? spotResult(shown).line"))
+        #expect(try page("../reveal/say.ts").contains("reason ?? '\(TableWords.unsure)'"))
+        #expect(TableWords.window(try practice(content.scenes[1])) == "Too close to call.")
     }
 
     @Test func secondsLookLikeTheWebsites() {

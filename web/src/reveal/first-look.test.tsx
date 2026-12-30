@@ -67,7 +67,7 @@ it('the table never sounds certain when a drone is at the very edge of its reach
   }
   const edge = table(7)
   expect(edge.match(/Too close to call/g)).toHaveLength(2)
-  expect(edge).not.toMatch(/ Covered | Open \d|Time open/)
+  expect(edge).not.toMatch(/ Covered | Open \d|Time open|The spot (is|stays)/)
   expect(table(8.5)).toContain('Time open')
   expect(table(8.5)).not.toContain('Too close to call')
   expect(table(7, [1])).toContain('Seat 1')

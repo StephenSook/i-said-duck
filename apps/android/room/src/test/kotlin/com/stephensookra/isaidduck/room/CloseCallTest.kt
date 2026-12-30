@@ -39,7 +39,7 @@ class CloseCallTest {
         assertEquals("A small wobble could change who reaches the spot in time. So we do not score it.", now.goalLine)
         assertEquals("", now.suggestedLine.who)
         assertFalse(now.suggestedLine.leftOpen)
-        assertTrue(TableWords.window(Table(madeUp, now)).startsWith("Too close to call. "))
+        assertEquals("Too close to call.", TableWords.window(Table(madeUp, now)))
         if (goal == Goal.OneClears) {
             assertEquals("leftOpen", room.refusal(coach, ClientMsg.Finish(room.roundId, line)).field)
             val read = ClientMsg.ReadRound(now.id, CoachReading(listOf(seat(3))))

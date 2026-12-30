@@ -25,7 +25,7 @@ import SwiftUI
             }
         }
         band(0, table.start, TableInk.early)
-        if table.coachWord == nil {
+        if table.timed {
             for stripe in TableInk.stripes(table, secondsPerStripe: 0.006 / paper.perSecond) {
                 band(stripe.lowerBound, stripe.upperBound, Look.deepCoral)
             }

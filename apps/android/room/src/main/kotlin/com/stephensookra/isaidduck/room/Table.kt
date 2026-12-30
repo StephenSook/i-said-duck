@@ -63,10 +63,14 @@ class Table private constructor(
     val limit = start + content.constants.openWindow
     val end = maxOf(limit, details.arrows.maxOfOrNull { it.thereAt } ?: limit)
     val result = details.result
+    internal val reason = details.reason
     val feelLine = details.feelLine
     val coachWord = if (details.coachReading == null) null else details.spotWord
     val ribbons = details.arrows.zip(visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit, coachWord == null) }
     val covered = ribbons.mapNotNull { it.cover(start, spot) }.fold(limit, ::minOf)
+
+    /** False after a correction or a close call. Then the table gives no time and draws no wall. */
+    val timed = coachWord == null && (result != GoalResult.Uncertain || ribbons.isEmpty())
 
     fun replayStatus(second: Double) = coachWord ?: when {
         ribbons.isEmpty() -> "Nobody answered"
