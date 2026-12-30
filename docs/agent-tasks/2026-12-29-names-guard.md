@@ -32,5 +32,6 @@ The real hook and this computer's Git settings were not run or read. `pnpm check
 - One test spelled out a home folder, so the check stopped its own push. The test now builds that path in code.
 - We ran it with our real list on four branches. It took less than a second for each.
 - A security review found ways around it: an empty file with a name in its title, a file that git calls binary, a branch name, a tag message, a name with a hyphen, wide text with zero bytes, and a commit that only a private server has. Each has a test that failed first. A name inside a compressed file is still not seen here.
+- We ran it once over all 1,908 public commits. It found no private name. It first stopped at a seat label and at short words in the bytes of pictures. An allowed line may now be a phrase, and in bytes only a name of seven letters or more counts. So a short name inside a picture file or in wide text is not seen.
 
-Commits: 138d615bbc25, 0ef6fbd2304e, ce0f9bbcdd26, 0ba112ba62f4
+Commits: 138d615bbc25, 0ef6fbd2304e, ce0f9bbcdd26, 0ba112ba62f4, 8c0b9f60bcd3
