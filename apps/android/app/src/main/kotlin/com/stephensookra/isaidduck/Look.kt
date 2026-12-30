@@ -206,6 +206,7 @@ fun Page(
                         Header(dark, onAbout)
                         ScreenButton(dark)
                         content()
+                        LocalStartOver.current?.let { QuietButton("Start over", colour = if (dark) Color.White else Paint.ink, onClick = it) }
                         if (!sticky) footer()
                     }
                     if (sticky) Box(Modifier.fillMaxWidth(), Alignment.BottomCenter) {
@@ -226,6 +227,9 @@ fun Page(
 }
 
 internal val LocalMadeUp = staticCompositionLocalOf { true }
+
+/** The way out of a practice round that is not finished. The first page, the card and every room have their own. */
+internal val LocalStartOver = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 private fun Header(dark: Boolean, onAbout: (() -> Unit)?) {

@@ -294,7 +294,9 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
                     shape = RoundedCornerShape(32.dp)
                 },
             ) {
-                CompositionLocalProvider(LocalBigScreen provides screen) {
+                val coach = game.coach
+                val begun = coach !is View.Finished && !(coach is View.Writing && coach.before == null)
+                CompositionLocalProvider(LocalBigScreen provides screen, LocalStartOver provides { replacePractice = true }.takeIf { begun }) {
                     Screen(game, game.open, nearby::host, { room.hostOnline(activity, content) }) {
                         remind = true
                         joining = true

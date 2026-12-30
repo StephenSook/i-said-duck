@@ -204,7 +204,7 @@ struct Loop: View {
 
     var body: some View {
         GeometryReader { window in
-            ZStack { page.id(key).transition(.opacity) }
+            ZStack { page.id(key).transition(.opacity).environment(\.startOver, begun ? { replacePractice = true } : nil) }
                 .modifier(RoomExtras(screen: game.joining ? nil : game.room.bigScreen.hidingEdits(game.editedSentence),
                                      locked: locked, firstPage: firstPage))
                 .alert("Start over and replace this practice?", isPresented: $replacePractice) {
@@ -333,6 +333,10 @@ struct Loop: View {
 
     private var firstPage: Bool {
         if case .writing(let writing) = game.room.view { writing.before == nil } else { false }
+    }
+
+    private var begun: Bool {
+        if case .finished = game.room.view { false } else { !firstPage }
     }
 
     private var locked: Int {
