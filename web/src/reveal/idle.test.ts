@@ -12,7 +12,9 @@ it('cancels idle playback on input and unmount', () => {
       target.dispatchEvent(new Event(event))
       expect(play).not.toHaveBeenCalledWith(true)
     }
-    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(59_999)
+    expect(play).not.toHaveBeenCalledWith(true)
+    vi.advanceTimersByTime(1)
     expect(play).toHaveBeenLastCalledWith(true)
     const key = new Event('keydown', { cancelable: true })
     target.dispatchEvent(key)

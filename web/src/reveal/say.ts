@@ -308,3 +308,15 @@ export function summary(s: LocalShown) {
   const { title, call, count } = resultLines(s)
   return [title, call, count ?? goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }
+
+/** One line for each word somebody acted on. It says who read the words that way and who picked a move of their own. */
+export function wordLines({ answers, reasons }: Pick<Shown, 'answers' | 'reasons'>): string[] {
+  const told = reasons.filter(r => answers.some(a => a.seat === r.seat)).toSorted((a, b) => a.seat - b.seat)
+  const words = [...new Set(told.map(r => r.reason.word.toLowerCase()))]
+  return words.map(word => {
+    const seats = (basis: Shown['reasons'][number]['reason']['basis']) =>
+      told.filter(r => r.reason.word.toLowerCase() === word && r.reason.basis === basis).map(r => r.seat)
+    const took = seats('took-it-this-way'), chose = seats('chose-it')
+    return [`"${word}":`, took.length && seatsSay(took) + ' took it this way.', chose.length && seatsSay(chose) + (chose.length === 1 ? ' chose this move.' : ' chose these moves.')].filter(Boolean).join(' ')
+  })
+}

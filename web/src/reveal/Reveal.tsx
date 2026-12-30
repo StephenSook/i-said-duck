@@ -23,7 +23,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf, type Plan } from './plans.ts'
-import { and, coachCredit, ourLine, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
+import { and, coachCredit, ourLine, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut, wordLines } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -186,6 +186,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
 export function PlayersSaid({ shown }: { shown: Shown }) {
   const parts = (useContext(InLiveRoom) ? liveParts : reasonParts)(shown.wording)
   const said = new Set(shown.reasons.filter(r => shown.answers.some(a => a.seat === r.seat)).map(r => r.reason.word.toLowerCase()))
+  const took = wordLines(shown)
   if (!parts.some(p => p.key && said.has(p.key))) return <p className="typed m-0">"{shown.wording}"<FeelLine shown={shown} /></p>
   return (
     <p className="typed m-0" data-said=""><b className="block">Players said</b>
@@ -194,6 +195,7 @@ export function PlayersSaid({ shown }: { shown: Shown }) {
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>
       })}
       <FeelLine shown={shown} />
+      {took.map(line => <span key={line} className="mt-1 block text-base">{line}</span>)}
     </p>
   )
 }

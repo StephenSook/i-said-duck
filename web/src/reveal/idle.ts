@@ -41,7 +41,8 @@ export function idlePlayback(target: EventTarget, play: (on: boolean) => void, r
       play(false)
       if (!repeat) return stop()
     }
-    schedule()
+    // Somebody who touched the page is reading it. The picture for an empty table comes back sooner.
+    schedule(repeat ? 20_000 : 60_000)
   }
   for (const event of events) target.addEventListener(event, reset, { capture: true, passive: false })
   schedule()
