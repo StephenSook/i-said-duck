@@ -29,7 +29,7 @@ I could not check the four widths, keyboard, reduced motion, real offline reload
 
 **Not checked:** a real phone. No person has reviewed the code.
 
-Commits: 8b3f909014f6, f3a137342936
+Commits: 8b3f909014f6, f3a137342936, f4063d571b0f, 324b2c400e30, 12dc4f93dcc7, dc915950db0b
 
 ## After a second reading
 
@@ -58,3 +58,7 @@ Stephen asked me to check finding 8. The link check discarded the part after the
 I wrote the test first. The old code asked about an unfinished made-up round (`madeUp: true`) on `/#tour`. The test now passes for the tour and example links. It also checks that the ordinary first page still asks. All 173 focused tests passed. The live room record gives the full checks and the sandbox limit on `pnpm check`.
 
 I did not run browser tests or check the four widths, keyboard or reduced motion on screen. I left the changes uncommitted.
+
+### After the agent
+
+We read the change in full and ran the phone-size browser tests. One failed 12 times out of 12. The question about an unfinished round began to listen up to half a second after the page appeared, so a quick press on the logo skipped it. It now loads with the page. A stalled file never holds the page, and a test proves that.

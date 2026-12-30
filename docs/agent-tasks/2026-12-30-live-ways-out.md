@@ -33,7 +33,7 @@ Stephen asked for the smallest website fixes for reader reports 1, 2, 3, 7, 8, 1
 
 **Not checked:** a real phone. No person has reviewed the code.
 
-Commits: 797221457364, 380edba5f590
+Commits: 797221457364, 380edba5f590, f4063d571b0f, 324b2c400e30, 12dc4f93dcc7, dc915950db0b
 
 ## After a second reading
 
@@ -86,3 +86,7 @@ I wrote the tests first. The first run had 11 failures and 159 passes. Further t
 
 - **5.** The two races in the previous section still need server changes. A tab can send before seeing a new habit. Two simultaneous rewrites still share the same advance reply.
 - Playwright listed the retry and delayed rewrite cases. I did not run browsers or the server suite. The live redirect, reloads, keyboard, reduced motion and layouts at 320, 390, 768 and 1366 pixels remain unchecked. I did not verify the host's history policy. I left the changes uncommitted.
+
+### After the agent
+
+We read the change in full and ran the live room tests. All 27 passed.
