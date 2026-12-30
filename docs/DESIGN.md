@@ -53,7 +53,8 @@ The story page is the one exception. It goes through sun, coral, paper and mint 
 ## Letters
 
 - Big titles use Google Sans Flex in capitals, stretched 1.35 times tall. The web font fixes width at 25, weight at 1000 and roundness at 100. Check the gaps inside a, e, g, s, B, R, 8 and 6 at both first title sizes. Body text uses Nunito.
-- Both are self-hosted, with their licences beside them.
+- The counting tables on the habits page use JetBrains Mono for their numbers, so the digits line up. It is used for digits only. The big count stays in Nunito: the lighter digits made it weaker.
+- All three fonts are self-hosted, with their licences beside them.
 - A normal heading always holds the words. Titles sit left. Capitals are for giant titles only.
 - A title is rejected if a letter closes up, if it is cut off, or if it breaks at 200% zoom or on a 360 px phone.
 

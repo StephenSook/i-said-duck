@@ -62,7 +62,7 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
   const { id, map } = habit
   const change = later && turn(habit)
   const practice = data.ready.includes(id) || (!data.permissions && id === ourTurret)
-    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
+    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>{later && habit.state === 'dead' ? 'Try an old round on the 3D table' : 'Try this habit on the 3D table'}</Link>
     : <p className="m-0 text-base">No 3D round for this habit.</p>
   const examples = roundExamples(boxes, true, data.permissions)
   const miss = roundExamples(boxes, false, data.permissions)[0]
@@ -178,7 +178,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
                 b.stood ? near(b.stood, map, data) : 'No position',
                 b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase()),
                 b.event, b.patch, b.weapon && nice(b.weapon), b.comp.map(nice).join(', '),
-              ].map((value, j) => visible(columns[j]!) && <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
+              ].map((value, j) => visible(columns[j]!) && <td key={columns[j]} className={columns[j] === 'Round' ? 'hb-number' : undefined}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
             </tr>
           ))}
         </tbody>
@@ -216,8 +216,8 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
         <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</caption>
         <thead><tr><th scope="col">What</th><th scope="col">How often</th></tr></thead>
         <tbody>
-          {rows.map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}
-          {[...places].sort((a, b) => b[1] - a[1]).map(([name, n]) => <tr key={name}><td>Stood near {name}</td><td>At least {many(n, 'round')}</td></tr>)}
+          {rows.map(([a, b]) => <tr key={a}><td>{a}</td><td className={/^\d+ \w+$/.test(b) ? 'hb-number' : undefined}>{b}</td></tr>)}
+          {[...places].sort((a, b) => b[1] - a[1]).map(([name, n]) => <tr key={name}><td>Stood near {name}</td><td className="hb-number">At least {many(n, 'round')}</td></tr>)}
         </tbody>
       </table>
     </div>
