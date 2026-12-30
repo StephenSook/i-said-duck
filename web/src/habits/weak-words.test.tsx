@@ -11,7 +11,9 @@ import { habit, shipped } from './testing.ts'
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 const seed = 0x5eed1234
 
-test('habit words stay within the counts in made-up samples', () => {
+// Four parts, so that each one is quick on a slow machine. Together they read every sample.
+const PARTS = [0, 1, 2, 3]
+test.each(PARTS)('habit words stay within the counts in made-up samples, part %i', (part) => {
   let state = seed
   const random = () => {
     state = (Math.imul(state, 1_664_525) + 1_013_904_223) | 0
@@ -65,6 +67,7 @@ test('habit words stay within the counts in made-up samples', () => {
   expect(samples.some(h => h.state === 'dead' && !smallSample(h))).toBe(true)
   for (const status of states) expect(samples.some(h => h.later.rounds && h.state === status)).toBe(true)
   for (const [i, h] of samples.entries()) {
+    if (i % PARTS.length !== part) continue
     const data = {
       ...base, madeUp: true, habits: [h], ownTeam: h.team, ownHabits: [h.id], ready: [h.id],
       oldNotes: [{ keptBy: 'Made-up coaches', habitId: h.id }], habitMadeUp: { [h.id]: true },
@@ -104,7 +107,7 @@ test('habit words stay within the counts in made-up samples', () => {
     }
     if (list.includes('%')) expect(list, `sample ${i} page rate has a count`).toContain(rate(h.early))
   }
-}, 5_000)
+})
 
 test('the page before the guess is the same whatever the later matches say', () => {
   const base = shipped()
