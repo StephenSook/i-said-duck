@@ -1,0 +1,22 @@
+[package]
+name = "duck-cheat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Six devices in one browser, for the "Try to cheat" page. No phone app builds this.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nearby = { path = "../nearby" }
+protocol = { path = "../protocol" }
+serde.workspace = true
+serde_json.workspace = true
+# The test packages, because the core signs at once and the browser's own signing answers later. The phones use their own system.
+# Without its usual parts, one of which asks the system for random numbers. These signatures need none.
+p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+sha2 = "0.10"
+# The same as in wasm, whose build.sh reads the number for both.
+wasm-bindgen = "=0.2.131"

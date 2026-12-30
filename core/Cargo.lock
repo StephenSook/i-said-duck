@@ -282,6 +282,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "duck-cheat"
+version = "0.1.0"
+dependencies = [
+ "nearby",
+ "p256",
+ "protocol",
+ "serde",
+ "serde_json",
+ "sha2",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "duck-ffi"
 version = "0.1.0"
 dependencies = [
