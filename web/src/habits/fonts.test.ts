@@ -1,0 +1,17 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+
+const habits = readFileSync(new URL('./habits.css', import.meta.url), 'utf8')
+const firstPage = readFileSync(new URL('../style.css', import.meta.url), 'utf8') +
+  readFileSync(new URL('../ui/frame.css', import.meta.url), 'utf8')
+
+test('keeps JetBrains Mono in the counting tables and off the first page', () => {
+  const face = habits.match(/@font-face\s*\{[^}]*\}/)?.[0]
+  expect(face).toBeDefined()
+  expect(face).toContain('font-family: "JetBrains Mono"')
+  expect(face).toContain('url(/fonts/jetbrains-mono.woff2)')
+  expect(face).toContain('font-weight: 800')
+  expect(face).toMatch(/unicode-range:\s*U\+0025,\s*U\+0030-0039/)
+  expect(firstPage).not.toMatch(/jetbrains[- ]mono/i)
+  expect(habits).toMatch(/\.hb-number[^{}]*{[^}]*font-family:\s*"JetBrains Mono"/)
+})

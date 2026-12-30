@@ -100,8 +100,11 @@ const seconds = number(Number.MIN_VALUE, Number.MAX_VALUE)
 /** Pairs of arrows for the same words, and how many of them gave the same answer. */
 const agreement = (people: number): Check => v => object(v) && Number(v.agreements) <= Number(v.pairs)
   && fields({ ...tested, agreements: n, pairs: integer(1), people: integer(people) })(v)
+const heldOnly = fields({ ...span, held: n })
+const breakdown = fields({ ...span, from: countDay, to: countDay, held: n, faded: n, unclear: n })
 const results: Record<string, Check> = {
-  habits: fields({ ...span, held: n }),
+  habits: v => heldOnly(v) || (object(v) && breakdown(v) && !!v.from === !!v.to
+    && Number(v.held) + Number(v.faded) + Number(v.unclear) === v.total),
   methods: fields({ ...span, simple: score, raw: score, model: score }),
   luck: fields({ ...span, round: n, team: n, match: n }),
   doorway: fields({ ...span, advice: n, metres: one(1, 2, 4) }),
@@ -116,7 +119,8 @@ export const testResults: Check = v => object(v) && Object.keys(v).length > 1 &&
   Object.entries(v).every(([key, row]) => key === 'madeUp' || (Object.hasOwn(results, key) && results[key]!(row)
     && object(row) && String(row.from) <= String(row.to)
     && (!('total' in row) || Object.entries(row).every(([k, value]) => k === 'metres' || typeof value !== 'number' || value <= Number(row.total)))))
-const tests: Check = v => object(v) && v.madeUp === false && testResults(v)
+const tests: Check = v => object(v) && flag(v.madeUp) && testResults(v)
+  && (!v.madeUp || Object.keys(v).every(k => ['madeUp', 'habits', 'luck'].includes(k)))
 /** Every field of `need`, and any of `may`. */
 const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check => v => object(v) &&
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)
@@ -228,6 +232,8 @@ export function checkFields(input: unknown): asserts input is Documents {
   const d = input as Documents
   const allow = d.season.permissions
   const dates = allow?.dates !== false
+  const summary = d.season.tests?.habits
+  if (object(summary) && 'faded' in summary) requireValid(!!summary.from === dates)
   const evidence = d.tried.depth
   const habits = [...d.habits.habits, ...d.season.habits]
   const counts = [

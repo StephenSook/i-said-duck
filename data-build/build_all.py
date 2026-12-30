@@ -68,7 +68,7 @@ def opponents(rounds):
 def evidence(casts, rounds, found, comparisons, dropped, by_side):
     common, flags, shuffled, spots, fresh = [], {}, [], {}, []
     picks = []
-    for side, (cases, seen, units) in by_side.items():
+    for side, (cases, seen, match_passes) in by_side.items():
         table = habits.Table(casts, rounds, side)
         picks.extend(questions.picks(table).values())
         harder = questions.recounts(table, cases)
@@ -77,11 +77,7 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
         for case in cases:
             names = next_spots.events(table, case.rows["base"]["early"])
             common.extend({**row, "events": names} for row in habits.common([case]))
-        passed = {
-            c.habit_id: bool(ok)
-            for c, ok in zip(cases, habits.passes(units, "match"), strict=True)
-            if c.is_habit
-        }
+        passed = {c.habit_id: bool(ok) for c, ok in zip(cases, match_passes, strict=True) if c.is_habit}
         for row in seen:
             again = row["again"]
             key = row["habitId"]
@@ -165,6 +161,7 @@ def main() -> int:
         (out / f"{name}.json").write_text(json.dumps(value))
 
     by_side, all_found, comparisons, answered = {}, [], [], []
+    proof = {}
     for side in ("defence", "attack"):
         found = habits.find_habits(casts, rounds, side, floors)
         cases = habits.count_cases(casts, rounds, side)
@@ -179,7 +176,15 @@ def main() -> int:
         seen = checks(casts, rounds, side, found)
         all_found.extend(found)
         units = habits.luck_units(casts, rounds, side)
-        by_side[side] = cases, seen, units
+        # Correct over all cases once. The page can then select any subset of habits.
+        passed = {}
+        beat_luck = habits.luck_check(units, by_unit=passed)
+        by_side[side] = cases, seen, passed["match"]
+        for row in seen:
+            proof[row["habitId"]] = {"oneTeam": row["roster"]["oneTeam"]}
+        for i, case in enumerate(cases):
+            if case.is_habit:
+                proof[case.habit_id].update(round=passed["round"][i], team=passed["team in each match"][i])
         save(f"habits-{side}", found)
         save(f"habits-{side}-early", [habits.early_only(h) for h in found])
         save(f"checks-{side}", seen)
@@ -187,7 +192,7 @@ def main() -> int:
             **check_counts.totals(cases), "rangeFrom": method, "thin": sum(h["thin"] for h in found),
             "sameAnswerEachWay": sum(c["sameAnswerEachWay"] for c in seen),
             "roster": dict(Counter(h["roster"] for h in found)),
-            "beatLuck": habits.luck_check(units),
+            "beatLuck": beat_luck,
         }  # fmt: skip
         if side == "defence":
             responders = {}
@@ -213,7 +218,7 @@ def main() -> int:
     save("weapons", views)
     save("weapons-main-player", main_player)
     short = Counter()
-    standing = stands.search(casts, rounds, positions)
+    standing = stands.search(casts, rounds, positions, check_rosters=True)
     looked, abilities = search.look(casts, rounds, short=short, stands=standing)
     depth = evidence(casts, rounds, all_found, comparisons, dropped, by_side)
     depth.update(stands.export(standing))
@@ -221,6 +226,7 @@ def main() -> int:
         "tried",
         {
             "depth": depth,
+            "proof": proof,
             "faced": opponents(rounds),
             "tried": looked,
             "abilities": abilities,

@@ -464,10 +464,13 @@ def passes(units, unit):
     return stats.beats_luck(p)
 
 
-def luck_check(units: list[dict]) -> dict[str, int]:
+def luck_check(units: list[dict], *, by_unit=None) -> dict[str, int]:
     """How many habits beat luck, after correcting for every case we tested."""
     habit = np.array([u["habit"] for u in units], bool)
     out = {}
     for unit in ("round", "team in each match", "match"):
-        out[unit] = int((passes(units, unit) & habit).sum())
+        passed = passes(units, unit) & habit
+        if by_unit is not None:
+            by_unit[unit] = passed.tolist()
+        out[unit] = int(passed.sum())
     return out

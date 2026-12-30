@@ -22,6 +22,18 @@ const repeatedResults = () => {
   }
 }
 
+test('a complete breakdown must add up to the number tested', () => {
+  const doc = sample()
+  const habits = { total: 8, held: 3, faded: 2, unclear: 3, from: '2030-02-01', to: '2030-02-03', countedBy: 'Made-up count' }
+  const tests = { madeUp: true, habits }
+  Object.assign(doc.season, { tests })
+  expect(seasonOf(doc).tests).toEqual(tests)
+  for (const change of [{ faded: 1 }, { unclear: 4 }, { held: 2 }, { unclear: undefined }, { faded: -1, unclear: 6 }]) {
+    Object.assign(doc.season, { tests: { ...tests, habits: { ...habits, ...change } } })
+    expect(() => seasonOf(doc)).toThrow()
+  }
+})
+
 test('the shipped documents pass every check together', () => {
   expect(seasonOf(sample()).content).toEqual({ ...madeUp, recorded: [] })
 })

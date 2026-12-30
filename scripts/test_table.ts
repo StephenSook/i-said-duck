@@ -30,7 +30,7 @@ function aiCheck(facts: unknown): [string, string, string] | undefined {
 }
 
 // These two ran on match data. Saying "not tested" would hide that, and the numbers need a yes first.
-const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it on match data. We need a yes from Cloud9 to show the numbers.', '']
+const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it on match data. This page cannot show those numbers.', '']
 
 export function testTable(source: unknown, example?: unknown) {
   const file = fields(source)
@@ -40,7 +40,7 @@ export function testTable(source: unknown, example?: unknown) {
 
 // Only the versioned season reader can supply results in place of the build examples.
 export function seasonTable(example: ReturnType<typeof testTable>, season?: { tests?: Fields }) {
-  if (season?.tests?.madeUp !== false) return example
+  if (typeof season?.tests?.madeUp !== 'boolean') return example
   return table({}, season.tests, undefined, example.rows)
 }
 
@@ -54,11 +54,12 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     const data = fields(value)
     const { from, to } = data
     const total = data.total ?? data.rounds
-    if (date(from) && date(to) && from <= to && positive(total)) {
+    const hidden = fallback && value === tests.habits && 'faded' in data && from === '' && to === ''
+    if ((hidden || (date(from) && date(to) && from <= to)) && positive(total)) {
       const answer = result(data, total)
       if (answer) {
         if (fallback) answer[1] = answer[1].replace(/\.$/, '') + '. Counted by ' + data.countedBy + '.'
-        rows.push([question, ...answer, from === to ? day(from) : `${day(from)} to ${day(to)}`])
+        rows.push([question, ...answer, hidden ? 'Dates unavailable' : from === to ? day(from) : `${day(from)} to ${day(to)}`])
         return
       }
     }
@@ -70,9 +71,14 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     rows.push([question, ...otherwise ?? ['Not tested yet', needs === null ? 'The result is not complete.' : 'Needs ' + needs, ''] as const])
   }
 
-  row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held }, total) => {
-    if (count(held, total)) return [held === 0 ? 'None held' : held === total ? 'All held' : 'Some held',
-      `${held} of ${total} ${fallback ? '' : 'made-up '}habits`]
+  row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held, faded, unclear, from }, total) => {
+    if (!count(held, total)) return
+    const label = `${total} ${tests.madeUp === false ? '' : 'made-up '}${total === 1 ? 'habit' : 'habits'}`
+    const answer = held === 0 ? 'None held' : held === total ? 'All held' : 'Some held'
+    if (faded === undefined && unclear === undefined) return [answer, `${held} of ${label}`]
+    if (!count(faded, total) || !count(unclear, total) || held + faded + unclear !== total) return
+    const first = from ? `${held} of ${label} held` : `${label} tested. ${held} held`
+    return [held === 0 && unclear ? 'Not clear yet' : answer, `${first}. ${faded} faded. ${unclear} unclear.`]
   })
   row('Does the simple count beat the other methods?', '', tests.methods, ({ simple, raw, model }, total) => {
     if (typeof simple !== 'number' || typeof raw !== 'number' || typeof model !== 'number'
@@ -81,10 +87,11 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     return [simple > best ? 'Yes, it scored highest' : simple === best ? 'It tied for first' : 'No, it lost',
       `${total} cases. Simple ${simple}, plain ${raw}, model ${model}.`]
   }, PRIVATE)
+  const why = 'Rounds in one match are linked, so counting them separately makes luck look less likely than it is.'
   row('Could it be luck?', '', tests.luck, ({ round, team, match }, total) => {
     if (count(round, total) && count(team, total) && count(match, total))
-      return ['Habits that passed the luck check', `Of ${total} habits, ${round} by round, ${team} by team per match, ${match} by match.`]
-  }, PRIVATE)
+      return ['Habits that passed the luck check', `Of ${total} ${fallback && tests.madeUp ? 'made-up ' : ''}${total === 1 ? 'habit' : 'habits'}, ${round} by round, ${team} by team per match, ${match} by match. ${why}`]
+  }, [PRIVATE[0], PRIVATE[1] + ' ' + why, ''])
   row('Do our words change if we move the doorway a little?', 'the same paths with the doorway moved.', tests.doorway, ({ advice, metres }, total) => {
     if (count(advice, total) && typeof metres === 'number' && [1, 2, 4].includes(metres))
       return [advice ? 'Yes, the advice changed' : 'No change', `${advice} of ${total} moves by ${metres} m`]

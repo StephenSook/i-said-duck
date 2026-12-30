@@ -332,7 +332,7 @@ test('a served season names our team and opens its own attacking round', async (
   const own = page.locator('.hb-own')
   await expect(own).toContainText('24 of 50 rounds')
   await expect(own).toContainText('We rarely do now: 1 of 20 rounds, May 10 to Jun 10, 2030.')
-  await own.getByRole('link', { name: 'Play as the attackers' }).press('Enter')
+  await own.getByRole('link', { name: 'Play an old round as the attackers' }).press('Enter')
   await expect(page.locator('.note')).toContainText('The Swans')
   await page.goBack()
   await pick.selectOption('Teapots')

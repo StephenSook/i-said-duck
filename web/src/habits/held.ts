@@ -6,6 +6,8 @@ export function countHeld(habits: readonly { state: string; later: { from: strin
   const dates = habits.flatMap(({ later }) => [later.from, later.to]).filter(Boolean).sort()
   return {
     held: habits.filter(({ state }) => state === 'alive').length,
+    faded: habits.filter(({ state }) => state === 'dead').length,
+    unclear: habits.filter(({ state }) => state === 'unclear').length,
     total: habits.length,
     from: dates[0],
     to: dates.at(-1),

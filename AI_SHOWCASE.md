@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **31 tasks**, all since Dec 27, 2026.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **33 tasks**, all since Dec 27, 2026.
 
 ## Could a phone reconnect and keep its seat?
 
@@ -86,6 +86,8 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | 20 rooms at once without a crossed arrow | Junie [`adbdac2a0460`](https://github.com/StephenSook/i-said-duck/commit/adbdac2a0460) | `web/e2e/many-rooms.spec.ts` | [`web/e2e/many-rooms.spec.ts`](https://github.com/StephenSook/i-said-duck/commit/3f4a55791c44) |
 | Results of people testing it, once measured | Junie [`c25e444f0a45`](https://github.com/StephenSook/i-said-duck/commit/c25e444f0a45) | `scripts/test_table.ts` | `scripts/test_table.test.ts` |
 | Tests that no runner reads | Junie [`75ce81c6f5e7`](https://github.com/StephenSook/i-said-duck/commit/75ce81c6f5e7) | `scripts/check_test_routes.ts` | `scripts/check_test_routes.test.ts` |
+| JetBrains Mono in the counting tables | Junie [`e2f8b290ee0b`](https://github.com/StephenSook/i-said-duck/commit/e2f8b290ee0b) | `web/src/habits/habits.css` | `web/e2e/habit-font.spec.ts` |
+| Weak habits never sound sure | Junie [`7b1cfbd9581f`](https://github.com/StephenSook/i-said-duck/commit/7b1cfbd9581f) | `web/src/habits/say.ts` | `web/src/habits/weak-words.test.tsx` |
 
 </details>
 

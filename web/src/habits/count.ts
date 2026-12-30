@@ -145,7 +145,7 @@ export function extras(look: Look, data: HabitData): Record<Extra, string[]> {
   return { patch: all((b) => b.patch), when: boxes.length ? [...WINDOWS] : [], weapon: all((b) => b.weapon), comp: all((b) => compKey(b.comp)) }
 }
 
-export function smallSample(h: Habit) {
+export function smallSample(h: Pick<Habit, 'early' | 'later'>) {
   return h.early.rounds < EARLY_ROUNDS || h.early.series < EARLY_MATCHES || h.later.rounds < LATER_ROUNDS
 }
 
