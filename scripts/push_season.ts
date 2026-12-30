@@ -43,7 +43,7 @@ function prepare(args: string[]) {
   const { files, madeUp, lines } = checkedSeason(from, version, dry)
   const paths = [...readdirSync(from).filter(name => name !== 'season'), ...readdirSync(nested).map(name => 'season/' + name)]
   if (paths.length !== files.size || paths.some(path => !files.has(path)))
-    throw new Refusal('Choose a folder with only the nine season files.')
+    throw new Refusal('Use only the nine season files and optional season/clips.json.')
   if (!madeUp && insideRepo(realpathSync(from))) throw new Refusal('Keep match files outside the repo.')
   if (!madeUp && local) throw new Refusal('Only a made-up season can go into the database on this computer.')
   const list = madeUp && names === undefined ? [] : privateNames(names)

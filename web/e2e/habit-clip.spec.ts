@@ -1,5 +1,8 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { shipped } from '../src/habits/testing.ts'
+import { readFileSync } from 'node:fs'
+import { names } from '../src/source/read.ts'
+import { MATCH_ENDS } from '../src/source/matchEnd.ts'
+import { shipped, soloFiles } from '../src/habits/testing.ts'
 import { enter } from './help.ts'
 import { exampleLine, roundExamples } from '../src/habits/say.ts'
 
@@ -93,3 +96,62 @@ test('reduced motion steps through the still picture', async ({ page }) => {
     expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(48)
   }
 })
+
+for (const mode of ['old server', 'missing after opening', 'play']) {
+  test('uploaded habit clips, ' + mode, async ({ page }) => {
+    await page.clock.install({ time: MATCH_ENDS - 60_000 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const files = soloFiles(false)
+    const json = readFileSync(new URL('../../content/made-up/season/clips.json', import.meta.url), 'utf8')
+    const clipIndex = JSON.parse(json, (key, value) => key === 'players' ? undefined : value)
+    Object.assign(files.season, { clipIndex })
+    const match = (file: unknown) => JSON.stringify(file, (k, v) => k === 'madeUp' ? false : v)
+    await page.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/paper/' } }))
+    const headers = { 'X-Season-Version': 'paper', 'Cache-Control': 'no-store' }
+    for (const key of Object.keys(names) as (keyof typeof names)[]) {
+      await page.route('**/solo/paper/' + names[key] + '.json', route => route.fulfill({
+        contentType: 'application/json', body: match(files[key]),
+        headers: mode !== 'old server' && key === 'season' ? { ...headers, 'X-Season-Clips': '1' } : headers,
+      }))
+    }
+    let loads = 0
+    await page.route('**/solo/paper/season/clips.json', route => {
+      loads++
+      return route.fulfill(mode === 'play' ? { contentType: 'application/json', body: match(JSON.parse(json)), headers } : { status: 404 })
+    })
+    await page.goto('/habits?habit=' + habit.id)
+    await expect(page.locator('footer')).toContainText('Match data')
+    const group = page.getByRole('region', { name: 'See it yourself' }).getByRole('group', { name: 'With it', exact: true })
+    await enter(group.getByRole('button').first())
+    await expect(group.locator('.hb-open')).toBeVisible()
+    const open = group.getByRole('button', { name: watch })
+    expect(loads).toBe(0)
+    if (mode !== 'old server') {
+      await expect(open).toBeVisible()
+      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      await enter(open)
+      await expect(open).toHaveCount(0)
+      expect(loads).toBe(1)
+    }
+    if (mode !== 'play') {
+      await expect(open).toHaveCount(0)
+      await expect(group.getByRole('img').locator('circle')).toHaveCount(1)
+      await expect(group.getByRole('slider')).toHaveCount(0)
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      return
+    }
+    const step = group.getByRole('button', { name: 'Step 1 s' })
+    await enter(step)
+    await expect(group.getByRole('slider')).toHaveValue('1')
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 800 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      expect((await step.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+    }
+    await page.clock.setFixedTime(MATCH_ENDS)
+    await page.evaluate(() => dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('heading', { name: 'These match rounds are over.' })).toBeVisible()
+    await expect(page.locator('circle[data-agent]')).toHaveCount(0)
+    expect(loads).toBe(1)
+  })
+}

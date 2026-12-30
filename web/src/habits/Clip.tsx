@@ -1,28 +1,20 @@
 import type { Habit, RoundBox } from '@duck/contracts'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
 import { useReplay } from '../reveal/PlayBack.tsx'
+import { clipFor, type Clip, type ClipIndex, type Clips } from '../source/clips.ts'
+import { mayShow } from '../source/matchEnd.ts'
 import { selected } from '../source/index.ts'
 import { useStill } from '../ui/motion.ts'
 import type { HabitData } from './join.ts'
 import { many, nice } from './say.ts'
 
-type Player = { agent: string; side: Habit['side']; track: [second: number, x: number, y: number][] }
-type Row = Pick<RoundBox, 'date' | 'stood' | 'hit'> & { map: string }
-type Clip = Row & { players: Player[] }
-export type Clips<T = Clip> = { madeUp: boolean; clips: Record<string, Record<string, Record<number, T>>> }
-declare const __CLIP_INDEX__: Clips<Row> | null
-
-export function clipFor<T extends Row>(file: Clips<T> | null | undefined, habit: Habit, box: RoundBox) {
-  if (!file?.madeUp || box.roundNumber === null) return
-  const row = file.clips?.[habit.id]?.[box.match]?.[box.roundNumber]
-  if (row && row.map === habit.map && row.hit === box.hit && row.date === box.date &&
-    row.stood?.x === box.stood?.x && row.stood?.y === box.stood?.y) return row
-}
+export { clipFor, type Clips }
+declare const __CLIP_INDEX__: ClipIndex | null
 
 let download: Promise<Clips | null> | undefined
-function loadClips() {
+function bundledClips() {
   const urls = import.meta.glob<string>('../../../content/made-up/season/clips.json',
     { query: '?url&no-inline', import: 'default', eager: true })
   const url = Object.values(urls)[0]
@@ -34,13 +26,23 @@ export function WatchClip({ habit, box, data, children }: {
   habit: Habit; box: RoundBox; data: HabitData; children: ReactNode
 }) {
   const [clip, setClip] = useState<Clip | null>()
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
   const world = data.worlds[habit.map]
-  if (selected || !data.madeUp || !world || clip === null || typeof __CLIP_INDEX__ === 'undefined' ||
-    !clipFor(__CLIP_INDEX__, habit, box)) return children
+  const index = selected ? selected.clipIndex : typeof __CLIP_INDEX__ === 'undefined' ? null : __CLIP_INDEX__
+  if (!world || clip === null || !mayShow(data.madeUp, Date.now()) ||
+    (selected ? !selected.loadClips : !data.madeUp) || !clipFor(index, habit, box, data.madeUp)) return children
   if (clip) return <PlayerView clip={clip} habit={habit} world={world} />
   const open = async () => {
-    const found = clipFor(await loadClips(), habit, box)
-    setClip(found?.players?.length ? found : null)
+    if (pending.current) return
+    const stop = new AbortController()
+    pending.current = stop
+    const file = selected
+      ? await selected.loadClips?.(AbortSignal.any([stop.signal, AbortSignal.timeout(8000)])).catch(() => null)
+      : await bundledClips()
+    if (stop.signal.aborted) return
+    const found = clipFor(file, habit, box, data.madeUp)
+    setClip(found?.players?.length && mayShow(data.madeUp, Date.now()) ? found : null)
   }
   return <>
     {children}
@@ -49,7 +51,7 @@ export function WatchClip({ habit, box, data, children }: {
 }
 
 export function ClipFrame({ players, habit, world, at }: {
-  players: Player[]; habit: Habit; world: World; at: number
+  players: Clip['players']; habit: Habit; world: World; at: number
 }) {
   const dots = players.flatMap(({ agent, side, track }) => {
     const last = track.findLast(([second]) => second <= at)

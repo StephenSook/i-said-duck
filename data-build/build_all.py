@@ -12,6 +12,7 @@ import polars as pl
 
 import answers
 import check_counts
+import clips
 import fit
 import habits
 import levels
@@ -120,10 +121,11 @@ def weapon_rows(raw, rounds, rows, dropped):
     dropped["player rounds without a kept team round"] = missing
     load.balance(rows, "player rounds", all_players.height, players.height, missing)
 
-    mapped = load.positions().collect()
+    mapped = load.positions()
+    total = mapped.select(pl.len()).collect().item()
     # Pre-mapped samples start here. For a replay, check the cache against its source by game.
     alive = load.out_dir() / "alive.parquet"
-    before, no_map, dead = mapped.height, 0, 0
+    before, no_map, dead = total, 0, 0
     if alive.exists():
         games = pl.scan_parquet(alive).group_by(load.GAME).len().collect()
         before = games["len"].sum()
@@ -135,11 +137,12 @@ def weapon_rows(raw, rounds, rows, dropped):
             dead = counts["all positions"] - before
             before = counts["all positions"]
     dropped["positions while dead"] = dead
-    positions = mapped.join(players, on=[*load.ROUND, "player_id"], how="semi")
-    missing = mapped.height - positions.height
+    positions = mapped.join(players.lazy(), on=[*load.ROUND, "player_id"], how="semi")
+    kept = positions.select(pl.len()).collect(engine="streaming").item()
+    missing = total - kept
     dropped["positions with no map"] = no_map
     dropped["positions without a kept player round"] = missing
-    load.balance(rows, "positions", before, positions.height, dead + no_map + missing)
+    load.balance(rows, "positions", before, kept, dead + no_map + missing)
     return players, positions
 
 
@@ -212,6 +215,15 @@ def main() -> int:
             save("answers", tried)
             totals["answers"] = {"lines": len(tried), "habitsWithOne": len({a["habitId"] for a in tried})}
 
+    sample = is_sample(raw)
+    picks = [
+        pick
+        for side, (cases, _, _) in by_side.items()
+        for pick in clips.examples(habits.Table(casts, rounds, side), cases)
+    ]
+    save("clips", clips.build(picks, rounds, positions, made_up=sample))
+    # Weapons and standing spots use only the opening, across all rounds.
+    positions = positions.filter(pl.col("second") <= weapons.LAST_SECOND).collect(engine="streaming")
     main_player: list = []
     ground = levels.Ground(casts, floors)
     views = weapons.find_views(players, rounds, positions, ground, main_player)
@@ -235,13 +247,13 @@ def main() -> int:
         },
     )
     # Bind the sample flag to this exact set of counts, including rows later hidden by settings.
-    sample = is_sample(raw)
     save(
         "page-inputs",
         {
             "madeUp": sample,
             "files": {
-                k: sha256(bytes([sample]) + (out / f"{k}.json").read_bytes()).hexdigest() for k in PAGE_FILES
+                k: sha256(bytes([sample]) + (out / f"{k}.json").read_bytes()).hexdigest()
+                for k in (*PAGE_FILES, "clips")
             },
         },
     )

@@ -107,7 +107,7 @@ async function start(configured: string) {
   // A match room or match session brings its own floors. So its page does not hold the match season, and a made-up room there goes on after the end.
   const room = new URLSearchParams(location.search).get('room') ?? location.hash.slice(1).split('.')[0]
   const guest = ['/play', '/screen', '/saved'].includes(location.pathname) && /^[\w-]{22}$/.test(room ?? '')
-  if (address && wanted !== bundled && !practice && !isRoundLink(location)) {
+  if (address && mayShow(false, Date.now()) && wanted !== bundled && !practice && !isRoundLink(location)) {
     const result = await select(address, wanted)
     if (result && (result.data.madeUp || !guest)) {
       window.duckSeason = { address, season: result }

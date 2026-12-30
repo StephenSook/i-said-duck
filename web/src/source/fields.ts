@@ -5,6 +5,7 @@ import { EARLY_MATCHES, EARLY_ROUNDS, GONE, LATER_ROUNDS, OFTEN } from '../habit
 import type { PracticeRecord } from '../content.ts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
 import { MAX_OPENING_ROUNDS, type OpeningData } from '../local/peek-opening.ts'
+import type { ClipIndex } from './clips.ts'
 import type { World } from '../map/route.ts'
 
 export function requireValid(ok: unknown): asserts ok {
@@ -198,8 +199,19 @@ const opening = fields<OpeningData>({
   }), 1, MAX_OPENING_ROUNDS),
 })
 
+const clipRow = { map: text, date: day, stood: nullable(metre), hit: flag }
+const clipFile = (row: Check) => fields({ madeUp: flag, clips: dictionary(dictionary(dictionary(row))) })
+const clipIndex = clipFile(fields(clipRow))
+// Same list as scenes.ROLE_OF. A name from the position table is never an agent.
+const agent = one('iso', 'jett', 'neon', 'phoenix', 'raze', 'reyna', 'waylay', 'yoru', 'breach', 'fade',
+  'gekko', 'kay/o', 'skye', 'sova', 'tejo', 'astra', 'brimstone', 'clove', 'harbor', 'omen', 'viper',
+  'chamber', 'cypher', 'deadlock', 'killjoy', 'sage', 'veto', 'vyse')
+const sample: Check = v => Array.isArray(v) && v.length === 3 && typeof v[0] === 'number' &&
+  Number.isInteger(v[0] * 10) && v[0] >= 0 && v[0] <= 10 && n(v[1]) && n(v[2])
+export const clipFields = clipFile(fields({ ...clipRow, players: list(fields({ agent, side, track: list(sample, 1, 101) }), 6, 10) }))
+
 export type Documents = Omit<Files, 'pond' | 'maps'> & {
-  season: Files['season'] & { tests?: Record<string, unknown> }
+  season: Files['season'] & { clipIndex?: ClipIndex; tests?: Record<string, unknown> }
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: PracticeRecord[]
@@ -210,7 +222,7 @@ const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 0, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
   // examplesFor checks the two optional choices against the playable rounds after joining the files.
-  season: withAny(season, { ownTeam: text, tests, permissions, secondHabit: () => true, ownHabits: () => true }),
+  season: withAny(season, { clipIndex, ownTeam: text, tests, permissions, secondHabit: () => true, ownHabits: () => true }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: (v: unknown) => fields(search)(v) || fields({ ...search, depth })(v),

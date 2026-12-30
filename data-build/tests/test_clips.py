@@ -6,6 +6,7 @@ import polars as pl
 
 import clips
 import habits
+import load
 import made_up
 import made_up_page
 
@@ -60,9 +61,35 @@ def test_miss_uses_the_hit_clock_and_only_its_own_positions():
     # Use the original sparse weapon walks alone. Only one agent has positions here.
     positions = season.positions().with_columns(round_seconds=pl.col("second").cast(pl.Float64))
     assert clips.build(picks, rounds, positions.head(0), made_up=True)["clips"] == {}
-    doc = clips.build(picks, rounds, positions, made_up=True)
+    assert clips.build(picks, rounds, positions, made_up=True)["clips"] == {}
+    walks = season.example_walks(casts, {p.key: {(int(p.start), p.ability)} for p in picks})
+    doc = clips.build(picks, rounds, walks, made_up=True)
     for p in picks:
         clip = doc["clips"][p.habit][p.box["match"]][str(p.box["roundNumber"])]
         rows = [r for r in season.walks if r[:4] == p.key and p.start <= r[5] <= p.start + 10]
-        assert len(clip["players"]) == 1
-        assert clip["players"][0]["track"] == [[r[5] - p.start, round(r[7]), round(r[8])] for r in rows]
+        assert rows
+        for row in rows:
+            assert any(
+                [row[5] - p.start, round(row[7]), round(row[8])] in a["track"] for a in clip["players"]
+            )
+
+
+def test_six_distinct_early_positions_in_the_selected_round():
+    season = made_up.read_season()
+    casts, rounds = season.loaded()
+    pick = next(clips.examples(habits.Table(casts, rounds, "defence"), habits.count_cases(casts, rounds)))
+    walks = season.example_walks(casts, {pick.key: {(int(pick.start), pick.ability)}})
+    start = walks.filter(pl.col("round_seconds") == pick.start, **{k: pick.row[k] for k in load.ROUND})
+    start = start.unique("player_id").head(6)
+    assert start.height == 6
+    late = start.tail(1).with_columns(round_seconds=pl.lit(pick.start + 2.1))
+    sparse = pl.concat([start.head(5), start.head(5), late])
+    assert clips.build([pick], rounds, sparse, made_up=False) == {"madeUp": False, "clips": {}}
+    ready = start.tail(1).with_columns(round_seconds=pl.lit(pick.start + 2))
+    film = clips.build([pick], rounds, pl.concat([sparse, ready]).lazy(), made_up=False)
+    assert film["madeUp"] is False
+    clip = film["clips"][pick.habit][pick.box["match"]][str(pick.box["roundNumber"])]
+    assert len(clip["players"]) == 6
+    for p in clip["players"]:
+        assert set(p) == {"agent", "side", "track"}
+        assert all(0 <= t <= 10 and type(x) is type(y) is int for t, x, y in p["track"])

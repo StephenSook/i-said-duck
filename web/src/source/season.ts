@@ -6,10 +6,15 @@ import { join, same as sameCount, type HabitData } from '../habits/join.ts'
 import { readOpening, type OpeningData } from '../local/peek-opening.ts'
 import { hitsWall, inWorld } from '../map/route.ts'
 import { checkFields, requireValid as check, type Documents } from './fields.ts'
+import { checkIndex, type ClipIndex, type Clips } from './clips.ts'
 import { examplesFor } from './examples.ts'
 
 type Plan = { rounds: string[]; how: Goal['how']; words: string; why: string; place?: string }
-export type Season = { content: Content; examples: Content[]; data: HabitData; pairs?: Plan[]; opening?: OpeningData; tests?: Record<string, unknown> }
+export type Season = {
+  clipIndex?: ClipIndex
+  loadClips?: (signal: AbortSignal) => Promise<Clips>
+  content: Content; examples: Content[]; data: HabitData; pairs?: Plan[]; opening?: OpeningData; tests?: Record<string, unknown>
+}
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
@@ -156,6 +161,8 @@ export function seasonOf(input: unknown, strict = false): Season {
   const ordered = floors.flatMap(w => scenes.filter(r => r.scene.map === w.name))
   const data = join({ ...input, pond: { ...habits, world, scenes: ordered } })
   checkHabits(data)
+  const { clipIndex } = input.season
+  if (clipIndex) checkIndex(clipIndex, data)
   if (strict) examplesFor(input.season, data.habits, data.ready, true)
   check(habits.habits.every(h => h.map === world.name))
   check(distinct(scenes.map(r => r.scene.id)) && Object.keys(places.places).length === scenes.length)
@@ -163,7 +170,7 @@ export function seasonOf(input: unknown, strict = false): Season {
   if (tests) check(tests.madeUp === world.madeUp)
   if (data.permissions?.roundPairs === false) {
     check(!maps.examples)
-    return { content: sample, examples: [sample], pairs: [], data, tests }
+    return { content: sample, examples: [sample], pairs: [], data, tests, clipIndex }
   }
   const playable = new Set(scenes.map(r => r.scene.map))
   check(playable.has(world.name) && [...playable].every(name => Object.hasOwn(data.worlds, name)))
@@ -195,7 +202,7 @@ export function seasonOf(input: unknown, strict = false): Season {
     const words = goal === 'ignore' ? `Leave the ${thing} alone.` : `Go around the ${thing}.`
     return [{ rounds: [scene.id], how: goal, words, why: '' }]
   })
-  const season = { content: examples[0]!, examples, pairs, data, tests }
+  const season = { content: examples[0]!, examples, pairs, data, tests, clipIndex }
   if (habits.opening) return { ...season, opening: readOpening(habits.opening, habits.habits, world) }
   return season
 }

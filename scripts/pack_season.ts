@@ -2,10 +2,11 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { checkedClips, clipStem, type ClipIndex } from '../web/src/source/clips.ts'
 import { brokenFiles } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
 import { ExampleError } from '../web/src/source/examples.ts'
-import { seasonOf } from '../web/src/source/season.ts'
+import { seasonOf, type Season } from '../web/src/source/season.ts'
 import { practiceBalance } from './practice_balance.ts'
 
 export class Refusal extends Error {}
@@ -50,19 +51,29 @@ function checkBalance({ total, counts }: ReturnType<typeof practiceBalance>, dry
   return lines
 }
 
+export function indexClips(file: unknown, { data, clipIndex }: Season): ClipIndex {
+  try {
+    const clips = checkedClips(file, data, clipIndex)
+    return JSON.parse(JSON.stringify(clips, (key, value) => key === 'players' && Array.isArray(value) ? undefined : value))
+  } catch {
+    throw new Refusal('Check the agents, positions and rounds in season/clips.json against this season.')
+  }
+}
+
 export function checkedSeason(from: string, version: string, dry = false) {
   if (!/^[\w-]{1,64}$/.test(version)) throw new Refusal('Use a valid version folder for world.json.')
   // These begin an address of the server that is not a season.
   if (/^(judge$|room-|saved-)/.test(version)) throw new Refusal('Use another name for the version folder. The site uses this one itself.')
   const files = new Map<string, Buffer>()
   const input: Record<string, unknown> = {}
-  for (const [key, stem] of Object.entries(names)) {
+  for (const [key, stem] of Object.entries({ ...names, clips: clipStem })) {
     const name = stem + '.json'
     const path = join(from, name)
     let bytes
     try {
-      const info = lstatSync(path)
-      if (!info.isFile()) throw Error()
+      const info = lstatSync(path, { throwIfNoEntry: false })
+      if (!info && key === 'clips') continue
+      if (!info?.isFile()) throw Error()
       if (info.size > limit) throw new Refusal(name + ' is too large. The site reads at most ' + limit + ' bytes.')
       bytes = readFileSync(path)
     } catch (error) {
@@ -79,7 +90,17 @@ export function checkedSeason(from: string, version: string, dry = false) {
     files.set(name, bytes)
   }
   try {
-    const { data, tests, examples } = seasonOf(input, true)
+    const { clips, ...required } = input
+    const season = seasonOf(required, true)
+    const { data, tests, examples, clipIndex } = season
+    if (clips !== undefined) {
+      const index = indexClips(clips, season)
+      if (!clipIndex) {
+        const bytes = Buffer.from(JSON.stringify({ ...input.season as object, clipIndex: index }) + '\n')
+        if (bytes.length > limit) throw new Refusal('The clip index makes season/habits.json too large.')
+        files.set(names.season + '.json', bytes)
+      }
+    } else if (clipIndex) throw new Refusal('The round list needs season/clips.json.')
     // Only here, not on the page: a visitor's clock can be a day behind, and that must not close the season for them.
     const today = new Date().toLocaleDateString('sv')
     if (!data.madeUp && Object.values(tests ?? {}).some(row => typeof row === 'object' && String((row as { to?: string }).to) > today))

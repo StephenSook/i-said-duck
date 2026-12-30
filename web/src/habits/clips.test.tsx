@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line n
 import { expect, test, vi } from 'vitest'
 import { clipFor, ClipFrame, WatchClip, type Clips } from './Clip.tsx'
 import { roundExamples } from './say.ts'
-import { shipped } from './testing.ts'
+import * as source from '../source/index.ts'
+import { MATCH_ENDS } from '../source/matchEnd.ts'
+import { seasonOf } from '../source/season.ts'
+import { shipped, soloFiles } from './testing.ts'
 
 const data = shipped()
 const film: Clips = JSON.parse(readFileSync(new URL('../../../content/made-up/season/clips.json', import.meta.url), 'utf8'))
@@ -49,4 +52,30 @@ test('no position before the first sample, no guessed path and no dot older than
   expect(frame(5)).toContain('cx="30"')
   const opening = renderToStaticMarkup(<ClipFrame world={data.worlds[habit.map]!} habit={habit} players={clip.players} at={0} />)
   expect(opening.match(/data-agent=/g)).toHaveLength(10)
+})
+
+test('each season plays only its own kind of clip', () => {
+  const match = { ...film, madeUp: false }
+  expect(clipFor(match, habit, box!, false)).toBeDefined()
+  expect(clipFor(film, habit, box!, false)).toBeUndefined()
+  expect(clipFor(match, habit, box!, true)).toBeUndefined()
+  expect(clipFor(film, habit, box!, true)).toBeDefined()
+})
+
+test('an uploaded round needs server support, a matching index and time left', () => {
+  const season = seasonOf(JSON.parse(JSON.stringify(soloFiles(false), (key, value) => key === 'madeUp' ? false : value)))
+  const selected = vi.spyOn(source, 'selected', 'get').mockReturnValue(season)
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(MATCH_ENDS - 1)
+  const request = vi.fn()
+  const render = () => renderToStaticMarkup(<WatchClip data={season.data} habit={habit} box={box!}>Still map</WatchClip>)
+  try {
+    vi.stubGlobal('__CLIP_INDEX__', film)
+    season.clipIndex = { ...film, madeUp: false }
+    expect(render()).toBe('Still map')
+    season.loadClips = request
+    expect(render()).toContain('Watch these 10 seconds')
+    clock.mockReturnValue(MATCH_ENDS)
+    expect(render()).toBe('Still map')
+    expect(request).not.toHaveBeenCalled()
+  } finally { selected.mockRestore(); clock.mockRestore(); vi.unstubAllGlobals() }
 })

@@ -4,8 +4,9 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
+import { clipStem } from '../web/src/source/clips.ts'
 import { guestFloors } from '../web/src/source/guest.ts'
-import { names, readSeason } from '../web/src/source/read.ts'
+import { limit, names, readSeason } from '../web/src/source/read.ts'
 import { DELETE } from './delete_everything.ts'
 import { ENDS } from './ends.ts'
 import { database, set, type Database, type Place } from './match_db.ts'
@@ -59,7 +60,7 @@ export async function checkSite(wanted: string, site: string, say: Tools['say'],
     } catch { return null } finally { Object.assign(globalThis, before) }
   }
   const closed = (reply: { status: number; text: string }) => reply.status === 200 && reply.text === '{"address":null}'
-  const files = Object.values(names)
+  const files = [...Object.values(names), clipStem]
 
   const plain = await read('/solo/now')
   const front = pass ? await read('/solo/now', pass) : plain
@@ -72,6 +73,10 @@ export async function checkSite(wanted: string, site: string, say: Tools['say'],
     return 1
   }
   if (!address) return 0
+  if (Date.now() >= ENDS) {
+    say('Match rounds have ended. The site should give no address.')
+    return 1
+  }
   let good = front.status === 200 && !front.kept
   const wrong = (line: string) => { say(line); good = false }
   if (!locked) say('Everyone sees match files, with or without the judge link.')
@@ -99,13 +104,20 @@ export async function checkSite(wanted: string, site: string, say: Tools['say'],
     }
     if (good) say('Without the judge link: closed.')
   }
+  const season = await reads(() => readSeason(address, new AbortController()), pass)
   for (const name of files) {
     const file = await read(address + name + '.json', pass)
+    if (name === clipStem && file.status === 404 && !season?.loadClips) {
+      if (season?.clipIndex) say('This server does not offer clips. The page will show still rounds.')
+      continue
+    }
+    if (name === clipStem && !season?.loadClips) good = false
     say(name + '.json ' + file.status + ' ' + Buffer.byteLength(file.text) + ' bytes')
-    if (file.status !== 200 || file.kept) good = false
+    if (file.status !== 200 || file.kept || Buffer.byteLength(file.text) > limit) good = false
   }
   // The site's own reader decides about the shape.
-  if (await reads(() => readSeason(address, new AbortController()), pass)) say('Shape: right')
+  const load = season?.loadClips
+  if (season && (!load || await reads(() => load(AbortSignal.timeout(8000)), pass))) say('Shape: right')
   else wrong('Shape: wrong')
   for (const path of ['rooms.json', 'rooms/rooms.json', '', 'index.json']) {
     const reply = await read(address + path, pass)

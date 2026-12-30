@@ -1,4 +1,4 @@
-"""Turn one counted season into the nine solo files. See docs/SEASON-PAGE.md."""
+"""Turn one counted season into solo files. See docs/SEASON-PAGE.md."""
 
 import argparse
 import json
@@ -57,7 +57,8 @@ def read(path, label, digest=None, sample=False):
 def counts(folder, sample):
     receipt = read(folder / "page-inputs.json", "page-inputs.json")
     need(
-        set(receipt) == {"madeUp", "files"} and set(receipt["files"]) == set(build_all.PAGE_FILES),
+        set(receipt) == {"madeUp", "files"}
+        and set(receipt["files"]) - {"clips"} == set(build_all.PAGE_FILES),
         "Rebuild page-inputs.json.",
     )
     need(receipt["madeUp"] is sample, "The made-up option must match the counted season.")
@@ -78,6 +79,7 @@ def settings(path, data):
         "dates": False,
         "opponents": False,
         "singleRounds": True,
+        "clips": False,
         "roundPairs": True,
         "habitsPerTeam": 0,
         "boxesPerHabit": 0,
@@ -88,7 +90,7 @@ def settings(path, data):
         "Check the setting names.",
     )
     rules.update(given)
-    for key in ("dates", "opponents", "singleRounds", "roundPairs"):
+    for key in ("dates", "opponents", "singleRounds", "roundPairs", "clips"):
         need(type(rules[key]) is bool, f"Set {key} to true or false.")
     for key in ("habitsPerTeam", "boxesPerHabit"):
         need(type(rules[key]) is int and rules[key] >= 0, f"Set {key} to a whole number of zero or more.")
@@ -570,6 +572,20 @@ def prepare(folder, drawn, rules, data, sample):
     for doc in docs.values():
         doc["madeUp"] = sample
     docs.update(world=worlds[0], scenes=records)
+    if rules["clips"] and rules["dates"] and rules["singleRounds"] and rules["opponents"]:
+        film = data.get("clips")
+        need(film and film["madeUp"] is sample, "Rebuild clips.json for this season.")
+        selected = {}
+        for h in kept:
+            for b in h["boxes"]:
+                if not b["opponent"]:
+                    continue
+                key, match, number = h["id"], b["match"], str(b["roundNumber"])
+                clip = film["clips"].get(key, {}).get(match, {}).get(number)
+                if clip:
+                    selected.setdefault(key, {}).setdefault(match, {})[number] = clip
+        if selected:
+            docs["clips"] = {"madeUp": sample, "clips": selected}
     result = subprocess.run(
         ["node", "--experimental-strip-types", "scripts/season_walks.ts"],
         cwd=ROOT,
@@ -584,7 +600,7 @@ def prepare(folder, drawn, rules, data, sample):
     files = json.loads(result.stdout)
     if isinstance(files, str):
         raise Stop(files)
-    need(len(files) == 9, "The reader needs nine files.")
+    need(len(files) == len(docs), "Check the list of season files.")
     totals.update(files=len(files), maps=len(worlds), habits=len(kept), scenes=len(records))
     return files, totals
 

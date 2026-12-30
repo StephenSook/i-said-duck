@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from math import ceil, isfinite
+from math import ceil
 
 import polars as pl
 
@@ -34,7 +34,7 @@ def examples(table: habits.Table, cases: list[habits.Case]):
             key=lambda r: (-r[1]["match_start"].date().toordinal(), -r[0]["roundNumber"], r[0]["match"]),
         )
         for box, row, second in rows:
-            if box["part"] == "early" and box["opponent"].strip():
+            if box["part"] == "early" and (box["opponent"] or "").strip():
                 first.setdefault(box["hit"], (box, row, second))
         if True not in first:
             continue
@@ -44,39 +44,54 @@ def examples(table: habits.Table, cases: list[habits.Case]):
                 yield Example(case.habit_id, case.ability, box, row, use - 2)
 
 
-def build(picks: list[Example], rounds: pl.DataFrame, positions: pl.DataFrame, *, made_up: bool):
+def build(
+    picks: list[Example], rounds: pl.DataFrame, positions: pl.DataFrame | pl.LazyFrame, *, made_up: bool
+):
     """Only the public match label and time within the clip leave here. Never fill a gap."""
     clips = {}
     doc = {"madeUp": made_up, "clips": clips}
     if not picks:
         return doc
     keys = pl.DataFrame(
-        [p.key for p in picks], schema=rounds.select(load.ROUND).schema, orient="row"
+        [(*p.key, p.start) for p in picks],
+        schema={**rounds.select(load.ROUND).schema, "start": pl.Float64},
+        orient="row",
     ).unique()
     lineups = defaultdict(list)
     for row in rounds.join(keys, on=load.ROUND, how="semi").iter_rows(named=True):
         key = tuple(row[k] for k in load.ROUND)
         for agent, player in zip(row["agents"], row["players"], strict=True):
             lineups[key].append((row["side"], agent, player))
-    tracks = defaultdict(list)
-    selected = positions.join(keys, on=load.ROUND, how="semi").sort("round_seconds")
+    tracks = defaultdict(dict)
+    selected = (
+        positions.lazy()
+        .filter(pl.col("game_id").is_in(keys["game_id"].unique().to_list()))
+        .select(*load.ROUND, "player_id", "round_seconds", "x", "y")
+        .join(keys.lazy(), on=load.ROUND)
+        .filter(
+            pl.col("round_seconds").is_between(pl.col("start"), pl.col("start") + 10),
+            pl.col("x").is_finite(),
+            pl.col("y").is_finite(),
+        )
+        .sort("round_seconds")
+        .collect(engine="streaming")
+    )
     for row in selected.iter_rows(named=True):
         key = tuple(row[k] for k in load.ROUND)
-        t, x, y = row["round_seconds"], row["x"], row["y"]
-        if all(v is not None and isfinite(v) for v in (t, x, y)):
-            tracks[key, row["player_id"]].append((t, round(x), round(y)))
+        # Round forward so a sample never appears before it was taken.
+        second = min(10, ceil((row["round_seconds"] - row["start"]) * 10) / 10)
+        tracks[key, row["start"], row["player_id"]][second] = (round(row["x"]), round(row["y"]))
     for pick in picks:
         players = []
+        early = set()
         for side, agent, player in sorted(lineups[pick.key]):
-            # Round forward so a sample never appears before it was taken.
-            track = [
-                [ceil((t - pick.start) * 10) / 10, x, y]
-                for t, x, y in tracks[pick.key, player]
-                if pick.start - 2 <= t <= pick.start + 10
-            ]
-            if track:
+            samples = tracks[pick.key, pick.start, player]
+            if samples:
+                track = [[t, x, y] for t, (x, y) in samples.items()]
+                if track[0][0] <= 2:
+                    early.add(player)
                 players.append({"agent": agent, "side": side, "track": track})
-        if not players:
+        if len(early) < 6:
             continue
         b = pick.box
         clip = {"map": pick.row["map"], "players": players, **{k: b[k] for k in ("date", "hit", "stood")}}
