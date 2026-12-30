@@ -103,7 +103,7 @@ struct LiveRoom: View {
             }
         case (.finished(let all, let card, _), nil):
             RoomCard(title: "Your last line", words: all, feelLine: card.feelLine,
-                     share: [all, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"))
+                     share: [all, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"), session: line.finishedSession)
         case (.finished(let all, let card, let mine), let seat?):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
                      detail: mine != nil ? "For everyone: \(all)" : nil, feelLine: card.feelLine, seat: seat)
@@ -125,6 +125,7 @@ struct RoomCard: View {
     let title, words: String
     var detail, feelLine, share: String?
     var seat: Seat?
+    var session: CoachSession?
 
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
@@ -136,6 +137,7 @@ struct RoomCard: View {
                 Text(Sentences.cardGuide).font(.small)
                 if let share { ShareLink("Share this card", item: share).buttonStyle(.quiet) }
             }.card().lookedOver(by: seat)
+            if let session { SaveSession(page: session) }
         } footer: { EmptyView() }
     }
 }
@@ -479,6 +481,118 @@ private struct OnlineWords: View {
         } footer: {
             Button("Start the round") { line.handle(.command(.seal(round.id, words, marks))) }
                 .buttonStyle(.main).disabled(line.busy || words.isEmpty || marks.isEmpty)
+        }
+    }
+}
+
+struct SavedSessionList: View {
+    let sessions: SavedSessions
+    @State private var selected: CoachSession?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Page(tone: Look.paleSky, maxWidth: 640) {
+            if let selected {
+                SaveSession(page: selected).id(ObjectIdentifier(selected))
+            } else {
+                Title(text: "Saved sessions")
+                ForEach(sessions.pages, id: \.link) { page in
+                    if let link = page.link {
+                        Button(link.absoluteString) { select(page) }.buttonStyle(.quiet)
+                    }
+                }
+            }
+        } footer: {
+            Button("Back") {
+                if selected != nil && sessions.pages.count > 1 { selected = nil }
+                else { dismiss() }
+            }.buttonStyle(.quiet)
+        }
+        .onAppear {
+            if sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
+        }
+    }
+
+    private func select(_ page: CoachSession) {
+        selected = page
+        Task { await page.send(.open) }
+    }
+}
+
+private struct SaveSession: View {
+    let page: CoachSession
+    @Environment(Game.self) private var game
+    @State private var confirm = false
+    @State private var note = ""
+    private enum Target { case delete, keep, gone }
+    @AccessibilityFocusState private var spoken: Target?
+    @FocusState private var focus: Target?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(page.link == nil ? "Let someone new try it" : "Saved for someone new")
+                .font(.quote).accessibilityAddTraits(.isHeader)
+            if page.gone {
+                Text("This session is gone. The link no longer works.")
+                    .focusable().focused($focus, equals: .gone).accessibilityFocused($spoken, equals: .gone)
+            } else if let link = page.link {
+                Link(link.absoluteString, destination: link).buttonStyle(.quiet)
+                SeatCode(text: link.absoluteString, name: "Saved session")
+                    .frame(maxWidth: 280).accessibilityLabel("Code for the saved session")
+                Text("They draw first, then see the saved answers. Return to this app to delete the session.")
+                if !page.stored { Text("Storage is off. Keep this page open to delete the session.") }
+                Button("Copy the link") {
+                    UIPasteboard.general.string = link.absoluteString
+                    note = "Link copied."
+                }.buttonStyle(.main)
+                ShareLink(item: link, preview: SharePreview("Saved for someone new")) {
+                    Text("Share the link")
+                }.buttonStyle(.quiet)
+                if confirm {
+                    Text("Delete this session? Its link will stop working.")
+                    Button("Yes, delete it") { change(.remove) }.buttonStyle(.main).disabled(page.busy)
+                    Button("Keep it") { confirm = false }
+                        .buttonStyle(.quiet).disabled(page.busy)
+                        .focused($focus, equals: .keep).accessibilityFocused($spoken, equals: .keep)
+                } else {
+                    Button("Delete this session") { note = ""; confirm = true }
+                        .buttonStyle(.quiet).disabled(page.busy)
+                        .focused($focus, equals: .delete).accessibilityFocused($spoken, equals: .delete)
+                }
+            } else {
+                Text("Anyone with the link can read your words. If they hold a name, do not save.")
+                Button("Save for someone new") { change(.save) }.buttonStyle(.main).disabled(page.busy)
+            }
+            if !message.isEmpty { Text(message) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .card()
+        .onChange(of: message) { _, value in
+            if !value.isEmpty { AccessibilityNotification.Announcement(value).post() }
+        }
+        .onChange(of: confirm) { move() }
+        .onChange(of: page.link) { move() }
+    }
+
+    private var message: String { note.isEmpty ? page.note : note }
+
+    private func move() {
+        let target: Target = page.gone ? .gone : confirm ? .keep : .delete
+        spoken = target
+        focus = target
+    }
+
+    private func change(_ action: CoachSession.Action) {
+        guard !page.busy else { return }
+        note = ""
+        Task {
+            guard !page.busy else { return }
+            await page.send(action)
+            confirm = false
+            if page.gone || (action == .save && page.receipt != nil) {
+                page.stored = game.sessions.update(page)
+                if page.gone && !page.stored { note = "Could not remove the saved link from this phone." }
+            }
         }
     }
 }

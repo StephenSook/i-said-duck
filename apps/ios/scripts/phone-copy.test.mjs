@@ -169,3 +169,32 @@ test('coach big screen copy matches on both phones', () => {
     iosSeatCode.includes('"\\(name) QR code"'))
   assert.ok(android.includes('Big screen QR code'))
 })
+
+for (const [phone, screen, logic] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift', kit + 'CoachSession.swift'],
+  ['Android', app + 'screens/OnlineCoachPages.kt', room + 'live/CoachSession.kt'],
+]) {
+  test(phone + ' uses the live coach save and delete words from the website', () => {
+    const page = read(screen)
+    const website = read('../../../web/src/ui/SaveSession.tsx') + read('../../../web/src/local/session.ts')
+    for (const line of ['Let someone new try it', 'Save for someone new',
+      'Anyone with the link can read your words. If they hold a name, do not save.',
+      'Saved for someone new', 'They draw first, then see the saved answers.',
+      'Code for the saved session', 'Copy the link', 'Link copied.', 'Delete this session',
+      'Delete this session? Its link will stop working.', 'Yes, delete it', 'Keep it',
+      'This session is gone. The link no longer works.', 'Storage is off. Keep this page open to delete the session.']) {
+      assert.ok(website.includes(line) && page.includes(line), line)
+    }
+    // A browser opened from a phone link does not have the app's delete key.
+    assert.ok(website.includes('Open the link in this browser to delete the session.'))
+    assert.ok(page.includes('Return to this app to delete the session.'))
+    assert.ok(page.includes('Share the link'))
+    assert.ok(page.includes('SeatCode('))
+    const client = read(logic)
+    for (const line of ['The link may still work. Try deleting it again.', 'Check your connection.',
+      'The room server took too long to answer.', 'The room server could not do that. Try again.',
+      'We could not read the room server reply.', 'This session is missing or was deleted.', 'There is no room server here.']) {
+      assert.ok(website.includes(line) && client.includes(line), line)
+    }
+  })
+}

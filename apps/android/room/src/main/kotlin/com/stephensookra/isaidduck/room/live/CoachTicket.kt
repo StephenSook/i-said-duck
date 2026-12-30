@@ -3,7 +3,7 @@ package com.stephensookra.isaidduck.room.live
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private val key = Regex("[a-zA-Z0-9_-]{22}")
+internal val ticketCode = Regex("[a-zA-Z0-9_-]{22}")
 
 @Serializable
 class CoachTicket(
@@ -13,9 +13,12 @@ class CoachTicket(
 ) {
     init {
         val keys = seatCodes + roomId + coachToken + listOfNotNull(screenCode)
-        require(seatCodes.size == 5 && keys.distinct().size == keys.size && keys.all(key::matches))
+        require(seatCodes.size == 5 && keys.distinct().size == keys.size && keys.all(ticketCode::matches))
         require(appInvite(url(seatCodes.first()), origin) != null)
     }
+
+    internal fun containsCode(value: String) =
+        value == roomId || value == coachToken || value == screenCode || value in seatCodes
 
     val invite get() = Invite(origin, roomId, "", false)
     val screenLink get() = screenCode?.let { "$origin/screen#$roomId.$it" }
@@ -34,7 +37,7 @@ class CoachTicket(
         fun created(site: String, body: String, now: Long): CoachTicket {
             val reply = Json.decodeFromString<Created>(body)
             with(reply) {
-                require(key.matches(screenCode) && screenCode !in seatCodes + roomId + coachToken)
+                require(ticketCode.matches(screenCode) && screenCode !in seatCodes + roomId + coachToken)
                 return CoachTicket(site.removeSuffix("/"), roomId, coachToken, seatCodes, now, screenCode = screenCode)
             }
         }

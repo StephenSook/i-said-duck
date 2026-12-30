@@ -212,6 +212,22 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
         runCatching { prefs.edit().putString("coach", ticket?.let { Json.encodeToString(it) }).commit() }.getOrDefault(false)
     }, seatWrites).join()
 
+    private val sessions = mutableMapOf<String, SavedSessions>()
+    fun sessions(site: String) = sessions.getOrPut(site) { SavedSessions(site, this) }
+
+    fun readSessions(site: String): List<SessionReceipt> {
+        val text = prefs.getString("sessions:$site", null) ?: return emptyList()
+        return Json.decodeFromString(text)
+    }
+
+    @SuppressLint("UseKtx")
+    fun saveSessions(site: String, receipts: List<SessionReceipt>): Boolean = CompletableFuture.supplyAsync({
+        runCatching {
+            val text = receipts.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
+            prefs.edit().putString("sessions:$site", text).commit()
+        }.getOrDefault(false)
+    }, seatWrites).join()
+
     fun instructions(): Instructions? {
         expire()
         return last

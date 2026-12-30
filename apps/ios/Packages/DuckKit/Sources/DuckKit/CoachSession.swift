@@ -1,0 +1,127 @@
+import Foundation
+import Observation
+
+/// A receipt outlives its room. Never restore a delete key for a different site.
+public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
+    fileprivate let origin, id, deleteKey: String
+    public var description: String { "Saved session" }
+
+    fileprivate var valid: Bool {
+        id != deleteKey && [id, deleteKey].allSatisfy { $0.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil }
+    }
+}
+
+@MainActor @Observable public final class CoachSession: CustomStringConvertible {
+    nonisolated public var description: String { "Coach session" }
+    private let origin: URL
+    private var ticket: CoachTicket?
+    public private(set) var receipt: SessionReceipt?
+    public private(set) var note = ""
+    public private(set) var gone = false
+    public var stored = true
+    public var link: URL? {
+        guard let receipt else { return nil }
+        return URL(string: origin.appending(path: "saved").absoluteString + "#" + receipt.id)
+    }
+
+    public init(_ ticket: CoachTicket) {
+        origin = ticket.invite.site! // CoachTicket requires a trusted universal link.
+        self.ticket = ticket
+    }
+
+    public init?(_ receipt: SessionReceipt, site: RoomSite) {
+        guard let base = URL(string: site.origin), !site.origin.isEmpty,
+              site.origin == receipt.origin, receipt.valid else { return nil }
+        origin = base
+        self.receipt = receipt
+    }
+
+    public enum Action { case save, open, remove }
+    private var pending: Action?
+    public var busy: Bool { pending != nil }
+
+    func save() -> URLRequest? {
+        guard let ticket, !busy else { return nil }
+        var post = request(.save, "POST", key: ticket.token)
+        post.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        post.httpBody = Data(#"{"roomId":"\#(ticket.invite.room)"}"#.utf8)
+        return post
+    }
+
+    func open() -> URLRequest? {
+        guard receipt != nil, !busy else { return nil }
+        return request(.open, "GET")
+    }
+
+    func remove() -> URLRequest? {
+        guard let receipt, !busy else { return nil }
+        return request(.remove, "DELETE", key: receipt.deleteKey)
+    }
+
+    private func request(_ action: Action, _ method: String, key: String? = nil) -> URLRequest {
+        pending = action
+        note = ""
+        var url = origin.appending(path: "api/sessions")
+        if let receipt { url.append(component: receipt.id) }
+        var request = SeasonFile(url).request
+        request.timeoutInterval = 5
+        request.httpMethod = method
+        if let key { request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    func receive(_ status: Int, json: Bool, body: Data = Data()) {
+        guard let action = pending else { return }
+        pending = nil
+        if action == .remove {
+            if status == 204 || (json && status == 404) {
+                receipt = nil
+                gone = true
+            } else { note = "The link may still work. Try deleting it again." }
+            return
+        }
+        if status == 0 { note = "Check your connection." }
+        else if status == -1 { note = "The room server took too long to answer." }
+        else if !json { note = "There is no room server here." }
+        else if status == 404 { note = "This session is missing or was deleted." }
+        else if !(200...299).contains(status) { note = "The room server could not do that. Try again." }
+        else if action == .open { return }
+        else if let data = try? JSONDecoder().decode([String: String].self, from: body), data.count == 2,
+                let id = data["id"], let key = data["deleteKey"], let ticket,
+                !ticket.saved.contains(id), !ticket.saved.contains(key),
+                case let saved = SessionReceipt(origin: ticket.saved[0], id: id, deleteKey: key), saved.valid {
+            receipt = saved
+            self.ticket = nil
+            return
+        } else { note = "We could not read the room server reply." }
+        if action == .save && (status <= 0 || status >= 500 || (200...299).contains(status)) {
+            note += " The link may still work. Try again."
+        }
+    }
+
+    public func send(_ action: Action) async {
+        let next = switch action {
+        case .save: save()
+        case .open: open()
+        case .remove: remove()
+        }
+        guard let next else { return }
+        let config = SeasonConnection.configuration
+        config.timeoutIntervalForResource = 5
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        do {
+            let (bytes, response) = try await session.bytes(for: next, delegate: SeasonConnection())
+            guard let http = response as? HTTPURLResponse, response.url == next.url else { throw URLError(.badServerResponse) }
+            let json = http.mimeType == "application/json"
+            var body = Data()
+            if action == .save && json && (200...299).contains(http.statusCode) {
+                for try await byte in bytes {
+                    guard body.count < 8192 else { throw URLError(.dataLengthExceedsMaximum) }
+                    body.append(byte)
+                }
+            }
+            receive(http.statusCode, json: json, body: body)
+        } catch { receive((error as? URLError)?.code == .timedOut ? -1 : 0, json: false) }
+    }
+}

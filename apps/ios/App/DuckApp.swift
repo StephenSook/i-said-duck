@@ -35,6 +35,7 @@ extension Content {
     typealias Page = SavedPlay.Page
     let saved: SavedPlay
     let site: RoomSite
+    @ObservationIgnored private(set) lazy var sessions = SavedSessions(site: site)
 
     let content: Content
     private(set) var room: Room
