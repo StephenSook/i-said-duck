@@ -759,6 +759,18 @@ import XCTest
         XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH \"I Said Duck isn't endorsed by Riot Games\"")).exists)
         // Text the first look saw only half of is whole now.
         try look("about, the end", audit)
+        // The audit can be wrong about the two plain buttons in the middle, so they are always measured in full view.
+        for name in plainButtons {
+            let button = app.buttons[name]
+            let bar = app.buttons["Close"].frame.maxY
+            for _ in 0..<10 {
+                if button.frame.minY < bar { app.swipeDown(velocity: .slow) } else if button.frame.maxY > app.frame.maxY { app.swipeUp(velocity: .slow) } else { break }
+                wait()
+            }
+            XCTAssert(button.frame.minY >= bar && button.frame.maxY <= app.frame.maxY, "\(name) \(button.frame)")
+            XCTAssertGreaterThanOrEqual(contrast(in: button.screenshot().image), 4.5, name)
+            shoot(name)
+        }
         app.buttons["Close"].tap()
         wait()
 
@@ -900,6 +912,8 @@ import XCTest
         wait()
     }
 
+    private let plainButtons = ["Forget rooms", "Clear the widget"]
+
     private func wait() { Thread.sleep(forTimeInterval: 0.9) }
 
     /// A tap while the opening screen still fades does nothing, so the first page gets a moment.
@@ -928,8 +942,8 @@ import XCTest
             // Text that is scrolled away under the clock and the battery is not on the page. On a real phone it is measured against the battery.
             if issue.auditType == .contrast, frame.minY < self.app.statusStrip { return true }
             // The audit is sometimes wrong about ink on a plain page, and wrong again on a second try. So its word is measured.
-            // Only plain text, because the dark border of a button would hide a faint label.
-            if issue.auditType == .contrast, let text = issue.element, text.elementType == .staticText, contrast(in: text.screenshot().image) >= 4.5 { return true }
+            // Only plain text and the two buttons with no border, because the dark border of a button would hide a faint label.
+            if issue.auditType == .contrast, let text = issue.element, text.elementType == .staticText || self.plainButtons.contains(text.label), contrast(in: text.screenshot().image) >= 4.5 { return true }
             self.faults.append("\(name): \(issue.compactDescription) \(issue.element?.label ?? "no element") \(frame)")
             return true
         }

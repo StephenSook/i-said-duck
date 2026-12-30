@@ -181,5 +181,5 @@ it('a deploy keeps the rules for the app link files, once each, after the rules 
   for (const name of ['apple-app-site-association', 'assetlinks.json'])
     expect(joined.split(`/.well-known/${name}\n  Content-Type: application/json\n`)).toHaveLength(2)
   expect(joinHeaders(server, joined)).toBe(joined)
-  expect(joinHeaders(server, '')).toBe(server)
+  expect(joinHeaders(server, '')).toBe(server.trimEnd() + '\n\n/offline.js\n  Cache-Control: no-cache\n')
 })

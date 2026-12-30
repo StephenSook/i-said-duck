@@ -7,7 +7,7 @@ import '../ui/how.css'
 const sections = [
   {
     title: 'Browser', seat: 1, doing: 'draws', ground: 'bg-deep-sky',
-    text: 'Drafts, arrows, rounds and keys may stay until you close this tab. Practice links carry words and goals. Result links add arrows and cards. Hint settings and delete keys never expire.',
+    text: 'Drafts, arrows, rounds and keys may stay until you close this tab. Practice links carry words and goals. Result links add arrows and cards. Hint settings and delete keys never expire. A site copy stays for offline practice.',
   },
   {
     title: 'Live rooms', seat: 5, doing: 'waits', ground: 'bg-night',
@@ -46,10 +46,10 @@ export function Privacy() {
         <p className="m-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves when read.</p>
         <p className="m-0">Android keeps links and seat keys for up to four live rooms, and one coach key. They expire 24 hours after their last save.</p>
         <p className="m-0">On iPhone and iPad, seat keys have no time limit. Coach keys go when you finish. "Forget rooms" clears live keys, codes and links.</p>
-        <p className="m-0">Offline rooms use Bluetooth. The camera reads codes and cards, never saves pictures. The microphone types words, never saves sound. On every phone, the room file and its key stay until you leave that room.</p>
+        <p className="m-0">Offline rooms use Bluetooth. The camera reads codes and cards. The microphone types words. Neither saves anything. On every phone, the room file and its key stay until you leave that room.</p>
         <h3 className="mt-4 mb-0 text-xl leading-tight font-black">{voice ? 'Sharing' : 'What others may see'}</h3>
         <ul className="m-0 grid list-none gap-3 p-0">
-          <li><strong>Widget.</strong> Anyone who sees your widget can read your last finished line. The next replaces it. On iPhone, "Clear the widget" removes it.</li>
+          <li><strong>Widget.</strong> Anyone who sees your widget can read your last finished line. On iPhone, "Clear the widget" removes it.</li>
           <li><strong>Lock screen.</strong> Room updates, off by default, show how many locked. They never show your words or arrows.</li>
           <li><strong>NFC tag.</strong> Android coaches can write player links to tags. Anyone with that tag can use the link.</li>
           <li><strong>Backups.</strong> iPhone and iPad backups may include practice and live drafts. Android backups never do.</li>

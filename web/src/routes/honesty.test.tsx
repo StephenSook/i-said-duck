@@ -49,6 +49,7 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   const html = render(<MemoryRouter><Privacy /></MemoryRouter>).replace(/<[^>]+>/g, ' ')
   expect(html).not.toContain('drafts and room seat keys on that phone with no time limit')
   expect(html).toContain('until you close this tab')
+  expect(html).toContain('A site copy stays for offline practice')
   expect(html).toContain('practice round and drafts until you start again')
   expect(html).toContain('Live drafts, waiting answers and your last instructions expire 24 hours after saving')
   expect(html).toContain('Android keeps links and seat keys for up to four live rooms')

@@ -62,7 +62,9 @@ Run each direction with an iPhone coach and then an Android coach. Use made-up r
 - Two faults came up in review. On Android a new invite did nothing while you coached. It now asks first, and a test failed on the old code. On iPhone a refused card did not point to its field. It does now.
 - Then we ran two rounds from a real iPhone 17 Pro on the live site, with five web players and seat 5 silent. It found a fault that no simulator showed. A SwiftUI timer missed the end of the 30 seconds, so "Show the arrows" stayed off for good. A plain wait that reads the clock again replaced it, and the same run then passed. In that run we also closed the app by force, came back, and made the card after a refusal.
 - That button looked ready while it was off. Main buttons that are off are now grey on both phones, as on the website. The refusal showed twice, and now it shows once, beside its box.
+- Then a script ran the coach's side from a real Pixel 10 on the live site, with five web players. "Show the arrows" stayed grey for 30 seconds and then opened. We also closed the app by force and came back, had a last line refused, and made the card. All five players saw the card.
+- The no-internet room tests were out of date, because the first page now has its main button at the bottom. We fixed the tests, not the app. Apple's contrast check also misjudged two plain buttons after it scrolled the page, so the test now measures those two itself. All four tests pass on a large and a small iPhone simulator.
 
-Not done yet: a real Android phone as the coach, VoiceOver, TalkBack, and a room that crosses the match cutoff.
+Not done yet: VoiceOver, TalkBack, and a room that crosses the match cutoff.
 
-Commits: 378c9ac1aff3, 00a76599423e, 679283056a2a, 0704a0ed82c0, 049dd32dc22f, d0ffb1092799
+Commits: 378c9ac1aff3, 00a76599423e, 679283056a2a, 0704a0ed82c0, 049dd32dc22f, d0ffb1092799, e9843b7d7a04

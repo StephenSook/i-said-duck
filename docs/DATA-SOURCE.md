@@ -13,9 +13,19 @@ GET /solo/now
 
 For an absent setting, `made-up`, or any fault, the reply is `{"address":null}` or does not come. Then the page opens the made-up season. It waits 2.5 seconds at most, so solo works with the server code and the database off. The habit map still opens its existing five built assets on demand. Requests for match files are refused when switched off, including requests for older versions.
 
-For `match`, the address is the published version, such as `/solo/v1/`. The version has 1 to 64 ASCII letters, digits, underscores or hyphens. The page then adds the separate `season-start` script, which opens the sentence editor and the sample choice immediately and opens the page once after selection. The made-up site never downloads that script. Never take the setting from a visitor's link. Keep all season responses out of browser and shared caches with `Cache-Control: no-store`. Hashed site assets can keep their normal caching.
+For `match`, the address is the published version, such as `/solo/v1/`. The version has 1 to 64 ASCII letters, digits, underscores or hyphens. The page then adds the separate `season-start` script, which opens the sentence editor and the sample choice immediately and opens the page once after selection. A first visit to the made-up season does not need that script to start. Never take the setting from a visitor's link. Keep all season responses out of browser and shared caches with `Cache-Control: no-store`. Hashed site assets can keep their normal caching.
 
 Publish the whole directory before changing the active version. Change the version for every replacement. Never reuse a version or serve one version's bytes with another version's headers. Each document pins one set through the practice. A new load reads the setting again, including after restoration from the browser's back and forward cache. A change of address, version or sample flag clears solo steps. No background polling interrupts a drawing.
+
+## Solo without internet
+
+After the first page is idle, the main site and the backup install `/offline.js`. Let that download finish once. Open `/` again in the same browser to play through the card offline. The browser can remove stored files if space runs low.
+
+The worker checks the network first. Only a failed request can use a stored copy of `/` or an exact file from the build. The files include the made-up season (`madeUp: true`) and the loader code. The worker leaves `/solo/`, `/api/`, room and seat addresses, saved sessions, judge links and queries to the network.
+
+An open solo page keeps its round if the connection drops, also with a served season. Reopen `/` offline to start the made-up season. The usual season check clears steps from the other season.
+
+Each new worker removes older solo copies when it takes over. To stop offline use, deploy a build made with `OFFLINE_SOLO=off pnpm build`. When the browser gets that worker online, it removes its solo copies and unregisters itself.
 
 ## One season per practice room
 
