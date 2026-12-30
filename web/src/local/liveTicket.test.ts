@@ -3,6 +3,7 @@ import { retryVisit, setVisit, switchVisit, rememberJoined, forgetCoach, recentC
 import { saveDetails } from '../ui/SaveSession.tsx'
 import { roomKind } from './roomKind.ts'
 import { connect, type Heard } from './link.ts'
+import { SEATS } from './setup.ts'
 
 const code = (n: number) => 'Made_up-example-code'.padEnd(21, '_') + n
 const ticket = { roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code), madeUp: true }
@@ -26,6 +27,57 @@ function browser() {
   vi.stubGlobal('sessionStorage', storage())
   return data
 }
+
+it('never queues a seat change and sends only once until the reply', () => {
+  browser()
+  let events!: Heard
+  let sends = 0
+  let online = true
+  const link = connect({ roomId: ticket.roomId, token: ticket.coachToken, remember: false, dial: (_, heard) => {
+    events = heard
+    return { send(msg) { if (msg.type !== 'hello') sends++; return online }, close() {} }
+  } })
+  const greet = () => {
+    events.open()
+    events.message({ type: 'welcome', role: 'coach', token: ticket.coachToken })
+    events.message({ type: 'view', view: { phase: 'lobby', habits: [], seats: SEATS.map((seat, i) =>
+      ({ seat, joined: seat === 2, code: seat === 2 ? null : ticket.seatCodes[i]! })) } })
+  }
+  greet()
+  const change = () => link.send({ type: 'new-code', seat: 2 })
+  change()
+  change()
+  expect(sends).toBe(1)
+  events.lost('left')
+  change()
+  expect(link.get().held).toBe(false)
+  greet()
+  expect(sends).toBe(1)
+  online = false
+  change()
+  expect(sends).toBe(2)
+  expect(link.get().at).toBe('left')
+  expect(link.get().held || link.get().waiting).toBe(false)
+  link.close()
+})
+
+it('uses a fresh invite on the same phone and saves the new welcome for reload', () => {
+  browser()
+  const { roomId } = ticket
+  storeSeat(roomId, ticket.seatCodes[1]!, code(8))
+  expect(seatKey(roomId) === code(8)).toBe(true)
+  let events!: Heard
+  let usedInvite = false
+  const link = connect({ roomId, seatCode: code(9), dial: (_, heard) => {
+    events = heard
+    return { send(msg) { usedInvite = msg.type === 'hello' && 'seatCode' in msg && msg.seatCode === code(9) && !('token' in msg) }, close() {} }
+  } })
+  events.open()
+  expect(usedInvite).toBe(true)
+  events.message({ type: 'welcome', role: 2, token: 't'.repeat(22) })
+  link.close()
+  expect(seatKey(roomId) === 't'.repeat(22)).toBe(true)
+})
 
 it('keeps just the newest live coach and ignores a different season', () => {
   const data = browser()

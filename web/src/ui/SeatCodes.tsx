@@ -1,5 +1,5 @@
 import type { RoomCreated, Seat } from '@duck/contracts'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { roomKind } from '../local/roomKind.ts'
 import { inviteLink } from '../local/ticket.ts'
@@ -16,9 +16,16 @@ export function Qr({ text, label }: { text: string; label: string }) {
 }
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
-export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback = false }: { ticket: RoomCreated; joined: Seat[] | null; uncertain?: boolean; fallback?: boolean }) {
+export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback = false, disabled, onNewCode }: {
+  ticket: RoomCreated; joined: Seat[] | null; uncertain?: boolean; fallback?: boolean
+  disabled?: boolean; onNewCode?: ((seat: Seat) => void) | undefined
+}) {
   const live = roomKind(ticket.roomId) === 'live'
+  const question = useId()
+  const [asking, setAsking] = useState<Seat | null>(null)
+  if (asking && (disabled || !onNewCode || !joined?.includes(asking))) setAsking(null)
   const active = useRef('')
+  const reopening = useRef<Seat | null>(null)
   const [shown, setShown] = useState<string[]>([])
   const doors = [
     ...ticket.seatCodes.map((code, i) => ({ page: 'play' as const, name: `Seat ${i + 1}`, code, taken: joined?.includes((i + 1) as Seat) ?? false })),
@@ -28,17 +35,21 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
     <div className="grid gap-3">
       {fallback && <p className="m-0 font-bold" role="status">The live room did not open. This room works only in this browser.</p>}
       <ul className="doors" data-live={live}>
-        {doors.map(({ page, name, code, taken }) => {
+        {doors.map(({ page, name, code, taken }, i) => {
           const link = inviteLink(page, ticket.roomId, code)
           return (
             <li key={name}>
               <b>{name}</b>
-              {taken ? <span className="door-taken" tabIndex={-1} aria-label={name + ' joined'} ref={node => {
-                if (node && active.current === name && document.activeElement === document.body) {
-                  active.current = ''
-                  node.focus()
-                }
-              }}>Joined</span> : live && page === 'play' && uncertain && !shown.includes(name) ? (
+              {taken ? <>
+                <span className="door-taken" tabIndex={-1} aria-label={name + ' joined'} ref={node => {
+                  if (node && active.current === name && document.activeElement === document.body) {
+                    active.current = ''
+                    node.focus()
+                  }
+                }}>Joined</span>
+                {onNewCode && <button type="button" className="toggle" disabled={disabled} aria-haspopup="dialog"
+                  onClick={e => { e.currentTarget.focus(); setAsking((i + 1) as Seat) }}>New code</button>}
+              </> : live && page === 'play' && uncertain && !shown.includes(name) ? (
                 <>
                   <span>May be taken</span>
                   <button type="button" className="toggle" onClick={() => setShown([...shown, name])}>Show it anyway</button>
@@ -46,14 +57,36 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
               ) : (
                 <>
                   <Qr text={link} label={`Code for ${name}`} />
+                  {onNewCode && page === 'play' && <span className="typed door-code">{ticket.roomId}.{code}</span>}
                   {!live && <span className="door-code">{ticket.roomId}-{code}</span>}
-                  <a onFocus={() => { active.current = name }} className="toggle w-full" href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
+                  <a ref={node => {
+                    if (node && reopening.current === i + 1) {
+                      reopening.current = null
+                      if (document.activeElement === document.body) node.focus()
+                    }
+                  }} onFocus={() => { active.current = name }} className="toggle w-full" href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
                 </>
               )}
             </li>
           )
         })}
       </ul>
+      {asking && onNewCode && <dialog className="m-auto rounded-xl bg-white p-4" aria-labelledby={question}
+        ref={node => { if (node && !node.open) node.showModal() }}
+        onKeyDown={e => { if (e.key === 'Escape') e.stopPropagation() }}
+        onClose={e => {
+          setAsking(null)
+          if (!disabled && e.currentTarget.returnValue === 'make') {
+            reopening.current = asking
+            onNewCode(asking)
+          }
+        }}>
+        <p id={question} className="mt-0 font-bold">Make a new code for seat {asking}? The old phone leaves the seat.</p>
+        <form method="dialog" className="flex flex-wrap gap-2">
+          <button className="toggle" value="keep">Keep it</button>
+          <button className="button" disabled={disabled} value="make">Make a new code</button>
+        </form>
+      </dialog>}
       {!fallback && !live && <p className="m-0 text-base">This practice room works in this browser only. Other devices cannot join.</p>}
     </div>
   )

@@ -2,7 +2,7 @@ import { roomKind, roomSeason } from './roomKind.ts'
 import { seatKey, storeSeat } from './liveTicket.ts'
 // One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
 // A dial can reach another tab or a live room.
-import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
+import type { ClientMsg, Role, Seat, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
 import { rememberSeal } from './seal.ts'
@@ -34,7 +34,9 @@ export type LinkState = {
   editWords?: (() => void) | undefined
   saved: boolean         // false when this browser would not keep the key
 }
-export type Send = (msg: ClientMsg) => void
+// Issue 134: use ClientMsg alone when the live room includes this action.
+type Action = ClientMsg | { type: 'new-code'; seat: Seat }
+export type Send = (msg: Action) => void
 export type RoomLink = { get: () => LinkState; subscribe: (tell: () => void) => () => void; send: Send; close: () => void }
 
 const JOINING: LinkState = { mismatch: null, at: 'joining', role: null, view: null, fault: null, waiting: false, held: false, saved: true }
@@ -207,8 +209,14 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   })
 
   /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */
-  function send(msg: ClientMsg) {
+  function send(msg: Action) {
     if (state.matchEnded || reading || rewrite || (state.role === 'coach' && outbox.length)) return
+    // Never replay a seat change after a drop. Someone else may have joined.
+    if (msg.type === 'new-code') {
+      if (!live || state.role !== 'coach' || state.waiting || state.at !== 'open') return
+      if (wire.send(msg as unknown as ClientMsg) === false) return set({ at: 'left' })
+      return set({ waiting: true, fault: null })
+    }
     if (state.role === 'coach') basis = decisionFor(state.view)
     if (msg.type === 'coach-reading') {
       if (state.role !== 'coach' || state.view?.phase !== 'revealed' || state.view.now.id !== msg.roundId || state.waiting) return
@@ -269,5 +277,5 @@ export function useLink(make: (() => RoomLink) | null): LinkState & { send: Send
     useCallback((tell: () => void) => link?.subscribe(tell) ?? (() => {}), [link]),
     () => link?.get() ?? JOINING,
   )
-  return { ...state, send: useCallback((msg: ClientMsg) => link?.send(msg), [link]) }
+  return { ...state, send: useCallback((msg: Action) => link?.send(msg), [link]) }
 }

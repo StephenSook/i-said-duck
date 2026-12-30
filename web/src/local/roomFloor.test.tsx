@@ -14,7 +14,7 @@ import { BigScreen } from '../routes/Screen.tsx'
 import { seasonOf, type Season } from '../source/season.ts'
 import { RoomRound } from '../ui/Join.tsx'
 import { InLiveRoom, roomFloor } from './inLiveRoom.ts'
-import { setVisit, storeCoach } from './liveTicket.ts'
+import { recentCoach, setVisit, storeCoach } from './liveTicket.ts'
 import { dialLive } from './liveRoom.ts'
 import { keep } from './keep.ts'
 import { connect, writingKey } from './link.ts'
@@ -214,18 +214,84 @@ it('labels a mixed live lobby by habit', () => {
   }
 })
 
-it('keeps match lobby choices out of every browser entry', () => {
-  const ticket = { madeUp: true, roomId: 'r'.repeat(22), coachToken: 'c'.repeat(22),
-    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)), screenCode: 's'.repeat(22) }
-  const room = newRoom(matches.examples[0]!, { id: ticket.roomId, codes: ticket.seatCodes })
-  const view = viewFor('coach', room)
-  if (view.phase !== 'lobby' || !view.habits?.length) throw Error('Expected lobby choices')
+function coachStorage() {
   const entries = [new Map<string, string>(), new Map<string, string>()]
   for (const [i, store] of entries.entries()) vi.stubGlobal(i ? 'localStorage' : 'sessionStorage', {
     setItem: (k: string, v: string) => store.set(k, v), getItem: (k: string) => store.get(k), removeItem: (k: string) => store.delete(k),
   })
   vi.stubGlobal('location', { origin: 'https://example.test' })
   vi.stubGlobal('window', new EventTarget())
+  return entries
+}
+
+it('uses the latest live seats and choices after reopening a writing page', () => {
+  const ticket = { madeUp: true, roomId: 'r'.repeat(22), coachToken: 'c'.repeat(22),
+    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)), screenCode: 's'.repeat(22) }
+  const room = newRoom(sample, { id: ticket.roomId, codes: ticket.seatCodes })
+  room.seats[1]!.joined = true
+  const lobby = viewFor('coach', room)
+  if (lobby.phase !== 'lobby' || !lobby.habits?.length) throw Error('Expected lobby choices')
+  const writing = viewFor('coach', { ...room, phase: 'writing' })
+  const habits = [...lobby.habits, { ...lobby.habits[0]!, id: 'another' }]
+  const stores = coachStorage()
+  try {
+    setVisit({ address: null })
+    expect(storeCoach(ticket)).toBe(true)
+    const started = Date.now()
+    const render = (view: typeof writing, connected = true) => {
+      vi.mocked(useEffect).mockClear()
+      const html = renderToStaticMarkup(<MemoryRouter><InLiveRoom value>
+        <CoachScreen view={view} ticket={ticket} slot={room.id} connected={connected} busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} />
+      </InLiveRoom></MemoryRouter>)
+      for (const [effect] of vi.mocked(useEffect).mock.calls) effect()?.()
+      return html
+    }
+    expect(render(lobby).includes('New code')).toBe(true)
+    expect(/<button[^>]*disabled[^>]*>New code/.test(render(lobby, false))).toBe(true)
+    const old = render(writing)
+    expect(old.includes('May be taken')).toBe(true)
+    expect(/New code|Change habit/.test(old)).toBe(false)
+    const replacement = 'n'.repeat(22)
+    const seats = lobby.seats.map(s => s.seat === 2 ? { ...s, joined: false, code: replacement } : s).reverse()
+    vi.setSystemTime(started + 1000)
+    const reply = { ...writing, habits, seats }
+    keep(`duck-words-${room.id}-${room.now.id}-${room.habitId}`, { madeUp: true, text: 'Check the gate.' })
+    const html = render(reply)
+    expect(html.includes('Change habit')).toBe(true)
+    expect(html.includes('Check the gate.')).toBe(true)
+    expect(html.includes('Code for Seat 2') && html.includes('.' + replacement)).toBe(true)
+    expect(html.includes(ticket.seatCodes[1]!) || html.includes('May be taken')).toBe(false)
+    expect(recentCoach()?.joined).toEqual([])
+    expect(recentCoach()?.seatCodes[1] === replacement).toBe(true)
+    expect(recentCoach()?.madeAt).toBe(started)
+    for (const store of stores) expect([...store.values()].some(value => value.includes(habits[0]!.team))).toBe(false)
+    const late = { ...reply, seats: seats.map(s => s.seat === 3 ? { ...s, joined: true, code: null } : s) }
+    expect(render(late).includes('Seat 3 joined')).toBe(true)
+    expect(recentCoach()?.joined).toEqual([3])
+    expect(render(lobby).includes(replacement)).toBe(false)
+    expect(recentCoach()?.seatCodes[1] === replacement).toBe(true)
+    const drawing = { ...room, phase: 'drawing' as const, now: { ...room.now, wording: 'Watch the corner.' } }
+    const shown = apply(drawing, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
+    if ('refused' in shown) throw Error('Expected a reveal')
+    for (const state of [drawing, shown.room]) {
+      const view = viewFor('coach', state)
+      const current = { ...view, seats: late.seats }
+      const page = render(current)
+      expect(page.includes('New code') && page.includes('Seat 3 joined')).toBe(true)
+      const legacy = render(view)
+      expect(legacy.includes('New code')).toBe(false)
+      if (view.phase === 'revealed') expect(legacy.includes('Seat codes')).toBe(false)
+    }
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('keeps match lobby choices out of every browser entry', () => {
+  const ticket = { madeUp: true, roomId: 'r'.repeat(22), coachToken: 'c'.repeat(22),
+    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)), screenCode: 's'.repeat(22) }
+  const room = newRoom(matches.examples[0]!, { id: ticket.roomId, codes: ticket.seatCodes })
+  const view = viewFor('coach', room)
+  if (view.phase !== 'lobby' || !view.habits?.length) throw Error('Expected lobby choices')
+  const entries = coachStorage()
   page.selected = matches
   try {
     setVisit({ address: '/solo/test/', judge: true })

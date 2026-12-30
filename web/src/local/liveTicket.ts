@@ -189,9 +189,14 @@ export function recentCoach(roomId?: string | null) {
   return { ...row, joined: Array.isArray(row.joined) ? seats(row.joined) : [] }
 }
 
-export function rememberJoined(roomId: string, joined: number[]) {
+export function rememberJoined(roomId: string, joined: number[], codes?: string[]) {
   const row = recentCoach(roomId)
-  return !!row && writeCoach({ ...row, joined: seats([...row.joined, ...joined]) })
+  if (!row) return false
+  // A joined seat has no code in the reply. Keep its last value under the joined flag.
+  const seatCodes = row.seatCodes.map((current, i) => joined.includes(i + 1) ? current : codes?.[i] ?? current)
+  const next = { ...row, joined: seats(joined), seatCodes }
+  if (next.joined.join() === row.joined.join() && next.seatCodes.every((c, i) => c === row.seatCodes[i])) return true
+  return isTicket(next) && writeCoach(next)
 }
 
 export function forgetCoach(roomId: string) {
