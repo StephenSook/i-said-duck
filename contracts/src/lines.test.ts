@@ -112,6 +112,15 @@ it('two steady smokes cannot hide a drone at either side of the reach limit', ()
   expect(goalResult(casts(6.9, ['Smoke'], 'any')).status).toBe('uncertain')
 })
 
+it('a smoke with no drone keeps its reason, even when who stands there is close', () => {
+  const s = casts(8.5, [])
+  s.answers[0]!.stamp = { ability: 'Smoke', at: 1 }
+  const reason = 'Seat 1 uses a smoke. A smoke does not find the alarmbot.'
+  const habit = { ability: 'Alarmbot' }
+  expect(goalResult({ ...s, habit })).toMatchObject({ status: 'missed', reason })
+  expect(goalResult({ ...s, habit, reading: { ...s.reading, sure: false } })).toMatchObject({ status: 'uncertain', reason })
+})
+
 it('one steady drone still clears beside one or two steady smokes', () => {
   expect(goalResult(casts(8.5, ['Smoke', 'Smoke'])).status).toBe('met')
   expect(goalResult(casts(8.5, ['Smoke'])).status).toBe('met')

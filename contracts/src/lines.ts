@@ -96,7 +96,7 @@ export function goalResult(shown: Evidence): Verdict {
   const first = goals.find((g, i) => met(i) && !(stayed && g.how === 'go-around'))?.how
   const canAssign = !!first
   if (!coachReading && answers?.length && notes?.spot?.length && entryAt != null && answers.every(a => a.path?.length)) {
-    if (!reading.sure || !steadyClears(answers, goals, notes, entryAt)) return { status: 'uncertain', canAssign }
+    if (!steadyClears(answers, goals, notes, entryAt)) return { status: 'uncertain', canAssign }
   }
   if (!canAssign && stayed && goals.some(g => g.how === 'go-around')) {
     return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }

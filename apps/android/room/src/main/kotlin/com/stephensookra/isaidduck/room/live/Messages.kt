@@ -289,10 +289,10 @@ data class LiveShown(
                 else -> original.isNotEmpty()
             }
         }
-        val sure = coachReading != null || (reading.sure && steadyClears(content.constants))
+        val steady = coachReading != null || steadyClears(content.constants)
         val [result, why] = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
-            else goalResult(marked, met, sure, arrows)
-        val reason = why ?: if (sure && coachReading == null && original.isEmpty() && Goal.OneClears in marked)
+            else goalResult(marked, met, coachReading != null || reading.sure, arrows, steady)
+        val reason = why ?: if (steady && coachReading == null && original.isEmpty() && Goal.OneClears in marked)
             toolReason(timely, habit?.ability) else null
         val used = answered.filter { it in reading.usedAbility }
         val owners = answered.filter { it in reading.seats }

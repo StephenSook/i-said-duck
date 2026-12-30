@@ -13,10 +13,10 @@ class LiveRoundTest {
     @Test fun droneReachOfflineAndOnline() {
         val record = madeUp.scenes.first()
         val edge = record.spot.minBy { it.x }
-        fun check(distance: Double, smokes: Int, expected: GoalResult) {
+        fun check(distance: Double, smokes: Int, expected: GoalResult, tool: String = "Drone") {
             val answers = (1..(smokes + 1)).map { number ->
                 val end = edge.copy(x = edge.x - if (number == 1) distance else 1.5)
-                val stamp = Stamp(if (number == 1) "Drone" else "Smoke", 1.0)
+                val stamp = Stamp(if (number == 1) tool else "Smoke", 1.0)
                 LiveAnswer(Seat(number), now.id, listOf(end.copy(x = end.x - 2), end), 0.0, stamp, record.spotLevel)
             }
             val offline = madeUp.shown(now.id, record.scene.id, now.wording, Kind.First, listOf(Goal.OneClears),
@@ -27,10 +27,11 @@ class LiveRoundTest {
             val live = now.copy(notes = now.notes.copy(spot = record.spot, spotLevel = record.spotLevel),
                 entryAt = record.entryAt, answers = answers, goals = listOf(LiveShown.Mark("clear-with-ability")),
                 reading = LiveShown.Reading(emptyList(), arrivals,
-                    sure = true, goalsMet = listOf(false), usedAbility = answers.map { it.seat }))
+                    sure = tool == "Drone", goalsMet = listOf(false), usedAbility = answers.map { it.seat }))
             for (facts in listOf(offline.details, live.details(madeUp))) {
                 assertEquals(expected, facts.result)
-                if (expected == GoalResult.Uncertain) {
+                if (tool == "Smoke") assertTrue("A smoke does not find" in facts.reason.orEmpty())
+                else if (expected == GoalResult.Uncertain) {
                     assertEquals(TableWords.UNSURE, facts.spotWord)
                     assertNotNull(facts.closeCall)
                 }
@@ -40,6 +41,8 @@ class LiveRoundTest {
         check(1.5, 2, GoalResult.Met)
         check(2.9, 2, GoalResult.Uncertain)
         check(3.1, 2, GoalResult.Uncertain)
+        // Nobody has a drone, so the reach settles nothing. Who stands there is close, and the smoke still needs its line.
+        check(0.5, 0, GoalResult.Uncertain, tool = "Smoke")
     }
 
     @Test fun liveCorrectionAndOldRound() {

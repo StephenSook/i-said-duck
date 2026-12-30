@@ -276,15 +276,15 @@ public struct Shown: Sendable, Identifiable {
     let feelCount: FeelCount?
     public let goals: [Goal]
     let reading: SpotReading
-    let sure: Bool
+    let sure, steady: Bool
     public fileprivate(set) var coachReading: CoachReading?
     var originalClears: [Seat] { zip(answers, reading.visits).compactMap { $1.clears ? $0.seat : nil } }
     var clears: [Seat] { coachReading?.clears ?? originalClears }
     var goalsMet: [Bool] { coachReading?.goalsMet(goals, original: reading.goalsMet) ?? reading.goalsMet }
     private var verdict: (GoalResult, String?) {
         if coachReading == .unsure { return (.uncertain, Sentences.cannotTell) }
-        let verdict = goalResult(goals, goalsMet, coachReading != nil || sure, answers.map(\.draft.hold))
-        guard sure, coachReading == nil, verdict.1 == nil, goals.contains(.oneClears), clears.isEmpty else { return verdict }
+        let verdict = goalResult(goals, goalsMet, coachReading != nil || sure, answers.map(\.draft.hold), steady: coachReading != nil || steady)
+        guard steady, coachReading == nil, verdict.1 == nil, goals.contains(.oneClears), clears.isEmpty else { return verdict }
         let timely = zip(answers, reading.visits).compactMap { $1.timely ? $0.seat : nil }
         return (verdict.0, toolReason(arrows, timely: timely, device: habit.ability))
     }
@@ -343,7 +343,8 @@ public struct Shown: Sendable, Identifiable {
         let record = content.record(round.scene.id)
         let reading = SpotReading(record: record, constants: content.constants, answers: answers, goals: goals)
         self.reading = reading
-        sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
+        steady = reading.isSteady(record: record, constants: content.constants, answers: answers, goals: goals)
+        sure = steady && reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
         habit = content.habit(record.habitId)
         arrows = zip(answers, reading.visits).compactMap { answer, visit in
             content.arrow(seat: answer.seat, draft: answer.draft, arrival: visit.arrival, spot: record.spot)

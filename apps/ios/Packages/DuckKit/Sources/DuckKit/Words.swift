@@ -193,12 +193,14 @@ func toolReason(_ arrows: [Shown.Arrow], timely: [Seat], device: String?) -> Str
     return "\(who) use a smoke or a flash. Neither finds the \(thing)."
 }
 
-func goalResult(_ goals: [Goal], _ met: [Bool], _ sure: Bool, _ holds: [Bool]) -> (GoalResult, String?) {
+/// `steady` is false when a drone at the edge of its reach could change a marked answer.
+func goalResult(_ goals: [Goal], _ met: [Bool], _ sure: Bool, _ holds: [Bool], steady: Bool = true) -> (GoalResult, String?) {
     let matches = zip(goals, met).compactMap { $1 ? $0 : nil }
     if holds.count < 5 && !matches.contains(.oneClears) && goals.contains(where: { $0 != .oneClears }) {
         return (.uncertain, holds.isEmpty ? "Nobody answered, so there are too few to tell." : "\(holds.count) of 5 answered, too few to tell.")
     }
-    if sure && holds.count == 5 && !holds.contains(false) && goals.contains(.goAround) && !matches.contains(where: { $0 != .goAround }) {
+    if !steady { return (.uncertain, nil) }
+    if holds.count == 5 && !holds.contains(false) && goals.contains(.goAround) && !matches.contains(where: { $0 != .goAround }) {
         return (.missed, "All five stayed put, so nobody went around it.")
     }
     return (!sure ? .uncertain : matches.isEmpty ? .missed : .met, nil)
@@ -281,11 +283,11 @@ extension LiveShown {
             if goals[i] == .oneClears { return clearOne[i] ? original.count == 1 : !original.isEmpty }
             return reading.goalsMet.indices.contains(i) && reading.goalsMet[i]
         }
-        let sure = coachReading != nil || (reading.sure && steadyClears(content.constants))
+        let steady = coachReading != nil || steadyClears(content.constants)
         let (result, why) = coachReading == .unsure
             ? (GoalResult.uncertain, Sentences.cannotTell)
-            : goalResult(goals, met, sure, answers.map(\.draft.hold))
-        let reason = why ?? (sure && coachReading == nil && original.isEmpty && goals.contains(.oneClears)
+            : goalResult(goals, met, coachReading != nil || reading.sure, answers.map(\.draft.hold), steady: steady)
+        let reason = why ?? (steady && coachReading == nil && original.isEmpty && goals.contains(.oneClears)
             ? toolReason(arrows, timely: timely, device: habit?.ability) : nil)
         let owners = Set(reading.seats).intersection(answered).sorted()
         var explanation: String?

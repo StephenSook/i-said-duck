@@ -68,13 +68,22 @@ struct SpotReading: Sendable {
         return cover
     }
 
+    /// Could a drone at the edge of its reach change the answer the coach marked?
+    func isSteady(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal]) -> Bool {
+        guard goals.contains(.oneClears) else { return true }
+        let plain = visits.count(where: \.clears) == 1
+        return [constants.spotSlack, -constants.spotSlack].allSatisfy { grow in
+            let other = SpotReading(record: record, constants: constants, answers: answers, goals: goals, grow: grow)
+            return (other.visits.count(where: \.clears) == 1) == plain
+        }
+    }
+
     func isSure(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal]) -> Bool {
         let deadline = record.entryAt + 1e-9
         let plain = min(2, owners.count)
         for grow in [constants.spotSlack, -constants.spotSlack] {
             let other = SpotReading(record: record, constants: constants, answers: answers, goals: goals, grow: grow)
             if min(2, other.owners.count) != plain || other.readerMarks != readerMarks { return false }
-            if other.goalsMet != goalsMet { return false }
         }
         var random = Shake(seed: constants.seed)
         let changed = (0..<constants.shakes).count { _ in

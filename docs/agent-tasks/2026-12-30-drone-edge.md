@@ -11,6 +11,6 @@ When the coach has not corrected us, we make the spot 1 metre bigger and 1 metre
 ## After the agent
 - It wrote contracts/src/droneReach.ts, which copies the maths of core/geometry/src/shape.rs, and the same rule for both phones.
 - It could not run the Android, server or browser tests. We ran them.
-- When a reading is not sure, every page now says "Too close to call." and leaves out the line about the smoke.
+- It also hid the line about a smoke whenever a reading was not sure. We played a round on a real phone where nobody had a drone, and the page only said "Too close to call." We put the line back. Now only a drone at the edge of its reach hides it.
 
 Commits: 25a572446440
