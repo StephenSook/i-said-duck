@@ -75,7 +75,7 @@ function indexed() {
 it('offers only exact retries of this group on this scene, with no answer in the next pad', async () => {
   const { room, load, session } = indexed()
   try {
-    const other = when.replace('five', 'six')
+    const other = when.replace('right away', 'last')
     room.content.recorded.push({ ...room.content.recorded[0]!, id: 'another', index: 1, group: 'Group 2',
       later: [{ madeUp: true, scene: 1, wording: other, kind: 'new-words', recordedOn: date, sawRoundBefore: false }] })
     const start = recordingFor(room)!
@@ -88,10 +88,10 @@ it('offers only exact retries of this group on this scene, with no answer in the
     expect.soft(html.includes('Say when. They tried this.')).toBe(true)
     expect.soft(html.includes(other)).toBe(false)
     expect.soft(recordingFor(again(writing, other))).toBeUndefined()
-    expect.soft(recordingFor(again(writing, when.replace('five', 'four')))).toBeUndefined()
+    expect.soft(recordingFor(again(writing, when.replace('right away', 'now')))).toBeUndefined()
     expect.soft(recordingFor(again(writing, session.rounds[2]!.wording))).toBeUndefined()
     expect.soft(recordingFor({ ...pad, now: { ...pad.now, kind: 'same-words' } })).toBeUndefined()
-    expect.soft(JSON.stringify(packRoom(pad)).includes('"word":"five"')).toBe(false)
+    expect.soft(JSON.stringify(packRoom(pad)).includes('"word":"right"')).toBe(false)
     expect.soft(page(pad).includes('data-arrow=')).toBe(false)
     expect(recordingFor(pad)).toMatchObject({ wording: when, group: session.group })
     expect(page(pad)).toContain('Skip drawing')
