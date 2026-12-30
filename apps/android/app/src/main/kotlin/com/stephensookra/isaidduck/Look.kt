@@ -290,12 +290,13 @@ fun MainButton(
 
 /** Small and plain, for things a person may do. */
 @Composable
-fun QuietButton(text: String, modifier: Modifier = Modifier, colour: Color = Paint.deepSky, spoken: String = text, onClick: () -> Unit) {
+fun QuietButton(text: String, modifier: Modifier = Modifier, colour: Color = Paint.deepSky, spoken: String = text,
+    enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
+        modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = spoken }
             .defaultMinSize(48.dp, 48.dp),
         Alignment.Center,
-    ) { Text(text, Modifier.clearAndSetSemantics {}, color = colour, style = Type.button, textDecoration = TextDecoration.Underline) }
+    ) { Text(text, Modifier.clearAndSetSemantics {}, color = if (enabled) colour else Paint.offText, style = Type.button, textDecoration = TextDecoration.Underline) }
 }
 
 /** A button that stays on until it is pressed again. */

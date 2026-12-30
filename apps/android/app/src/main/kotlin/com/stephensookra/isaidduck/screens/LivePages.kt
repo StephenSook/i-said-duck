@@ -356,7 +356,7 @@ internal fun OneWord(id: String, choices: List<String>, room: ReasonRoom, send: 
 @Composable
 internal fun LiveReveal(
     maps: LiveMaps, content: Floor, view: View.Revealed, state: SeatState, position: MutableDoubleState,
-    openTable: () -> Unit, actions: @Composable () -> Unit = {},
+    openTable: () -> Unit, correction: @Composable () -> Unit = {}, actions: @Composable () -> Unit = {},
 ) {
     val number = state.countdown
     if (number != null) return CountPrompt(number)
@@ -379,6 +379,7 @@ internal fun LiveReveal(
             Text("Seat ${who.number}: \"${readable(reason.word)}\". $basis.", style = Type.small)
         }
     }
+    correction()
     Comparison(maps, view, details, seat)
     actions()
 }

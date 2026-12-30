@@ -14,7 +14,9 @@ public extension Goal {
 public enum CoachAction: Encodable, Equatable, Sendable {
     case pick(String), seal(String, String, [Goal]), reveal(String), next(String), finish(String, LastLine)
 
-    private enum Key: CodingKey { case type, habitId, roundId, wording, goals, who, withWhat, when, skipIf, leftOpen }
+    case readRound(String, CoachReading?)
+
+    private enum Key: CodingKey { case type, habitId, roundId, wording, goals, coachReading, who, withWhat, when, skipIf, leftOpen }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Key.self)
@@ -32,6 +34,13 @@ public enum CoachAction: Encodable, Equatable, Sendable {
             try c.encode(goals.map(\.fields), forKey: .goals)
         case .reveal(let id): try header("reveal", id)
         case .next(let id): try header("next", id)
+        case .readRound(let id, let choice):
+            try header("coach-reading", id)
+            switch choice {
+            case .seats(let seats): try c.encode(seats, forKey: .coachReading)
+            case .unsure: try c.encode("unsure", forKey: .coachReading)
+            case nil: try c.encodeNil(forKey: .coachReading)
+            }
         case .finish(let id, let line):
             try header("finish", id)
             try c.encode(line.who, forKey: .who)
@@ -77,6 +86,8 @@ extension CoachAction {
         case (.seal(let id, _, let goals), .writing(let round, _), _): id == round.id && !goals.isEmpty
         case (.reveal(let id), .waiting(let round, let locked, _, let from), _):
             id == round.id && (locked == Seat.allCases.count || now >= from)
+        case (.readRound(let id, let choice), _, .revealed(let shown, _, _)):
+            id == shown.round.id && !shown.answers.isEmpty && (choice?.clears ?? []).allSatisfy { !shown.missing.contains($0) }
         case (.next(let id), _, .revealed(let shown, _, _)), (.finish(let id, _), _, .revealed(let shown, _, _)):
             id == shown.round.id
         default: false
@@ -134,6 +145,12 @@ struct CoachReply: Decodable {
 }
 
 extension RevealFacts {
+    public var suggestedLine: LastLine {
+        if team != nil { return LastLine(withWhat: "a drone", when: "when we go in", skipIf: "they move it") }
+        let who = result == .met && clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
+        return LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there")
+    }
+
     public var finishReason: String? { reason }
     public var canAssign: Bool {
         !arrows.isEmpty && result != .missed && coachReading != .unsure && goalsMet.contains(true)

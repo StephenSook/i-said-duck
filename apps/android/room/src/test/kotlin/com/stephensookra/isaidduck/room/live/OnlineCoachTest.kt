@@ -1,7 +1,10 @@
 package com.stephensookra.isaidduck.room.live
 
+import com.stephensookra.isaidduck.room.CoachReading
 import com.stephensookra.isaidduck.room.Goal
 import com.stephensookra.isaidduck.room.LastLine
+import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.madeUp
 import kotlinx.serialization.json.Json
 import kotlin.test.*
 
@@ -27,6 +30,48 @@ class OnlineCoachTest {
         events.open()
         events.message(fixture("welcome").replace("\"role\":3", "\"role\":\"coach\""))
         assertEquals(1, sent.size)
+    }
+
+    @Test fun coachReadingMessages() {
+        val cases = listOf(
+            CoachReading(listOf(Seat(2))) to "[2]", CoachReading(listOf(Seat(1), Seat(2))) to "[1,2]",
+            CoachReading(emptyList()) to "[]", CoachReading(null) to "\"unsure\"", null to "null",
+        )
+        for ((choice, value) in cases) {
+            val action = CoachAction.ReadRound("made-up-round-1", choice)
+            assertEquals("""{"type":"coach-reading","roundId":"made-up-round-1","coachReading":$value}""", action.text())
+        }
+    }
+
+    @Test fun coachReadingFitsOnlyTheCurrentReveal() {
+        join()
+        val action = CoachAction.ReadRound("made-up-round-1", CoachReading(null))
+        events.message(fixture("view-coach-waiting"))
+        assertFalse(action.fits(desk.state, wall))
+        events.message(fixture("view-revealed"))
+        assertTrue(action.fits(desk.state, wall))
+        assertFalse(CoachAction.ReadRound("made-up-round-2", null).fits(desk.state, wall))
+        assertFalse(CoachAction.ReadRound("made-up-round-1", CoachReading(listOf(Seat(5)))).fits(desk.state, wall))
+    }
+
+    @Test fun coachReadingWaitsForTheRoomBeforeSuggestingASeat() {
+        join()
+        fun suggestion() = assertIs<View.Revealed>(desk.state.view).now.details(madeUp).suggestedLine.who
+        events.message(fixture("view-revealed"))
+        sent.clear()
+        val read = CoachAction.ReadRound("made-up-round-1", CoachReading(listOf(Seat(2))))
+        desk.command(read)
+        desk.command(read)
+        assertEquals(listOf(read.text()), sent)
+        assertEquals("Seat 1", suggestion())
+        events.message(fixture("view-revealed-corrected"))
+        assertEquals("Seat 2", suggestion())
+        val undo = CoachAction.ReadRound("made-up-round-1", null)
+        desk.command(undo)
+        assertEquals(listOf(read.text(), undo.text()), sent)
+        assertEquals("Seat 2", suggestion())
+        events.message(fixture("view-revealed"))
+        assertEquals("Seat 1", suggestion())
     }
 
     @Test fun countdownCoachWaitsOnlyOnTheLiveTransition() {
