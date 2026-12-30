@@ -437,7 +437,7 @@ it('requires a marked goal for a job and exactly one seat on the coach link', ()
   const unclear = { ...finish, who: 'Seat 1 or 2' }
   link.send(unclear)
   expect(send).not.toHaveBeenCalledWith(unclear)
-  shown.reading = { ...shown.reading, goalsMet: [false], sure: false }
+  shown.reading = { ...shown.reading, goalsMet: [false], arrivals: shown.reading.arrivals.map(a => ({ ...a, cleared: false })), sure: false }
   link.send(finish)
   expect(send).not.toHaveBeenCalledWith(finish)
   const open = { ...finish, leftOpen: true }
@@ -521,7 +521,7 @@ it('offers a seat only when a marked goal matches, even if the reading is uncert
   shown.reading = { ...shown.reading, sure: false, goalsMet: [true] }
   expect(form()).toContain('Which seat?')
   for (const sure of [false, true]) {
-    shown.reading = { ...shown.reading, sure, goalsMet: [false] }
+    shown.reading = { ...shown.reading, sure, goalsMet: [false], arrivals: shown.reading.arrivals.map(a => ({ ...a, cleared: false })) }
     const html = form()
     expect(html).not.toMatch(/Which seat|Who checks it|Choose who/)
     expect(html).toContain('Change the words')
@@ -534,7 +534,7 @@ it('a recorded miss stays open even when the old habit has gone', () => {
   const shown = room.shown[0]!
   room.recordings = { [shown.id]: { people: 1, recordedOn: '2030-01-01', sawRoundBefore: false } }
   shown.habit = { ...shown.habit, state: 'dead' }
-  shown.reading = { ...shown.reading, goalsMet: [false] }
+  shown.reading = { ...shown.reading, goalsMet: [false], arrivals: shown.reading.arrivals.map(a => ({ ...a, cleared: false })) }
   expect(apply(room, 'coach', finish, { now: 2 })).toMatchObject({ refused: { field: 'leftOpen' } })
   const open = step(room, { ...finish, leftOpen: true, skipIf: '' })
   expect(viewFor('coach', open)).toMatchObject({ line: 'Still open: nobody has this job.' })

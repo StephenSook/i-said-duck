@@ -131,13 +131,13 @@ export function Compare(props: CompareProps) {
               <RoundMap world={floor} shown={s} end={ends[i]!} />
               <PickedBecause sceneId={s.scene.id} />
               <Paths world={floor} shown={s} />
-              <p className="sr-only">{!s.coachReading && status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
+              <p className="sr-only">{!s.coachReading && status !== 'uncertain' && openLine(s.reading, s)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
               <div className="grid gap-1">
                 <SourceTag from="counted" madeUp={s.scene.madeUp} />
                 {s.answers.length > 0 && <SourceTag {...answerSource(alone && !source)} />}
                 {s.answers.length > 0 && <p className="m-0">{countPlans(s.reading)}</p>}
                 {call && <p className="m-0">{call}</p>}
-                {s.coachReading && <p className="m-0">{ourLine(s.reading)}</p>}
+                {s.coachReading && <p className="m-0">{ourLine(s)}</p>}
                 {status === 'uncertain' && !reason && <p className="m-0">{closeCall(s)}</p>}
                 {spent && <p className="m-0">{spent}</p>}
                 {!example && <p className="m-0 text-base">{facts}</p>}

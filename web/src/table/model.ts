@@ -1,6 +1,7 @@
 import type { Answer, Shown } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json'
-import { pathLength, pointAlong } from '@duck/reader'
+import { clearedSeats } from '@duck/contracts/lines'
+import { pathLength, pointAlong, timing } from '@duck/reader'
 
 export function position(answer: Answer, second: number) {
   const length = pathLength(answer.path)
@@ -10,9 +11,17 @@ export function position(answer: Answer, second: number) {
 
 export const finish = (a: Answer) => a.leaveAt + pathLength(a.path) / constants.runSpeed
 
+// A smoke can hide a gap in the reader's time. Keep the walks and time them without stamps.
+export function openSeconds({ reading, answers, notes, entryAt }: Pick<Shown, 'reading'> & Partial<Shown>) {
+  if (reading.uncoveredFor || !answers || !notes || entryAt === undefined || !clearedSeats({ reading }).length || clearedSeats({ reading, answers }).length) {
+    return reading.uncoveredFor
+  }
+  return timing(answers.map(a => ({ ...a, stamp: null })), notes.spot, entryAt, notes.spotLevel).uncoveredFor
+}
+
 function windowFor(shown: Shown) {
   const start = shown.entryAt
-  const covered = start + shown.reading.uncoveredFor
+  const covered = start + openSeconds(shown)
   const limit = start + constants.openWindow
   return { start, covered, limit }
 }

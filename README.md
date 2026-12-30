@@ -1,12 +1,12 @@
 # I Said Duck
 
-**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. All rounds there are made up.
+**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. The open site plays made-up rounds. Judges get real matches through a private link.
 
 **I Said Duck lets a VALORANT coach test a call before the match.** She writes one sentence. Five players draw their paths in private and tap the word they acted on. She sees their arrows together, rewrites the call and tries a similar round.
 
 The coach picks the goal before anyone draws. Here, one player must clear the alarm box before entry.
 
-All teams, maps and rounds are made up (`madeUp: true`).
+All teams, maps and rounds in this repo are made up (`madeUp: true`).
 
 ![Two maps, each with five arrows. In the first, nobody clears the box. In the second, Seat 2 clears it.](docs/pictures/both-rounds.png)
 
@@ -40,7 +40,7 @@ Giving the most common practice answer every time gets 6 of 30. Picking one at r
 
 ## What works online
 
-On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. The Android and iPhone/iPad apps have only joined rooms on a local server.
+On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. Scripts also ran the coach's side there from a real iPhone 17 Pro and a real Pixel 10, with five web players.
 
 The Android app is a download under **Releases** on this page. Its rounds are made up. The iPhone app is not public yet.
 

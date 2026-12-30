@@ -63,6 +63,8 @@ struct Page<Main: View, Footer: View>: View {
     var five = false
     var waitingForRoom = false
     var refusalTarget: String? = nil
+    /// What just opened. It moves into sight by itself.
+    var opened: String? = nil
     /// What a live room or a room with no internet refused. A practice round keeps its own in `game`.
     var refused: Refusal? = nil
     @ViewBuilder let main: Main
@@ -105,6 +107,10 @@ struct Page<Main: View, Footer: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($place)
+        .onChange(of: opened) { _, id in
+            guard let id else { return }
+            Task { place.scrollTo(id: id, anchor: .center) }
+        }
         .onChange(of: refused ?? game.refusal) { _, refusal in
             guard refusal != nil else { return }
             if let refusalTarget { place.scrollTo(id: refusalTarget, anchor: .center) }

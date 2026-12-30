@@ -357,7 +357,7 @@ private struct OnlineCoach: View {
     @ViewBuilder var body: some View {
         switch page {
         case .lobby(let seats, let habits):
-            Page(tone: Look.paleSky, maxWidth: 760) {
+            Page(tone: Look.paleSky, maxWidth: 760, opened: selected) {
                 Title(text: seats.allSatisfy(\.joined) ? "All five are in" : "Open the five seats")
                 Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
                 ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
@@ -370,7 +370,7 @@ private struct OnlineCoach: View {
                                 HStack(spacing: 24) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                                 VStack(alignment: .leading, spacing: 8) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                             }.buttonStyle(.quiet)
-                            if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)") }
+                            if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key) }
                         }.card()
                     }
                 }
@@ -388,7 +388,7 @@ private struct OnlineCoach: View {
                             }
                         }.buttonStyle(.quiet)
                         if selected == "screen" {
-                            SeatCode(text: link.absoluteString, name: "Big screen")
+                            SeatCode(text: link.absoluteString, name: "Big screen").id("screen")
                         }
                         Text("Open this on a TV or a laptop. Everybody can look at it.")
                             .fixedSize(horizontal: false, vertical: true)
@@ -496,20 +496,33 @@ struct SavedSessionList: View {
                 SaveSession(page: selected).id(ObjectIdentifier(selected))
             } else {
                 Title(text: "Saved sessions")
+                let count = sessions.waiting.count
+                if count > 0 {
+                    Button(count == 1 ? "One room may be saved. Try again." : "\(count) rooms may be saved. Try again.") {
+                        Task { await sessions.retryPending() }
+                    }.buttonStyle(.quiet).disabled(sessions.busy)
+                }
+                if !tryWords.isEmpty { Text(tryWords) }
                 ForEach(sessions.pages, id: \.link) { page in
                     Button(page.name) { select(page) }.buttonStyle(.quiet)
                 }
             }
         } footer: {
             Button("Back") {
-                if selected != nil && sessions.pages.count > 1 { selected = nil }
+                if selected != nil && (sessions.pages.count > 1 || !sessions.waiting.isEmpty) { selected = nil }
                 else { dismiss() }
             }.buttonStyle(.quiet)
         }
         .onAppear {
-            if sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
+            if sessions.waiting.isEmpty, sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
+        }
+        .task { await sessions.retryPending() }
+        .onChange(of: tryWords) { _, value in
+            if !value.isEmpty { AccessibilityNotification.Announcement(value).post() }
         }
     }
+
+    private var tryWords: String { sessions.busy ? "Trying again." : sessions.reason }
 
     private func select(_ page: CoachSession) {
         selected = page
@@ -585,12 +598,9 @@ private struct SaveSession: View {
         note = ""
         Task {
             guard !page.busy else { return }
-            await page.send(action)
+            await game.sessions.send(action, on: page)
             confirm = false
-            if page.gone || (action == .save && page.receipt != nil) {
-                page.stored = game.sessions.update(page)
-                if page.gone && !page.stored { note = "Could not remove the saved link from this phone." }
-            }
+            if page.gone && !page.stored { note = "Could not remove the saved link from this phone." }
         }
     }
 }

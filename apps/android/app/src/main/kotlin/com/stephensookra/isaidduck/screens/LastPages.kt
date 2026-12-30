@@ -349,7 +349,7 @@ fun About(onClose: () -> Unit) {
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
         Text("The room makes your key. This phone sends it back each time you rejoin.")
         Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it. The coach's device keeps the link and the delete key until then.")
-        Text("This phone keeps the key for the last room you coach for up to 24 hours. Finishing the room or opening another one removes it.")
+        Text("This phone keeps the key for the last room you coach for up to 24 hours. Finishing the room or opening another one removes it. If a save gets no answer, this phone keeps that key for up to 24 hours so you can try again. Up to four rooms can wait. Forget rooms removes them.")
         Text("This phone keeps links and keys for up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
         Text("For those maps, this phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
         Section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")

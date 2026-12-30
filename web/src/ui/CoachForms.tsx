@@ -78,7 +78,7 @@ function rewords(shown: LocalShown) {
   const who = shown.coachReading === 'unsure' ? [] : reading.arrivals.filter(a => a.at !== null || rank(a) < 3)
     .sort((a, b) => rank(a) - rank(b) || (a.at ?? Infinity) - (b.at ?? Infinity) || a.seat - b.seat)
     .map(({ seat }) => ({ seat, words: `Seat ${seat}, clear the ${thing} before we go in.` }))
-  return { who, when: `Somebody clear the ${thing} in the first five seconds.` }
+  return { who, when: `Somebody clear the ${thing} right away.` }
 }
 
 export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy, onGo, children }: {

@@ -90,7 +90,13 @@ data class Shown(
     private val record = content.record(scene.id)
     private val habit = content.habit(record.habitId)
     val lastAction get() = if (reading.canAssign) Sentences.WRITE else Sentences.FINISH
-    val reading = coachReading?.apply(original, goals, paths) ?: original
+    val reading = coachReading?.apply(original, goals, paths) ?: when {
+        !original.steady || original.reason != null || Goal.OneClears !in goals || original.visits.any { it.clears } -> original
+        else -> {
+            val timely = paths.filterIndexed { i, _ -> original.visits[i].timely(record.entryAt) }
+            original.copy(reason = toolReason(timely, habit.ability))
+        }
+    }
     val arrows = paths.zip(reading.visits) { arrow, visit -> arrow.timed(visit.arrival, notes.spot) }
     private val originalClears = seatsWhere { it.clears }
     private val clears = if (coachReading == null) originalClears else coachReading.seats.orEmpty()

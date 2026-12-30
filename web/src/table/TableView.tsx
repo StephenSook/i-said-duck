@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SEATS, type LocalShown } from '../local/room.ts'
 import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { coverageAt, finish, position, timeline } from './model.ts'
+import { coverageAt, finish, openSeconds, position, timeline } from './model.ts'
 import type { buildScene, Projection } from './scene.ts'
 
 type Props = {
@@ -21,7 +21,7 @@ export const seconds = (value: number) => hundredths(value) + ' s'
 
 function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: LocalShown }) {
   const { paths, gap, width, size } = picture
-  const open = shown.reading.uncoveredFor
+  const open = openSeconds(shown)
   const left = gap.x > width - 148
   const x = left ? gap.x - 144 : gap.x + 28
   const placed: { x: number; y: number; radius: number }[] = []
@@ -94,7 +94,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   const drag = useRef<{ x: number; angle: number; seat?: Seat } | null>(null)
   const [model, setModel] = useState<ReturnType<typeof buildScene>>()
   const { start, end } = useMemo(() => timeline(shown), [shown])
-  const open = shown.reading.uncoveredFor
+  const open = openSeconds(shown)
   const follow = (n: Seat) => select(old => old === n ? undefined : n)
   useEffect(() => {
     if (flat) return

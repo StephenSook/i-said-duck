@@ -8,19 +8,23 @@ import kotlin.math.sqrt
 enum class GoalResult { Uncertain, Met, Missed }
 
 data class Visit(val arrival: Double?, val usedAt: Double?, val reaches: Boolean, val clears: Boolean)
-data class SpotReading(val visits: List<Visit>, val owners: List<Seat>, val result: GoalResult, val reason: String?, val canAssign: Boolean, val goalsMet: List<Boolean>, val sure: Boolean)
+data class SpotReading(val visits: List<Visit>, val owners: List<Seat>, val result: GoalResult, val reason: String?, val canAssign: Boolean, val goalsMet: List<Boolean>, val sure: Boolean, val steady: Boolean)
 
-internal fun goalResult(goals: List<Goal>, met: List<Boolean>, sure: Boolean, arrows: List<Shown.Arrow>): Pair<GoalResult, String?> {
+/** [steady] is false when a drone at the edge of its reach could change a marked answer. */
+internal fun goalResult(goals: List<Goal>, met: List<Boolean>, sure: Boolean, arrows: List<Shown.Arrow>, steady: Boolean = true): Pair<GoalResult, String?> {
     val matches = goals.filterIndexed { i, _ -> met.getOrNull(i) == true }
     if (arrows.size < 5 && Goal.OneClears !in matches && goals.any { it != Goal.OneClears }) {
         return GoalResult.Uncertain to if (arrows.isEmpty()) "Nobody answered, so there are too few to tell." else "${arrows.size} of 5 answered, too few to tell."
     }
+    if (!steady) return GoalResult.Uncertain to null
     if (arrows.size == 5 && arrows.all { it.draft.hold } && Goal.GoAround in goals && matches.none { it != Goal.GoAround }) {
         return GoalResult.Missed to "All five stayed put, so nobody went around it."
     }
     val result = if (!sure) GoalResult.Uncertain else if (matches.isEmpty()) GoalResult.Missed else GoalResult.Met
     return result to null
 }
+
+internal fun Visit.timely(entryAt: Double) = reaches && usedAt != null && usedAt <= entryAt
 
 private fun Draft.arrival(spot: List<Point>, level: Int, speed: Double, grow: Double, route: List<Point> = path): Double? =
     if (endLevel != level) null else route.distanceToRing(spot, grow)?.let { leaveAt + it / speed }
@@ -30,19 +34,19 @@ internal fun Draft.visit(record: SceneRecord, constants: Constants, grow: Double
 
 internal fun Draft.visit(spot: List<Point>, level: Int, entryAt: Double, constants: Constants, grow: Double = 0.0): Visit {
     val used = stamp?.let { leaveAt + it.at * path.metres / constants.runSpeed }
-    val reaches = endLevel == level && stamp != null && path.at(stamp.at).insideRing(spot, constants.abilityReach + grow)
-    return Visit(arrival(spot, level, constants.runSpeed, grow), used, reaches, reaches && used != null && used <= entryAt)
+    val reaches = endLevel == level && stamp != null && path.at(stamp.at).insideRing(spot, constants.abilityReach + grow + 1e-9)
+    return Visit(arrival(spot, level, constants.runSpeed, grow), used, reaches, stamp?.ability?.lowercase() == "drone" && reaches && used != null && used <= entryAt)
 }
 
 /** As in reader/ts/read.ts, compare each mark separately and count owners as nobody, one or many. */
 internal fun readSpot(record: SceneRecord, c: Constants, arrows: List<Shown.Arrow>, goals: List<Goal>): SpotReading {
     val deadline = record.entryAt + 1e-9
     val answered = arrows.any { it.draft.hold || it.draft.path.metres >= c.minimumWalk }
-    fun marks(visits: List<Visit>): List<Boolean> {
+    fun marks(visits: List<Visit>, reader: Boolean): List<Boolean> {
         val unspent = answered && visits.none { it.reaches }
         return goals.map {
             when (it) {
-                Goal.OneClears -> visits.count { v -> v.clears } == 1
+                Goal.OneClears -> visits.count { v -> if (reader) v.timely(record.entryAt) else v.clears } == 1
                 Goal.Ignore -> unspent
                 Goal.GoAround -> unspent && visits.none { v -> v.arrival != null }
             }
@@ -52,15 +56,22 @@ internal fun readSpot(record: SceneRecord, c: Constants, arrows: List<Shown.Arro
     val visits = arrows.map { it.draft.visit(record, c) }
     val seats = owners(visits)
     val plain = minOf(2, seats.size)
-    val met = marks(visits)
-    fun reading(sure: Boolean): SpotReading {
-        val [result, reason] = goalResult(goals, met, sure, arrows)
-        return SpotReading(visits, seats.map { arrows[it].seat }, result, reason, result != GoalResult.Missed && met.any { it }, met, sure)
+    val met = marks(visits, reader = false)
+    // The reader checks confidence using all timely abilities.
+    val readerMarks = marks(visits, reader = true)
+    fun oneDrone(visits: List<Visit>) = visits.count { it.clears } == 1
+    val steady = Goal.OneClears !in goals || listOf(c.spotSlack, -c.spotSlack).all { grow ->
+        oneDrone(arrows.map { it.draft.visit(record, c, grow) }) == oneDrone(visits)
+    }
+    fun reading(settled: Boolean): SpotReading {
+        val sure = settled && steady
+        val [result, reason] = goalResult(goals, met, sure, arrows, steady)
+        return SpotReading(visits, seats.map { arrows[it].seat }, result, reason, result != GoalResult.Missed && met.any { it }, met, sure, steady)
     }
 
     for (grow in listOf(c.spotSlack, -c.spotSlack)) {
         val other = arrows.map { it.draft.visit(record, c, grow) }
-        if (minOf(2, owners(other).size) != plain || marks(other) != met) return reading(false)
+        if (minOf(2, owners(other).size) != plain || marks(other, reader = true) != readerMarks) return reading(false)
     }
     val shake = Shake(c.seed)
     var changed = 0

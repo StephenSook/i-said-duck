@@ -3,6 +3,26 @@ import Testing
 @testable import DuckKit
 
 @Suite struct CoachReadTests {
+    @Test func smokeNeedsACoachCorrection() throws {
+        let content = try madeUp()
+        var room = Room(content: content)
+        try room.send(Sentences.first, goals: [.oneClears])
+        var draft = try content.walk(.two, to: "The corner", in: room.scene.id)
+        draft.stamp = Stamp(ability: "Smoke")
+        try room.lock(draft, seat: .two, round: room.roundID)
+        try room.reveal()
+        guard case .revealed(let old, _) = room.view else { Issue.record("Missing reveal"); return }
+        #expect(!old.canAssign && old.clears.isEmpty)
+        #expect(old.reason == "Seat 2 uses a smoke. A smoke does not find the alarm box.")
+        #expect(throws: Refusal.self) { try room.finish(old.suggestedLine) }
+        try room.readRound(old.id, .seats([.two]))
+        guard case .revealed(let fixed, _) = room.view else { Issue.record("Missing correction"); return }
+        #expect(fixed.canAssign && fixed.reason == nil && fixed.suggestedLine.who == "Seat 2")
+        try room.finish(fixed.suggestedLine)
+        guard case .finished(let card) = room.view else { Issue.record("Missing card"); return }
+        #expect(card.shareText.contains("Our reading was that nobody cleared it."))
+    }
+
     private struct Sample: Decodable {
         struct Row: Decodable {
             let count: Int

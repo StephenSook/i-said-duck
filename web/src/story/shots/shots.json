@@ -4,11 +4,11 @@
     {
       "name": "alone",
       "says": "You draw one arrow to Middle gap. Leave at 0 s, there at 9 s.",
-      "print": "5676f9fa4930cf2c712c0dc5cc715a9b01753e3592c2d09ba3e62dd7ff843454",
+      "print": "c882967f95eabd560ba5709e3df9049a86fa0c88a897dff85cf3ff691dd60e10",
       "width": 896,
       "height": 928,
-      "bytes": 34610,
-      "sha256": "74e56797a7e3804090665693fae00b7cd1761c972059bc88fac5d6655a2b5af3"
+      "bytes": 33302,
+      "sha256": "b5708ef42d3c99626162a9e1f51498b6d599604cc51b4a45e660c99755bda2d9"
     },
     {
       "name": "together",
@@ -16,8 +16,8 @@
       "print": "2f608c267bb07c25da92dc7a975ae04a2cfc6c3406ff212aecde29af4d7258b2",
       "width": 896,
       "height": 928,
-      "bytes": 59398,
-      "sha256": "a64a6f3343a724274be98adbf340a0d962e40fc2c8364d2d2efab40c72afc589"
+      "bytes": 58816,
+      "sha256": "b3840e4c9377f72af01986d0b3791c351a5bc61bf6b3c6fa55b55bd603c77c4d"
     }
   ]
 }

@@ -16,15 +16,15 @@ Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and s
 
 [Rules](https://cloud9.devpost.com/rules) | Screen | Test
 ---|---|---
-"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 39 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
+"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`, or `pnpm ide:rule:plain` without it). 40 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
 "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | One person plays the whole loop alone at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
-"solving a real problem for a real audience" | A coach gives five players one sentence at `/coach` | [live.spec.ts](web/e2e/live.spec.ts), seven devices in one round
+"solving a real problem for a real audience" | A coach gives five players one sentence at `/coach` | [live.spec.ts](web/e2e/live.spec.ts), seven browsers in one round
 "How creative and novel is the concept and does the project differ from existing concepts?" | Five people draw the same sentence alone. All arrows open at once. New words go side by side | [secrecy.test.ts](server/test/secrecy.test.ts), [reveal.spec.ts](web/e2e/reveal.spec.ts)
 "Does the video clearly demonstrate the project working end-to-end?" | No film | None
 
 ## Check privacy
 
-[Try to peek](https://i-said-duck.stephensookra.workers.dev/peek). Check one seat in a scripted room. No account needed.
+[Try to peek](https://i-said-duck.stephensookra.workers.dev/peek). Check one seat.
 
 The test below catches a planted leak, then checks that nobody sees another player's arrow before the coach shows them all.
 
@@ -36,9 +36,9 @@ The test below catches a planted leak, then checks that nobody sees another play
 <!-- not-there-yet:start -->
 - **The film**.
 - **The iPhone app to install**. Android is under GitHub Releases.
-- **Match data on a screen**. Made-up teams, maps and rounds only. No Cloud9 insight.
-- **Sessions with people**. No coach or team yet.
-- **Live rooms on several devices**. The pages join the room server. A script played on a real iPhone, in Safari and our app. Two real Android phones shared one room. No person has played live.
+- **Match data on the open site**. Judges get it through a private link. No Cloud9 finding yet.
+- **Sessions with people**. No coach or team.
+- **Live rooms on several devices**. The pages join the room server. Scripts played on a real iPhone and two real Android phones. Nobody played live yet.
 - **Most work ran outside JetBrains tools**.
 <!-- not-there-yet:end -->
 
@@ -55,7 +55,7 @@ The test below catches a planted leak, then checks that nobody sees another play
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
 <details>
-<summary>VALORANT category on made-up data. 8 work, 3 partly work, 1 not done.</summary>
+<summary>VALORANT category on made-up data. 8 work, 4 partly work, 0 not done.</summary>
 
 [Category](https://cloud9.devpost.com/details/submission-specifics), read on Dec 25, 2026.
 
@@ -71,7 +71,7 @@ Request | [Habit map](https://i-said-duck.stephensookra.workers.dev/habits)
 "Surface sample size, number of rounds/matches analyzed, event frequency, or other supporting evidence" | Works. [Every round](https://i-said-duck.stephensookra.workers.dev/habits?habit=lanterns-courtyard-defence-trapwire&table=1&later=1) and **How sure is this**. Ability habits show their rounds, dates and matches. Operator and Odin show totals.
 "suggest data-backed ways Cloud9 could respond" | Works. [What attackers used nearby](https://i-said-duck.stephensookra.workers.dev/habits?habit=geese-pondside-alarm), then **Practise this**. It never says that an answer wins.
 "identify our own recurring or potentially predictable tendencies" | Works. Choose [Us](https://i-said-duck.stephensookra.workers.dev/habits?view=us) for how often we used the same spot.
-"at least one useful, data-backed tactical insight for Cloud9 and show supporting evidence" | Not done. Made-up only.
+"at least one useful, data-backed tactical insight for Cloud9 and show supporting evidence" | Partly. With the private link, the [habit map](https://i-said-duck.stephensookra.workers.dev/habits) counts real rounds. No Cloud9 finding yet.
 "Instead of a chat-bot prompt format" | Works. [Map filters](https://i-said-duck.stephensookra.workers.dev/habits). No chat box.
 
 </details>

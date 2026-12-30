@@ -196,6 +196,8 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await finish(judge.page)
     // The last view of a room names no round. A phone and a big screen that load again still show how it ended.
     for (const { page } of [phones[1]!, big]) {
+      // The last view may still be on its way. Until it lands, the heading counts arrows.
+      await expect(page.locator('main h1')).not.toContainText('arrows,')
       const end = await page.locator('main h1').textContent()
       await page.reload()
       await expect(page.locator('main h1')).toHaveText(end!)

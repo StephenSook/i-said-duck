@@ -74,9 +74,12 @@ test('one opponent and map, three live habits by lower bound, then only the gone
   data.habitMadeUp = Object.fromEntries(data.habits.map(h => [h.id, true]))
   const sheet = render('habit=turret&sheet=1', data).split('Back to map').at(-1)!
   expect(sheet.match(/Who checks it:/g)).toHaveLength(3)
+  expect(sheet).toContain('Only what they do at least twice as often as other teams.')
   expect(sheet).toMatch(/alarmbot.*spycam.*trapwire.*Stop planning for these.*shear/)
   expect(sheet).not.toMatch(/turret|trademark|Other set|Rooftops/)
-  expect(render('team=Other&map=rooftops&sheet=1', data)).toContain('No habits to list')
+  const none = render('team=Other&map=rooftops&sheet=1', data).split('Back to map').at(-1)!
+  expect(none).toContain('No habits to list')
+  expect(none).not.toContain('twice as often')
 })
 
 test('copy has the two counts, comparison and three findable rounds in plain text', () => {

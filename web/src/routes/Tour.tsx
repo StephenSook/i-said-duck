@@ -86,7 +86,7 @@ export const cues: Cue[] = [
   press(1, 'Skip', '.result-options button.toggle'),
   show('.reveal-map svg.map', 'Seat 2 sends a drone. The other four wait.'),
   press(7, 'Put both side by side', '.reveal-card button.main-button'),
-  show('section:has(.compare-words) svg.map', 'Side by side: five plans became two.'),
+  show('section:has(.compare-words) svg.map', 'Side by side: now one seat has the job.'),
   show('section:last-child:has(.compare-words) svg.map', undefined, 4),
   press(5, 'Write the last line', '.result-options button.button'),
   show('form .beside input[id$="-skipIf"]', 'The last line says when to skip the check.'),

@@ -27,7 +27,7 @@ internal sealed interface BigPage {
 private val publicCalls = buildSet {
     for (tool in listOf("alarm box", "turret", "alarmbot", "nanoswarm", "spycam", "trapwire")) {
         add(Sentences.firstWords(tool))
-        add("Somebody clear the $tool in the first five seconds.")
+        add("Somebody clear the $tool right away.")
         for (seat in Seat.all) add("Seat ${seat.number}, clear the $tool before we go in.")
     }
 }
