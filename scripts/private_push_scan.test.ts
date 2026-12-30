@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 
@@ -7,7 +8,7 @@ const scanner = join(process.cwd(), 'scripts/check_private_push.ts')
 const zero = '0'.repeat(40)
 
 function makeRepo(names?: string[], allowed?: string[]) {
-  const root = mkdtempSync(join(process.cwd(), '.private-push-'))
+  const root = mkdtempSync(join(tmpdir(), 'private-push-'))
   const repo = join(root, 'repo')
   const globalConfig = join(root, 'global-config')
   mkdirSync(repo)
@@ -189,6 +190,32 @@ test('a thousand invented names and fifty commits take under five seconds', () =
     const took = performance.now() - start
     expect(result.status, result.stdout + result.stderr).toBe(0)
     expect(took).toBeLessThan(5_000)
+  } finally {
+    rmSync(repo.root, { recursive: true })
+  }
+}, 30_000)
+
+test('a new branch is checked only for what the server does not have yet', () => {
+  const repo = makeRepo(['Quillfeather'])
+  try {
+    const old = repo.commit('old.txt', 'Quillfeather was public long ago')
+    repo.git(['update-ref', 'refs/remotes/origin/main', old])
+    repo.commit('notes.txt', 'ordinary text')
+    const result = repo.run()
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+    expect(result.stdout).toContain('1 commits checked')
+    const head = repo.commit('new.txt', 'Quillfeather again')
+    expect(repo.run().stdout).toContain(`${head} new.txt:1`)
+  } finally {
+    rmSync(repo.root, { recursive: true })
+  }
+}, 30_000)
+
+test('a home folder without a person in it is normal text', () => {
+  const repo = makeRepo(['Quillfeather'])
+  try {
+    repo.commit('notes.txt', 'Open ~/Library/Android/sdk first')
+    expect(repo.run().status).toBe(0)
   } finally {
     rmSync(repo.root, { recursive: true })
   }

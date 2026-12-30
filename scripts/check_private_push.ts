@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { hide, namePattern, privateNames } from './leak_scan.ts'
 
-const PERSONAL_PATH = /(?:\/(?:Users|home)\/[^/\\\s"'`]+|[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/][^/\\\s"'`]+|~[\\/][^/\\\s"'`]+)/i
+const PERSONAL_PATH = /(?:\/(?:Users|home)\/[^/\\\s"'`]+|[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/][^/\\\s"'`]+)/i
 type Fault = { commit: string; file: string; line: number }
 
 function setting(key: string): string | undefined {
@@ -126,8 +126,9 @@ function run(): number {
       throw new Error('bad push update')
     const [local, remote] = [fields[1], fields[3]]
     if (/^0+$/.test(local)) continue
-    const args = ['rev-list', local]
-    if (!/^0+$/.test(remote)) args.push(`^${remote}`)
+    // What the server already has is public. Only the rest can still be stopped.
+    const args = ['rev-list', local, '--not', '--remotes']
+    if (!/^0+$/.test(remote)) args.push(remote)
     for (const commit of gitText(args).split(/\r?\n/).filter(Boolean)) commits.add(commit)
   }
 
