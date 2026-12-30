@@ -158,3 +158,20 @@ test('all named destinations, including extra plans, are on the map', async ({ p
     await fits(page)
   }
 })
+
+test('the page of five locked arrows keeps its height when its picture comes late', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>(done => { send = done })
+  await page.route('**/assets/Figures-*.js', async route => { await held; await route.continue() })
+  await page.goto('/?habit=teapots-courtyard-defence-turret')
+  await page.getByLabel('Pass between five players').check()
+  await enter(page.locator('.main-button'))
+  await answerAllFive(page, Array(5).fill('stay'), enter)
+  await expect(page.getByRole('button', { name: 'Show all five' })).toBeVisible()
+  await expect(page.locator('.five svg')).toHaveCount(0)
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight)
+  const before = await height()
+  send()
+  await expect(page.locator('.five svg').first()).toBeVisible()
+  expect(await height()).toBe(before)
+})
