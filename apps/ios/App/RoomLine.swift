@@ -117,19 +117,24 @@ private struct Locked {
         return SecItemUpdate(query as CFDictionary, change as CFDictionary) == errSecSuccess
     }
 
-    func read() throws -> [String]? {
+    func readData() throws -> Data? {
         var find = query
         find[kSecReturnData as String] = true
         var value: CFTypeRef?
         let result = SecItemCopyMatching(find as CFDictionary, &value)
         if result == errSecItemNotFound { return nil }
         guard result == errSecSuccess, let data = value as? Data else { throw CocoaError(.fileReadUnknown) }
+        return data
+    }
+
+    func read() throws -> [String]? {
+        guard let data = try readData() else { return nil }
         // A malformed value is distinct from a Keychain read failure.
         guard let words = try? JSONDecoder().decode([String].self, from: data) else { return [] }
         return words
     }
 
-    func write(_ words: [String]) -> Bool {
+    func write(_ words: some Encodable) -> Bool {
         guard let data = try? JSONEncoder().encode(words) else { return false }
         let values = [kSecValueData as String: data as Any,
                       kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
@@ -195,6 +200,7 @@ private struct Locked {
 
     private static let coachKey = Locked(name: "online coach")
     private(set) var ticket: CoachTicket?
+    private(set) var finishedSession: CoachSession?
 
     static func previousCoach(site: RoomSite) throws -> CoachTicket? {
         guard let record = try coachKey.read() else { return nil }
@@ -275,6 +281,7 @@ private struct Locked {
                 seatToken = token
                 saveSeat(token)
             case .forget where player.coaching:
+                if player.status == .finished, let ticket { finishedSession = CoachSession(ticket) }
                 ticket = nil
                 if !Self.coachKey.remove() { saved.tell("Could not remove the saved room.") }
             case .forget:
@@ -359,5 +366,29 @@ private struct Locked {
         let gone = (task.response as? HTTPURLResponse)?.statusCode == 404
         let code = gone ? 4004 : (task as? URLSessionWebSocketTask)?.closeCode.rawValue ?? 0
         Task { @MainActor in lost(task, code) }
+    }
+}
+
+/// Keep receipts apart from the short-lived ticket, even when the next room opens.
+@MainActor @Observable final class SavedSessions {
+    private let item: Locked
+    private(set) var pages: [CoachSession] = []
+    private(set) var unreadable = false
+
+    init(site: RoomSite) {
+        item = Locked(name: "saved sessions " + site.origin)
+        do {
+            guard let data = try item.readData() else { return }
+            let receipts = try JSONDecoder().decode([SessionReceipt].self, from: data)
+            pages = receipts.compactMap { CoachSession($0, site: site) }
+            unreadable = pages.count != receipts.count
+        } catch { unreadable = true }
+    }
+
+    func update(_ page: CoachSession) -> Bool {
+        pages.removeAll { $0 === page || $0.link == page.link }
+        if page.receipt != nil { pages.insert(page, at: 0) }
+        guard !unreadable else { return false }
+        return pages.isEmpty ? item.remove() : item.write(pages.compactMap(\.receipt))
     }
 }

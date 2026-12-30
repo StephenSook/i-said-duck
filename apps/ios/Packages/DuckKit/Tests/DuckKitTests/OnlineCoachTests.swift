@@ -33,6 +33,54 @@ private struct Desk {
     }
 }
 
+@Test func coachReadingMessages() throws {
+    let cases: [(CoachReading?, String)] = [
+        (.seats([.two]), "[2]"), (.seats([.one, .two]), "[1,2]"),
+        (.seats([]), "[]"), (.unsure, #""unsure""#), (nil, "null")
+    ]
+    for (choice, value) in cases {
+        let action = CoachAction.readRound("made-up-round-1", choice)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let text = String(decoding: try encoder.encode(action), as: UTF8.self)
+        #expect(text == #"{"coachReading":\#(value),"roundId":"made-up-round-1","type":"coach-reading"}"#)
+    }
+}
+
+@Test func coachReadingFitsOnlyTheCurrentReveal() throws {
+    var desk = Desk()
+    try desk.join()
+    let action = CoachAction.readRound("made-up-round-1", .unsure)
+    try desk.receive(sample("view-coach-waiting"))
+    #expect(!action.fits(desk.room.coachPage, desk.room.view, at: desk.wall))
+    try desk.receive(sample("view-revealed"))
+    #expect(action.fits(nil, desk.room.view, at: desk.wall))
+    #expect(!CoachAction.readRound("made-up-round-2", nil).fits(nil, desk.room.view, at: desk.wall))
+    #expect(!CoachAction.readRound("made-up-round-1", .seats([.five])).fits(nil, desk.room.view, at: desk.wall))
+}
+
+@Test func coachReadingWaitsForTheRoomBeforeSuggestingASeat() throws {
+    var desk = Desk()
+    try desk.join()
+    let content = try madeUp()
+    func suggestion(_ room: LiveSeat) -> String? {
+        guard case .revealed(let now, _, _) = room.view else { return nil }
+        return now.reveal(in: content).suggestedLine.who
+    }
+    try desk.receive(sample("view-revealed"))
+    let read = CoachAction.readRound("made-up-round-1", .seats([.two]))
+    #expect(desk.give(.command(read)) == [.post(read)])
+    #expect(desk.give(.command(read)).isEmpty)
+    #expect(suggestion(desk.room) == "Seat 1")
+    try desk.receive(sample("view-revealed-corrected"))
+    #expect(suggestion(desk.room) == "Seat 2")
+    let undo = CoachAction.readRound("made-up-round-1", nil)
+    #expect(desk.give(.command(undo)) == [.post(undo)])
+    #expect(suggestion(desk.room) == "Seat 2")
+    try desk.receive(sample("view-revealed"))
+    #expect(suggestion(desk.room) == "Seat 1")
+}
+
 @Test func liveCountdownCoachWaitsOnlyOnTheLiveTransition() throws {
     var desk = Desk()
     try desk.join()
@@ -154,6 +202,9 @@ private struct Desk {
     let place = ServerMsg.Place(seat: .one, joined: false, code: values[3])
     let url = try #require(ticket.link(place))
     let player = try site.universalLink(url)
+    #expect(ticket.saved.count == 10)
+    #expect(ticket.saved.last == values[2])
+    #expect(ticket.screenLink == URL(string: "https://example.org/screen#\(values[0]).\(values[2])"))
     #expect(player.socket == ticket.invite.socket)
     #expect(player.code == values[3])
     #expect(ticket.link(.init(seat: .one, joined: true, code: values[3])) == nil)
@@ -161,6 +212,27 @@ private struct Desk {
     #expect(ticket.invite.socket.fragment == nil)
     #expect(try CoachTicket(saved: ticket.saved, site: site).invite.socket == player.socket)
     #expect(throws: (any Error).self) { try CoachTicket(saved: ticket.saved, site: RoomSite("https://example.net", debug: false)) }
+
+    let old = try CoachTicket(saved: Array(ticket.saved.dropLast()), site: site)
+    #expect(old.saved.count == 9)
+    #expect(old.screenLink == nil)
+}
+
+@Test func onlineCoachTicketRefusesBadScreenCodesAndKeepsThemOutOfDescription() throws {
+    let site = RoomSite("https://example.org/", debug: false)
+    let values = (0...7).map { String(repeating: String($0), count: 22) }
+    let saved = [site.origin, values[0], values[1], "new"] + Array(values.suffix(5)) + [values[2]]
+
+    var broken = saved
+    broken[9] = "broken"
+    #expect(throws: (any Error).self) { try CoachTicket(saved: broken, site: site) }
+
+    var repeated = saved
+    repeated[9] = saved[4]
+    #expect(throws: (any Error).self) { try CoachTicket(saved: repeated, site: site) }
+
+    let ticket = try CoachTicket(saved: saved, site: site)
+    #expect(!ticket.description.contains(values[2]))
 }
 
 @Test func onlineCoachClosedRoomClearsLobby() throws {

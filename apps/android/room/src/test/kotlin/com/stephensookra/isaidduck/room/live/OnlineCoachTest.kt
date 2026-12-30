@@ -1,8 +1,14 @@
 package com.stephensookra.isaidduck.room.live
 
+import com.stephensookra.isaidduck.room.CoachReading
 import com.stephensookra.isaidduck.room.Goal
 import com.stephensookra.isaidduck.room.LastLine
+import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.madeUp
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.*
 
 class OnlineCoachTest {
@@ -27,6 +33,48 @@ class OnlineCoachTest {
         events.open()
         events.message(fixture("welcome").replace("\"role\":3", "\"role\":\"coach\""))
         assertEquals(1, sent.size)
+    }
+
+    @Test fun coachReadingMessages() {
+        val cases = listOf(
+            CoachReading(listOf(Seat(2))) to "[2]", CoachReading(listOf(Seat(1), Seat(2))) to "[1,2]",
+            CoachReading(emptyList()) to "[]", CoachReading(null) to "\"unsure\"", null to "null",
+        )
+        for ((choice, value) in cases) {
+            val action = CoachAction.ReadRound("made-up-round-1", choice)
+            assertEquals("""{"type":"coach-reading","roundId":"made-up-round-1","coachReading":$value}""", action.text())
+        }
+    }
+
+    @Test fun coachReadingFitsOnlyTheCurrentReveal() {
+        join()
+        val action = CoachAction.ReadRound("made-up-round-1", CoachReading(null))
+        events.message(fixture("view-coach-waiting"))
+        assertFalse(action.fits(desk.state, wall))
+        events.message(fixture("view-revealed"))
+        assertTrue(action.fits(desk.state, wall))
+        assertFalse(CoachAction.ReadRound("made-up-round-2", null).fits(desk.state, wall))
+        assertFalse(CoachAction.ReadRound("made-up-round-1", CoachReading(listOf(Seat(5)))).fits(desk.state, wall))
+    }
+
+    @Test fun coachReadingWaitsForTheRoomBeforeSuggestingASeat() {
+        join()
+        fun suggestion() = assertIs<View.Revealed>(desk.state.view).now.details(madeUp).suggestedLine.who
+        events.message(fixture("view-revealed"))
+        sent.clear()
+        val read = CoachAction.ReadRound("made-up-round-1", CoachReading(listOf(Seat(2))))
+        desk.command(read)
+        desk.command(read)
+        assertEquals(listOf(read.text()), sent)
+        assertEquals("Seat 1", suggestion())
+        events.message(fixture("view-revealed-corrected"))
+        assertEquals("Seat 2", suggestion())
+        val undo = CoachAction.ReadRound("made-up-round-1", null)
+        desk.command(undo)
+        assertEquals(listOf(read.text(), undo.text()), sent)
+        assertEquals("Seat 2", suggestion())
+        events.message(fixture("view-revealed"))
+        assertEquals("Seat 1", suggestion())
     }
 
     @Test fun countdownCoachWaitsOnlyOnTheLiveTransition() {
@@ -139,6 +187,32 @@ class OnlineCoachTest {
         assertNull(ticket.link(seat.copy(code = keys[1])))
         assertFalse(ticket.valid("https://example.net", wall))
         assertFalse(ticket.valid(site, wall + 86_400_000L))
+    }
+
+    @Test fun createdCoachTicketKeepsTheScreenCodeWhenSaved() {
+        val keys = (0..7).map { it.toString().repeat(22) }
+        val body = """{"roomId":"${keys[0]}","coachToken":"${keys[1]}","screenCode":"${keys[2]}","seatCodes":${Json.encodeToString(keys.drop(3))}}"""
+        val ticket = CoachTicket.created("https://example.org", body, wall)
+        val saved = Json.parseToJsonElement(Json.encodeToString(ticket)).jsonObject
+        assertEquals(keys[2], saved["screenCode"]?.jsonPrimitive?.content)
+        assertEquals("https://example.org/screen#${keys[0]}.${keys[2]}", ticket.screenLink)
+        assertEquals(keys[2], Json.parseToJsonElement(Json.encodeToString(ticket.withMatch())).jsonObject
+            .getValue("screenCode").jsonPrimitive.content)
+        assertFalse(ticket.toString().contains(keys[2]))
+        val invalid = assertFails {
+            CoachTicket.created("https://example.org", body.replace(keys[2], keys[3]), wall)
+        }
+        assertFalse(invalid.message.orEmpty().contains(keys[3]))
+    }
+
+    @Test fun oldSavedCoachTicketWithoutScreenCodeStillOpens() {
+        val keys = (0..6).map { it.toString().repeat(22) }
+        val saved = """{"origin":"https://example.org","roomId":"${keys[0]}","coachToken":"${keys[1]}","seatCodes":${Json.encodeToString(keys.drop(2))},"savedAt":$wall}"""
+        val ticket = Json.decodeFromString<CoachTicket>(saved)
+        assertTrue(ticket.valid("https://example.org", wall))
+        assertNull(ticket.screenLink)
+        val place = View.Lobby.Place(com.stephensookra.isaidduck.room.Seat(1), false, keys[2])
+        assertNotNull(ticket.link(place))
     }
 
     @Test fun closedRoomClearsLobby() {

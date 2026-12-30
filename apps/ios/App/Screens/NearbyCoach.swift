@@ -98,7 +98,7 @@ struct NearbyCoach: View {
                     Text("Seat taken.")
                 } else {
                     let code = desk.codes[seat]
-                    SeatCode(text: code, number: seat + 1)
+                    SeatCode(text: code, name: "Seat \(seat + 1)")
                     ShareLink(item: code, preview: SharePreview("Join the room")) {
                         Text("Send this code")
                     }.buttonStyle(.quiet).id(seat)
@@ -250,7 +250,7 @@ struct NearbyCoach: View {
 
 struct SeatCode: View {
     let text: String
-    let number: Int
+    let name: String
     @Environment(\.scenePhase) private var phase
 
     private static let context = CIContext()
@@ -265,7 +265,7 @@ struct SeatCode: View {
 
     var body: some View {
         if phase == .active, let picture {
-            Image(picture, scale: 1, label: Text("Seat \(number) QR code"))
+            Image(picture, scale: 1, label: Text("\(name) QR code"))
                 .resizable().interpolation(.none).scaledToFit()
                 .padding(24).background(.white, in: .rect(cornerRadius: 24))
                 .privacySensitive()

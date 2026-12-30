@@ -1,14 +1,24 @@
 package com.stephensookra.isaidduck.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +89,7 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
                             }
                             MainButton("Open a new room", onClick = coach::create)
                             QuietButton("Back", onClick = leave)
+                            SavedSessionList(coach.sessions)
                         }
                         coach.expired -> Text("These match rounds are over.")
                         state.canRejoin -> MainButton("Join again", onClick = coach::rejoin)
@@ -87,12 +98,15 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
                         state.status == Status.Failed -> if (fault == null) Text("Could not open the room.")
                         page is CoachPage.Lobby -> Seats(coach, page)
                         page is CoachPage.Waiting -> Waiting(page)
-                        view is View.Finished -> JobCard(null) {
-                            Title("Your last line")
-                            Text(view.line, style = Type.quote)
-                            view.feelLine?.let { Text(it) }
-                            Text(Sentences.CARD_GUIDE, style = Type.small)
-                            ShareTextButton(view.shareText + if (coach.madeUp) "\n${Sentences.MADE_UP}" else "")
+                        view is View.Finished -> {
+                            JobCard(null) {
+                                Title("Your last line")
+                                Text(view.line, style = Type.quote)
+                                view.feelLine?.let { Text(it) }
+                                Text(Sentences.CARD_GUIDE, style = Type.small)
+                                ShareTextButton(view.shareText + if (coach.madeUp) "\n${Sentences.MADE_UP}" else "")
+                            }
+                            coach.finishedSession?.let { SaveSession(it) }
                         }
                         coach.mapStatus == MapStatus.Failed -> {
                             Text("This app cannot show this map.")
@@ -124,7 +138,21 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
                     selected = if (selected == number) 0 else number
                 }
             }
-            if (selected == number) SeatCode(link, number)
+            if (selected == number) SeatCode(link, "QR code for seat $number")
+        }
+    }
+    if (coach.ready) coach.ticket?.screenLink?.let { link ->
+        Card {
+            Text("Big screen", style = Type.strong)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                ShareSeat(link, "Share big screen link", "Share the big screen link")
+                QuietButton(if (selected == -1) "Hide code" else "Show code",
+                    spoken = if (selected == -1) "Hide code" else "Show code for the big screen") {
+                    selected = if (selected == -1) 0 else -1
+                }
+            }
+            if (selected == -1) SeatCode(link, "Big screen QR code")
+            Text("Open this on a TV or a laptop. Everybody can look at it.")
         }
     }
     if (page.seats.any { !it.joined }) Text("Share seats before you pick a round.")
@@ -183,6 +211,7 @@ private fun Waiting(page: CoachPage.Waiting) {
 @Composable
 private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: View.Revealed, fault: Step.Refused?) {
     val now = view.now
+    val seats = now.answers.map { it.seat }
     val position = remember { mutableDoubleStateOf(-1.0) }
     var table by remember { mutableStateOf(false) }
     if (table) {
@@ -193,8 +222,7 @@ private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: 
         BackHandler { coach.finishing = false }
         val details = remember(floor, now) { now.details(floor) }
         var localFault by remember { mutableStateOf<Step.Refused?>(null) }
-        val seats = now.answers.map { it.seat }
-        return LastLineForm(null, coach.line, localFault ?: fault, online = details, busy = !coach.ready,
+        return LastLineForm(null, coach.line ?: details.suggestedLine, localFault ?: fault, online = details, busy = !coach.ready,
             seats = seats, back = { coach.finishing = false }, put = { coach.line = it; localFault = null }) { plan ->
             val seat = plan.assignedSeat
             if (seat != null && seat !in seats) {
@@ -208,11 +236,94 @@ private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: 
     }
     Page("Live room", Paint.paleSky, null, footer = {}) {
         Fault(fault)
-        LiveReveal(maps, floor, view, coach.state, position, { table = true }) {
+        LiveReveal(maps, floor, view, coach.state, position, { table = true }, correction = {
+            CoachRead(seats, now.coachReading != null, enabled = coach.ready) { reading ->
+                coach.send(CoachAction.ReadRound(now.id, reading))
+            }
+        }) {
             if (now.id != "round-6") MainButton("Change the words", enabled = coach.ready) {
                 coach.send(CoachAction.Next(now.id))
             }
             MainButton("Write the last line", enabled = coach.ready) { coach.finishing = true }
         }
+    }
+}
+
+@Composable
+private fun SavedSessionList(sessions: SavedSessions) {
+    var selected by remember { mutableStateOf<SessionPanel?>(null) }
+    val page = selected
+    if (sessions.unreadable) Text("Could not read your saved sessions.")
+    if (page != null) {
+        BackHandler { selected = null }
+        key(page) { SaveSession(page) }
+        if (sessions.pages.isNotEmpty()) QuietButton("Saved sessions") { selected = null }
+    } else if (sessions.pages.isNotEmpty()) {
+        Text("Saved sessions", Modifier.semantics { heading() }, style = Type.quote)
+        for (saved in sessions.pages) {
+            QuietButton(saved.receipt?.name() ?: continue) {
+                selected = saved
+                saved.open()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaveSession(page: SessionPanel) {
+    val context = LocalContext.current
+    val browser = LocalUriHandler.current
+    val link = page.link
+    val target = remember { FocusRequester() }
+    val focus = Modifier.focusRequester(target)
+    var move by remember { mutableStateOf(false) }
+    LaunchedEffect(link, page.confirm, page.gone, page.busy) {
+        if (move && !page.busy) {
+            if (link != null || page.gone) target.requestFocus()
+            move = false
+        }
+    }
+    Card {
+        Text(if (link == null) "Let someone new try it" else "Saved for someone new",
+            Modifier.semantics { heading() }, style = Type.quote)
+        if (page.gone) {
+            Text("This session is gone. The link no longer works.",
+                focus.focusable().semantics { liveRegion = LiveRegionMode.Polite })
+        } else if (link != null) {
+            SelectionContainer {
+                QuietButton(link) {
+                    runCatching { browser.openUri(link) }.onFailure { page.note = "No browser is available." }
+                }
+            }
+            SeatCode(link, "Code for the saved session")
+            Text("They draw first, then see the saved answers. Return to this app to delete the session.")
+            if (!page.stored) Text("Storage is off. Keep this page open to delete the session.")
+            MainButton("Copy the link") {
+                val copied = runCatching {
+                    val clipboard = requireNotNull(context.getSystemService(ClipboardManager::class.java))
+                    clipboard.setPrimaryClip(ClipData.newPlainText("I Said Duck", link))
+                }
+                page.note = if (copied.isSuccess) "Link copied." else "Select the link and copy it by hand."
+            }
+            ShareSeat(link, "Share the link")
+            if (page.confirm) {
+                fun keep() { move = true; page.confirm = false }
+                BackHandler { if (!page.busy) keep() }
+                val question = "Delete this session? Its link will stop working."
+                Text(question, Modifier.semantics { paneTitle = question })
+                MainButton("Yes, delete it", enabled = !page.busy) { move = true; page.remove() }
+                QuietButton("Keep it", focus, enabled = !page.busy, onClick = ::keep)
+            } else {
+                QuietButton("Delete this session", focus, enabled = !page.busy) {
+                    page.note = ""
+                    move = true
+                    page.confirm = true
+                }
+            }
+        } else {
+            Text("Anyone with the link can read your words. If they hold a name, do not save.")
+            MainButton("Save for someone new", enabled = !page.busy) { move = true; page.save() }
+        }
+        if (page.note.isNotEmpty()) Text(page.note, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
 }

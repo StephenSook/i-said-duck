@@ -247,6 +247,7 @@ struct SentenceField: View {
 private struct OnlineHostButton: View {
     @Environment(Game.self) private var game
     @State private var previous: CoachTicket?
+    @State private var saved = false
     @State private var choose = false
     @State private var opening = false
     @State private var fault: Refusal?
@@ -262,6 +263,7 @@ private struct OnlineHostButton: View {
             }
         }
         .disabled(opening)
+        .sheet(isPresented: $saved) { SavedSessionList(sessions: game.sessions) }
         .confirmationDialog("You have an online room.", isPresented: $choose, titleVisibility: .visible) {
             if let previous { Button("Return to room") { enter(previous) } }
             Button("Replace with a new room", role: .destructive) { opening = true }
@@ -276,6 +278,10 @@ private struct OnlineHostButton: View {
             catch { fault = Refusal(why: "Could not open the room.", fix: "Check your connection and try again.") }
         }
         if let fault { Fault(why: fault.why, fix: fault.fix) }
+        if game.sessions.unreadable { Text("Could not read your saved sessions.") }
+        if !game.sessions.pages.isEmpty {
+            Button("Saved sessions") { saved = true }
+        }
     }
 
     private func enter(_ ticket: CoachTicket) {

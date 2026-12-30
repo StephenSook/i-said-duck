@@ -1,0 +1,104 @@
+package com.stephensookra.isaidduck.room.live
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val sessionTime = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US)
+
+@Serializable
+class SessionReceipt internal constructor(internal val origin: String, internal val id: String, internal val deleteKey: String, val savedAt: Long) {
+    /** A list of links looks the same on every line. The time tells them apart. */
+    fun name(zone: ZoneId = ZoneId.systemDefault()): String =
+        "Saved " + sessionTime.format(Instant.ofEpochMilli(savedAt).atZone(zone))
+
+    init {
+        require(id != deleteKey && ticketCode.matches(id) && ticketCode.matches(deleteKey))
+        require(origin.startsWith("https://"))
+    }
+}
+
+class SessionRequest internal constructor(
+    val method: String, val url: String, key: String? = null, val body: String? = null,
+) {
+    val authorization = key?.let { "Bearer $it" }
+    val contentType = body?.let { "application/json" }
+}
+
+/** All transitions run on the UI thread, including the guard before dispatch to IO. */
+class CoachSession private constructor(private val origin: String, private var ticket: CoachTicket?, saved: SessionReceipt?) {
+    constructor(ticket: CoachTicket) : this(ticket.invite.origin, ticket, null)
+
+    companion object {
+        fun restore(saved: SessionReceipt, site: String): CoachSession? =
+            if (saved.origin == site.removeSuffix("/")) CoachSession(saved.origin, null, saved) else null
+    }
+
+    var receipt = saved
+        private set
+    val link get() = receipt?.let { "$origin/saved#${it.id}" }
+    var gone = false
+        private set
+    var note = ""
+        private set
+    private var pending: String? = null
+    private val path = "$origin/api/sessions"
+
+    fun save(): SessionRequest? {
+        val room = ticket ?: return null
+        return begin(SessionRequest("POST", path, room.coachToken, """{"roomId":"${room.invite.room}"}"""))
+    }
+
+    fun open() = receipt?.let { begin(SessionRequest("GET", "$path/${it.id}")) }
+    fun remove() = receipt?.let { begin(SessionRequest("DELETE", "$path/${it.id}", it.deleteKey)) }
+
+    private fun begin(request: SessionRequest): SessionRequest? {
+        if (pending != null) return null
+        pending = request.method
+        note = ""
+        return request
+    }
+
+    fun receive(status: Int, json: Boolean, body: String = "") {
+        val method = pending ?: return
+        pending = null
+        if (method == "DELETE") {
+            if (status == 204 || (status == 404 && json)) {
+                receipt = null
+                gone = true
+            } else note = "The link may still work. Try deleting it again."
+            return
+        }
+        note = when {
+            status == 0 -> "Check your connection."
+            status == -1 -> "The room server took too long to answer."
+            !json -> "There is no room server here."
+            status == 404 -> "This session is missing or was deleted."
+            status !in 200..299 -> "The room server could not do that. Try again."
+            method == "GET" -> return
+            else -> {
+                val saved = runCatching {
+                    val fields = Json.decodeFromString<Map<String, String>>(body)
+                    require(fields.size == 2)
+                    val id = fields.getValue("id")
+                    val key = fields.getValue("deleteKey")
+                    val room = requireNotNull(ticket)
+                    require(!room.containsCode(id) && !room.containsCode(key))
+                    SessionReceipt(origin, id, key, System.currentTimeMillis())
+                }.getOrNull()
+                if (saved != null) {
+                    receipt = saved
+                    ticket = null
+                    return
+                }
+                "We could not read the room server reply."
+            }
+        }
+        if (method == "POST" && (status <= 0 || status >= 500 || status in 200..299)) {
+            note += " The link may still work. Try again."
+        }
+    }
+}

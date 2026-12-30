@@ -41,6 +41,8 @@ data class SeatState(
     val sending: Boolean = false,
     val countdown: Int? = null,
 ) {
+    override fun toString() = "SeatState($status)"
+
     val held get() = pending != null && status != Status.Online
 
     fun display(content: Floor): View? {

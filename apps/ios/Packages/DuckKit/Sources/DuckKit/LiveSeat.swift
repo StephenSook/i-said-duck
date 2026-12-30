@@ -2,7 +2,9 @@ import Foundation
 
 /// The caller supplies monotonic seconds, runs effects in order and calls tick at wakeAt.
 /// A new line must get both a welcome and a view before a waiting action can leave.
-public struct LiveSeat: Sendable {
+public struct LiveSeat: Sendable, CustomStringConvertible {
+    public var description: String { "Live seat (\(status))" }
+
     private static let MATCH_ENDS = 1_801_695_600_000
     public static let matchEnd = Date(timeIntervalSince1970: Double(MATCH_ENDS) / 1000)
     public static func mayShow(madeUp: Bool, at now: Date) -> Bool {
