@@ -5,6 +5,22 @@ import kotlinx.serialization.json.Json
 import kotlin.test.*
 
 class CoachReadTest {
+    @Test fun smokeNeedsACoachCorrection() {
+        val room = Room(madeUp).sealed().lock(2, "The corner", stamp = Stamp("Smoke", 1.0)).shown()
+        val old = room.revealed.now
+        assertFalse(old.reading.canAssign)
+        assertTrue(old.details.clears.isEmpty())
+        assertEquals("Seat 2 uses a smoke. A smoke does not find the alarm box.", old.reading.reason)
+        assertEquals(leaveOpenFault, room.refusal(Role.Coach, ClientMsg.Finish(old.id, old.suggestedLine)))
+        val fixed = room.after(Role.Coach, ClientMsg.ReadRound(old.id, CoachReading(listOf(seat(2)))))
+        val now = fixed.revealed.now
+        assertTrue(now.reading.canAssign)
+        assertNull(now.reading.reason)
+        assertEquals("Seat 2", now.suggestedLine.who)
+        val done = fixed.after(Role.Coach, ClientMsg.Finish(now.id, now.suggestedLine))
+        assertContains(assertIs<View.Finished>(done.viewFor(Role.Coach)).shareText, "Our reading was that nobody cleared it.")
+    }
+
     @Serializable private data class Row(
         val count: Int, val drone: Boolean, val ignore: Boolean, val assign: Boolean, val seats: List<Seat>?,
         val title: String, val spot: String, val goal: String, val walkers: String, val ours: String, val line: String,

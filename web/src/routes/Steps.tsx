@@ -154,7 +154,7 @@ export function Steps(props: StepProps) {
                 </label>}
                 <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
                 {run && <Suspense><DrawingVoice run={run} /></Suspense>}
-                <p className="m-0 text-base">{readable(round.notes.text)} {!example && !together && !context && alone && <b>All five are you.</b>}</p>
+                <p className="m-0 text-base">{readable(round.notes.text)} {!example && !together && !context && alone && <b>All five are you.{seat === 1 && ' One arrow is enough to try it.'}</b>}</p>
               </DrawPad>
               {run && <button type="button" className="toggle mt-3" disabled={waiting} onClick={reveal}>Skip drawing, show the five</button>}
               {alone && room.now.answers.length > 0 && <button type="button" className="toggle mt-3" onClick={reveal}>Show it with {room.now.answers.length} of 5</button>}

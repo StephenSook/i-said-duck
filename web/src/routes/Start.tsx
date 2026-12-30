@@ -19,7 +19,7 @@ import { GOALS, nice, readable } from '../ui/words.ts'
 
 const unavailable = () => <p role="alert">Recordings did not load. Reload to try again.</p>
 const RecordingLinks = lazy(() => import('../local/RecordingLinks.tsx').catch(() => ({ default: unavailable })))
-// The demo starts after 20 quiet seconds. The step somebody is waiting for comes down the line first.
+// The demo starts after 60 quiet seconds. The step somebody is waiting for comes down the line first.
 const IdleDemo = lazy(() => import('./Steps.tsx').catch(() => null).then(() => import('../reveal/IdleDemo.tsx')).catch(() => ({
   default: ({ open }: { open?: boolean }) => open ? <p role="alert">The example could not load. Reload to try again.</p> : <></>,
 })))

@@ -1,5 +1,6 @@
 import { runFacts, type RunSource } from '../local/recorded.ts'
 import type { LocalShown } from '../local/room.ts'
+import { openSeconds } from '../table/model.ts'
 import { goalResult } from '../local/lines.ts'
 import { ourTurret } from '../us.ts'
 import { useLayoutEffect, useMemo, useRef } from 'react'
@@ -16,7 +17,7 @@ export function ResultSummary({ shown, verdict = false }: { shown: LocalShown; v
   if (shown.coachReading) return <>
     <p className="m-0 text-base">{coachCredit}</p>
     <p className="m-0 text-xl leading-snug font-extrabold">{title}</p>
-    <p className="m-0 text-base">{ourLine(shown.reading)}</p>
+    <p className="m-0 text-base">{ourLine(shown)}</p>
     <p className="m-0">{count}</p>
     {shown.coachReading !== 'unsure' && <p className="m-0">{goalLine(shown)}</p>}
   </>
@@ -49,13 +50,13 @@ export type Extra = { visitor?: Draft | null | undefined; mine?: Seat | undefine
 
 /** All arrows on one map. `seen` (the dots) and `drawn` go from 0 to 1 during the reveal. */
 export function Picture({ world, shown, description, places, seen = 1, drawn = 1, inOrder = false, settled = true, visitor, mine, stood, guess }: { world: World; shown: LocalShown; description?: string; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
-  const { answers, reading } = shown
+  const { answers } = shown
   const progress = (i: number) => inOrder ? Math.max(0, Math.min(1, drawn * answers.length - i)) : drawn
   const spot = shown.notes.spot
   const us = shown.habit.id === ourTurret
   const setup = us ? 'Our turret' : SET_UP
   const { word, lit, outline } = spotResult(shown)
-  const open = settled && !shown.coachReading && answers.length > 0 && goalResult(shown).status !== 'uncertain' && reading.uncoveredFor > 0
+  const open = settled && !shown.coachReading && answers.length > 0 && goalResult(shown).status !== 'uncertain' && openSeconds(shown) > 0
   const room = word.length > SET_UP.length ? word : SET_UP
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   // Worked out once for these answers, not again for every frame of the reveal.

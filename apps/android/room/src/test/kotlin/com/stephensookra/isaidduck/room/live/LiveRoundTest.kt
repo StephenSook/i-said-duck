@@ -10,6 +10,45 @@ class LiveRoundTest {
 
     private fun reveal(name: String) = assertIs<View.Revealed>(assertIs<ServerMsg.Page>(serverMsg(fixture(name))).view)
 
+    @Test fun droneReachOfflineAndOnline() {
+        val record = madeUp.scenes.first()
+        val edge = record.spot.minBy { it.x }
+        fun check(distance: Double, smokes: Int, expected: GoalResult, tool: String = "Drone") {
+            val answers = (1..(smokes + 1)).map { number ->
+                val end = edge.copy(x = edge.x - if (number == 1) distance else 1.5)
+                val stamp = Stamp(if (number == 1) tool else "Smoke", 1.0)
+                LiveAnswer(Seat(number), now.id, listOf(end.copy(x = end.x - 2), end), 0.0, stamp, record.spotLevel)
+            }
+            val offline = madeUp.shown(now.id, record.scene.id, now.wording, Kind.First, listOf(Goal.OneClears),
+                answers.map { Answer(it.seat, it.draft) })
+            val arrivals = answers.map {
+                LiveShown.Arrival(null, it.seat, it.seat != Seat(1) || distance <= madeUp.constants.abilityReach)
+            }
+            val live = now.copy(notes = now.notes.copy(spot = record.spot, spotLevel = record.spotLevel),
+                entryAt = record.entryAt, answers = answers, goals = listOf(LiveShown.Mark("clear-with-ability")),
+                reading = LiveShown.Reading(emptyList(), arrivals,
+                    sure = tool == "Drone", goalsMet = listOf(false), usedAbility = answers.map { it.seat }))
+            if (expected == GoalResult.Uncertain && tool == "Drone") {
+                val corrected = listOf(offline.copy(coachReading = CoachReading(emptyList())).details, live.copy(choice = JsonArray(emptyList())).details(madeUp))
+                for (facts in corrected) assertEquals("Our reading was too close to call.", facts.ourLine)
+            }
+            for (facts in listOf(offline.details, live.details(madeUp))) {
+                assertEquals(expected, facts.result)
+                if (tool == "Smoke") assertTrue("A smoke does not find" in facts.reason.orEmpty())
+                else if (expected == GoalResult.Uncertain) {
+                    assertEquals(TableWords.UNSURE, facts.spotWord)
+                    assertNotNull(facts.closeCall)
+                }
+            }
+        }
+        check(1.5, 1, GoalResult.Met)
+        check(1.5, 2, GoalResult.Met)
+        check(2.9, 2, GoalResult.Uncertain)
+        check(3.1, 2, GoalResult.Uncertain)
+        // Nobody has a drone, so the reach settles nothing. Who stands there is close, and the smoke still needs its line.
+        check(0.5, 0, GoalResult.Uncertain, tool = "Smoke")
+    }
+
     @Test fun liveCorrectionAndOldRound() {
         val shown = reveal("view-revealed-corrected").now
         val facts = shown.details(madeUp)
@@ -95,18 +134,32 @@ class LiveRoundTest {
         val many = now.copy(reading = now.reading.copy(seats = listOf(Seat(1), Seat(2))))
         assertEquals("2 reach it", many.details(madeUp).spotWord)
         assertEquals("Seats 1 and 2 reach the spot in time.", many.details(madeUp).spotLine)
-        val ability = now.copy(reading = now.reading.copy(
+        val ability = now.copy(goals = listOf(LiveShown.Mark("clear-with-ability")),
+            answers = now.answers.map { if (it.seat == Seat(2)) it.copy(stamp = Stamp("Drone", 1.0)) else it },
+            reading = now.reading.copy(
             seats = emptyList(), arrivals = listOf(LiveShown.Arrival(null, Seat(2), true)), usedAbility = listOf(Seat(2)),
         ))
         assertEquals("Seat 2 covers the spot with an ability.", ability.details(madeUp).spotLine)
         assertEquals("Seat 2 uses an ability after the first attacker goes in.",
             ability.copy(reading = ability.reading.copy(arrivals = emptyList())).details(madeUp).spotLine)
+        val smoked = ability.copy(answers = ability.answers.map {
+            if (it.seat == Seat(2)) it.copy(stamp = Stamp("Smoke", 1.0)) else it
+        }, habit = null)
+        val smoke = smoked.details(madeUp)
+        assertEquals(GoalResult.Missed, smoke.result)
+        assertTrue(smoke.clears.isEmpty())
+        assertEquals("Seat 2 uses a smoke. A smoke does not find the device.", smoke.reason)
+        val spent = smoked.copy(goals = listOf(LiveShown.Mark("ignore")),
+            answers = smoked.answers + LiveAnswer(Seat(5), now.id, listOf(now.scene.dot(Seat(5))), 0.0, null, 0, hold = true),
+            reading = smoked.reading.copy(goalsMet = listOf(false))).details(madeUp)
+        assertEquals("No clear", spent.spotWord)
+        assertEquals("Seat 2 used an ability here.", spent.spotLine)
         val late = ability.reading.copy(usedAbility = emptyList(), arrivals = listOf(
             LiveShown.Arrival(now.entryAt + 1, Seat(3)), LiveShown.Arrival(now.entryAt + 2, Seat(1)),
         ))
-        assertEquals("Seats 1 and 3 reach the spot after the first attacker goes in.", now.copy(reading = late).details(madeUp).spotLine)
+        assertEquals("Seats 1 and 3 reach the spot after the first attacker goes in.", ability.copy(reading = late).details(madeUp).spotLine)
         val mixed = ability.reading.copy(seats = listOf(Seat(1)))
-        assertEquals("Seat 2 covers the spot with an ability. Seat 1 reaches the spot in time.", now.copy(reading = mixed).details(madeUp).spotLine)
+        assertEquals("Seat 2 covers the spot with an ability. Seat 1 reaches the spot in time.", ability.copy(reading = mixed).details(madeUp).spotLine)
         assertEquals("", now.copy(answers = emptyList()).details(madeUp).spotLine)
         assertEquals("Nobody answered.", now.copy(answers = emptyList()).details(madeUp).title)
     }

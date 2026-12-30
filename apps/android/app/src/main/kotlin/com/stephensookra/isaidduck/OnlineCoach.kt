@@ -47,7 +47,10 @@ internal class OnlineCoach(
     var finishedSession by mutableStateOf<SessionPanel?>(null)
         private set
 
-    init { if (ticket == null && sessions.pages.isEmpty() && !sessions.unreadable) create() }
+    init {
+        if (sessions.pending.isNotEmpty()) sessions.retryPending()
+        else if (ticket == null && sessions.pages.isEmpty() && !sessions.unreadable) create()
+    }
 
     fun create() {
         if (call != null || live != null) return
@@ -161,80 +164,190 @@ internal class OnlineCoach(
     }
 }
 
-internal class SavedSessions(private val site: String, private val store: SeatStore) {
+internal class SavedSessions(
+    private val site: String, private val store: SeatStore,
+    val send: (SessionRequest, (Int, Boolean, String) -> Unit) -> Unit = ::sendSession,
+) {
     var pages by mutableStateOf(emptyList<SessionPanel>())
         private set
-    val unreadable: Boolean
+    // Keep each original ticket until its receipt is on disk, even after a successful reply.
+    private var entries by mutableStateOf(emptyMap<SessionPanel, WaitingSession>())
+    val pending get() = entries.keys.toList()
+    private val receiptsUnreadable: Boolean
+    private var waitingUnreadable by mutableStateOf(false)
+    val unreadable get() = receiptsUnreadable || waitingUnreadable
+    private var batch by mutableStateOf<Iterator<SessionPanel>?>(null)
+    val busy get() = batch != null || pending.any { it.busy }
+    var reason by mutableStateOf("")
+        private set
 
     init {
         val restored = runCatching { store.readSessions(site) }.getOrNull()
         pages = restored.orEmpty().mapNotNull { CoachSession.restore(it, site)?.let { page -> SessionPanel(page, this) } }
-        unreadable = restored == null || pages.size != restored.size
+        receiptsUnreadable = restored == null || pages.size != restored.size
+        val waiting = runCatching { store.readWaitingSession(site) }.getOrNull()
+        val now = store.now()
+        entries = waiting.orEmpty().mapNotNull { record ->
+            CoachSession.restore(record, site, now)?.let { SessionPanel(it, this) to record }
+        }.toMap()
+        waitingUnreadable = waiting == null || entries.size != waiting.size
+    }
+
+    fun forgetWaiting() = store.forgetWaiting(this)
+
+    fun clearWaiting(removed: Boolean) {
+        for (panel in pending) panel.forgetWaiting()
+        entries = emptyMap()
+        batch = null
+        waitingUnreadable = !removed
+        reason = if (removed) "" else "Could not forget the waiting rooms."
+    }
+
+    private fun expire() {
+        val now = store.now()
+        val fresh = entries.filterValues { it.isFresh(now) }
+        if (fresh.size == entries.size || waitingUnreadable) return
+        entries = fresh
+        waitingUnreadable = !store.saveWaitingSession(site, fresh.values.toList())
+    }
+
+    fun storeWaiting(page: SessionPanel): Boolean {
+        expire()
+        val record = page.waiting ?: return false
+        if (waitingUnreadable || !record.isFresh(store.now())) return false
+        // The coach can come back to a room that already waits here. This page then takes the older one's place.
+        val older = entries.keys.find { it !== page && it.sameRoom(page) }
+        if (older?.busy == true || (older == null && page !in entries && entries.size >= 4)) return false
+        val next = (if (older == null) entries else entries - older) + (page to (older?.let { entries[it] } ?: record))
+        if (!store.saveWaitingSession(site, next.values.toList())) return false
+        entries = next
+        return true
+    }
+
+    fun alreadyWaiting(page: SessionPanel) = pending.any { it.sameRoom(page) }
+
+    fun retryPending() {
+        if (busy) return
+        expire()
+        val queue = pending.iterator()
+        val notes = linkedSetOf<String>()
+        batch = queue
+        reason = ""
+        fun next() {
+            if (!queue.hasNext()) {
+                batch = null
+                return
+            }
+            val panel = queue.next()
+            if (panel !in entries) return next()
+            panel.save {
+                if (batch !== queue) return@save
+                val note = if (panel.stored || panel.note.isNotEmpty()) panel.note else CoachSession.RETRY_STORAGE_FAILED
+                if (note.isNotEmpty()) notes.add(note)
+                reason = notes.joinToString(" ")
+                next()
+            }
+        }
+        next()
     }
 
     fun update(page: SessionPanel): Boolean {
-        val others = pages.filterNot { it === page || it.link == page.link }
-        pages = if (page.gone) others else listOf(page) + others
-        return !unreadable && store.saveSessions(site, pages.mapNotNull { it.receipt })
+        val writingReceipts = page.gone || page.receipt != null
+        if (writingReceipts) {
+            val others = pages.filterNot { it === page || it.sameSession(page) }
+            pages = if (page.gone) others else listOf(page) + others
+            if (receiptsUnreadable || !store.saveSessions(site, pages.mapNotNull { it.receipt })) return false
+            for (saved in pages) saved.stored = true
+        }
+        val next = entries.filterKeys { panel ->
+            !(panel === page && page.shouldClearWaiting || writingReceipts && panel in pages)
+        }
+        if (next.size == entries.size) return true
+        if (waitingUnreadable || !store.saveWaitingSession(site, next.values.toList())) return false
+        entries = next
+        return true
     }
 }
 
 internal class SessionPanel(private val page: CoachSession, private val sessions: SavedSessions) {
     val receipt get() = page.receipt
+    fun sameSession(other: SessionPanel) = page.link == other.page.link
+    fun sameRoom(other: SessionPanel) = page.room != null && page.room == other.page.room
     var confirm by mutableStateOf(false)
     var busy by mutableStateOf(false)
         private set
     var stored by mutableStateOf(true)
-        private set
     var note by mutableStateOf("")
     var link by mutableStateOf(page.link)
         private set
     var gone by mutableStateOf(false)
         private set
 
-    fun save() = send(page.save())
+    val waiting get() = page.waiting
+    val shouldClearWaiting get() = page.shouldClearWaiting
+
+    fun forgetWaiting() = page.forgetWaiting()
+
+    fun save(done: () -> Unit = {}) {
+        if (page.shouldClearWaiting) {
+            stored = sessions.update(this)
+            return done()
+        }
+        val request = page.save() ?: return done()
+        if (sessions.storeWaiting(this)) return send(request, done)
+        val earlier = sessions.alreadyWaiting(this)
+        page.notSent(full = !earlier && sessions.pending.size >= 4, earlier = earlier)
+        note = page.note
+        done()
+    }
+
     fun open() {
         confirm = false
         send(page.open())
     }
     fun remove() = send(page.remove())
 
-    private fun send(request: SessionRequest?) {
+    private fun send(request: SessionRequest?, done: () -> Unit = {}) {
         if (request == null) return
         busy = true
         note = ""
-        val builder = seasonRequest(request.url).newBuilder()
-        request.authorization?.let { builder.header("Authorization", it) }
-        request.contentType?.let { builder.header("Content-Type", it) }
-        val call = roomClient.newCall(builder.method(request.method, request.body?.encodeToByteArray()?.toRequestBody()).build())
-        call.timeout().timeout(5, TimeUnit.SECONDS)
-        // Finish saving the key even if the coach leaves this screen.
-        Dispatchers.IO.asExecutor().execute {
-            var json = false
-            var body = ""
-            val status = try {
-                call.execute().use { reply ->
-                    json = reply.header("Content-Type")?.substringBefore(';')?.trim() == "application/json"
-                    if (json && request.method == "POST" && reply.isSuccessful) {
-                        val source = requireNotNull(reply.body).source()
-                        if (!source.request(8193L)) body = source.readUtf8()
-                    }
-                    reply.code
-                }
-            } catch (_: InterruptedIOException) { -1 }
-            catch (_: java.io.IOException) { 0 }
-            after(0) {
-                page.receive(status, json, body)
-                confirm = false
-                link = page.link
-                gone = page.gone
-                note = page.note
-                if (gone || (request.method == "POST" && link != null)) {
-                    stored = sessions.update(this)
-                    if (gone && !stored) note = "Could not remove the saved link from this phone."
-                }
-                busy = false
+        sessions.send(request) { status, json, body ->
+            page.receive(status, json, body)
+            confirm = false
+            link = page.link
+            gone = page.gone
+            note = page.note
+            if (gone || (request.method == "POST" && page.shouldClearWaiting)) {
+                stored = sessions.update(this)
+                if (gone && !stored) note = "Could not remove the saved link from this phone."
             }
+            busy = false
+            done()
         }
+    }
+}
+
+private fun sendSession(request: SessionRequest, receive: (Int, Boolean, String) -> Unit) {
+    val builder = seasonRequest(request.url).newBuilder()
+    request.authorization?.let { builder.header("Authorization", it) }
+    request.contentType?.let { builder.header("Content-Type", it) }
+    val call = roomClient.newCall(builder.method(request.method, request.body?.encodeToByteArray()?.toRequestBody()).build())
+    call.timeout().timeout(5, TimeUnit.SECONDS)
+    // Finish saving the key even if the coach leaves this screen.
+    Dispatchers.IO.asExecutor().execute {
+        var json = false
+        var body = ""
+        val status = try {
+            call.execute().use { reply ->
+                json = reply.header("Content-Type")?.substringBefore(';')?.trim() == "application/json"
+                if (json && request.method == "POST" && (reply.isSuccessful || reply.code == 410)) {
+                    val source = requireNotNull(reply.body).source()
+                    if (!source.request(8193L)) body = source.readUtf8()
+                }
+                reply.code
+            }
+        } catch (_: InterruptedIOException) { -1 }
+        catch (_: java.io.IOException) { 0 }
+        after(0) { receive(status, json, body) }
     }
 }

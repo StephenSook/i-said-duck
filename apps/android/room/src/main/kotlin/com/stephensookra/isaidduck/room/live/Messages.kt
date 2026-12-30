@@ -260,6 +260,17 @@ data class LiveShown(
     }
     @Serializable data class Why(val seat: Seat, val reason: Reason)
 
+    private fun steadyClears(c: Constants): Boolean {
+        val marks = goals.filter { it.goal == Goal.OneClears }
+        if (marks.isEmpty()) return true
+        fun met(grow: Double): List<Boolean> {
+            val count = answers.count { it.draft.visit(notes.spot, notes.spotLevel, entryAt, c, grow).clears }
+            return marks.map { if (it.who == "one") count == 1 else count > 0 }
+        }
+        val plain = met(0.0)
+        return met(c.spotSlack) == plain && met(-c.spotSlack) == plain
+    }
+
     fun details(content: Floor): RevealDetails {
         val arrows = answers.sortedBy { it.seat.number }.map { answer ->
             val at = reading.arrivals.firstOrNull { it.seat == answer.seat }?.at
@@ -267,12 +278,22 @@ data class LiveShown(
         }
         val marked = goals.map { it.goal }
         val clearOne = goals.map { it.who == "one" }
-        val met = coachReading?.goalsMet(marked, reading.goalsMet, clearOne) ?: reading.goalsMet
-        val [result, reason] = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
-            else goalResult(marked, met, coachReading != null || reading.sure, arrows)
         val answered = arrows.map { it.seat }
         val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }
-        val original = visits.filter { it.cleared }.map { it.seat }
+        val timely = arrows.filter { a -> visits.any { it.seat == a.seat && it.cleared } }
+        val original = timely.filter { it.draft.stamp?.ability?.lowercase() == "drone" }.map { it.seat }
+        val met = coachReading?.goalsMet(marked, reading.goalsMet, clearOne) ?: marked.mapIndexed { i, goal ->
+            when {
+                goal != Goal.OneClears -> reading.goalsMet.getOrNull(i) == true
+                clearOne[i] -> original.size == 1
+                else -> original.isNotEmpty()
+            }
+        }
+        val steady = coachReading != null || steadyClears(content.constants)
+        val [result, why] = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
+            else goalResult(marked, met, coachReading != null || reading.sure, arrows, steady)
+        val reason = why ?: if (steady && coachReading == null && original.isEmpty() && Goal.OneClears in marked)
+            toolReason(timely, habit?.ability) else null
         val used = answered.filter { it in reading.usedAbility }
         val owners = answered.filter { it in reading.seats }
         return RevealDetails(
@@ -287,7 +308,7 @@ data class LiveShown(
             used = used, goalsMet = met, clearOne = clearOne,
             plans = content.plans(arrows, used, reading.groups, corrected = coachReading != null),
             states = seats.associate { it.seat to it.state }, feelCount = feelCount ?: reasons.countFeel(answered),
-            coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure },
+            coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure && steadyClears(content.constants) },
         )
     }
 }

@@ -19,7 +19,7 @@ public enum Sentences {
     }
 
     static func timedWords(_ ability: String) -> String {
-        "Somebody clear the \(ability.lowercased()) in the first five seconds."
+        "Somebody clear the \(ability.lowercased()) right away."
     }
 
     static func seatWords(_ seat: Seat, _ ability: String) -> String {
@@ -175,11 +175,31 @@ extension Shown.Arrow {
     }
 }
 
-func goalResult(_ goals: [Goal], _ met: [Bool], _ sure: Bool, _ holds: [Bool]) -> (GoalResult, String?) {
+private func names(_ seats: [Seat]) -> String {
+    let numbers = seats.map { String($0.rawValue) }
+    guard let last = numbers.last else { return "" }
+    if seats.count == 1 { return "Seat \(last)" }
+    return "Seats \(numbers.dropLast().joined(separator: ", ")) and \(last)"
+}
+
+func toolReason(_ arrows: [Shown.Arrow], timely: [Seat], device: String?) -> String? {
+    let uses = arrows.filter { timely.contains($0.seat) && ["smoke", "flash"].contains($0.stamp?.ability.lowercased() ?? "") }
+    guard let tool = uses.first?.stamp?.ability.lowercased() else { return nil }
+    let who = names(uses.map(\.seat).sorted())
+    let thing = device?.lowercased() ?? "device"
+    if uses.allSatisfy({ $0.stamp?.ability.lowercased() == tool }) {
+        return "\(who) \(uses.count == 1 ? "uses" : "use") a \(tool). A \(tool) does not find the \(thing)."
+    }
+    return "\(who) use a smoke or a flash. Neither finds the \(thing)."
+}
+
+/// `steady` is false when a drone at the edge of its reach could change a marked answer.
+func goalResult(_ goals: [Goal], _ met: [Bool], _ sure: Bool, _ holds: [Bool], steady: Bool = true) -> (GoalResult, String?) {
     let matches = zip(goals, met).compactMap { $1 ? $0 : nil }
     if holds.count < 5 && !matches.contains(.oneClears) && goals.contains(where: { $0 != .oneClears }) {
         return (.uncertain, holds.isEmpty ? "Nobody answered, so there are too few to tell." : "\(holds.count) of 5 answered, too few to tell.")
     }
+    if !steady { return (.uncertain, nil) }
     if holds.count == 5 && !holds.contains(false) && goals.contains(.goAround) && !matches.contains(where: { $0 != .goAround }) {
         return (.missed, "All five stayed put, so nobody went around it.")
     }
@@ -235,6 +255,20 @@ extension Shown {
 }
 
 extension LiveShown {
+    private func steadyClears(_ constants: Constants) -> Bool {
+        let marks = goals.indices.filter { goals[$0] == .oneClears }
+        guard !marks.isEmpty else { return true }
+        func met(_ grow: Double) -> [Bool] {
+            let count = answers.count { answer in
+                SpotReading.Visit(answer.draft, arrival: nil, spot: round.notes.spot, level: spotLevel,
+                                  entry: entryAt, constants: constants, grow: grow).clears
+            }
+            return marks.map { clearOne[$0] ? count == 1 : count > 0 }
+        }
+        let plain = met(0)
+        return met(constants.spotSlack) == plain && met(-constants.spotSlack) == plain
+    }
+
     public func reveal(in content: some PlayingMap) -> RevealFacts {
         let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { answer in
             let at = reading.arrivals.first { $0.seat == answer.seat }?.at
@@ -243,11 +277,18 @@ extension LiveShown {
         let answered = Set(arrows.map(\.seat))
         let used = Set(reading.usedAbility ?? []).intersection(answered).sorted()
         let visits = reading.arrivals.filter { answered.contains($0.seat) }
-        let original = Set(visits.filter { $0.cleared == true }.map(\.seat)).sorted()
-        let met = coachReading?.goalsMet(goals, original: reading.goalsMet, clearOne: clearOne) ?? reading.goalsMet
-        let (result, reason) = coachReading == .unsure
+        let timely = visits.filter { $0.cleared == true }.map(\.seat)
+        let original = arrows.filter { timely.contains($0.seat) && $0.stamp?.ability.lowercased() == "drone" }.map(\.seat)
+        let met = coachReading?.goalsMet(goals, original: reading.goalsMet, clearOne: clearOne) ?? goals.indices.map { i in
+            if goals[i] == .oneClears { return clearOne[i] ? original.count == 1 : !original.isEmpty }
+            return reading.goalsMet.indices.contains(i) && reading.goalsMet[i]
+        }
+        let steady = coachReading != nil || steadyClears(content.constants)
+        let (result, why) = coachReading == .unsure
             ? (GoalResult.uncertain, Sentences.cannotTell)
-            : goalResult(goals, met, coachReading != nil || reading.sure, answers.map(\.draft.hold))
+            : goalResult(goals, met, coachReading != nil || reading.sure, answers.map(\.draft.hold), steady: steady)
+        let reason = why ?? (steady && coachReading == nil && original.isEmpty && goals.contains(.oneClears)
+            ? toolReason(arrows, timely: timely, device: habit?.ability) : nil)
         let owners = Set(reading.seats).intersection(answered).sorted()
         var explanation: String?
         if result == .uncertain && reason == nil {
@@ -264,7 +305,7 @@ extension LiveShown {
                            feelCount: feelCount, plans: content.plans(arrows, used: used, groups: reading.groups, corrected: coachReading != nil),
                            goalsMet: met, clearOne: clearOne,
                            states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }),
-                           coachReading: coachReading, original: coachReading != nil && reading.sure ? original : nil,
+                           coachReading: coachReading, original: coachReading != nil && reading.sure && steadyClears(content.constants) ? original : nil,
                            closeCall: explanation)
     }
 }
@@ -342,13 +383,6 @@ public struct RevealFacts: Equatable, Sendable {
         let seats = n == 1 ? "1 seat answered." : "\(n) seats answered."
         if alone { return n == 5 ? TableWords.all : "1 person alone. \(seats) 1 round." }
         return "\(seats) 1 live round. We do not know how many people played or who saw it before."
-    }
-
-    private func names(_ seats: [Seat]) -> String {
-        let numbers = seats.map { String($0.rawValue) }
-        guard let last = numbers.last else { return "" }
-        if seats.count == 1 { return "Seat \(last)" }
-        return "Seats \(numbers.dropLast().joined(separator: ", ")) and \(last)"
     }
 
     private var covered: [Seat] { Set(owners + clears).sorted() }
@@ -458,6 +492,10 @@ public struct RevealFacts: Equatable, Sendable {
         }
     }
 
+    private var spentWithoutClear: Bool {
+        !used.isEmpty && (reason != nil || !goals.contains(.oneClears))
+    }
+
     public var spotWord: String {
         if coachReading == .unsure { return "Not sure" }
         if coachReading != nil {
@@ -468,6 +506,7 @@ public struct RevealFacts: Equatable, Sendable {
         if result == .uncertain { return TableWords.unsure }
         if covered.count > owners.count { return "Covered" }
         if result == .met && owners.isEmpty && arrivals.isEmpty && used.isEmpty { return "The spot" }
+        if owners.isEmpty && spentWithoutClear { return "No clear" }
         if owners.isEmpty { return arrivals.isEmpty && used.isEmpty ? "Nobody took this job." : "Attackers go in first" }
         return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) reach it"
     }
@@ -484,6 +523,7 @@ public struct RevealFacts: Equatable, Sendable {
         }
         if owners.count == 1 { return "Only seat \(owners[0].rawValue) gets there in time." }
         if !owners.isEmpty { return "\(names(owners)) reach the spot in time." }
+        if spentWithoutClear { return jobLine }
         if !arrivals.isEmpty {
             return "\(names(arrivals)) \(arrivals.count == 1 ? "reaches" : "reach") the spot after the first attacker goes in."
         }

@@ -138,7 +138,7 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
                     selected = if (selected == number) 0 else number
                 }
             }
-            if (selected == number) SeatCode(link, "QR code for seat $number")
+            if (selected == number) SeatCode(link, "QR code for seat $number", follow = true)
         }
     }
     if (coach.ready) coach.ticket?.screenLink?.let { link ->
@@ -151,7 +151,7 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
                     selected = if (selected == -1) 0 else -1
                 }
             }
-            if (selected == -1) SeatCode(link, "Big screen QR code")
+            if (selected == -1) SeatCode(link, "Big screen QR code", follow = true)
             Text("Open this on a TV or a laptop. Everybody can look at it.")
         }
     }
@@ -254,6 +254,21 @@ private fun SavedSessionList(sessions: SavedSessions) {
     var selected by remember { mutableStateOf<SessionPanel?>(null) }
     val page = selected
     if (sessions.unreadable) Text("Could not read your saved sessions.")
+    val count = sessions.pending.size
+    if (count > 0) {
+        val retry = if (count == 1) "One room may be saved. Try again." else "$count rooms may be saved. Try again."
+        QuietButton(retry, enabled = !sessions.busy, onClick = sessions::retryPending)
+    }
+    val said = if (sessions.busy) "Trying again." else sessions.reason
+    if (said.isNotEmpty()) Text(said, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    if (count > 0) {
+        var forgetting by remember { mutableStateOf(false) }
+        if (forgetting) {
+            Text("Forget all waiting rooms? You may lose the chance to delete them.")
+            MainButton("Forget rooms", onClick = sessions::forgetWaiting)
+            QuietButton("Cancel") { forgetting = false }
+        } else QuietButton("Forget rooms") { forgetting = true }
+    }
     if (page != null) {
         BackHandler { selected = null }
         key(page) { SaveSession(page) }

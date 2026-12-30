@@ -68,7 +68,11 @@ export function watchFirst(boxes: Box[], spot: Point) {
   }
   const hits = newest.filter(b => b.hit && b.stood)
   take(hits.sort((a, b) => distance(a.stood!, spot) - distance(b.stood!, spot))[0], 'Closest to the centre')
-  take(newest.find(b => !b.there), 'Miss')
+  const first = picks[0]?.box
+  // The fairest pair is one match: same teams, same day, with the habit and without it.
+  const pair = first && newest.find(b => !b.there && b.date === first.date && b.opponent === first.opponent)
+  if (pair) take(pair, 'Miss, same match')
+  else take(newest.find(b => !b.there), 'Miss')
   if (picks.length) take(newest.find(b => picks.every(p => p.box.opponent !== b.opponent)), 'Different opponent')
   take(newest[0], 'Newest left')
   return picks

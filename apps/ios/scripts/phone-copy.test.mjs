@@ -24,6 +24,40 @@ for (const [phone, live, form, words] of [
   })
 }
 
+test('both phones use the same lost-save retry words', () => {
+  for (const file of ['../App/Screens/LiveRoom.swift', app + 'screens/OnlineCoachPages.kt']) {
+    assert.ok(read(file).includes('One room may be saved. Try again.'))
+  }
+})
+
+for (const [phone, screen, logic, count] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift', kit + 'CoachSession.swift', '\\(count)'],
+  ['Android', app + 'screens/OnlineCoachPages.kt', room + 'live/CoachSession.kt', '$count'],
+]) {
+  test(phone + ' explains how many rooms can retry', () => {
+    assert.ok(read(screen).includes(count + ' rooms may be saved. Try again.'))
+    assert.ok(read(screen).includes('Trying again.'))
+    assert.ok(read(logic).includes('Four rooms still wait for an answer. Try those again first.'))
+  })
+  test(phone + ' distinguishes first and later storage failures', () => {
+    for (const line of [
+      'This phone could not keep the delete key, so we did not save it. Try again.',
+      'This phone could not keep the delete key. An earlier try may still have saved this room. Try again.',
+    ]) assert.ok(read(logic).includes(line), line)
+  })
+}
+
+test('both phones store the waiting ticket before the save request starts', () => {
+  const ios = read(kit + 'CoachSession.swift')
+  const android = read(app + 'OnlineCoach.kt')
+  const guard = ios.indexOf('!beforeSave()')
+  assert.ok(guard >= 0 && guard < ios.indexOf('session.bytes(for: next'))
+  const store = android.indexOf('sessions.storeWaiting(this)')
+  assert.ok(store >= 0 && store < android.indexOf('send(request, done)'))
+  assert.ok(read('../App/RoomLine.swift').includes('waiting session '))
+  assert.ok(read(app + 'LiveRoom.kt').includes('waiting-session:$site'))
+})
+
 for (const [phone, file, seats] of [
   ['iPhone', '../App/Screens/TableScreen.swift', /^\s*seats$/m],
   ['Android', app + 'screens/TableScreen.kt', /for \(seat in Seat.all\)/],
@@ -186,6 +220,9 @@ for (const [phone, screen, logic] of [
       assert.ok(website.includes(line) && page.includes(line), line)
     }
     // A browser opened from a phone link does not have the app's delete key.
+    // The room server has two 410 answers. Only its own words tell a switch from a deleted session.
+    const off = 'The match files are closed now.'
+    assert.ok(read('../../../server/src/room.ts').includes("no(410, 'session', '" + off + "'") && read(logic).includes(off))
     assert.ok(website.includes('Open the link in this browser to delete the session.'))
     assert.ok(page.includes('Return to this app to delete the session.'))
     assert.ok(page.includes('Share the link'))

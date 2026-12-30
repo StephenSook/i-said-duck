@@ -334,7 +334,7 @@ test('the page we built, on the real server, loads a season first when it is nam
   await expect(page.getByRole('heading', { name: 'Season unavailable' })).toBeVisible()
 })
 
-test('seven devices play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {
+test('seven browsers play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'laptop', 'This test sets all seven device sizes itself.')
   test.setTimeout(90_000)
   const coachContext = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })

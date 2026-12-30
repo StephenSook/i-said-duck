@@ -52,6 +52,7 @@ it.each(calls.cases)('finds the seat, if any, in "$wording"', ({ wording, seat }
 it('does not tell the seat the call named that nothing changed for it', () => {
   const passed = {
     ...shown, wording: 'Seat 1, check the corner.', goals: [{ how: 'clear-with-ability', who: 'one' }],
+    answers: shown.answers.map(a => a.seat === 2 ? { ...a, stamp: { ability: 'Drone', at: 1 } } : a),
     reading: { sure: true, goalsMet: [true], arrivals: [{ seat: 2, at: 5, cleared: true }] },
   } as unknown as Shown
   const at = (seat: Seat, wording = passed.wording) => playerLine(seat, card, { ...passed, wording }, world.places)

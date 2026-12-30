@@ -13,7 +13,9 @@ export function idlePlayback(target: EventTarget, play: (on: boolean) => void, r
     clearTimeout(timer)
     for (const event of events) target.removeEventListener(event, reset, true)
   }
-  const schedule = (delay = 20_000) => {
+  // Somebody on the start page may be reading. An empty table on the big screen gets its picture sooner.
+  const quiet = repeat ? 20_000 : 60_000
+  const schedule = (delay = quiet) => {
     clearTimeout(timer)
     timer = setTimeout(() => {
       if (playing) return reset()

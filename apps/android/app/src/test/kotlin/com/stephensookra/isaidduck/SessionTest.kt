@@ -871,6 +871,122 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    // madeUp: true
+    @Test fun savingAnotherRoomKeepsTheFirstRequestAcrossRestart() {
+        val site = "https://example.org"
+        val codes = (0..9).map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity)
+        val sessions = store.sessions(site)
+        fun room(id: Int) = CoachSession(CoachTicket(site, codes[id], codes[1], codes.slice(2..6), wall))
+        val first = room(0)
+        val post = requireNotNull(first.save())
+        assertTrue(sessions.storeWaiting(SessionPanel(first, sessions)))
+        first.receive(0, false)
+        val other = room(7)
+        val panel = SessionPanel(other, sessions)
+        assertNotNull(other.save())
+        assertTrue(sessions.storeWaiting(panel))
+        other.receive(201, true, """{"id":"${codes[8]}","deleteKey":"${codes[9]}"}""")
+        assertTrue(sessions.update(panel))
+        val back = SeatStore(page.activity)
+        assertEquals(1, back.readSessions(site).size)
+        val attempts = mutableListOf<SessionRequest>()
+        val restarted = SavedSessions(site, back) { request, reply ->
+            attempts.add(request)
+            reply(0, false, "")
+        }
+        assertTrue(other.link != null && restarted.pages.single().link == other.link)
+        restarted.retryPending()
+        val retry = attempts.single()
+        assertTrue(post.method == retry.method && post.url == retry.url &&
+            post.body == retry.body && post.authorization == retry.authorization && post.contentType == retry.contentType)
+    }
+
+    // madeUp: true
+    @Test fun fourWaitThenRetryInOrderAndForgetStopsLateReplies() {
+        val site = "https://example.org"
+        val store = SeatStore(page.activity)
+        val codes = (0..9).map { it.toString().repeat(22) }
+        val replies = mutableListOf<(Int, Boolean, String) -> Unit>()
+        val sessions = SavedSessions(site, store) { _, reply -> replies.add(reply) }
+        fun room(c: Char) = SessionPanel(CoachSession(CoachTicket(site, c.toString().repeat(22),
+            codes[1], codes.slice(2..6), wall)), sessions)
+        val rooms = ('a'..'d').map { room(it) }
+        for (panel in rooms) {
+            panel.save()
+            replies.last()(0, false, "")
+        }
+        val fifth = room('e')
+        fifth.save()
+        assertFalse(fifth.busy)
+        assertEquals("Four rooms still wait for an answer. Try those again first.", fifth.note)
+        assertEquals(4, replies.size)
+        assertEquals(4, SavedSessions(site, SeatStore(page.activity)).pending.size)
+        sessions.retryPending()
+        sessions.retryPending()
+        assertTrue(sessions.busy)
+        assertEquals(5, replies.size)
+        replies.last()(404, true, "{}")
+        assertEquals(6, replies.size)
+        assertTrue(rooms[1].busy)
+        val body = """{"id":"${codes[8]}","deleteKey":"${codes[9]}"}"""
+        replies.last()(201, true, body)
+        replies.last()(429, true, "{}")
+        replies.last()(0, false, "")
+        assertFalse(sessions.busy)
+        assertTrue(sessions.reason.contains("This session is missing or was deleted."))
+        assertEquals(2, store.readWaitingSession(site).size)
+        assertEquals(1, store.readSessions(site).size)
+        sessions.pages.single().remove()
+        replies.last()(204, false, "")
+        assertTrue(store.readSessions(site).isEmpty())
+        sessions.retryPending()
+        val sent = replies.size
+        sessions.forgetWaiting()
+        replies.last()(201, true, body)
+        assertEquals(sent, replies.size)
+        assertTrue(rooms.all { it.waiting == null })
+        assertTrue(sessions.pending.isEmpty() && sessions.pages.isEmpty())
+        val back = SavedSessions(site, SeatStore(page.activity))
+        assertTrue(back.pending.isEmpty() && back.pages.isEmpty() && !back.unreadable)
+    }
+
+    @Test fun waitingTicketIsStoredBeforeSendAndRepeatedReceiptStaysOneRow() {
+        val site = "https://example.org"
+        val codes = (0..9).map { it.toString().repeat(22) }
+        val ticket = CoachTicket(site, codes[0], codes[1], codes.slice(2..6), wall)
+        val body = """{"id":"${codes[8]}","deleteKey":"${codes[9]}"}"""
+        val store = SeatStore(page.activity)
+        page.runOnIdle {
+            val sessions = store.sessions(site)
+            val first = CoachSession(ticket)
+            assertNotNull(first.save())
+            val panel = SessionPanel(first, sessions)
+            assertTrue(sessions.storeWaiting(panel))
+            assertTrue(codes[0] == store.readWaitingSession(site).single().ticket.invite.room)
+            first.receive(201, true, body)
+            assertTrue(sessions.update(panel))
+            assertTrue(store.readWaitingSession(site).isEmpty())
+
+            val retry = CoachSession(ticket)
+            assertNotNull(retry.save())
+            val replay = SessionPanel(retry, sessions)
+            assertTrue(sessions.storeWaiting(replay))
+            retry.receive(201, true, body)
+            assertTrue(sessions.update(replay))
+            assertEquals(1, sessions.pages.size)
+            assertEquals(1, store.readSessions(site).size)
+
+            val refused = CoachSession(ticket)
+            assertNotNull(refused.save())
+            val refusal = SessionPanel(refused, sessions)
+            assertTrue(sessions.storeWaiting(refusal))
+            refused.receive(403, true, "{}")
+            assertTrue(sessions.update(refusal))
+            assertTrue(store.readWaitingSession(site).isEmpty())
+        }
+    }
+
     @Test fun aNewSessionRestoresTheDrawingAndSendsTheHeldLock() {
         val first = page.runOnIdle { start() }
         page.runOnIdle {

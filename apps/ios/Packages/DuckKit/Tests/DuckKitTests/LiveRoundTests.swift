@@ -3,6 +3,62 @@ import Testing
 @testable import DuckKit
 
 @Suite struct LiveRoundTests {
+    @Test func droneReachOfflineAndOnline() throws {
+        let content = try madeUp()
+        let record = try #require(content.scenes.first)
+        let edge = try #require(record.spot.min { $0.x < $1.x })
+        func json(_ value: some Encodable) throws -> Any {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
+        }
+        let notes: [String: Any] = ["text": "Made up", "early": try json(content.habits[0].early),
+                                    "spot": try json(record.spot), "spotLevel": record.spotLevel]
+        func check(_ distance: Double, smokes: Int, expected: GoalResult, tool: String = "Drone") throws {
+            let answers = Seat.allCases.prefix(smokes + 1).map { seat in
+                let x = edge.x - (seat == .one ? distance : 1.5)
+                var draft = Draft(path: [Point(x: x - 2, y: edge.y), Point(x: x, y: edge.y)],
+                                  stamp: Stamp(ability: seat == .one ? tool : "Smoke"))
+                draft.endLevel = record.spotLevel
+                return Answer(seat: seat, draft: draft)
+            }
+            let rows = try answers.map { answer in
+                var row = try #require(json(answer.draft) as? [String: Any])
+                row["seat"] = answer.seat.rawValue
+                row["roundId"] = "made-up"
+                return row
+            }
+            let arrivals = answers.map {
+                ["seat": $0.seat.rawValue, "cleared": $0.seat != .one || distance <= content.constants.abilityReach] as [String: Any]
+            }
+            let reading: [String: Any] = ["sure": tool == "Drone", "goalsMet": [false], "arrivals": arrivals, "seats": [],
+                                          "groups": [], "uncoveredFor": 0, "usedAbility": answers.map(\.seat.rawValue)]
+            var live: [String: Any] = ["id": "made-up", "scene": try json(record.scene), "notes": notes,
+                "roundEndsAt": record.roundEndsAt, "entryAt": record.entryAt, "wording": "Clear it.",
+                "answers": rows, "reading": reading, "reasons": [], "goals": [["how": "clear-with-ability", "who": "one"]]]
+            let shown = try JSONDecoder().decode(LiveShown.self, from: JSONSerialization.data(withJSONObject: live))
+            let offline = Shown(round: shown.round, kind: .first, answers: answers, goals: [.oneClears], content: content)
+            if expected == .uncertain && tool == "Drone" {
+                live["coachReading"] = [Int]()
+                let corrected = try JSONDecoder().decode(LiveShown.self, from: JSONSerialization.data(withJSONObject: live))
+                #expect(corrected.coachReading == .seats([]) && corrected.reveal(in: content).original == nil)
+            }
+            for facts in [offline.reveal, shown.reveal(in: content)] {
+                #expect(facts.result == expected)
+                if tool == "Smoke" {
+                    #expect(facts.reason?.contains("A smoke does not find") == true)
+                } else if expected == .uncertain {
+                    #expect(facts.spotWord == TableWords.unsure)
+                    #expect(facts.closeCall != nil)
+                }
+            }
+        }
+        try check(1.5, smokes: 1, expected: .met)
+        try check(1.5, smokes: 2, expected: .met)
+        try check(2.9, smokes: 2, expected: .uncertain)
+        try check(3.1, smokes: 2, expected: .uncertain)
+        // Nobody has a drone, so the reach settles nothing. Who stands there is close, and the smoke still needs its line.
+        try check(0.5, smokes: 0, expected: .uncertain, tool: "Smoke")
+    }
+
     @Test func rebuildEveryStoredWalk() throws {
         let content = try madeUp()
         #expect(Set(content.places.keys) == Set(content.scenes.map(\.scene.id)))
@@ -84,19 +140,19 @@ import Testing
             row["roundId"] = room.roundID
             return row
         }
-        func live(_ answers: [[String: Any]], sure: Bool = true, special: Bool = false) throws -> RevealFacts {
+        func live(_ answers: [[String: Any]], sure: Bool = true, special: Bool = false, avoid: Bool = false) throws -> RevealFacts {
             let arrivals = zip(solo.answers, solo.reading.visits).map { answer, visit in
                 ["seat": answer.seat.rawValue, "at": visit.arrival as Any, "cleared": visit.clears] as [String: Any]
             }
             let used = zip(solo.answers, solo.reading.visits).compactMap { $1.reaches ? $0.seat.rawValue : nil }
-            let reading: [String: Any] = ["usedAbility": used, "seats": solo.reading.owners.map(\.rawValue), "goalsMet": solo.reading.goalsMet,
+            let reading: [String: Any] = ["usedAbility": used, "seats": avoid ? [] : solo.reading.owners.map(\.rawValue), "goalsMet": avoid ? [false] : solo.reading.goalsMet,
                                           "sure": sure, "groups": special ? [[1], [2], [5, 4, 3]] : [], "uncoveredFor": content.constants.openWindow,
                                           "arrivals": answers.isEmpty ? [] : arrivals]
             let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt, "entryAt": 7,
                                        "notes": ["early": early, "text": notes.text, "spot": spot],
                                        "seats": special ? [["seat": 1, "state": "opened-late"], ["seat": 5, "state": "refused"]] : [],
                                        "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": [],
-                                       "goals": [["who": "one", "how": "clear-with-ability", "grade": "best"]]]
+                                       "goals": [["who": "one", "how": avoid ? "ignore" : "clear-with-ability", "grade": "best"]]]
             let data = try JSONSerialization.data(withJSONObject: json)
             let shown = try JSONDecoder().decode(LiveShown.self, from: data)
             let table = TableModel(content: content, live: shown)
@@ -113,6 +169,17 @@ import Testing
         }
         let shown = try live(answers)
         #expect(shown == solo.reveal)
+        if leave == 0 {
+            var smoke = answers
+            let index = try #require(smoke.firstIndex { $0["seat"] as? Int == 2 })
+            smoke[index]["stamp"] = ["ability": "Smoke", "at": 1]
+            let facts = try live(smoke)
+            #expect(facts.result == .missed && facts.clears.isEmpty)
+            #expect(facts.reason == "Seat 2 uses a smoke. A smoke does not find the device.")
+            let spent = try live(smoke, avoid: true)
+            #expect(spent.spotWord == "No clear")
+            #expect(spent.spotLine == "Seat 2 used an ability here.")
+        }
         #expect(shown.spoken.contains("The call named Seat 1.") == (leave == 0))
         #expect(try !live(answers, sure: false).spoken.contains("The call named"))
         #expect(shown.requestLine(alone: false).hasPrefix("The coach asked for one."))

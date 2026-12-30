@@ -67,7 +67,7 @@ test('the coach button plays a test tone only on request and stops on leaving', 
   await expect.poll(paused).toBe(true)
 })
 
-const when = 'Somebody clear the alarm box in the first five seconds.'
+const when = 'Somebody clear the alarm box right away.'
 test('Say when opens one pad, the recorded retry, comparison and card', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await withRecording(page, [rounds[0]!, { ...rounds[1]!, wording: when, recordedOn: '2030-01-03' }])
@@ -301,7 +301,7 @@ test('idle plays the whole recording, then a touch or key gives the same page ba
   await page.mouse.move(10, 10)
   const before = await snapshot()
   const demo = page.locator('[data-idle-demo]')
-  await page.clock.fastForward(20_000)
+  await page.clock.fastForward(60_000)
   await expect(demo).toContainText('Recorded run, not you')
   await expect(demo).toContainText(FIRST_WORDS)
   await page.clock.runFor(8300)

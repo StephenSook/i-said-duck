@@ -43,6 +43,7 @@
     "check:types": "pnpm typecheck",
     "check:lint": "pnpm lint",
     "ide:rule": "node --import tsx scripts/ide_rule.ts",
+    "ide:rule:plain": "vitest run scripts/ide_rule_plain.test.ts",
     "check:words": "pnpm words",
     "check:facts": "tsx scripts/check_facts.ts",
     "check:look": "pnpm look",

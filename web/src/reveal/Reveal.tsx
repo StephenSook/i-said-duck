@@ -23,7 +23,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf, type Plan } from './plans.ts'
-import { and, coachCredit, ourLine, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
+import { and, coachCredit, ourLine, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut, wordLines } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -74,7 +74,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
   const { title, call, count } = resultLines(shown)
   const { status, reason } = goalResult(shown)
   const spot = count ? '' : status === 'uncertain' && !reason ? closeCall(shown) + ' So we do not score it.' : spotLine(shown)
-  const headline = count ? [shown.coachReading && !big ? '' : call, extraWalkers(shown)].filter(Boolean).join(' ') : big ? spot : requestLine(shown, alone) || spot
+  const headline = count ? [shown.coachReading && !big ? '' : call, extraWalkers(shown)].filter(Boolean).join(' ') : reason || (big ? spot : requestLine(shown, alone) || spot)
   const showVerdict = shown.coachReading ? shown.coachReading !== 'unsure' : status === 'missed'
   const verdict = !big && showVerdict ? goalLine(shown) : ''
   const spent = spentLine(shown)
@@ -164,11 +164,11 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
         <div className="card">
           <div {...after(said)}>
             <div className="grid gap-3">
-              {shown.coachReading && <p className="m-0 text-base">{ourLine(shown.reading)}</p>}
+              {shown.coachReading && <p className="m-0 text-base">{ourLine(shown)}</p>}
               {onRead && <CoachRead shown={shown} onRead={onRead} busy={busy}>{readNotice}</CoachRead>}
               {spot && spot !== headline && <p className="m-0">{spot}</p>}
               {verdict && verdict !== headline && <p className="m-0">{verdict}</p>}
-              {!shown.coachReading && status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
+              {!shown.coachReading && status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading, shown)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
               <PlayersSaid shown={shown} />
               {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored.</p>}
@@ -186,6 +186,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
 export function PlayersSaid({ shown }: { shown: Shown }) {
   const parts = (useContext(InLiveRoom) ? liveParts : reasonParts)(shown.wording)
   const said = new Set(shown.reasons.filter(r => shown.answers.some(a => a.seat === r.seat)).map(r => r.reason.word.toLowerCase()))
+  const took = wordLines(shown)
   if (!parts.some(p => p.key && said.has(p.key))) return <p className="typed m-0">"{shown.wording}"<FeelLine shown={shown} /></p>
   return (
     <p className="typed m-0" data-said=""><b className="block">Players said</b>
@@ -194,6 +195,7 @@ export function PlayersSaid({ shown }: { shown: Shown }) {
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>
       })}
       <FeelLine shown={shown} />
+      {took.map(line => <span key={line} className="mt-1 block text-base">{line}</span>)}
     </p>
   )
 }

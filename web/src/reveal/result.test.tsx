@@ -5,7 +5,9 @@ import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
 import { keep } from '../local/keep.ts'
-import { SEATS } from '../local/room.ts'
+import { coverageAt } from '../table/model.ts'
+import { suggestedLine } from '../ui/CoachForms.tsx'
+import { apply, newRoom, readRound, viewFor, SEATS } from '../local/room.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
 import { Results } from '../routes/Saved.tsx'
 import { CardView } from './CardView.tsx'
@@ -312,4 +314,36 @@ it('a refused arrow is never called no answer', () => {
       expect(text).toMatch(/Seats? 4.*no answer/)
     }
   } finally { vi.unstubAllGlobals() }
+})
+
+const smoke = () => show({ ...go(2, 18), stamp: { ability: 'Smoke', at: 1 } })
+const whySmoke = 'Seat 2 uses a smoke. A smoke does not find the alarm box.'
+
+it('explains a smoke once on the reveal and leaves the empty spot open in replay', () => {
+  const shown = smoke()
+  expect(shown.reading.goalsMet).toEqual([true])
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  const html = render(<MemoryRouter><Reveal world={world} shown={shown} alone /></MemoryRouter>)
+  expect(resultTitle(shown)).toBe('1 arrow, 1 plan.')
+  expect(html).toContain(`<p class="big-line">${whySmoke}</p>`)
+  expect(html).not.toMatch(/has the job|spot is covered|uses an ability after/)
+  expect(lit(picture(shown))).toEqual([])
+  expect(coverageAt(shown, shown.entryAt)).toBe('Open')
+})
+
+it('refuses the job until the coach corrects the smoke, then credits the coach on the card', () => {
+  const base = newRoom(madeUp)
+  const shown = { ...smoke(), id: base.now.id }
+  const room = { ...base, phase: 'revealed' as const, shown: [shown] }
+  const plan = { ...suggestedLine(shown), type: 'finish' as const, roundId: shown.id, who: 'Seat 2' }
+  expect(apply(room, 'coach', plan, { now: 0 })).toMatchObject({ refused: { field: 'leftOpen' } })
+  const step = apply(readRound(room, shown.id, [2]), 'coach', plan, { now: 0 })
+  if ('refused' in step) throw Error(step.refused.why)
+  const view = viewFor('coach', step.room)
+  if (view.phase !== 'finished') throw Error(view.phase)
+  expect(view.line).toContain('Seat 2 checks it with a drone')
+  const chat = cardText(view.line, view.card, step.room.shown[0]!)
+  expect(chat).toContain('Seat 2 cleared it.')
+  expect(chat).toContain('Our reading was that nobody cleared it.')
+  expect(chat).not.toContain(whySmoke)
 })

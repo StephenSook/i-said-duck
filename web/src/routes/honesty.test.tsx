@@ -62,7 +62,8 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   expect(html).toContain('camera')
   expect(html).toContain('Bluetooth')
   expect(html).toContain('room file')
-  expect(html).toContain('On every phone, the room file and its key stay until you leave that room')
+  expect(html).toContain('The room file and its key stay until you leave.')
+  expect(html).toContain('or 24 hours after an unanswered save')
   // What other people can see, and what a backup can hold. The apps do all four of these.
   expect(html).toContain('Anyone who sees your widget can read your last finished line')
   expect(html).toContain('They never show your words or arrows')

@@ -44,9 +44,9 @@ export function Privacy() {
       <div className="mt-16 grid gap-4 pt-6">
         <h2 className="m-0 text-2xl leading-tight font-black">Phone apps</h2>
         <p className="m-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves when read.</p>
-        <p className="m-0">Android keeps links and seat keys for up to four live rooms, and one coach key. They expire 24 hours after their last save.</p>
-        <p className="m-0">On iPhone and iPad, seat keys have no time limit. Coach keys go when you finish. "Forget rooms" clears live keys, codes and links.</p>
-        <p className="m-0">Offline rooms use Bluetooth. The camera reads codes and cards. The microphone types words. Neither saves anything. On every phone, the room file and its key stay until you leave that room.</p>
+        <p className="m-0">Android keeps links and seat keys for up to four live rooms, and coach keys, for 24 hours after their last save.</p>
+        <p className="m-0">On iPhone and iPad, seat keys have no time limit. Coach keys go when you finish, or 24 hours after an unanswered save. "Forget rooms" clears live keys, codes and links.</p>
+        <p className="m-0">Offline rooms use Bluetooth. The camera reads codes and cards. The microphone types words. Neither saves anything. The room file and its key stay until you leave.</p>
         <h3 className="mt-4 mb-0 text-xl leading-tight font-black">{voice ? 'Sharing' : 'What others may see'}</h3>
         <ul className="m-0 grid list-none gap-3 p-0">
           <li><strong>Widget.</strong> Anyone who sees your widget can read your last finished line. On iPhone, "Clear the widget" removes it.</li>

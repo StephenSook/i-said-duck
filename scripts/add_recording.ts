@@ -17,7 +17,7 @@ import { opened, sessionId } from '../web/src/local/session.ts'
 import { FIRST_WORDS } from '../web/src/ui/Sentence.tsx'
 import { Refusal, soundFile } from './voice.ts'
 
-const known = [FIRST_WORDS, 'Seat 2, clear the alarm box before we go in.', 'Somebody clear the alarm box in the first five seconds.']
+const known = [FIRST_WORDS, 'Seat 2, clear the alarm box before we go in.', 'Somebody clear the alarm box right away.']
 const privateWords = /[\p{C}@\u2013\u2014\u2018-\u201d]|https?:|www\.|\d{6,}|\d:\d\d/iu
 const incomplete = 'Use a finished session with one answer from each of the same five seats in every round.'
 

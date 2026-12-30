@@ -4,13 +4,13 @@ import { inSpot, isUsable, readArrows } from '@duck/reader'
 import { distance, middle } from '../habits/cluster.ts'
 import { countOf } from '../habits/count.ts'
 import { ANSWER_MATCHES, ANSWER_ROUNDS, METRES } from '../habits/rule.ts'
-import { goalResult } from '../local/lines.ts'
+import { clearedSeats, goalResult } from '../local/lines.ts'
 import type { LocalShown } from '../local/room.ts'
 import { runTime } from '../reveal/replay.ts'
 
 function score(s: Shown, answers: Answer[], spot: Point[], goals = s.goals) {
   const reading = readArrows(answers, spot, goals, s.entryAt, { spotLevel: s.notes.spotLevel })
-  return goalResult({ answers, goals, reading }).status
+  return goalResult({ answers, goals, reading, notes: { spot, spotLevel: s.notes.spotLevel }, entryAt: s.entryAt }).status
 }
 
 export function smallestChange(s: LocalShown) {
@@ -18,7 +18,7 @@ export function smallestChange(s: LocalShown) {
   // Only a clear has a deadline. Going around and saving the ability depend on the path alone.
   if (!s.goals.some(g => g.how === 'clear-with-ability')) return null
   // Changing one departure can remove at most one extra clear.
-  if (s.reading.arrivals.filter(a => a.cleared).length > 2) return null
+  if (clearedSeats(s).length > 2) return null
   const runs = s.answers.flatMap(a => !a.hold && a.stamp && s.reading.usedAbility.includes(a.seat)
     ? [{ a, cast: runTime(a) * a.stamp.at }] : [])
   const limits = { topSpeed: constants.topSpeed, roundEndsAt: s.roundEndsAt }

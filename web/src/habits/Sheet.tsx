@@ -56,11 +56,13 @@ export function Sheet({ look, data, close }: { look: Look; data: HabitData; clos
   const empty = 'No habits to list for this opponent and map.'
   const stop = 'Stop planning for these'
   const check = 'Who checks it:'
+  // The rule in docs/METHOD.md: the early rate is at least twice the other teams' rate.
+  const rule = 'Only what they do at least twice as often as other teams.'
   const text = () => [name, ...current.flatMap(h => [...Object.values(summary(h, data)), check + ' __________']),
     ...(gone.length ? [stop, ...gone.flatMap(h => {
       const w = summary(h, data)
       return [w.title, w.agent, w.first, w.later]
-    })] : []), !current.length && !gone.length && empty].filter(Boolean).join('\n')
+    })] : []), !current.length && !gone.length ? empty : rule].filter(Boolean).join('\n')
 
   return (
     <section className="card hb-plan" ref={sheet} tabIndex={-1} aria-label="Opponent sheet" onKeyDown={e => { if (e.key === 'Escape') close() }}>
@@ -71,7 +73,7 @@ export function Sheet({ look, data, close }: { look: Look; data: HabitData; clos
       </div>
       <h1 className="hb-title">{look.team} • {nice(look.map)}</h1>
       {data.madeUp && <span className="tag justify-self-start">Made-up season</span>}
-      {!current.length && !gone.length && <p>{empty}</p>}
+      <p className="m-0">{!current.length && !gone.length ? empty : rule}</p>
       {current.map(h => {
         const w = summary(h, data)
         const at = middle(h.spot)

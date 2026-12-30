@@ -32,7 +32,7 @@ const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: s
   1: { text: __MARKED_READER_RESULT__, guesses: __READER_GUESSES__, command: 'pnpm -s reader:count',
     method: `We test small shifts in the paths up to ${constants.shakes.toLocaleString('en-US')} times. If the answer changes more than 1 time in ${1 / constants.unsureAbove}, we say "Too close to call".` },
   5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count',
-    method: "In this browser, we check each screen for another player's arrow, the coach's good answers and the later count." },
+    method: "In this browser, we check each screen for another player's arrow, the coach's good answers and the later count. The command counts the screens. web/e2e/peek.spec.ts opens each one." },
   // This counts the made-up habits, so it only stands beside them.
   ...(season.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count',
     method: 'We count one team, on one map, on one side, in every round where they could have done it.' } }),

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
 import { stopsAt } from './replay.ts'
-import { cardText, countPlans, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, worstFirst } from './say.ts'
+import { cardText, countPlans, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, worstFirst, wordLines } from './say.ts'
 import { firstLine, ticks, whenLine } from './TimeStrip.tsx'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
@@ -151,4 +151,15 @@ it('uses the real gap when close arrivals round to different seconds', () => {
   expect(firstLine(shown([go(1, 23, 3), go(2, 23, 3, 0.3)], 3.6))).toBe(
     'Seat 1 is there first, at 3 s, less than 1 s before the first attacker goes in. Seat 2 comes less than 1 s later.',
   )
+})
+
+it('says who took each word this way and who chose a move', () => {
+  const reason = (word: string, basis: 'chose-it' | 'took-it-this-way') => ({ word, basis })
+  const answers = [1, 2, 3, 4].map(seat => ({ seat })) as Parameters<typeof wordLines>[0]['answers']
+  expect(wordLines({ answers, reasons: [
+    { seat: 3, reason: reason('Clear', 'took-it-this-way') }, { seat: 1, reason: reason('clear', 'took-it-this-way') },
+    { seat: 2, reason: reason('clear', 'chose-it') }, { seat: 4, reason: reason('somebody', 'chose-it') },
+    { seat: 5, reason: reason('clear', 'chose-it') },
+  ] })).toEqual(['"clear": Seats 1 and 3 took it this way. Seat 2 chose this move.', '"somebody": Seat 4 chose this move.'])
+  expect(wordLines({ answers, reasons: [] })).toEqual([])
 })

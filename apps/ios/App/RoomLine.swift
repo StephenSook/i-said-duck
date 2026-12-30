@@ -103,6 +103,7 @@ private struct Locked {
         for item in items {
             guard let name = item[kSecAttrAccount as String] as? String else { continue }
             if ["last room", "damaged link", "damaged seat", "online coach"].contains(name) ||
+                name.hasPrefix("waiting session ") ||
                 name.wholeMatch(of: #/wss?://[^/]+/api/rooms/[a-zA-Z0-9_-]{22}/socket/#) != nil {
                 if !Locked(name: name).remove() { ok = false }
             }
@@ -369,26 +370,11 @@ private struct Locked {
     }
 }
 
-/// Keep receipts apart from the short-lived ticket, even when the next room opens.
-@MainActor @Observable final class SavedSessions {
-    private let item: Locked
-    private(set) var pages: [CoachSession] = []
-    private(set) var unreadable = false
+extension Locked: SessionItem {}
 
-    init(site: RoomSite) {
-        item = Locked(name: "saved sessions " + site.origin)
-        do {
-            guard let data = try item.readData() else { return }
-            let receipts = try JSONDecoder().decode([SessionReceipt].self, from: data)
-            pages = receipts.compactMap { CoachSession($0, site: site) }
-            unreadable = pages.count != receipts.count
-        } catch { unreadable = true }
-    }
-
-    func update(_ page: CoachSession) -> Bool {
-        pages.removeAll { $0 === page || $0.link == page.link }
-        if page.receipt != nil { pages.insert(page, at: 0) }
-        guard !unreadable else { return false }
-        return pages.isEmpty ? item.remove() : item.write(pages.compactMap(\.receipt))
+extension SavedSessions {
+    convenience init(site: RoomSite) {
+        self.init(site: site, item: Locked(name: "saved sessions " + site.origin),
+                  waitingItem: Locked(name: "waiting session " + site.origin))
     }
 }

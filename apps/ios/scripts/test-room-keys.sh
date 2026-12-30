@@ -12,10 +12,11 @@ import Security'
   printf '%s\n' "$code"
   cat <<'SWIFT'
 func check() throws {
-    let live = ["last room", "damaged link", "damaged seat",
+    let live = ["last room", "damaged link", "damaged seat", "online coach",
+                "waiting session https://example.org",
                 "ws://localhost/api/rooms/aaaaaaaaaaaaaaaaaaaaaa/socket",
                 "wss://example.org/api/rooms/bbbbbbbbbbbbbbbbbbbbbb/socket"]
-    let keep = ["duck-room-made-up", "unrelated"]
+    let keep = ["duck-room-made-up", "unrelated", "saved sessions https://example.org"]
     let sample = ["madeUp: true"]
     defer { for name in live + keep { _ = Locked(name: name).remove() } }
     for name in live + keep {
