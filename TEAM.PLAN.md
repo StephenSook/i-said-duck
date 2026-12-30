@@ -136,6 +136,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 
 - `viewFor(role: Role, state: RoomState): View` is the only code that decides what a screen may see.
 - The server takes seat and role from the token. A client can never name its own seat.
+- The judges' link is the only exception. Its key sits after the #, leaves the address bar before anything else loads, and is never sent in an address. The browser's own history still keeps it.
 - These types compiled in strict mode on Stephen's Mac on December 26, and a planted mistake was caught. That was on TypeScript 7. Task 3 compiles them again on the version we ship, before we both freeze them.
 - **Before the reveal, the coach's room views carry early counts only** (`HabitEarly`). Habits used in live rooms are not in the public habit file until that room ends. The public map shows only habits kept for the solo path.
 - **Web addresses.** `POST /api/rooms` returns roomId, coachToken, screenCode and five seatCodes. `GET /api/rooms/:id/socket` opens the live room. `POST /api/sessions` saves a finished one. `GET /api/sessions/:id` reads a visitorToken from a header. `POST /api/sessions/:id/lock` takes a Draft and returns a visitorToken plus the opened session. `DELETE /api/sessions/:id` needs the coach's delete key. `GET /api/health`.
