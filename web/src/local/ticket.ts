@@ -18,8 +18,13 @@ export function openTicket(): RoomCreated {
 export const inviteLink = (page: 'play' | 'screen', roomId: string, seatCode: string, origin = location.origin) => `${origin}/${page}#${roomId}.${seatCode}`
 
 /** Reads a code from a link, or from what somebody typed: "ab2cd x7qk" and "AB2CD-X7QK" both work. */
-export function readInvite(text: string): { roomId: string; seatCode: string } | null {
-  const end = text.slice(text.indexOf('#') + 1).trim()
+export function readInvite(text: string, page?: 'play' | 'screen'): { roomId: string; seatCode: string } | null {
+  const hash = text.indexOf('#')
+  if (page && hash > 0 && text.slice(0, hash).trim()) {
+    const path = text.slice(0, hash).trim().replace(/\?.*$/, '').replace(/\/$/, '')
+    if (path !== page && !path.endsWith('/' + page)) return null
+  }
+  const end = text.slice(hash + 1).trim()
   const dotted = /^([\w-]+)\.([\w-]+)$/.exec(end)
   const live = /^([\w-]{22})(?:\s+|\s*-\s*)([\w-]{22})$/.exec(end)
   const practice = /^(\w+)[-\s]+(\w+)$/.exec(end)

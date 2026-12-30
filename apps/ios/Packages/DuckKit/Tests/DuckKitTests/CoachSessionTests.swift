@@ -65,6 +65,7 @@ import Testing
     @Test func waitingTicketCanRetryForOneDayWithoutChangingItsRequest() throws {
         let started = Date(timeIntervalSince1970: 1_000)
         let record = WaitingSession(try ticket(), savedAt: started)
+        #expect(record.isFresh(at: started.addingTimeInterval(-1)))
         #expect(record.isFresh(at: started.addingTimeInterval(86_399)))
         #expect(!record.isFresh(at: started.addingTimeInterval(86_400)))
         let stored = try JSONDecoder().decode(WaitingSession.self, from: JSONEncoder().encode(record))
@@ -96,6 +97,54 @@ import Testing
     private let tickets = Item()
     private func restart() -> SavedSessions {
         SavedSessions(site: site, item: receipts, waitingItem: tickets)
+    }
+
+    @Test func finishedWinsOverActiveAtStartupAndOnDiscard() throws {
+        let old = try ticket()
+        let active = Item()
+        func open() -> SavedSessions {
+            SavedSessions(site: site, item: receipts, waitingItem: tickets, activeItem: active)
+        }
+        _ = open().keepFinished(old)
+        #expect(active.write(try old.stored(match: false)))
+        let back = open()
+        #expect(active.data == nil)
+        #expect(active.write(old.saved))
+        back.discard(try #require(back.finished.first))
+        #expect(active.data == nil && open().finished.isEmpty)
+        var other = old.saved
+        other[1] = codes[8]
+        #expect(active.write(other))
+        _ = back.keepFinished(old)
+        let next = open()
+        next.discard(try #require(next.finished.first))
+        #expect(active.data != nil)
+    }
+
+    @Test func finishedIsNeverSentUntilChosen() async throws {
+        let sessions = restart()
+        let old = try CoachTicket(saved: ticket().saved + [codes[7]], site: site)
+        let restored = try CoachTicket(saved: old.stored(match: false), site: site)
+        #expect(restored.notes.choices.isEmpty)
+        var listed = old
+        let choice = #"{"id":"h","team":"Secret team","map":"Map","side":"attack","ability":"Smoke","early":{"hits":31,"rounds":50,"from":"2026-08-01","to":"2026-08-02"}}"#
+        listed.notes.choices = [try JSONDecoder().decode(CoachPage.Choice.self, from: Data(choice.utf8))]
+        #expect(try !listed.stored(match: true).joined().contains("Secret team"))
+        _ = sessions.keepFinished(restored)
+        let back = restart()
+        await back.retryPending { _ in Issue.record("No permission to publish") }
+        let page = try #require(back.finished.first)
+        #expect(back.waiting.isEmpty)
+        let available = page.screenLink != nil
+        #expect(available)
+        back.discard(page)
+        let removed = page.screenLink == nil
+        #expect(removed)
+        #expect(restart().finished.isEmpty)
+        let another = sessions.keepFinished(old)
+        #expect(another.save() != nil)
+        #expect(sessions.storeWaiting(another))
+        #expect(restart().waiting.count == 1 && restart().finished.isEmpty)
     }
 
     private func room(_ letter: String) throws -> CoachSession {
@@ -179,6 +228,26 @@ import Testing
         await sessions.send(.save, on: fifth)
         #expect(fifth.note == "Four rooms still wait for an answer. Try those again first.")
         #expect(restart().waiting.count == 4)
+    }
+
+    @Test func forgetKeepsDeleteAndRecoveryUntilConfirmed() throws {
+        let sessions = restart()
+        let page = try room("a")
+        #expect(page.save() != nil)
+        #expect(sessions.storeWaiting(page))
+        receipts.writable = false
+        page.receive(201, json: true, body: response())
+        #expect(!sessions.update(page))
+        _ = sessions.keepFinished(try ticket())
+        sessions.forgetWaiting()
+        #expect(!page.discarded && sessions.pages.first === page)
+        #expect(restart().waiting.count == 1 && restart().finished.isEmpty)
+        #expect(page.remove() != nil)
+        page.receive(503, json: false)
+        #expect(page.remove() != nil && page.receipt != nil)
+        page.receive(204, json: false)
+        #expect(sessions.update(page))
+        #expect(page.gone && !restart().hasSessions)
     }
 
     @Test func forgetDropsAllTicketsAndIgnoresALateReply() throws {

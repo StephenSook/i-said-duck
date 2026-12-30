@@ -171,10 +171,10 @@ class CoachDesk(
         if (phase == DeskPhase.KEYS && next.digits != null) phase = DeskPhase.DIGITS
         if (phase == DeskPhase.DRAWING && next.lockedCount == next.phonesIn) phase = DeskPhase.OPENING
         if (next.seats != null) phase = DeskPhase.SHOWN
-        if (phase == DeskPhase.OPENING && previous != phase) {
+        if ((phase == DeskPhase.OPENING || phase == DeskPhase.KEYS) && previous != phase) {
             secondsLeft = 30
             countdown()
-        } else if (phase != DeskPhase.DRAWING && phase != DeskPhase.OPENING) {
+        } else if (phase != DeskPhase.DRAWING && phase != DeskPhase.OPENING && phase != DeskPhase.KEYS) {
             clock?.cancel()
             secondsLeft = 0
         }

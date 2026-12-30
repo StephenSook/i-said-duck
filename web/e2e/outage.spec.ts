@@ -97,15 +97,17 @@ test('with the room server off, a judge finishes alone and in a practice room, a
     await lines[0]!.close()
     await expect(before.getByText('Trying to join again.')).toBeVisible()
     await alone(fresh)
-    await practice(before.context())
+    await practice(before.context(), true)
   })
   expect(blocked).toBeGreaterThan(0)
 })
 
 /** The coach's page opens a room in this browser, and the five seats and the big screen join it in other tabs. */
-async function practice(context: BrowserContext) {
+async function practice(context: BrowserContext, saved = false) {
   const coach = await context.newPage()
   await coach.goto('/coach')
+  // A live room that was open in this browser comes first. The judge asks for a new one.
+  if (saved) await press(coach, 'Open a new room')
   const doors = coach.locator('.doors a')
   await expect(doors).toHaveCount(6)
   const links = await doors.evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))

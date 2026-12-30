@@ -25,6 +25,9 @@ import XCTest
         press("Everyone is in")
         press("They all match")
         XCTAssertTrue(app.staticTexts["With fewer than three players, each player opens their own arrow."].waitForExistence(timeout: 3))
+        let around = app.switches["Everyone goes around it"].firstMatch
+        tap(around)
+        XCTAssertEqual(around.value as? String, "1")
         press("Start the round")
         for _ in 1...2 {
             press("Next screen")
@@ -48,6 +51,13 @@ import XCTest
         press("Open table")
         XCTAssertTrue(app.staticTexts["Seat 3. Did not lock."].waitForExistence(timeout: 3))
         press("Back to the arrows")
+        // Going back keeps the answers for the next try.
+        for _ in 1...2 {
+            press("Change the words")
+            XCTAssertTrue(around.waitForExistence(timeout: 3))
+            XCTAssertEqual(around.value as? String, "1")
+            press("Back to the arrows")
+        }
         press("Finish")
         let open = app.switches["Leave this open on purpose."].firstMatch
         if open.waitForExistence(timeout: 2) { tap(open) }

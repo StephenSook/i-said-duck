@@ -598,6 +598,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Try again")
         page.runOnIdle { callbacks[1](garden) }
         sees("From public match data.")
+        // The list of places arrives a moment later and moves the buttons under it.
+        page.waitUntil { "Go to, Choose a place" in everythingSaid }
         doesNotSee("Made-up round")
         assertEquals(token, session.state.token)
         val round = message("view-drawing").getValue("view").jsonObject.getValue("round").toString()
@@ -949,6 +951,34 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertTrue(sessions.pending.isEmpty() && sessions.pages.isEmpty())
         val back = SavedSessions(site, SeatStore(page.activity))
         assertTrue(back.pending.isEmpty() && back.pages.isEmpty() && !back.unreadable)
+    }
+
+    @Test fun lostReplyRetriesOnceThenKeepsTheRequest() {
+        val site = "https://example.org"
+        val store = SeatStore(page.activity)
+        val codes = (0..6).map { it.toString().repeat(22) }
+        var attempts = 0
+        val sessions = SavedSessions(site, store) { _, done ->
+            attempts++
+            done(0, false, "")
+        }
+        val room = sessions.keepFinished(CoachTicket(site, codes[0], codes[1], codes.drop(2), store.now()))
+        room.saveFromTap()
+        assertEquals(2, attempts)
+        assertEquals(1, SavedSessions(site, store).pending.size)
+    }
+
+    @Test fun finishedIsNeverSentUntilChosen() {
+        val site = "https://example.org"
+        val codes = (0..6).map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity) { wall }
+        val sessions = SavedSessions(site, store)
+        sessions.keepFinished(CoachTicket(site, codes[0], codes[1], codes.drop(2), wall))
+        val restored = SavedSessions(site, store) { _, _ -> fail("No permission to publish") }
+        restored.retryPending()
+        assertTrue(restored.pending.isEmpty())
+        restored.discard(restored.finished.single())
+        assertTrue(SavedSessions(site, store).finished.isEmpty())
     }
 
     @Test fun waitingTicketIsStoredBeforeSendAndRepeatedReceiptStaysOneRow() {

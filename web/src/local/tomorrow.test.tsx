@@ -15,7 +15,7 @@ import { Reveal } from '../reveal/Reveal.tsx'
 import { seasonId } from '../source/index.ts'
 import { keep } from './keep.ts'
 import { Results, Retry, Saved } from '../routes/Saved.tsx'
-import { SaveSession } from '../ui/SaveSession.tsx'
+import { saveDetails, SaveSession } from '../ui/SaveSession.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, readRound, newRoom, recordOf, SEATS, viewFor, type Room } from './room.ts'
@@ -201,6 +201,19 @@ it('keeps unreadable rows through another save, opt-in and a single deletion', (
   expect(rememberSentence(roomId, shown)).toBe(true)
   expect(forgetSentence(shown.sealHash)).toBe(true)
   expect(JSON.parse(localStorage.getItem('duck-sentences')!).rows).toEqual(damaged)
+})
+
+it('keeps Delete for this room on a fresh render after storage rejected the key', () => {
+  storage()
+  vi.stubGlobal('location', { origin: 'https://example.test' })
+  vi.mocked(localStorage.setItem).mockImplementationOnce(() => { throw Error('full') })
+  const id = 'd'.repeat(22)
+  expect(saveDetails(id, { id: sessionId, deleteKey: key })).toBe(false)
+  expect(render(<SaveSession roomId={roomId} boxed />)).toBe('')
+  const page = render(<SaveSession roomId={id} boxed />)
+  expect(page).toContain('Delete this session')
+  expect(page).toContain('Keep this page open')
+  expect(page).not.toContain(key)
 })
 
 it('distinguishes missing and broken delete details and makes no promise of five answers', () => {

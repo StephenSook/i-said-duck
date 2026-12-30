@@ -34,16 +34,18 @@ public final class PlayFiles: PlayStore {
 }
 
 @MainActor public final class SeatWrites {
-    private var pending: [URL: (Bool) -> Bool] = [:]
-    private var latest: URL?
+    private struct Key: Hashable { let room: URL; let seat: String }
+    private var pending: [Key: (Bool) -> Bool] = [:]
+    private var latest: Key?
     private var resolved: (() -> Void)?
     private var timer: Task<Void, Never>?
     public init() {}
 
-    public func save(_ room: URL, saved: SavedPlay? = nil, write: @escaping (Bool) -> Bool) {
-        latest = room
-        pending[room] = write(true) ? nil : write
-        if pending[room] != nil, let saved {
+    public func save(_ room: URL, seat: String = "", saved: SavedPlay? = nil, write: @escaping (Bool) -> Bool) {
+        let key = Key(room: room, seat: seat)
+        latest = key
+        pending[key] = write(true) ? nil : write
+        if pending[key] != nil, let saved {
             let warning = "Could not save your seat. Keep the app open. We will try again."
             saved.tell(warning)
             resolved = { [weak saved] in saved?.resolve(warning) }
@@ -56,8 +58,8 @@ public final class PlayFiles: PlayStore {
         schedule()
     }
 
-    public func forget(_ room: URL) {
-        pending[room] = nil
+    public func forget(_ room: URL, seat: String? = nil) {
+        pending = pending.filter { $0.key.room != room || (seat != nil && $0.key.seat != seat) }
         schedule()
     }
 
@@ -85,7 +87,7 @@ public final class PlayFiles: PlayStore {
     }
 }
 
-public struct DrawingID: Codable, Equatable {
+public struct DrawingID: Codable, Equatable, Sendable {
     fileprivate var map: String?
     fileprivate let room: URL?
     fileprivate let round: String
@@ -146,6 +148,7 @@ public struct DrawingID: Codable, Equatable {
         var boot: String? = Self.started
         let id: DrawingID
         let draft: Draft
+        var choice: ToolChoice?
         var inviteTag: Data?
         var reason: Reason?
 
@@ -183,24 +186,27 @@ public struct DrawingID: Codable, Equatable {
             tell(backup.reason)
         }
         // The room may have expired while the app was closed, even if nobody tries to rejoin.
-        _ = readDrawing(.liveDrawing)
+        _ = liveDrawings()
         _ = locks()
         _ = instructions()
     }
 
     private func recoveryExpired(_ bytes: Data) -> Bool {
         if let drawing = try? JSONDecoder().decode(Drawing.self, from: bytes) { return drawing.expired }
-        guard let data = read(.damagedLiveDate), let date = try? JSONDecoder().decode(Date.self, from: data) else { return true }
+        guard let data = read(.damagedLiveDate) else { return !unreadable.contains(.damagedLiveDate) }
+        guard let date = try? JSONDecoder().decode(Date.self, from: data) else { return true }
         return -date.timeIntervalSinceNow >= 86_400
     }
 
     private static let roundLost = "Could not read your saved round."
     private static let drawingLost = "Could not restore your drawing."
     private static let saveFailed = "Could not save your changes."
+    private static let eraseFailed = "Could not remove it yet. Keep the app open and try again."
     private static let savingOff = "Saving is off. Keep the app open."
     private var notices: [String] = []
     private var failed: Set<SaveFile> = []
     private var unreadable: Set<SaveFile> = []
+    private var pendingRows: [SaveFile: [Drawing]] = [:]
     private static let backups: [(file: SaveFile, key: SaveFile, reason: String)] = [
         (.solo, .damagedSolo, roundLost),
         (.soloDrawing, .damagedRoundDrawing, roundLost),
@@ -211,8 +217,23 @@ public struct DrawingID: Codable, Equatable {
     public var notice: String? { notices.first }
 
     public func clearRooms() {
-        pendingBackups[.liveDrawing] = nil
-        for file in [SaveFile.liveDrawing, .damagedLiveDrawing, .damagedLiveDate, .locks] { write(nil, to: file) }
+        for file in [SaveFile.liveDrawing, .damagedLiveDrawing, .damagedLiveDate, .locks] { erase(file) }
+    }
+
+    // A person asked for this, so an unreadable file does not stop it. If it fails, the next read erases before it returns anything.
+    private var erasing: Set<SaveFile> = []
+    private func erase(_ file: SaveFile) {
+        pendingRows[file] = nil
+        pendingBackups[file] = nil
+        do {
+            try store.write(nil, to: file)
+            erasing.remove(file)
+            unreadable.remove(file)
+            failed.remove(file)
+        } catch {
+            erasing.insert(file)
+            tell(Self.eraseFailed)
+        }
     }
 
     public func resolve(_ line: String) { notices.removeAll { $0 == line } }
@@ -247,6 +268,8 @@ public struct DrawingID: Codable, Equatable {
     }
 
     private func canReplace(_ file: SaveFile) -> Bool {
+        // Several seats share these two files. A new save must not replace what we could not read.
+        guard !unreadable.contains(file) || (file != .liveDrawing && file != .locks) else { return false }
         guard let backup = pendingBackups[file] else { return true }
         do {
             if file == .liveDrawing, (try? JSONDecoder().decode(Drawing.self, from: backup.bytes)) == nil {
@@ -268,6 +291,10 @@ public struct DrawingID: Codable, Equatable {
 
     private func read(_ file: SaveFile) -> Data? {
         do {
+            if erasing.contains(file) {
+                try store.write(nil, to: file)
+                erasing.remove(file)
+            }
             let bytes = try store.read(file)
             unreadable.remove(file)
             return bytes
@@ -282,6 +309,7 @@ public struct DrawingID: Codable, Equatable {
         do {
             try store.write(data(), to: file)
             failed.remove(file)
+            erasing.remove(file)
             return true
         } catch {
             if failed.insert(file).inserted { tell(Self.saveFailed) }
@@ -289,15 +317,63 @@ public struct DrawingID: Codable, Equatable {
         }
     }
 
+    // Newest first. A failed read leaves only new edits in memory until we can merge by seat.
+    private func merged(_ edits: [Drawing], with saved: [Drawing]) -> [Drawing] {
+        var rooms = Set<URL>()
+        return (edits + saved.filter { old in
+            !edits.contains { $0.id.room == old.id.room && $0.id.seat == old.id.seat }
+        }).filter { row in
+            guard let room = row.id.room, !row.expired else { return false }
+            if rooms.count < 4 { rooms.insert(room) }
+            return rooms.contains(room)
+        }
+    }
+
+    private func liveDrawings() -> [Drawing] {
+        let rows = readDrawings()
+        guard let edits = pendingRows[.liveDrawing] else { return rows }
+        if unreadable.contains(.liveDrawing) { return edits }
+        let next = merged(edits, with: rows)
+        keepDrawings(next)
+        return next
+    }
+
+    private func readDrawings() -> [Drawing] {
+        guard let data = read(.liveDrawing) else { return [] }
+        let decoder = JSONDecoder()
+        let rows = (try? decoder.decode([Drawing].self, from: data))
+            ?? (try? decoder.decode(Drawing.self, from: data)).map { [$0] }
+        guard let rows, rows.allSatisfy({ $0.version == 1 && $0.id.room != nil }) else {
+            discard(.liveDrawing, after: Self.drawingLost)
+            return []
+        }
+        let fresh = rows.filter { !$0.expired }
+        if fresh.count < rows.count && pendingRows[.liveDrawing] == nil { keepDrawings(fresh) }
+        return fresh
+    }
+
+    private func keepDrawings(_ rows: [Drawing]) {
+        if unreadable.contains(.liveDrawing) { pendingRows[.liveDrawing] = rows; return }
+        let kept: Bool
+        if rows.isEmpty { kept = write(nil, to: .liveDrawing) }
+        else if rows.count == 1 { kept = write(try JSONEncoder().encode(rows[0]), to: .liveDrawing) }
+        else { kept = write(try JSONEncoder().encode(rows), to: .liveDrawing) }
+        if kept { pendingRows[.liveDrawing] = nil }
+    }
+
+    private func removeDrawing(_ id: DrawingID, lost: Bool = false) {
+        let rows = liveDrawings()
+        guard rows.contains(where: { $0.id == id }) else { return }
+        if lost && rows.count == 1 { discard(.liveDrawing, after: Self.drawingLost); return }
+        if lost { tell(Self.drawingLost) }
+        keepDrawings(rows.filter { $0.id != id })
+    }
+
     private func readDrawing(_ file: SaveFile) -> Drawing? {
         guard let data = read(file) else { return nil }
         guard let saved = try? JSONDecoder().decode(Drawing.self, from: data),
               saved.version == 1, saved.id.file == file else {
             discard(file, after: Self.drawingLost)
-            return nil
-        }
-        if file == .liveDrawing && saved.expired {
-            write(nil, to: file)
             return nil
         }
         return saved
@@ -404,22 +480,32 @@ public struct DrawingID: Codable, Equatable {
         return line
     }
 
-    public func removeInstructions() { write(nil, to: .instructions) }
+    public func removeInstructions() { erase(.instructions) }
 
     private func locks() -> [Drawing] {
+        let rows = readLocks()
+        guard let edits = pendingRows[.locks] else { return rows }
+        if unreadable.contains(.locks) { return edits }
+        let next = merged(edits.reversed(), with: rows.reversed())
+        keepLocks(next.reversed())
+        return next.reversed()
+    }
+
+    private func readLocks() -> [Drawing] {
         guard let data = read(.locks) else { return [] }
         guard let saved = try? JSONDecoder().decode([Drawing].self, from: data) else {
             tell(Self.drawingLost)
-            keepLocks([])
+            if pendingRows[.locks] == nil { keepLocks([]) }
             return []
         }
         let active = saved.filter { !$0.expired && $0.version == 1 && $0.id.guessingAbout == nil }
-        if saved.count != active.count { keepLocks(active) }
+        if saved.count != active.count && pendingRows[.locks] == nil { keepLocks(active) }
         return active
     }
 
     private func keepLocks(_ rows: [Drawing]) {
-        write(rows.isEmpty ? nil : try JSONEncoder().encode(rows), to: .locks)
+        if unreadable.contains(.locks) { pendingRows[.locks] = rows; return }
+        if write(rows.isEmpty ? nil : try JSONEncoder().encode(rows), to: .locks) { pendingRows[.locks] = nil }
     }
 
     // Match the invite before the welcome without storing a seat code outside the Keychain.
@@ -458,15 +544,8 @@ public struct DrawingID: Codable, Equatable {
             let id = DrawingID(round: round, seat: seat, invite: invite)
             let saved = locks()
             if !saved.contains(where: { $0.id == id && $0.draft == draft && $0.reason == reason }) {
-                let others = saved.filter { $0.id.room != invite.socket || $0.id.seat != seat }
-                let updated = others + [Drawing(id: id, draft: draft, inviteTag: tag(invite), reason: reason)]
-                var rooms = Set<URL>()
-                let kept = updated.reversed().filter { row in
-                    guard let room = row.id.room else { return false }
-                    if rooms.count < 4 { rooms.insert(room) }
-                    return rooms.contains(room)
-                }
-                keepLocks(kept.reversed())
+                let row = Drawing(id: id, draft: draft, inviteTag: tag(invite), reason: reason)
+                keepLocks(merged([row], with: saved.reversed()).reversed())
             }
             return
         }
@@ -478,51 +557,67 @@ public struct DrawingID: Codable, Equatable {
         guard !player.canRejoin else { return }
         if player.status == .finished || player.status == .stopped { leave(invite); return }
         guard player.status == .online,
-              let id = readDrawing(.liveDrawing)?.id, id.room == invite.socket else { return }
+              let id = liveDrawings().first(where: { $0.id.room == invite.socket && $0.id.seat == seat })?.id else { return }
         if id == player.drawingID(in: invite) { return }
         if id.guessingAbout == nil && player.seat == id.seat && player.pendingLockRound == id.round {
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
             return
         }
-        if player.drawingID(in: invite) != nil { return }
+        if let current = player.drawingID(in: invite) {
+            if current.round != id.round || current.guessingAbout != nil { removeDrawing(id) }
+            return
+        }
         switch player.view {
         case .revealed(let now, let before, let control) where id.guessingAbout == nil &&
             [now, before, control].contains(where: { shown in
                 shown?.answers.contains { $0.roundId == id.round && $0.seat == id.seat } == true
             }):
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
         case .drawing(_, let mine?, _) where id.guessingAbout == nil && mine.roundId == id.round && mine.seat == id.seat:
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
         case .guessing(let round, let about, .some) where round.round.id == id.round && about == id.guessingAbout:
-            write(nil, to: .liveDrawing)
+            removeDrawing(id)
         default:
-            discard(.liveDrawing, after: Self.drawingLost)
+            removeDrawing(id, lost: true)
         }
     }
 
     public func leave(_ invite: Invite) {
-        if readDrawing(.liveDrawing)?.id.room == invite.socket { write(nil, to: .liveDrawing) }
+        let rows = liveDrawings()
+        let others = rows.filter { $0.id.room != invite.socket }
+        if others.count < rows.count { keepDrawings(others) }
     }
 
-    public func save(_ draft: Draft, for id: DrawingID) {
-        write(try JSONEncoder().encode(Drawing(id: id, draft: draft)), to: id.file)
+    public func save(_ draft: Draft, for id: DrawingID, choice: ToolChoice? = nil) {
+        let row = Drawing(id: id, draft: draft, choice: choice)
+        guard id.room != nil else { write(try JSONEncoder().encode(row), to: id.file); return }
+        keepDrawings(merged([row], with: liveDrawings()))
     }
 
     public func drawing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> Draft? {
-        guard let saved = readDrawing(id.file) else { return nil }
-        guard saved.id == id,
+        editing(id, scene: scene, endsAt: endsAt, content: content)?.draft
+    }
+
+    public func editing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> (draft: Draft, choice: ToolChoice)? {
+        let current = id.room == nil ? readDrawing(id.file) : liveDrawings().first { $0.id == id }
+        guard let saved = current else { return nil }
+        // An automatic stamp can be anywhere. Only a menu choice has fixed steps.
+        let choice = saved.choice ?? saved.draft.legacyChoice
+        guard saved.id == id, ToolChoice.steps.contains(choice.at ?? 1),
               valid(saved.draft, start: scene.start(of: id.guessingAbout ?? id.seat), endsAt: endsAt, content: content)
         else {
-            discard(id.file, after: Self.drawingLost)
+            if id.room == nil { discard(id.file, after: Self.drawingLost) }
+            else { removeDrawing(id, lost: true) }
             return nil
         }
-        return saved.draft
+        // Older drawings saved only the stamp. Keep every moving stamp, even an explicit end.
+        return (saved.draft, choice)
     }
 
     // A short or late line is still being edited. Only reject values the controls cannot display.
     private func valid(_ draft: Draft, start: Point, endsAt: Double, content: Content) -> Bool {
         if let stamp = draft.stamp {
-            guard Sentences.abilities.contains(stamp.ability), [0, 0.5, 0.8, Stamp.destination].contains(stamp.at) else { return false }
+            guard Sentences.abilities.contains(stamp.ability), (0...1).contains(stamp.at) else { return false }
         }
         return draft.path.first == start && draft.path.count <= content.constants.maxPoints
             && draft.path.allSatisfy(content.world.contains)
@@ -532,7 +627,8 @@ public struct DrawingID: Codable, Equatable {
 
 extension Draft {
     // Staying uses the ability at once. That zero was not a choice for a walk.
-    public var useAtWhenMoving: Double { hold ? Stamp.destination : stamp?.at ?? Stamp.destination }
+    public var legacyChoice: ToolChoice { ToolChoice(at: hold ? nil : stamp?.at) }
+    public var useAtWhenMoving: Double { legacyChoice.at ?? Stamp.destination }
 }
 
 extension Room {

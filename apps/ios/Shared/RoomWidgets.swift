@@ -1,6 +1,7 @@
 import ActivityKit
 import Foundation
-#if canImport(DuckKit)
+// The widget compiles WidgetFacts.swift itself. canImport would depend on which part was built first.
+#if !DUCK_WIDGET
 import DuckKit
 #endif
 

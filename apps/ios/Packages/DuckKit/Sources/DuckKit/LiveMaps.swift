@@ -79,9 +79,9 @@ private struct MapKey: Hashable, Sendable {
         content.examples.first { $0.world.name == (scene.map ?? content.world.name) && $0.world.madeUp == scene.madeUp }
     }
 
-    public func save(_ draft: Draft, for id: DrawingID, player: LiveSeat, saved: SavedPlay) {
+    public func save(_ draft: Draft, for id: DrawingID, player: LiveSeat, saved: SavedPlay, choice: ToolChoice? = nil) {
         guard packed != nil, id == player.drawingID(in: invite) else { return }
-        saved.save(draft, for: id)
+        saved.save(draft, for: id, choice: choice)
     }
 
     /// Keep season drawings, pending locks and both copies of the last line out of persistent storage.

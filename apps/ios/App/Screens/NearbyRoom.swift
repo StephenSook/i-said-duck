@@ -9,6 +9,7 @@ extension EnvironmentValues {
 struct NearbyBar: View {
     var player: PlayerRoom?
     var desk: CoachDesk?
+    @State private var confirming = false
     @State private var showingDigits = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -39,8 +40,12 @@ struct NearbyBar: View {
                 if player.state.goals == .changed { Text("The coach's answers changed.") }
                 if player.state.own == .notPassedOn { Text("Your arrow was left out.") }
                 if player.state.own == .changed { Text("This is not the arrow you locked.") }
-                Button("Leave room") { leave(player) }.buttonStyle(.quiet)
-            } else if let desk, desk.state.page != .finished && desk.state.page != .mismatch {
+                Button("Back") { player.back(); dismiss() }.buttonStyle(.quiet)
+                if let seat = player.state.seat {
+                    Button("Leave room") { confirming = true }.buttonStyle(.quiet)
+                        .confirmLeave(player, seat: seat, showing: $confirming, dismiss: dismiss)
+                }
+            } else if let desk, desk.state.page != .mismatch {
                 if let notice = desk.state.codeNotice { Text(notice).font(.strong) }
                 if let digits = desk.state.checkedDigits {
                     Button("Show the six digits") { showingDigits = true }.buttonStyle(.quiet)
@@ -54,7 +59,13 @@ struct NearbyBar: View {
                             .environment(\.nearbyBar, nil)
                         }
                 }
-                Button("End room") { desk.end(); dismiss() }.buttonStyle(.quiet)
+                if desk.state.page != .finished {
+                    Button("End room") { confirming = true }.buttonStyle(.quiet)
+                        .alert("Leave and end the room for everyone?", isPresented: $confirming) {
+                            Button("End the room", role: .destructive) { desk.end(); dismiss() }
+                            Button("Stay", role: .cancel) {}
+                        }
+                }
             }
         }
         .preference(key: RoomCovered.self, value: showingDigits)
@@ -62,15 +73,23 @@ struct NearbyBar: View {
             if let message = next.message { AccessibilityNotification.Announcement(message).post() }
         }
     }
+}
 
-    func leave(_ player: PlayerRoom) {
-        player.leave()
-        if player.state.fault == nil { dismiss() }
+private extension View {
+    func confirmLeave(_ player: PlayerRoom, seat: Seat, showing: Binding<Bool>, dismiss: DismissAction) -> some View {
+        alert("Leave the room you saved as seat \(seat.rawValue)?", isPresented: showing) {
+            Button("Leave that room", role: .destructive) {
+                player.leave()
+                if player.state.fault == nil { dismiss() }
+            }
+            Button("Keep it", role: .cancel) {}
+        }
     }
 }
 
 struct SavedNearbyRooms: View {
     @Environment(Game.self) private var game
+    @State private var leaving: String?
     @State private var ids: [String] = []
     @State private var fault: String?
 
@@ -90,17 +109,23 @@ struct SavedNearbyRooms: View {
                     } else {
                         Text(RoomFault.damaged.rawValue)
                     }
-                    Button("Leave it") {
-                        let player = PlayerRoom()
-                        player.comeBack(id, active: false)
-                        player.leave()
-                        fault = player.state.fault
-                        reload()
-                    }.buttonStyle(.quiet)
+                    Button("Leave it") { leaving = id }.buttonStyle(.quiet)
                 }.card()
             }
             if let fault { Text(fault).font(.strong) }
         }.onAppear(perform: reload)
+        .alert(leaving.flatMap { PlayerRoom.savedSeat($0) }.map { "Leave the room you saved as seat \($0.rawValue)?" }
+               ?? "Leave the damaged room saved on this phone?",
+               isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { id in
+            Button("Leave that room", role: .destructive) {
+                let player = PlayerRoom()
+                player.comeBack(id, active: false)
+                player.leave()
+                fault = player.state.fault
+                reload()
+            }
+            Button("Keep it", role: .cancel) {}
+        }
     }
 
     private func reload() {
@@ -141,6 +166,7 @@ struct NearbyPlayer: View {
     let player: PlayerRoom
     @Environment(Game.self) private var game
     @Environment(\.dismiss) private var dismiss
+    @State private var leaving = false
     @State private var asking = false
     @State private var visibleRound: String?
     private var state: PlayerState { player.state }
@@ -156,17 +182,17 @@ struct NearbyPlayer: View {
 
     @ViewBuilder private var page: some View {
         if let seat = state.seat {
-            if state.page == .reopen, let id = player.savedID {
+            if let current = state.round, state.card != nil {
+                round(current, seat: seat)
+            } else if state.page == .reopen, let id = player.savedID {
                 Page(tone: Look.sun) {
                     Title(text: "Seat \(seat.rawValue)")
                 } footer: {
                     Button("Open the room again") { player.comeBack(id) }.buttonStyle(.main)
                 }
             } else if state.page == .digits, let digits = state.digits {
-                RoomDigits(digits: digits, match: player.sameDigits) {
-                    player.leave()
-                    if player.state.fault == nil { dismiss() }
-                }
+                RoomDigits(digits: digits, match: player.sameDigits) { leaving = true }
+                    .confirmLeave(player, seat: seat, showing: $leaving, dismiss: dismiss)
             } else if let current = state.round, state.confirmed {
                 round(current, seat: seat).id(current.round.id)
             } else {
@@ -184,7 +210,7 @@ struct NearbyPlayer: View {
     }
 
     @ViewBuilder private func round(_ current: LiveRound, seat: Seat) -> some View {
-        switch state.page {
+        switch state.card == nil ? state.page : .reveal {
         case .draw:
             Draw(round: current.round, seat: seat, locked: [], endsAt: current.roundEndsAt, nearby: player)
         case .reason:

@@ -57,7 +57,10 @@ import Observation
     public func closeJoining() {
         guard room != nil else { return }
         apply { try $0.closeJoining() }
-        if state.fault == nil { state.page = .digits }
+        if state.fault == nil {
+            state.page = .digits
+            state.waitingSince = .now
+        }
     }
 
     public func match() {
@@ -67,6 +70,10 @@ import Observation
     public func mismatch() {
         end()
         state.page = .mismatch
+    }
+
+    public func cancelRewrite() {
+        if state.page == .writing && state.round != nil { state.page = .reveal }
     }
 
     public func changeWords(_ example: NearbyExample) {

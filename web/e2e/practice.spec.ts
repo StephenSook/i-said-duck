@@ -103,19 +103,23 @@ test('handoff hides marks and completed arrows', async ({ page }) => {
   await expect(page.getByLabel('Your own arrow')).toHaveCount(0)
 })
 
-test('the laptop is not passed on before the player gave a reason', async ({ page }) => {
+test('a locked arrow stays when the player passes without giving a reason', async ({ page }) => {
   await page.goto('/together')
   await page.getByLabel('One sentence for tomorrow').fill('Re-check now')
   await press(page, /Lock the words/)
   await press(page, 'Stay here')
   await lock(page).click()
   await expect(page.getByText('Which word did you act on?')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Seat 2' })).toBeDisabled()
-  await expect(page.getByText('Pass to the next seat')).toHaveCount(0)
-  await press(page, 'Re-check')
-  await press(page, 'I chose this')
-  await expect(page.getByRole('button', { name: 'Seat 2' })).toBeEnabled()
-  await expect(page.getByText('Pass to the next seat')).toBeVisible()
+  const next = page.getByRole('button', { name: 'Take seat 2' })
+  await expect(next).toBeEnabled()
+  await next.click()
+  await expect(page.getByLabel('Phone, seat 2')).toBeVisible()
+  await page.reload()
+  await press(page, "I'm seat 2")
+  await expect(page.getByRole('button', { name: 'Seat 1 taken' })).toBeDisabled()
+  await press(page, 'Give it to the coach')
+  await press(page, 'Show it with 1 of 5')
+  await expect(page.getByLabel('Big screen').locator('[data-arrow="1"]')).toBeVisible()
 })
 
 test('another opponent keeps the typed words and the marks', async ({ page }) => {

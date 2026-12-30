@@ -90,7 +90,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        ViewModelProvider(this)[LiveRoom::class.java].session?.player?.checkTime()
+        val room = ViewModelProvider(this)[LiveRoom::class.java]
+        room.session?.player?.checkTime()
+        val site = BuildConfig.ROOM_SITE.removeSuffix("/")
+        if (site.isNotEmpty()) {
+            val sessions = room.store(this).sessions(site)
+            if (sessions.pending.isNotEmpty()) sessions.retryPending()
+        }
     }
 
     public override fun onNewIntent(intent: Intent) {
@@ -171,7 +177,7 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
         }
     }
     LaunchedEffect(pendingPractice, game.busy, game.coach, game.desk, game.open, room.coach, room.session, session, joining,
-        room.incoming, room.invalid, nearby.saved, remind) {
+        room.incoming, room.invalid) {
         if (!pendingPractice || game.busy) return@LaunchedEffect
         if (room.incoming != null || room.invalid != null) return@LaunchedEffect
         if (room.coach != null || room.session != null || session?.discarding == false || joining) {
@@ -179,12 +185,8 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
             roomPracticePrompt = true
         } else if (session?.discarding == true) {
             return@LaunchedEffect
-        } else if (nearby.saved) {
-            if (!remind) {
-                pendingPractice = false
-                roomPracticePrompt = true
-            }
         } else {
+            remind = false
             pendingPractice = false
             val coach = game.coach
             val fresh = coach is View.Writing && coach.before == null && game.open.isEmpty() &&
@@ -294,7 +296,9 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
                     shape = RoundedCornerShape(32.dp)
                 },
             ) {
-                CompositionLocalProvider(LocalBigScreen provides screen) {
+                val coach = game.coach
+                val begun = coach !is View.Finished && !(coach is View.Writing && coach.before == null)
+                CompositionLocalProvider(LocalBigScreen provides screen, LocalStartOver provides { replacePractice = true }.takeIf { begun }) {
                     Screen(game, game.open, nearby::host, { room.hostOnline(activity, content) }) {
                         remind = true
                         joining = true

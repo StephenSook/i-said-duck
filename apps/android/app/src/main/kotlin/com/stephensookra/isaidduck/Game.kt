@@ -10,7 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.Constants
 import com.stephensookra.isaidduck.room.Content
+import com.stephensookra.isaidduck.room.Notes
+import com.stephensookra.isaidduck.room.toolAt
+import com.stephensookra.isaidduck.room.toolSteps
 import com.stephensookra.isaidduck.room.Draft
 import com.stephensookra.isaidduck.room.Goal
 import com.stephensookra.isaidduck.room.LastLine
@@ -29,6 +33,7 @@ import java.util.concurrent.CompletableFuture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -115,19 +120,31 @@ internal class WordStore(private val context: Context) {
 @Serializable
 data class Sketch(
     val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null,
-    val useAt: Double = 1.0, val hold: Boolean = false, val endLevel: Int = 0,
+    val hold: Boolean = false, val endLevel: Int = 0,
+    // Older saves omitted the default end. Ignore a leftover value if there was no tool.
+    @SerialName("useAt") private val oldAt: Double? = null,
+    @SerialName("chosenAt") val useAt: Double? = if (ability == null) null else oldAt,
 ) {
     internal fun fits(content: Content, dot: Point?): Boolean {
         if (this == Sketch()) return true
-        if (dot == null || leaveAt !in 0..600 || useAt !in listOf(0.0, 0.5, 0.8, 1.0)) return false
+        if (dot == null || leaveAt !in 0..600 || (useAt != null && useAt !in toolSteps)) return false
         if (endLevel !in -9..9 || (ability != null && ability !in Sentences.abilities)) return false
         val line = stroke ?: return true
         return !hold && line.path.size in 1..content.constants.maxPoints && line.path.first() == dot &&
             line.strokes.size == line.path.size && line.path.all { it in content.world }
     }
 
-    fun draft(dot: Point) = if (hold) stayOn(dot, ability, endLevel)
-        else Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), ability?.let { Stamp(it, useAt) }, endLevel = endLevel)
+    fun position(notes: Notes, constants: Constants) =
+        useAt ?: constants.toolAt(stroke?.path.orEmpty(), notes.spot, endLevel == notes.spotLevel)
+
+    fun draft(dot: Point, notes: Notes? = null, constants: Constants? = null): Draft {
+        if (hold) return stayOn(dot, ability, endLevel)
+        val stamp = ability?.let {
+            val at = if (notes != null && constants != null) position(notes, constants) else useAt ?: 1.0
+            Stamp(it, at)
+        }
+        return Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), stamp, endLevel = endLevel)
+    }
 
     /** Staying and walking are two answers, so one takes the place of the other. The ability is kept. */
     fun stay(on: Boolean, level: Int = 0) =
@@ -266,6 +283,10 @@ class Game private constructor(val first: Content, private var pending: String?,
     fun open(page: Extra) = show(open + page)
     fun back() = show(open.dropLast(1))
     fun backToArrows() = show(emptyList())
+
+    fun cancelRewrite() {
+        if (!busy) accept(Step.Done(room.cancelRewrite()))
+    }
 
     var onLift: ((Sketch) -> Unit)? = null
     var onSketch: ((Sketch) -> Unit)? = null

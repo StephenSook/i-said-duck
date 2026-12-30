@@ -134,7 +134,8 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
             return
         }
         memory.loaded = true
-        var changed = false
+        val pending = seats
+        var changed = pending.isNotEmpty()
         for (key in warnings.keys) {
             val text = entries[key] as? String ?: continue
             val stamp = entries["${key}At"] as? Long
@@ -157,7 +158,7 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
                 null
             }
         }
-        seats = (0..3).mapNotNull { index ->
+        val restored = (0 until 4 * Seat.all.size).mapNotNull { index ->
             val text = entries[slot(index)]?.toString() ?: return@mapNotNull null
             runCatching {
                 val seat = Json.decodeFromString<SavedSeat>(text)
@@ -169,9 +170,10 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
                 if (now() - date < DAY) backup(damagedSeat, text, date)
                 null
             }
-        }.distinctBy { it.room }
+        }
+        seats = recent(pending + restored)
         // The previous version kept one seat without a date. Give it one day on first read.
-        if (changed || seats.any { it.savedAt == 0L }) {
+        if (changed || seats.size != restored.size || seats.any { it.savedAt == 0L }) {
             seats = seats.map { if (it.savedAt == 0L) it.copy(savedAt = now()) else it }
             write()
         }
@@ -203,14 +205,21 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
     fun savedCoach(site: String): CoachTicket? {
         val text = prefs.getString("coach", null) ?: return null
         val ticket = runCatching { Json.decodeFromString<CoachTicket>(text) }.getOrNull()
-        if (ticket != null && ticket.valid(site, now())) return ticket
+        if (ticket != null) {
+            if (ticket.invite.origin != site.removeSuffix("/")) return null
+            if (ticket.valid(site, now())) return ticket
+        }
         saveCoach(null)
         return null
     }
 
     @SuppressLint("UseKtx")
     fun saveCoach(ticket: CoachTicket?): Boolean = CompletableFuture.supplyAsync({
-        runCatching { prefs.edit().putString("coach", ticket?.let { Json.encodeToString(it) }).commit() }.getOrDefault(false)
+        runCatching {
+            val edit = prefs.edit()
+            edit.putString("coach", ticket?.let { Json.encodeToString(it) })
+            edit.commit()
+        }.getOrDefault(false)
     }, seatWrites).join()
 
     fun sessions(site: String) = memory.sessions.getOrPut(site) { SavedSessions(site, this) }
@@ -232,14 +241,20 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
 
     @SuppressLint("UseKtx")
     fun forgetWaiting(source: SavedSessions) {
+        val all = memory.sessions.values.toSet() + source
+        val keep = all.associate { "waiting-session:${it.site}" to it.recovery.values.toList() }
         val removed = CompletableFuture.supplyAsync({
             runCatching {
                 val edit = prefs.edit()
-                for (key in prefs.all.keys) if (key.startsWith("waiting-session:")) edit.remove(key)
+                for (key in prefs.all.keys) if (key.startsWith("waiting-session:")) {
+                    val records = keep[key]
+                    if (records.isNullOrEmpty()) edit.remove(key)
+                    else edit.putString(key, Json.encodeToString(records))
+                }
                 edit.commit()
             }.getOrDefault(false)
         }, seatWrites).join()
-        for (sessions in memory.sessions.values.toSet() + source) sessions.clearWaiting(removed)
+        for (sessions in all) sessions.clearWaiting(removed)
     }
 
     fun readWaitingSession(site: String): List<WaitingSession> {
@@ -255,7 +270,7 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
     @SuppressLint("UseKtx")
     fun saveWaitingSession(site: String, waiting: List<WaitingSession>): Boolean = CompletableFuture.supplyAsync({
         runCatching {
-            require(waiting.size <= 4)
+            require(waiting.count { !it.unsent } <= 4)
             val key = "waiting-session:$site"
             val edit = prefs.edit()
             if (waiting.isEmpty()) edit.remove(key) else edit.putString(key, Json.encodeToString(waiting))
@@ -298,13 +313,20 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
     fun save(value: SavedSeat, dragging: Boolean = false) {
         load()
         val time = now()
-        val others = seats.filter { it.room != value.room && time - it.savedAt < DAY }
-        seats = listOf(value.copy(savedAt = time)) + others.take(3)
+        seats = recent(listOf(value.copy(savedAt = time)) + seats)
         write(dragging)
+    }
+
+    private fun recent(rows: List<SavedSeat>): List<SavedSeat> {
+        val time = now()
+        val latest = rows.filter { it.savedAt == 0L || time - it.savedAt < DAY }.distinctBy { it.room to it.seat }
+        val rooms = latest.map { it.room }.distinct().take(4)
+        return latest.filter { it.room in rooms }
     }
 
     @SuppressLint("UseKtx") // commit reports whether the snapshot made it to disk.
     private fun write(dragging: Boolean = false) {
+        if (!memory.loaded) return
         memory.retry?.invoke()
         memory.retry = null
         val copies = backups.toMap()
@@ -318,7 +340,7 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
                     edit.putString(key, copy?.text)
                     if (copy == null) edit.remove("${key}At") else edit.putLong("${key}At", copy.savedAt)
                 }
-                for (index in 0..3) edit.putString(slot(index), rooms.getOrNull(index)?.let { Json.encodeToString(it) })
+                for (index in 0 until 4 * Seat.all.size) edit.putString(slot(index), rooms.getOrNull(index)?.let { Json.encodeToString(it) })
                 edit.putString("line", instructions?.let { Json.encodeToString(it) })
                 edit.commit()
             }.getOrDefault(false)

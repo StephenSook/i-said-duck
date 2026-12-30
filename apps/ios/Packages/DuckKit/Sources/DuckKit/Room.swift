@@ -180,6 +180,15 @@ public struct Room: Sendable {
         phase = .writing
     }
 
+    public mutating func cancelRewrite() {
+        guard case .writing = phase, let last = shown.last else { return }
+        record = content.record(last.round.scene.id)
+        wording = last.round.wording
+        goals = last.goals
+        answers = last.answers
+        phase = .revealed
+    }
+
     public mutating func finish(_ line: LastLine) throws(Refusal) {
         guard case .revealed = phase, let last = shown.last else {
             throw Refusal(field: "phase", why: "Reveal this round first.", fix: "Then write the last line.")
@@ -198,7 +207,7 @@ public struct Room: Sendable {
         }
     }
     private var habit: Habit { content.habit(record.habitId) }
-    private var round: Round { Round(id: roundID, scene: record.scene, notes: Notes(habit: habit, spot: record.spot), wording: wording) }
+    private var round: Round { Round(id: roundID, scene: record.scene, notes: Notes(habit: habit, spot: record.spot, spotLevel: record.spotLevel), wording: wording) }
 }
 
 extension Content {
@@ -215,8 +224,20 @@ public struct Notes: Decodable, Hashable, Sendable {
     public let text: String
     public let early: Count
     public let spot: [Point]
+    public let spotLevel: Int
 
-    init(habit: Habit, spot: [Point]) {
+    private enum CodingKeys: String, CodingKey { case text, early, spot, spotLevel }
+
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        text = try fields.decode(String.self, forKey: .text)
+        early = try fields.decode(Count.self, forKey: .early)
+        spot = try fields.decode([Point].self, forKey: .spot)
+        spotLevel = try fields.decodeIfPresent(Int.self, forKey: .spotLevel) ?? 0
+    }
+
+    init(habit: Habit, spot: [Point], spotLevel: Int? = nil) {
+        self.spotLevel = spotLevel ?? habit.spotLevel ?? 0
         text = "\(habit.team) set the \(habit.ability.lowercased()) here in \(habit.early.share)."
         early = habit.early
         self.spot = spot
@@ -354,7 +375,7 @@ public struct Shown: Sendable, Identifiable {
         } else {
             var times: [Seat: Double] = [:]
             for (answer, visit) in zip(answers, reading.visits) { times[answer.seat] = visit.arrival }
-            explanation = closeCall(arrows, spot: record.spot, level: record.spotLevel, entry: record.entryAt,
+            explanation = closeCall(arrows, spot: record.spot, level: record.spotLevel, entry: record.entryAt, madeUp: round.scene.madeUp,
                                     goals: goals, owners: reading.owners, arrivals: times, constants: content.constants)
         }
         plans = content.plans(arrows, used: used)

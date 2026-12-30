@@ -1,4 +1,5 @@
-import { roomSeason } from './roomKind.ts'
+import { roomKind, roomSeason } from './roomKind.ts'
+import { seatKey, storeSeat } from './liveTicket.ts'
 // One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
 // A dial can reach another tab or a live room.
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
@@ -16,11 +17,13 @@ export type Heard = { mismatch: (season: string) => void; open: () => void; mess
 export type Dial = (roomId: string, heard: Heard) => Wire
 export const LATE_LOCK = 'Your answer came too late. It is not in this round.'
 export const OTHER_LOCK = 'The room kept a different arrow for this seat.'
+export const ELSEWHERE = 'Another tab locked this seat. This is the arrow that counts.'
 export const UNSURE_LOCK = 'We could not confirm your arrow. Ask the coach if it counted.'
 const CHANGED = 'The reading changed. Check it again.'
 
 export type LinkState = {
   matchEnded?: boolean
+  advancedFrom?: string | undefined
   mismatch: string | null
   at: 'joining' | 'open' | 'left' | 'no-room' | 'refused'
   role: Role | null
@@ -28,6 +31,7 @@ export type LinkState = {
   fault: string | null   // why the last message was refused, and what to do
   waiting: boolean       // something was sent and the room has not answered yet
   held: boolean          // something is kept here until the room is back
+  editWords?: (() => void) | undefined
   saved: boolean         // false when this browser would not keep the key
 }
 export type Send = (msg: ClientMsg) => void
@@ -37,9 +41,14 @@ const JOINING: LinkState = { mismatch: null, at: 'joining', role: null, view: nu
 const pageOf = (v: View | null) => (v ? `${v.phase}-${'round' in v ? v.round.id : 'now' in v ? v.now.id : ''}` : '')
 type Arrow = Extract<ClientMsg, { type: 'lock' }>['draft']
 const arrowOf = ({ path, hold, leaveAt, stamp, endLevel }: Arrow) => [!!hold, ...path.flatMap(p => [p.x, p.y]), leaveAt, stamp?.ability, stamp?.at, endLevel].join()
+
+export function writingKey(view: Extract<View, { phase: 'writing' }>) {
+  return JSON.stringify([view.roundId, view.habit.id, view.scene.id])
+}
+
 function decisionFor(view: View | null) {
   if (view?.phase === 'revealed') return JSON.stringify([view.now.id, view.now.coachReading])
-  if (view?.phase === 'writing') return JSON.stringify([view.roundId, view.scene.id, view.before?.coachReading])
+  if (view?.phase === 'writing') return JSON.stringify([writingKey(view), view.before?.coachReading])
   return pageOf(view)
 }
 
@@ -52,9 +61,12 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   const listeners = new Set<() => void>()
   let state = JOINING
   // The kept key is for one seat. A code for another seat asks for that seat, so it wins over the key.
-  const mine = !seatCode || kept(codeSlot) === seatCode
-  let key = token ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
+  const live = roomKind(roomId) === 'live'
+  const mine = !live && (!seatCode || kept(codeSlot) === seatCode)
+  let key = token ?? (remember && live ? seatKey(roomId, seatCode) : null)
+    ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
   let outbox: ClientMsg[] = []
+  let rewrite: Extract<ClientMsg, { type: 'seal' }> | null = null
   let lockSlot = ''
   let retry: Extract<ClientMsg, { type: 'lock' }> | null = null
   let basis = ''
@@ -81,14 +93,18 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         lockSlot = typeof msg.role === 'number' ? `duck-late-${roomId}-${seasonId}-${msg.role}` : ''
         key = msg.token
         welcomed = true
-        if (remember && seatCode) keep(codeSlot, seatCode)
-        set({ role: msg.role, fault: state.role === msg.role ? state.fault : null, saved: !remember || keep(slot, msg.token) })
+        if (remember && !live && seatCode) keep(codeSlot, seatCode)
+        const saved = !remember || (live
+          ? state.role !== null || !seatCode ? state.saved : msg.role !== 'coach' && storeSeat(roomId, seatCode, msg.token)
+          : keep(slot, msg.token))
+        set({ role: msg.role, fault: state.role === msg.role ? state.fault : null, saved })
       } else if (msg.type === 'refused') {
         if (lockSlot && state.view?.phase === 'drawing') keep(lockSlot, null)
         retry = null
         reading = null
+        rewrite = null
         justRefused = true
-        set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
+        set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false, advancedFrom: undefined })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const page = msg.view
         if (page.phase === 'drawing' || page.phase === 'guessing' || page.phase === 'coach-waiting')
@@ -125,6 +141,10 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
           const roundId = typeof saved === 'string' ? saved : saved?.roundId
           const same = roundId === (view.phase === 'drawing' ? view.round.id : view.phase === 'revealed' ? view.now.id : null)
           const mine = view.phase === 'drawing' ? view.mine : view.phase === 'revealed' ? view.now.answers.find(a => a.seat === state.role) : null
+          if (mine && !same && view.phase === 'drawing' && !(state.view?.phase === 'drawing' && state.view.mine)) {
+            const pad = kept<{ hold: boolean; path: unknown[] }>(`duck-draft-${roomId}-${view.round.id}-${state.role}-${seasonId}`)
+            if (pad?.hold || pad?.path?.length) fault = ELSEWHERE
+          }
           if (mine || ['guessing', 'revealed', 'finished'].includes(view.phase)) outbox = outbox.filter(m => m.type !== 'lock')
           if (view.phase === 'finished') {
             // The last line does not name its round.
@@ -154,7 +174,13 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
             fault = basis !== decisionFor(view) ? CHANGED : 'The room did not save that change. Try again.'
           }
         }
-        set({ view, waiting: !!reading, fault, ...(greeting ? { at: 'open' } : {}) })
+        const words = rewrite
+        rewrite = null
+        const advancedFrom = view.phase === 'writing' && view.before ? state.advancedFrom : undefined
+        set({ view, advancedFrom, waiting: !!reading, fault, ...(greeting ? { at: 'open', editWords: undefined } : {}) })
+        if (words && !greeting && view.phase === 'writing' && view.before) {
+          send({ ...words, roundId: view.roundId })
+        }
         if (!greeting) return
         // Only the greeting tells us whether the last send reached the room. Retry once.
         if (lock && view.phase === 'drawing' && !view.mine && view.round.id === lock.roundId) {
@@ -169,6 +195,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
     },
     lost(why, clear, matchEnded) {
       welcomed = false
+      rewrite = null
       if (matchEnded) {
         outbox = []
         retry = reading = null
@@ -181,7 +208,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
 
   /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */
   function send(msg: ClientMsg) {
-    if (state.matchEnded || reading || (state.role === 'coach' && outbox.length)) return
+    if (state.matchEnded || reading || rewrite || (state.role === 'coach' && outbox.length)) return
     if (state.role === 'coach') basis = decisionFor(state.view)
     if (msg.type === 'coach-reading') {
       if (state.role !== 'coach' || state.view?.phase !== 'revealed' || state.view.now.id !== msg.roundId || state.waiting) return
@@ -199,17 +226,26 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
     if (msg.type === 'seal') {
       const fault = checkWording(msg.wording.trim())?.refused
       if (fault) return set({ fault: `${fault.why} ${fault.fix}` })
+      if (!msg.goals.length) return set({ fault: 'Pick at least one answer below the sentence.' })
     }
     if (msg.type === 'lock' && lockSlot) {
       retry = null
       keep(lockSlot, { roundId: msg.roundId, arrow: arrowOf(msg.draft) })
     }
-    if (state.at !== 'open' || wire.send(msg) === false) {
+    // Keep the reveal until submission. Only the room can name the next round.
+    const change = msg.type === 'seal' && state.view?.phase === 'revealed' && state.view.now.id === msg.roundId ? msg : null
+    if (state.at !== 'open' || wire.send(change ? { type: 'next', roundId: change.roundId } : msg) === false) {
       outbox = [...outbox.filter((m) => m.type !== msg.type), msg]
-      return set({ held: true, fault: null })
+      const editWords = msg.type === 'seal' ? () => {
+        if (!outbox.includes(msg)) return
+        outbox = outbox.filter(m => m !== msg)
+        set({ held: outbox.length > 0, editWords: undefined })
+      } : undefined
+      return set({ held: true, fault: null, editWords })
     }
+    rewrite = change
     if (msg.type === 'lock' && lockSlot) retry = msg
-    set({ waiting: true, fault: null })
+    set({ waiting: true, fault: null, ...(change && { advancedFrom: change.roundId }) })
   }
   return {
     get: () => state, send,

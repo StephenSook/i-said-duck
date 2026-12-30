@@ -109,7 +109,7 @@ public struct Recording: Identifiable, Sendable {
         guard content.scenes.indices.contains(scene), wording.utf16.count <= 200, !words(wording).isEmpty,
               LiveRound.keys(wording).allSatisfy({ $0.utf16.count <= 140 }) else { throw broken }
         let record = content.scenes[scene]
-        let notes = Notes(habit: content.habit(record.habitId), spot: record.spot)
+        let notes = Notes(habit: content.habit(record.habitId), spot: record.spot, spotLevel: record.spotLevel)
         return Round(id: "round-\(number)", scene: record.scene, notes: notes, wording: wording)
     }
 

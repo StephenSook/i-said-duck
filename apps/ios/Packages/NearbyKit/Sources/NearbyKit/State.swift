@@ -150,11 +150,17 @@ public struct DeskState {
     public var joining: Bool { page == .codes }
     public var checkedDigits: String? {
         switch page {
-        case .writing, .waiting, .reveal: digits
+        case .writing, .waiting, .reveal, .finished: digits
         default: nil
         }
     }
     public var phoneCount: String { phonesIn == 1 ? "1 phone is in." : "\(phonesIn) phones are in." }
+    public internal(set) var waitingSince: ContinuousClock.Instant?
+    public func canRestart(at now: ContinuousClock.Instant) -> Bool {
+        guard page == .digits, digits == nil, !missing.isEmpty, let waitingSince else { return false }
+        return now >= waitingSince + .seconds(30)
+    }
+
     public var missingText: String? {
         guard !missing.isEmpty else { return nil }
         let one = missing.count == 1

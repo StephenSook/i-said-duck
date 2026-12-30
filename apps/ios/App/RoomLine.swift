@@ -9,17 +9,22 @@ private struct SeatKey {
     var item: Locked { Locked(name: invite.socket.absoluteString) }
 
     func load() throws -> (token: String, packedSeat: Seat?)? {
-        guard let pair = try item.read() else { return nil }
-        guard (2...3).contains(pair.count), !pair.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
-        else { throw CocoaError(.fileReadCorruptFile) }
-        guard pair[0] == invite.code else { return nil }
+        guard let pair = try SeatKeys(item.readData()).row(invite.code) else { return nil }
         return (pair[1], pair.dropFirst(2).first.flatMap { Int($0) }.flatMap(Seat.init(rawValue:)))
     }
 
     func save(_ token: String, packedSeat: Seat?) -> Bool {
-        item.write([invite.code, token] + (packedSeat.map { [String($0.rawValue)] } ?? []))
+        guard var keys = try? SeatKeys(item.readData()) else { return false }
+        keys.set(invite.code, token: token, packed: packedSeat)
+        return keys.rows.count <= 5 && item.write(keys.rows)
     }
-    func forget() -> Bool { item.remove() }
+
+    func forget(closed: Bool) -> Bool {
+        if closed { return item.remove() }
+        guard var keys = try? SeatKeys(item.readData()) else { return false }
+        keys.remove(invite.code)
+        return keys.rows.isEmpty ? item.remove() : item.write(keys.rows)
+    }
 }
 
 /// The link of the last room with a seat on this phone. It holds a seat code, so it stays in the keychain too.
@@ -29,9 +34,9 @@ enum LastRoom {
     static let writeFailed = "Could not change your saved seat."
     @MainActor static let writes = SeatWrites()
 
-    @MainActor static func clear(_ saved: SavedPlay) {
+    @MainActor static func clear(_ saved: SavedPlay, site: RoomSite) {
         writes.cancelAll()
-        if !Locked.removeRooms() { saved.tell(writeFailed) }
+        if !Locked.removeRooms(keeping: "waiting session " + site.origin) { saved.tell(writeFailed) }
         saved.clearRooms()
     }
 
@@ -89,7 +94,7 @@ private struct Locked {
          kSecAttrAccount as String: name]
     }
 
-    static func removeRooms() -> Bool {
+    static func removeRooms(keeping: String? = nil) -> Bool {
         var rooms = Locked(name: "").query
         rooms[kSecAttrAccount as String] = nil
         // Nearby keys share this service. List attributes only, then delete by account.
@@ -101,7 +106,7 @@ private struct Locked {
         guard result == errSecSuccess, let items = found as? [[String: Any]] else { return false }
         var ok = true
         for item in items {
-            guard let name = item[kSecAttrAccount as String] as? String else { continue }
+            guard let name = item[kSecAttrAccount as String] as? String, name != keeping else { continue }
             if ["last room", "damaged link", "damaged seat", "online coach"].contains(name) ||
                 name.hasPrefix("waiting session ") ||
                 name.wholeMatch(of: #/wss?://[^/]+/api/rooms/[a-zA-Z0-9_-]{22}/socket/#) != nil {
@@ -163,7 +168,6 @@ private struct Locked {
         left = true
         maps.end()
         handle(.pause)
-        if !player.coaching { saved.leave(key.invite) }
     }
 
     private let link: String
@@ -199,16 +203,24 @@ private struct Locked {
         super.init()
     }
 
-    private static let coachKey = Locked(name: "online coach")
+    fileprivate static let coachKey = Locked(name: "online coach")
     private(set) var ticket: CoachTicket?
     private(set) var finishedSession: CoachSession?
 
-    static func previousCoach(site: RoomSite) throws -> CoachTicket? {
+    static func previousCoach(site: RoomSite, sessions: SavedSessions) throws -> CoachTicket? {
         guard let record = try coachKey.read() else { return nil }
-        return try CoachTicket(saved: record, site: site)
+        let ticket = try CoachTicket(saved: record, site: site)
+        guard !sessions.containsRoom(ticket.saved[1]), Date.now.timeIntervalSince(ticket.notes.opened) < 86_400 else {
+            _ = coachKey.remove()
+            return nil
+        }
+        return ticket
     }
 
-    init(coach: CoachTicket, saved: SavedPlay, content: Content) {
+    private var sessions: SavedSessions?
+
+    init(coach: CoachTicket, saved: SavedPlay, content: Content, sessions: SavedSessions) {
+        self.sessions = sessions
         self.saved = saved
         key = SeatKey(invite: coach.invite)
         link = ""
@@ -220,16 +232,43 @@ private struct Locked {
         saveCoach()
     }
 
-    private func saveCoach() {
-        if let ticket, !Self.coachKey.write(ticket.record(match: player.hasMatch)) {
-            saved.tell("Could not save this room. Keep the app open.")
+    func edit(_ round: Round, words: String, goals: [Goal]) {
+        guard case .writing(let current, _) = player.coachPage,
+              current.id == round.id, current.scene.id == round.scene.id else { return }
+        ticket?.notes.draft = CoachTicket.Draft(round, words: words, goals: goals)
+        guard !player.hasMatch, round.scene.madeUp else { return }
+        // One write after the coach stops typing. Leaving the app writes at once.
+        draftSave?.cancel()
+        draftSave = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            self?.saveCoach()
         }
+    }
+
+    func offer(_ seat: Seat) -> Bool {
+        let lobby = if case .lobby = player.coachPage { true } else { false }
+        guard let next = ticket?.offering(seat, lobby: lobby, save: saveCoach) else { return false }
+        ticket = next
+        return true
+    }
+
+    private var draftSave: Task<Void, Never>?
+
+    @discardableResult private func saveCoach(_ candidate: CoachTicket? = nil) -> Bool {
+        draftSave?.cancel()
+        draftSave = nil
+        guard let ticket = candidate ?? ticket else { return false }
+        guard let record = try? ticket.stored(match: player.hasMatch), Self.coachKey.write(record) else {
+            saved.tell("Could not save this room. Keep the app open.")
+            return false
+        }
+        return true
     }
 
     private var seatToken: String?
 
     private func saveSeat(_ token: String) {
-        LastRoom.writes.save(invite.socket, saved: saved) { [key, link, packedSeat = maps.packedSeat] latest in
+        LastRoom.writes.save(invite.socket, seat: invite.code, saved: saved) { [key, link, packedSeat = maps.packedSeat] latest in
             key.save(token, packedSeat: packedSeat) && (!latest || LastRoom.save(link))
         }
     }
@@ -243,6 +282,7 @@ private struct Locked {
     func handle(_ event: LiveSeat.Event) {
         defer { roundAlerts.update(left ? nil : player.drawingID) }
         timer?.cancel()
+        if case .pause = event, draftSave != nil { saveCoach() }
         #if DEBUG
         if !player.coaching, case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
            case .message(.view(let view)) = LiveSeat.frame(#"{"type":"view","view":\#(json)}"#) {
@@ -256,6 +296,25 @@ private struct Locked {
         #endif
         let hadMatch = player.hasMatch
         let effects = player.step(event, at: now)
+        if let draft = ticket?.notes.draft {
+            switch event {
+            case .coachView(.writing(let round, _)) where draft.matches(round): break
+            case .coachView, .message(.view):
+                ticket?.notes.draft = nil
+                saveCoach()
+            default: break
+            }
+        }
+        if case .coachView(.lobby(let seats, let choices)) = event {
+            ticket?.notes.taken = Set(seats.filter(\.joined).map(\.seat))
+            ticket?.notes.choices = choices
+            saveCoach()
+        }
+        if case .message(.view(.revealed(let shown, _, _))) = event, player.coaching {
+            let taken = ticket?.notes.taken ?? []
+            ticket?.notes.taken = taken.union(shown.answers.map(\.seat))
+            saveCoach()
+        }
         if player.hasMatch && !hadMatch && !player.matchEnded { saveCoach() }
         switch event {
         case .coachView, .submit(.lock), .submit(.reason), .message(.view), .message(.refused):
@@ -282,17 +341,22 @@ private struct Locked {
                 seatToken = token
                 saveSeat(token)
             case .forget where player.coaching:
-                if player.status == .finished, let ticket { finishedSession = CoachSession(ticket) }
+                if player.status == .finished, let ticket, let sessions {
+                    let page = sessions.keepFinished(ticket)
+                    finishedSession = page
+                    if !page.stored { saved.tell("Could not save this room. Keep the app open."); break }
+                }
                 ticket = nil
                 if !Self.coachKey.remove() { saved.tell("Could not remove the saved room.") }
             case .forget:
                 seatToken = nil
-                LastRoom.writes.forget(invite.socket)
-                saved.forgetLock(invite, seat: player.seat, closed: player.fault?.field != "token")
-                if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }
-                saved.leave(key.invite)
+                let closed = player.fault?.field != "token"
+                LastRoom.writes.forget(invite.socket, seat: closed ? nil : invite.code)
+                saved.forgetLock(invite, seat: player.seat, closed: closed)
+                if closed { saved.leave(key.invite) }
+                else { saved.tell(LastRoom.readFailed) }
                 let removed = LastRoom.forget(link)
-                if !key.forget() || !removed { saved.tell(LastRoom.writeFailed) }
+                if !key.forget(closed: closed) || !removed { saved.tell(LastRoom.writeFailed) }
             case .ping: send("ping")
             case .post(let action):
                 if let data = try? JSONEncoder().encode(action) { send(String(decoding: data, as: UTF8.self)) }
@@ -375,6 +439,6 @@ extension Locked: SessionItem {}
 extension SavedSessions {
     convenience init(site: RoomSite) {
         self.init(site: site, item: Locked(name: "saved sessions " + site.origin),
-                  waitingItem: Locked(name: "waiting session " + site.origin))
+                  waitingItem: Locked(name: "waiting session " + site.origin), activeItem: RoomLine.coachKey)
     }
 }

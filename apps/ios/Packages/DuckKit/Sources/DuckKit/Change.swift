@@ -21,7 +21,7 @@ public func jobChange(_ before: RevealFacts, _ after: RevealFacts, control: Reve
 }
 
 // Compare the two spot sizes against the actual reading, including a live room's arrival times.
-func closeCall(_ arrows: [Shown.Arrow], spot: [Point], level: Int, entry: Double, goals: [Goal],
+func closeCall(_ arrows: [Shown.Arrow], spot: [Point], level: Int, entry: Double, madeUp: Bool, goals: [Goal],
                owners: [Seat], arrivals: [Seat: Double], constants c: Constants) -> String {
     let paths = arrows.filter { $0.level == level }
     let around = goals.contains(.goAround) && !paths.contains { $0.stamp != nil }
@@ -45,7 +45,7 @@ func closeCall(_ arrows: [Shown.Arrow], spot: [Point], level: Int, entry: Double
         }
         let seat = arrow.seat.rawValue
         if timing, let at = arrivals[arrow.seat], abs(at - entry) <= c.spotSlack / c.runSpeed {
-            return "Seat \(seat) reaches the spot at \(TableWords.seconds(at)), close to when the first attacker goes in at \(TableWords.seconds(entry))."
+            return "Seat \(seat) reaches the spot at \(TableWords.seconds(at)), close to when the first attacker goes in at \(TableWords.entry(entry, madeUp: madeUp))."
         }
         if arrow.hold { return "Seat \(seat) stands near the edge of the spot." }
         let near = spot.containsSpotPoint(end, grow: c.spotSlack) && !spot.containsSpotPoint(end, grow: -c.spotSlack)

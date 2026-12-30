@@ -71,7 +71,7 @@ extension Content {
     func forgetRooms() {
         line?.leave()
         line = nil
-        LastRoom.clear(saved)
+        LastRoom.clear(saved, site: site)
         sessions.forgetWaiting()
         forgets += 1
     }
@@ -176,7 +176,7 @@ final class Sides: NSObject, UIApplicationDelegate {
     }
 }
 
-private struct SaveNotice: View {
+struct SaveNotice: View {
     let saved: SavedPlay
 
     var body: some View {
@@ -204,7 +204,7 @@ struct Loop: View {
 
     var body: some View {
         GeometryReader { window in
-            ZStack { page.id(key).transition(.opacity) }
+            ZStack { page.id(key).transition(.opacity).environment(\.startOver, begun ? { replacePractice = true } : nil) }
                 .modifier(RoomExtras(screen: game.joining ? nil : game.room.bigScreen.hidingEdits(game.editedSentence),
                                      locked: locked, firstPage: firstPage))
                 .alert("Start over and replace this practice?", isPresented: $replacePractice) {
@@ -230,6 +230,10 @@ struct Loop: View {
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
         .onOpenURL(perform: receive)
+        .onChange(of: phase, initial: true) {
+            guard phase == .active, !game.sessions.waiting.isEmpty else { return }
+            Task { await game.sessions.retryPending() }
+        }
         .onChange(of: practice.pending, initial: true) {
             guard practice.pending else { return }
             practice.pending = false
@@ -333,6 +337,10 @@ struct Loop: View {
 
     private var firstPage: Bool {
         if case .writing(let writing) = game.room.view { writing.before == nil } else { false }
+    }
+
+    private var begun: Bool {
+        if case .finished = game.room.view { false } else { !firstPage }
     }
 
     private var locked: Int {

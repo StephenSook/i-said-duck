@@ -256,6 +256,10 @@ class RoomsTest {
         assertTrue(phones.drop(1).all { it.state.card == card })
         loop.advance(1000)
         assertEquals(card, phones.first().state.card)
+        phones[0].close()
+        phones[0] = PlayerRoom(loop, lines[0], files[0])
+        phones[0].comeBack()
+        assertEquals(card, phones.first().state.card)
     }
 
     @Test fun oldPlayerKeepsTheSentenceWithoutReceivingACard() {
@@ -348,7 +352,8 @@ class RoomsTest {
 
     @Test fun beforeLockAfterLockAndDuringOpen() {
         start()
-        phones[0].draw(draft(0))
+        phones[0].draw(draft(0), ToolSetting("made-up", 0.65))
+        assertEquals(ToolSetting("made-up", 0.65), files[0].read()?.tool)
         lines[0].drop()
         loop.advance(999)
         assertEquals(LinkState.RETRYING, phones[0].state.link)
@@ -362,6 +367,7 @@ class RoomsTest {
         phones[0].comeBack()
         loop.advance()
         assertTrue(phones[0].state.room!!.locked)
+        assertEquals(ToolSetting("made-up", 0.65), phones[0].state.tool)
         assertEquals(1, desk.state.room!!.lockedCount)
         lines[0].cutBefore = { ".701" in it }
         for (i in 1..4) phones[i].lock(draft(i))
@@ -548,7 +554,7 @@ class RoomsTest {
     @Test fun firstSaveFailsBeforeTheLineOpens() {
         val file = files[0]
         phones[0] = PlayerRoom(loop, lines[0], object : RoomStorage by file {
-            override fun save(invite: String, text: String) = throw IOException()
+            override fun save(invite: String, text: String, tool: ToolSetting?, packet: String?) = throw IOException()
         })
         phones[0].join(desk.state.codes[0])
         loop.advance()
@@ -562,9 +568,9 @@ class RoomsTest {
         var full = false
         val file = files[0]
         phones[0] = PlayerRoom(loop, lines[0], object : RoomStorage by file {
-            override fun save(invite: String, text: String) {
+            override fun save(invite: String, text: String, tool: ToolSetting?, packet: String?) {
                 if (full) throw IOException()
-                file.save(invite, text)
+                file.save(invite, text, tool, packet)
             }
         })
         start()

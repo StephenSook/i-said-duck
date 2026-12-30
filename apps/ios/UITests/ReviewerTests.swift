@@ -95,12 +95,12 @@ import XCTest
         choose("Go to", "Garden")
         choose("Leave", "After 1 second")
         choose("Ability", "Drone")
-        choose("Use it", "Halfway")
+        choose("Use it", "50% of the way")
         reopen()
         XCTAssertTrue(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["Go to"].value as? String, "Garden")
         XCTAssertEqual(app.buttons["Leave"].value as? String, "After 1 second")
-        XCTAssertEqual(app.buttons["Use it"].value as? String, "Halfway")
+        XCTAssertEqual(app.buttons["Use it"].value as? String, "50% of the way")
         press(app.buttons["Lock my arrow"])
         XCTAssertTrue(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["Ability"].value as? String, "None")
@@ -167,7 +167,7 @@ import XCTest
         app.launchEnvironment["DUCK_TEST_VIEW"] = view
     }
 
-    func testLiveDraftSurvivesRelaunchUntilLeave() {
+    func testLiveDraftSurvivesRelaunchAndLeave() {
         live()
         app.launch()
         press(app.buttons["Join"])
@@ -181,7 +181,7 @@ import XCTest
         XCTAssertTrue(app.buttons[draw].waitForExistence(timeout: 5))
         reopen()
         XCTAssertTrue(map.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.switches["Stay here"].firstMatch.value as? String, "0")
+        XCTAssertEqual(app.switches["Stay here"].firstMatch.value as? String, "1")
     }
 
     func testServerLockClearsDraft() {

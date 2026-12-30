@@ -594,6 +594,21 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     if !lost { #expect(files[.liveDrawing] == nil) }
 }
 
+@Test @MainActor func newRoundRetiresThePreviousDrawing() throws {
+    let invite = try CoachSessionTests().ticket().invite
+    let files = MemoryStore()
+    let saved = SavedPlay(store: files)
+    var line = FakeLine()
+    line.give(.start)
+    line.give(.message(.welcome(.one, "made-up")))
+    line.give(.message(try reply("view-drawing")))
+    guard case .drawing(let round, _, _) = line.seat.view else { Issue.record("Missing drawing"); return }
+    let old = DrawingID(round: "made-up-earlier", seat: .one, invite: invite)
+    saved.save(.staying(at: round.round.scene.start(of: .one)), for: old)
+    saved.sync(line.seat, in: invite)
+    #expect(files[.liveDrawing] == nil)
+}
+
 @Test(arguments: [false, true]) func nextDrawingClearsTheMissedRevealWarning(_ waiting: Bool) throws {
     var line = FakeLine()
     line.give(.start)
@@ -1023,4 +1038,16 @@ func restartAfterReason(_ state: String) throws {
     _ = maps.sync(&line.seat, saved: opened)
     #expect(line.seat.reasonDraft == nil)
     #expect(files[.locks] == nil)
+}
+
+@Test func oneRoomKeepsItsOldSeatAndANewOne() throws {
+    // madeUp: true
+    let old = ["one", "first", "1"]
+    var seats = try SeatKeys(JSONEncoder().encode(old))
+    seats.set("two", token: "second", packed: .two)
+    let back = try SeatKeys(JSONEncoder().encode(seats.rows))
+    let both = back.row("one") == old && back.row("two")?.last == "2"
+    #expect(both)
+    seats.remove("two")
+    #expect(seats.rows.count == 1 && seats.row("one") != nil)
 }

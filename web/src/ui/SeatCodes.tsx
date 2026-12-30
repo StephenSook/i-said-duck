@@ -1,5 +1,5 @@
 import type { RoomCreated, Seat } from '@duck/contracts'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import qrcode from 'qrcode-generator'
 import { roomKind } from '../local/roomKind.ts'
 import { inviteLink } from '../local/ticket.ts'
@@ -16,9 +16,10 @@ export function Qr({ text, label }: { text: string; label: string }) {
 }
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
-export function SeatCodes({ ticket, joined, fallback = false }: { ticket: RoomCreated; joined: Seat[] | null; fallback?: boolean }) {
+export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback = false }: { ticket: RoomCreated; joined: Seat[] | null; uncertain?: boolean; fallback?: boolean }) {
   const live = roomKind(ticket.roomId) === 'live'
   const active = useRef('')
+  const [shown, setShown] = useState<string[]>([])
   const doors = [
     ...ticket.seatCodes.map((code, i) => ({ page: 'play' as const, name: `Seat ${i + 1}`, code, taken: joined?.includes((i + 1) as Seat) ?? false })),
     { page: 'screen' as const, name: 'Big screen', code: ticket.screenCode, taken: false },
@@ -37,7 +38,12 @@ export function SeatCodes({ ticket, joined, fallback = false }: { ticket: RoomCr
                   active.current = ''
                   node.focus()
                 }
-              }}>Joined</span> : (
+              }}>Joined</span> : live && page === 'play' && uncertain && !shown.includes(name) ? (
+                <>
+                  <span>May be taken</span>
+                  <button type="button" className="toggle" onClick={() => setShown([...shown, name])}>Show it anyway</button>
+                </>
+              ) : (
                 <>
                   <Qr text={link} label={`Code for ${name}`} />
                   {!live && <span className="door-code">{ticket.roomId}-{code}</span>}

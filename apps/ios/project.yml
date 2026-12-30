@@ -18,8 +18,8 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.4"
-    CURRENT_PROJECT_VERSION: "5"
+    MARKETING_VERSION: "0.1.7"
+    CURRENT_PROJECT_VERSION: "8"
     TARGETED_DEVICE_FAMILY: "1,2"
     # The Rust core is built for Apple chips only.
     "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
@@ -150,6 +150,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.stephensookra.isaidduck.widgets
         APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) DUCK_WIDGET
         SKIP_INSTALL: YES
     entitlements:
       path: Generated/Group.entitlements

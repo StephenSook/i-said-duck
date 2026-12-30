@@ -19,7 +19,7 @@ const run = { madeUp: true, id: 'test', group: 'Group 1', people: 5, consent: '2
 
 async function withRecording(page: Page, tries = rounds) {
   await page.addInitScript(content => {
-    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true, habits: [] } } } })
   }, { ...sample, recorded: [{ ...run, rounds: tries }] })
 }
 
@@ -133,7 +133,7 @@ test('one word off or only another group tried it, so the visitor draws all five
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const other = { ...run, id: 'other', group: 'Group 2', rounds: [rounds[0], { ...rounds[1], wording: when }] }
   await page.addInitScript(content => {
-    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true, habits: [] } } } })
   }, { ...sample, recorded: [run, other] })
   await page.goto('/')
   await press(page, 'Draw what you would do')
@@ -376,7 +376,7 @@ test('a link opens the recording that the sender chose, not the first one with t
   const faults = watch(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(content => {
-    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true, habits: [] } } } })
   }, { ...sample, recorded: [run, { ...run, id: 'second', recordedOn: '2030-01-03', rounds: rounds.map(r => ({ ...r, recordedOn: '2030-01-03' })) }] })
   await page.goto('/#' + new URLSearchParams({ round: run.sceneId, step: 'draw', words: FIRST_WORDS, run: 'second' }))
   await press(page, 'Skip drawing')

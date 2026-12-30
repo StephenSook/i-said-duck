@@ -9,7 +9,8 @@ import { Broken } from '../ui/Broken.tsx'
 import { apply, newRoom, recordOf, viewFor, type Room } from './room.ts'
 import { openRoom } from './tabs.ts'
 import { openTicket } from './ticket.ts'
-import { endVisit, keep, kept } from './keep.ts'
+import { roundQuestion } from './useSteps.ts'
+import { endVisit, keep, kept, unfinishedTable } from './keep.ts'
 import { demoReveal, readTogether, saveTogether, prepareTogether } from './together.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
@@ -97,6 +98,35 @@ function locked() {
   return room
 }
 
+it('asks before leaving a shared sentence or answer', () => {
+  storage()
+  const { room, turn } = readTogether(false)
+  saveTogether(room, turn)
+  expect(unfinishedTable()).toBe(false)
+  const slot = 'duck-words-' + room.id + '-' + room.now.id
+  keep(slot, { picked: [1] })
+  expect(unfinishedTable()).toBe(false)
+  keep(slot, { text: wording })
+  expect(unfinishedTable()).toBe(true)
+  const answered = locked()
+  saveTogether(answered, turn)
+  expect(unfinishedTable()).toBe(true)
+  saveTogether(answered, { ...turn, demo: true })
+  expect(unfinishedTable()).toBe(false)
+})
+
+it('a player can pass before giving a reason without losing the locked arrow on reload', () => {
+  storage()
+  const room = locked()
+  room.now.reasons = []
+  room.now.guesses = []
+  saveTogether(room, { ...readTogether(false).turn, seat: 2 })
+  const back = readTogether(true)
+  expect(back.turn.seat).toBe(2)
+  expect(back.room.now.answers).toEqual(room.now.answers)
+  expect(back.room.now.reasons).toEqual([])
+})
+
 it('the logo ends the shared turn and clears practice drafts and rooms', () => {
   storage()
   const room = locked()
@@ -143,10 +173,12 @@ it('a retry on a link keeps the handoff, while a new link starts fresh', () => {
   saveTogether(locked(), readTogether(false).turn)
   const navigator = { createHref: vi.fn(), go: vi.fn(), push: vi.fn(), replace: vi.fn() }
   const page = new Broken({ children: createElement(Together) })
-  const html = () => renderToStaticMarkup(createElement(Router, {
-    location: '/together', navigationType: NavigationType.Push, navigator,
+  const html = (resume = false) => renderToStaticMarkup(createElement(Router, {
+    location: { pathname: '/together', state: { resume } }, navigationType: NavigationType.Push, navigator,
   }, page.render()))
   expect(html()).toContain('Opening the room.')
+  expect(html(true)).toContain('Pass to the next seat')
+  expect(html(true)).not.toContain(wording)
   page.state = { ...page.state, ...Broken.getDerivedStateFromError(), broken: false }
   expect(html()).toContain('Pass to the next seat')
 })
@@ -203,7 +235,9 @@ it('restores the reveal, last line, finished card and a new round with empty sea
   saveTogether(shown, { ...turn, side: 'last' })
   expect(readTogether(true).turn.side).toBe('last')
   coach(shown, { type: 'finish', roundId, who: 'Seat 1', withWhat: 'a drone', when: 'now', skipIf: 'it is gone', leftOpen: true })
+  expect(unfinishedTable()).toBe(false)
   const next = coach(shown, { type: 'next', roundId })
+  expect(unfinishedTable()).toBe(true)
   expect(next.now.answers).toEqual([])
   expect(next.shown[0]!.answers).toHaveLength(1)
 })
@@ -234,4 +268,23 @@ it('reports a failed write and removes a stale round when the quota runs out', (
   vi.stubGlobal('sessionStorage', { setItem() { throw Error('full') }, removeItem(key: string) { delete data[key] } })
   expect(saveTogether(locked(), turn)).toBe(false)
   expect(data['duck-together']).toBeUndefined()
+})
+
+it('leaves the tour and examples to their own pages with an unfinished round', () => {
+  storage()
+  saveTogether(locked(), readTogether(false).turn)
+  expect(roundQuestion('/', '/judges')).toBeTruthy()
+  for (const to of ['/#tour', '/?example=reveal', '/?habit=test&example=other']) {
+    expect(roundQuestion(to, '/judges')).toBeNull()
+  }
+})
+
+it('guards both destinations from judges, story and every other page', () => {
+  storage()
+  expect(roundQuestion('/together', '/judges')).toBeNull()
+  saveTogether(locked(), readTogether(false).turn)
+  for (const here of ['/judges', '/story', '/coach', '/']) {
+    for (const to of ['/together', '/', '/?habit=test']) expect(roundQuestion(to, here)?.to).toBe(to)
+    expect(roundQuestion('/how', here)).toBeNull()
+  }
 })

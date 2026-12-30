@@ -1,4 +1,6 @@
 import type { Draft, SavedSession, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { pointAlong } from '@duck/reader'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
@@ -22,7 +24,7 @@ import { CardDetails } from '../reveal/CardView.tsx'
 import { CARD_USE } from '../ui/words.ts'
 import { completedRetry, retryRoom, unusedRound } from '../local/retry.ts'
 import { Sentences } from '../local/Sentences.tsx'
-import { lock, open, SessionError, sessionId } from '../local/session.ts'
+import { lock, open, restartVisit, SessionError, sessionId } from '../local/session.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { FeelLine, Paths } from '../reveal/Paths.tsx'
@@ -41,7 +43,7 @@ import { Words } from './Play.tsx'
 
 const missing = new SessionError('missing').message
 const unsupported = 'This copy of the site cannot draw this round.'
-const savedWithoutKey = 'We cannot tell if your arrow was saved. Ask the coach to show you the round.'
+const savedWithoutKey = 'Your first arrow may have arrived too. Both could count.'
 const hasSeats = (round: SessionClosed['round']) =>
   SEATS.every(seat => round.scene.players.some(p => p.seat === seat))
 const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Could not load this session.'
@@ -123,7 +125,7 @@ function Notice({ children, again }: { children: string; again?: () => void }) {
     <div className="grid gap-4">
       <p className="m-0">{gone ? 'Ask the coach for a new link.' : children}</p>
       <div className="flex flex-wrap gap-2">
-        {again && <button type="button" className="button" onClick={again}>Try again</button>}
+        {again && <button type="button" className="button" onClick={again}>{children === savedWithoutKey ? 'Draw it again' : 'Try again'}</button>}
         <Link className={again ? 'toggle' : 'button'} to="/">First page</Link>
       </div>
     </div>
@@ -167,7 +169,7 @@ function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void
       if (cancelled) return
       if (!await ready(result) || cancelled) return
       if (key !== null && 'round' in result) setProblem(savedWithoutKey)
-      else setReply(result)
+      setReply(result)
     }, e => {
       if (cancelled) return
       setProblem(safeMessage(e))
@@ -218,7 +220,11 @@ function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void
 
   if (reply && 'round' in reply && !mayShow(reply.round.scene.madeUp, Date.now())) return <MatchOver />
   if (problem === missing) return <Notice>{savedHere(id) ? 'This link no longer works.' : missing}</Notice>
-  if (problem && (reply || problem === savedWithoutKey)) return <Notice>{problem}</Notice>
+  if (problem === savedWithoutKey) return <Notice again={() => {
+    restartVisit(id)
+    setSeat(null)
+    setProblem('')
+  }}>{problem}</Notice>
   if (problem) return <Notice again={() => { setProblem(''); setAttempt(n => n + 1) }}>{problem}</Notice>
   if (reply && 'session' in reply) return <Results reply={reply} fault={fault} />
   if (!floors || (reply && !hasSeats(reply.round))) return <Notice>{unsupported}</Notice>
@@ -250,6 +256,12 @@ function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void
 }
 
 const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
+/** Two paths of other lengths can use a tool at the same point, so compare the points and not the shares. */
+export function otherPoint(a: Draft, b: Draft) {
+  if (!a.stamp || !b.stamp) return false
+  const [p, q] = [pointAlong(a.path, a.stamp.at), pointAlong(b.path, b.stamp.at)]
+  return a.endLevel !== b.endLevel || Math.hypot(p.x - q.x, p.y - q.y) > constants.tolerance
+}
 
 export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
   const round = session.rounds.at(-1)!
@@ -298,7 +310,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
         {old ? <p className="m-0">
           Seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
           {mine.leaveAt !== old.leaveAt && `You left at ${mine.leaveAt} s. They left at ${old.leaveAt} s. `}
-          {ability(mine) === ability(old) && mine.stamp?.at !== old.stamp?.at && 'You used the ability at different points.'}
+          {ability(mine) === ability(old) && otherPoint(mine, old) && 'You used the ability at different points.'}
         </p> : round.seats.some(s => s.seat === seat && s.state === 'no-answer') && <p className="m-0">Seat {seat} did not answer.</p>}
       </section>
     </div>

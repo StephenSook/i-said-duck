@@ -51,7 +51,7 @@ val leaveOpenFault = Step.Refused("leftOpen", "This plan does not match an answe
     "Change the words, or tick \"leave this open on purpose\".")
 
 /** What a player may read before drawing. It holds the early count only. The later one waits for the card. */
-data class Notes(val text: String, val early: String, val dates: String, val spot: List<Point>)
+data class Notes(val text: String, val early: String, val dates: String, val spot: List<Point>, val spotLevel: Int = 0)
 
 data class Round(val id: String, val scene: PublicScene, val notes: Notes, val wording: String, val endsAt: Double)
 
@@ -148,7 +148,7 @@ data class Shown(
         wording, arrows, goals, result, reading.owners, spot = notes.spot,
         closeCall = if (result == GoalResult.Uncertain && reading.reason == null) {
             val times = arrows.zip(reading.visits).mapNotNull { [arrow, visit] -> visit.arrival?.let { arrow.seat to it } }.toMap()
-            closeCall(arrows, notes.spot, record.spotLevel, record.entryAt, goals, reading.owners, times, content.constants)
+            closeCall(arrows, notes.spot, record.spotLevel, record.entryAt, scene.madeUp, goals, reading.owners, times, content.constants)
         } else null,
         arrivals = seatsWhere { it.arrival != null },
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
@@ -249,7 +249,7 @@ data class LastLine(
 
 fun Content.notes(record: SceneRecord): Notes {
     val habit = habit(record.habitId)
-    return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot)
+    return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot, record.spotLevel)
 }
 
 fun Content.shown(
@@ -351,6 +351,11 @@ class Room private constructor(private val content: Content, private val state: 
         val plays = state.plays.dropLast(1) + now.copy(coachReading = checked)
         val rounds = shown.dropLast(1) + shown.last().copy(coachReading = checked)
         return Step.Done(Room(content, state.copy(plays = plays, coachReads = if (choice == null) coachReads else coachReads + 1), rounds))
+    }
+
+    fun cancelRewrite(): Room {
+        if (state.phase != Phase.Writing || shown.isEmpty()) return this
+        return Room(content, state.copy(phase = Phase.Revealed, plays = state.plays.dropLast(1)), shown)
     }
 
     private fun next(): Step {

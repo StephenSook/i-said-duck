@@ -76,6 +76,7 @@ struct Page<Main: View, Footer: View>: View {
     @Environment(RoomLine.self) private var live: RoomLine?
     @Environment(RoomActivityControl.self) private var activity: RoomActivityControl?
     @Environment(\.nearbyBar) private var nearbyBar
+    @Environment(\.startOver) private var startOver
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var window
     @Environment(\.windowHeight) private var windowHeight
@@ -98,6 +99,9 @@ struct Page<Main: View, Footer: View>: View {
                 header
                 main
                 RoomButtons(waiting: waitingForRoom).foregroundStyle(tone == Look.night ? .white : Look.ink)
+                if let startOver {
+                    Button("Start over", action: startOver).buttonStyle(.quiet).foregroundStyle(tone == Look.night ? .white : Look.ink)
+                }
                 if textSize.isAccessibilitySize { bottom }
             }
             .frame(maxWidth: maxWidth, alignment: .leading)
@@ -250,6 +254,8 @@ extension EnvironmentValues {
     @Entry var windowBottom: CGFloat = 0
     /// Inside `SideBySide`: whether there are two columns.
     @Entry var twoColumns = false
+    /// The way out of a practice round that is not finished. The first page, the card and every room have their own.
+    @Entry var startOver: (() -> Void)?
 }
 
 /// Two columns when there is room, one above the other when there is not.

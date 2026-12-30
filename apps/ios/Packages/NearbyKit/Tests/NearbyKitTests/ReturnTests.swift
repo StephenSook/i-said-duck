@@ -10,7 +10,10 @@ import Testing
     let invites = try newCoachRoom().invites()
     let first = try RoomFile(folder: folder, invite: invites[0])
     let second = try RoomFile(folder: folder, invite: invites[1])
-    try first.save(state: "damaged")
+    let old = try JSONEncoder().encode(["invite": invites[0], "state": "damaged"])
+    try old.write(to: folder.appending(path: first.id + ".json"))
+    let legacy = try RoomFile.read(first.id, in: folder)
+    #expect(legacy.state == "damaged" && legacy.packet == nil)
     try second.save(state: "damaged")
     let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
     player.tools = MemoryKeys()
@@ -159,4 +162,24 @@ import Testing
     #expect(wait.until(second, at: start + .seconds(11)) == start + .seconds(60))
     #expect(wait.until(first, at: start + .seconds(60)) == nil)
     #expect(wait.until(second, at: start + .seconds(60)) == start + .seconds(70))
+}
+
+@Test @MainActor func backReleasesThePhoneAndKeepsTheSeat() throws {
+    let folder = repo.appending(path: "apps/ios/Packages/NearbyKit/.build/\(UUID())")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let air = MemoryAir(), keys = MemoryKeys()
+    let desk = try CoachDesk(line: MemoryLine(air))
+    defer { desk.end() }
+    let player = PlayerRoom(line: MemoryLine(air), folder: folder)
+    player.tools = keys
+    player.join(desk.codes[0])
+    let id = try #require(player.savedID)
+    player.back()
+    #expect(player.state.radio == .closed)
+    let next = PlayerRoom(line: MemoryLine(air), folder: folder)
+    next.tools = keys
+    next.comeBack(id, active: false)
+    #expect(next.state.seat == .one)
+    next.leave()
+    #expect(try PlayerRoom.savedRooms(in: folder).isEmpty)
 }

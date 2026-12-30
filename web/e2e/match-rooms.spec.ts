@@ -13,7 +13,8 @@ test.describe.configure({ mode: 'default' })
 test.skip(!process.env.LIVE_URL, 'Part of pnpm e2e:live.')
 test.use({ reducedMotion: 'reduce' })
 
-function upload(from: string, rooms: string) {
+/** `past` moves the spot off the named place, towards another one. On a real map the name of a site is metres from the device. */
+function upload(from: string, rooms: string, past = 0) {
   const files = soloFiles(false)
   for (const round of files.scenes.slice(2)) round.goal = 'go-around'
   const roof = files.maps.maps.find(m => m.name === 'rooftops')!
@@ -24,13 +25,15 @@ function upload(from: string, rooms: string) {
   }
   const pair = soloFiles(true).scenes.filter(r => r.scene.map === roof.name).slice(0, 2)
   const habit = files.season.habits.find(h => h.id === pair[0]!.habitId)!
+  const [door, next] = ['Sky door', 'Chimney'].map(name => roof.places.find(p => p.name === name)!.at) as [{ x: number; y: number }, { x: number; y: number }]
+  const spot = habit.spot.map(p => ({ x: p.x + past * (next.x - door.x), y: p.y + past * (next.y - door.y) }))
   const habitId = 'roof-drill'
   const scenes = pair.map((r, i) => ({
-    ...r, use: 'room', habitId, approvedBy: 'us', pickedBecause: 'Made-up test pair.',
+    ...r, spot, use: 'room', habitId, approvedBy: 'us', pickedBecause: 'Made-up test pair.',
     similarId: 'drill-' + (1 - i), scene: { ...r.scene, id: 'drill-' + i,
       players: r.scene.players.map(p => p.seat ? { ...p, seat: p.seat % 5 + 1 } : p) },
   }))
-  writeFileSync(rooms, JSON.stringify({ madeUp: true, habits: [{ ...habit, id: habitId }], scenes }))
+  writeFileSync(rooms, JSON.stringify({ madeUp: true, habits: [{ ...habit, spot, id: habitId }], scenes }))
   execFileSync('pnpm', ['data:push', '--from', from, '--rooms', rooms, '--local'], { stdio: 'inherit' })
 }
 
@@ -133,7 +136,7 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
   }
   const team = (page: Page) => page.locator('fieldset .source-tag')
   try {
-    upload(info.outputPath(version), info.outputPath('rooms.json'))
+    upload(info.outputPath(version), info.outputPath('rooms.json'), 0.45)
     // The upload takes no real files into this database. So these made-up ones only say that they are real.
     database(`UPDATE match_files SET body = replace(body, '"madeUp":true', '"madeUp":false') WHERE version = ${quote(version)};`, '--local')
     database(set('JUDGE_LINK', createHash('sha256').update(code).digest('hex')), '--local')
@@ -150,6 +153,13 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
 
     // A judge.
     const judge = await visitor(1366)
+    await judge.page.goto('/coach')
+    await expect(team(judge.page).first()).toHaveText('Counted in made-up rounds')
+    const openRoom = judge.page.url()
+    const waiting = await judge.context.newPage()
+    await waiting.goto('/coach')
+    const offer = waiting.getByRole('button', { name: 'Go back to your room' })
+    await expect(offer).toBeVisible()
     const addresses: string[] = []
     judge.page.on('request', r => addresses.push(r.url().split('#')[0]!, r.headers().referer ?? ''))
     await judge.page.goto('/judges#' + code)
@@ -159,6 +169,10 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     // No address that a server saw has the code in it.
     expect(addresses.length).toBeGreaterThan(5)
     expect(addresses.join()).not.toContain(code)
+    await expect(offer).toHaveCount(0)
+    await waiting.close()
+    await judge.page.goto(openRoom)
+    await expect(judge.page.getByText('Open the room in the browser that made it.')).toBeVisible()
     await judge.page.goto('/judges')
     await expect(judge.page.getByText('These rounds come from real matches.')).toBeVisible()
     await expect(judge.page.getByRole('link', { name: 'Go back to made-up rounds' })).toBeVisible()
@@ -166,6 +180,18 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     // No tag here: this map has the name of one that the site ships with, so the page does not guess.
     await expect(judge.page.locator('fieldset')).toContainText('Rooftops')
     await expect(team(judge.page)).toHaveCount(0)
+    const storage = await judge.page.evaluate(([code, fingerprint]) => {
+      const entries = [...Object.entries(localStorage), ...Object.entries(sessionStorage)]
+      const leaks = /"(team|count|dates?|from|to|x|y|spot|boxes|early|position|habits)"\s*:|\d{4}-\d\d-\d\d|roof-drill/i
+      return {
+        ticket: entries.some(([key]) => key === 'duck-live-coach'),
+        leaks: entries.filter(entry => {
+          const text = entry.join(' ')
+          return leaks.test(text) || text.includes(code) || text.includes(fingerprint)
+        }).length,
+      }
+    }, [code, createHash('sha256').update(code).digest('hex')] as const)
+    expect(storage).toEqual({ ticket: true, leaks: 0 })
     const links = await judge.page.locator('.doors a').evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href))
     expect(links.join()).not.toContain(code)
 
@@ -181,7 +207,11 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     for (const { page } of [...phones, big]) await expect(page.locator('svg.map, svg.drawing').first()).toHaveAttribute('aria-label', /Sky door/)
     for (const { page } of phones) {
       await expect(page.locator('main .source-tag').first()).toHaveText('Counted in matches')
-      await pick(page, 'Sky door')
+      // The device is metres away from the name. Somebody who cannot draw can still take a drone to it.
+      const seat3 = page === phones[2]!.page
+      await pick(page, seat3 ? 'Where they set up' : 'Sky door')
+      await expect(page.locator('svg.drawing [data-arrow]')).toHaveCount(1)
+      if (seat3) await page.getByLabel(/Use an ability/).selectOption('Drone')
       await fits(page)
       await enter(lock(page))
     }
@@ -192,12 +222,15 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await press(judge.page, 'Show all five')
     await press(phones[1]!.page, 'Show it on this phone')
     for (const { page } of [judge, phones[1]!, big]) await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
+    await expect(judge.page.locator('main')).toContainText('Seat 3 has the job.')
+    await expect(judge.page.locator('main')).toContainText('First attacker about')
+    const revealed = await phones[1]!.page.locator('main h1').textContent()
     await press(judge.page, /Write the last line|Finish with these words/)
     await finish(judge.page)
     // The last view of a room names no round. A phone and a big screen that load again still show how it ended.
     for (const { page } of [phones[1]!, big]) {
-      // The last view may still be on its way. Until it lands, the heading counts arrows.
-      await expect(page.locator('main h1')).not.toContainText('arrows,')
+      // The last view may still be on its way. Until it lands, the heading is about the arrows.
+      await expect(page.locator('main h1')).not.toHaveText(revealed!)
       const end = await page.locator('main h1').textContent()
       await page.reload()
       await expect(page.locator('main h1')).toHaveText(end!)
@@ -224,10 +257,17 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await expect(judge.page.getByRole('alert')).toHaveCount(0)
 
     // The way back, and a link that was taken away.
+    await judge.page.goto('/coach')
+    await expect(judge.page.locator('.doors a')).toHaveCount(6)
+    const privateRoom = judge.page.url()
     await judge.page.goto('/judges')
     await judge.page.getByRole('link', { name: 'Go back to made-up rounds' }).click()
     await expect(judge.page).toHaveURL('/')
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds')
+    await judge.page.goto(privateRoom)
+    await expect(judge.page.getByText('Open the room in the browser that made it.')).toBeVisible()
+    await judge.page.goto('/coach')
+    await expect(team(judge.page).first()).toHaveText('Counted in made-up rounds')
     await judge.page.goto('/judges#' + code)
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in matches')
     database(set('JUDGE_LINK', createHash('sha256').update('another').digest('hex')), '--local')
