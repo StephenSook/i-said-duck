@@ -40,3 +40,17 @@ Neither phone had a new drawing alert.
 - With Node 24, `pnpm check` stopped when the sandbox blocked the local tsx pipe. Running the word and fact checks directly with `node --import tsx` passed.
 - Android tests were written first but never ran. The wrapper could not lock its cache. Offline Gradle with a local cache could not open its lock socket. Approval requests for Gradle, Xcode and the repo check failed.
 - No Android compile, browser run, device test or visual check. Delivery while locked, system permission denial, Bluetooth between phones and tap recovery still need real phones.
+
+## After the agent
+
+We ran what the agent could not, and read every line.
+
+- The iPhone app did not build. The agent had removed `@concurrent` from the call that updates the Lock Screen. We put it back.
+- When the round alert went away, the Lock Screen always said "Room open." It now returns to the newest line, for example that the arrows are open.
+- On Android the alert used the quiet channel, so nobody would notice it. A new round now has its own channel that can make a sound. The offer in the app says so.
+- An iPhone that comes back also checks at once whether the line is still alive.
+- NearbyKit passed all 65 tests here. The Android unit tests and lint passed. `RoundAlertTest` checks the real notification and a real tap on an emulator. `NearbyRoundTest` passed on it too.
+
+Not checked yet: a locked real phone, and a round that arrives over Bluetooth while the phone is locked.
+
+Commits: e1e6d45130fd, 410905e4eb68
