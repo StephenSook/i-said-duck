@@ -10,8 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -126,7 +124,7 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
                     selected = if (selected == number) 0 else number
                 }
             }
-            if (selected == number) SeatCode(link, number)
+            if (selected == number) SeatCode(link, "QR code for seat $number")
         }
     }
     if (coach.ready) coach.ticket?.screenLink?.let { link ->
@@ -139,9 +137,7 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
                     selected = if (selected == -1) 0 else -1
                 }
             }
-            if (selected == -1) Box(Modifier.clearAndSetSemantics {
-                contentDescription = "Big screen QR code"
-            }) { SeatCode(link, 0) }
+            if (selected == -1) SeatCode(link, "Big screen QR code")
             Text("Open this on a TV or a laptop. Everybody can look at it.")
         }
     }

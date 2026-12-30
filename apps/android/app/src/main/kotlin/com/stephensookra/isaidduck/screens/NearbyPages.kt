@@ -288,7 +288,7 @@ internal fun CoachScreen(
                         Text("Seat taken.")
                     } else {
                         val code = view.codes[index]
-                        SeatCode(code, index + 1)
+                        SeatCode(code, "QR code for seat ${index + 1}")
                         ShareSeat(code)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {

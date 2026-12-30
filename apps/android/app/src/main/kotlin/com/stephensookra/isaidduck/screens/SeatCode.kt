@@ -40,12 +40,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
-internal fun SeatCode(code: String, seat: Int) {
+internal fun SeatCode(code: String, spoken: String) {
     val cells = remember(code) { QRCodeWriter().encode(code, BarcodeFormat.QR_CODE, 1, 1) }
     val height = LocalWindowInfo.current.containerSize.height
     val limit = with(LocalDensity.current) { (height * 0.75f).toDp().coerceAtMost(440.dp) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.widthIn(max = limit).fillMaxWidth().aspectRatio(1f).picture("QR code for seat $seat")) {
+        Canvas(Modifier.widthIn(max = limit).fillMaxWidth().aspectRatio(1f).picture(spoken)) {
             drawRect(Color.White)
             val side = (size.minDimension / cells.width).toInt().coerceAtLeast(1).toFloat()
             val start = ((size.width - side * cells.width) / 2).toInt().toFloat()
