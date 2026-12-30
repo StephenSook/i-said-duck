@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, useLayoutEffect, useRef } from 'react'
+import { StrictMode, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { Broken } from './ui/Broken.tsx'
@@ -57,6 +57,12 @@ function RouteScroll() {
 
 function Pages() {
   const { pathname } = useLocation()
+  useEffect(() => {
+    if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.onLine)
+      (window.requestIdleCallback ?? setTimeout)(() => {
+        void navigator.serviceWorker.register('/offline.js', { updateViaCache: 'none' }).catch(() => {})
+      })
+  }, [])
   return (
     <Suspense fallback={<div className={blank(pathname)} />}>
       <RouteScroll />

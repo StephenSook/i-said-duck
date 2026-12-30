@@ -14,6 +14,7 @@ import { examplesFor } from './src/source/examples.ts'
 import { readerReport } from '../scripts/count_reader.ts'
 import { judgeGuide, publicTests } from '../scripts/judges.ts'
 import { buildId, buildPage } from './build-id.ts'
+import { offline } from './offline.ts'
 import { siteTags } from './site.ts'
 import { peekScreenResult } from './e2e/peek-screens.ts'
 import { madeUpHabitResult } from './src/habits/held.ts'
@@ -52,7 +53,7 @@ export default defineConfig(({ command, isPreview }) => {
   }
 
   return {
-    plugins: [react(), tailwind(), noLiveRooms, checkReader, buildPage(id), {
+    plugins: [react(), tailwind(), noLiveRooms, checkReader, buildPage(id), offline, {
       name: 'share-page',
       transformIndexHtml: () => siteTags(readFileSync(new URL('./site.json', import.meta.url), 'utf8')),
     }, {

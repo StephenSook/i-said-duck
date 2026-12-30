@@ -52,10 +52,10 @@ function liveVersion(raw: string): string | null {
   return id
 }
 
-/** The server's rules for every page, then the site build's own rules for the two files that let a link open the phone apps. */
+/** The server's rules for every page, the offline worker and the phone app links. */
 export function joinHeaders(server: string, built: string) {
   const own = built.match(/^\/\.well-known\/\S+\n(?:[ \t]+\S.*\n?)+/gm) ?? []
-  return [server.trimEnd(), ...own.map(rule => rule.trimEnd())].join('\n\n') + '\n'
+  return [server.trimEnd(), '/offline.js\n  Cache-Control: no-cache', ...own.map(rule => rule.trimEnd())].join('\n\n') + '\n'
 }
 
 export async function release(commands: Commands, dry: boolean, address?: string) {

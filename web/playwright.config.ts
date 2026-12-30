@@ -41,7 +41,7 @@ export default defineConfig({
   retries: 0,
   timeout: 45_000,
   reporter: 'list',
-  use: { browserName: engine, baseURL, trace: 'retain-on-failure' },
+  use: { browserName: engine, baseURL, trace: 'retain-on-failure', serviceWorkers: 'block' },
   webServer: live
     ? [roomServer(baseURL, port, true), roomServer(noDbURL, noDbPort, false)]
     : { command: `pnpm exec vite preview --bypass-lock --port ${port} --strictPort --host 127.0.0.1`, url: baseURL, reuseExistingServer: false },
