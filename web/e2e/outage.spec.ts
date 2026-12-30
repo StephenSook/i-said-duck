@@ -102,6 +102,41 @@ test('with the room server off, a judge finishes alone and in a practice room, a
   expect(blocked).toBeGreaterThan(0)
 })
 
+test('a new room that does not open never costs the coach the room they had', async ({ browser }) => {
+  let off = false
+  await walk(browser, site!, async (context) => {
+    await context.route('**/api/rooms', (route) => off ? route.abort() : route.continue())
+  }, async (fresh) => {
+    const before = await coachPage(fresh)
+    const links = (page: Page) => page.locator('.doors a').evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))
+    await expect(before.locator('.doors a')).toHaveCount(6)
+    const first = await links(before)
+    off = true
+    const coach = await before.context().newPage()
+    await coach.goto('/coach')
+    await press(coach, 'Open a new room')
+    await expect(coach.getByText('The live room did not open.')).toBeVisible()
+    // The coach's address still offers the first room, and so does this page.
+    const address = coach.url()
+    await coach.goto('/coach')
+    await expect(coach.getByRole('button', { name: 'Go back to your room' })).toBeVisible({ timeout: 5000 })
+    await coach.goto(address)
+    await expect(coach.getByText('The live room did not open.')).toBeVisible()
+    await press(coach, 'Go back to your room')
+    await expect(coach.getByText('The live room did not open.')).toHaveCount(0)
+    await expect(coach.locator('.doors a')).toHaveCount(6)
+    expect(await links(coach)).toEqual(first)
+    await coach.goto('/coach')
+    await press(coach, 'Open a new room')
+    await expect(coach.getByText('The live room did not open.')).toBeVisible()
+    off = false
+    await coach.waitForTimeout(450)
+    await press(coach, 'Try again')
+    await expect(coach.locator('.doors[data-live=true] a')).toHaveCount(6)
+    expect(await links(coach)).not.toEqual(first)
+  })
+})
+
 /** The coach's page opens a room in this browser, and the five seats and the big screen join it in other tabs. */
 async function practice(context: BrowserContext, saved = false) {
   const coach = await context.newPage()

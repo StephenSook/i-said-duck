@@ -235,6 +235,24 @@ test('a failed live room is clear and joined seats stay taken after reload', asy
   await widths(coach)
 })
 
+test('after too many new rooms the coach is told to wait, and Try again keeps this room', async ({ page }) => {
+  let status = 429
+  await page.route('**/api/rooms', route => route.fulfill({ status }))
+  await page.goto('/coach')
+  const wait = page.getByText('Too many rooms were just opened from this internet connection. Wait one minute, then try again.')
+  await expect(wait).toBeVisible()
+  const links = () => page.locator('.doors a').evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href))
+  const before = await links()
+  expect(before).toHaveLength(6)
+  await expect(page.getByRole('button', { name: 'Go back to your room' })).toHaveCount(0)
+  await widths(page)
+  status = 503
+  await press(page, 'Try again')
+  await expect(page.getByText('The live room did not open. This room works only in this browser.')).toBeVisible()
+  await expect(wait).toHaveCount(0)
+  expect(await links()).toEqual(before)
+})
+
 test('the saved link explains why Delete is missing after damaged storage', async ({ page }) => {
   const id = 'v'.repeat(22)
   await page.goto('/')
