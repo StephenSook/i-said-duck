@@ -19,3 +19,5 @@ Asked, from Pravin: rooms play the 24 rounds of `content/made-up/room-rounds.jso
 - Browser tests on a local server: the broken visitor lock walk fails here and on main.
 
 **Not checked:** no person has reviewed the code, and nothing was deployed.
+
+Commits: bf5584673d3f, 7305ae3ea349
