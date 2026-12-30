@@ -62,7 +62,7 @@ export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {
           </button>
         )}
       </div>
-      {choice && <dialog ref={node => node?.showModal()} onClose={e => choose(e.currentTarget.returnValue)} className="card m-auto" aria-label="Unfinished round">
+      {choice && <dialog ref={node => { if (node && !node.open) node.showModal() }} onClose={e => choose(e.currentTarget.returnValue)} className="card m-auto" aria-label="Unfinished round">
         <p className="mt-0 font-bold">You have a round to finish.</p>
         <form method="dialog" className="flex flex-wrap gap-2">
           <button className="button" value="resume">Go on</button>
