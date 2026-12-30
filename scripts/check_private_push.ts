@@ -27,9 +27,8 @@ function gitText(args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 })
 }
 
-// The bytes of a picture hold every short word by chance. There only a longer name means something.
-// eslint-disable-next-line no-control-regex -- control characters are how we know that this is not text
-const BYTES = /[\ufffd\0-\x08\x0e-\x1a]/
+// The bytes of a picture, a font or a built program hold every short word by chance. There only a longer name means something.
+const BYTES = /\.(png|webp|jpe?g|ico|woff2|ttf|pdf|wasm|so|jar)$/i
 const LONG = 7
 const open = (text: string) => text.replace(/[_/\\-]/g, ' ')
 
@@ -38,14 +37,14 @@ function finder(names: string[]) {
   const pattern = (some: string[]) => some.length ? namePattern([...new Set(some.flatMap(name => [name, open(name)]))]) : undefined
   const all = pattern(names)
   const long = pattern(names.filter(name => name.length >= LONG))
-  return (text: string) => {
-    const known = BYTES.test(text) ? long : all
+  return (text: string, bytes = false) => {
+    const known = bytes ? long : all
     return [text, text.replaceAll('\0', ''), text.replaceAll('\0', ' ')]
       .some(form => PERSONAL_PATH.test(form) || known?.test(form) || known?.test(form.replace(/[_/\\]/g, ' ')) || known?.test(open(form)))
   }
 }
 
-function scanPatch(commit: string, patch: string, holds: (text: string) => boolean): Fault[] {
+function scanPatch(commit: string, patch: string, holds: (text: string, bytes?: boolean) => boolean): Fault[] {
   const faults: Fault[] = []
   let file: string | undefined
   let checkFile = false
@@ -57,7 +56,7 @@ function scanPatch(commit: string, patch: string, holds: (text: string) => boole
     if (file === undefined) return
     if (checkFile && holds(`/${file}`)) add(file, 1)
     for (const item of added)
-      if (holds(item.text)) add(file, item.line)
+      if (holds(item.text, BYTES.test(file))) add(file, item.line)
     file = undefined
     checkFile = false
     added = []
@@ -100,7 +99,7 @@ function scanPatch(commit: string, patch: string, holds: (text: string) => boole
   return faults
 }
 
-function scanCommit(commit: string, holds: (text: string) => boolean): Fault[] {
+function scanCommit(commit: string, holds: (text: string, bytes?: boolean) => boolean): Fault[] {
   const shown = gitText([
     'show', '--format=%H%x00%B%x00', '--patch', '--unified=0', '--text', '--no-textconv', '--no-ext-diff', '--no-renames', '--no-color', '--diff-merges=first-parent', commit,
   ])
