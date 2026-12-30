@@ -92,6 +92,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
   let rooms = 0
   let sessions = 0
   let unexpected = false
+  let opened = false
+  let removed = false
   const fresh = async (options: BrowserContextOptions = {}) => {
     const context = await browser.newContext({
       baseURL: site, viewport: laptop, reducedMotion: 'reduce', serviceWorkers: 'block', ...options,
@@ -100,6 +102,9 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     context.on('request', request => {
       requests++
       if (new URL(request.url()).origin !== site) unexpected = true
+    })
+    context.on('response', reply => {
+      if (reply.status() === 201 && reply.url() === site + '/api/rooms') opened = true
     })
     context.on('page', page => page.on('websocket', socket => {
       sockets++
@@ -183,18 +188,21 @@ async function walk(browser: Browser, site: string, mode: Mode) {
 
     try {
       await savedSession(coach, visitor)
+      removed = true
     } catch {
       if (sessions) cleanup = '(delete unconfirmed)'
       const saved = await receipt
       if (saved && /^[\w-]{22}$/.test(saved.id) && /^[\w-]{22}$/.test(saved.deleteKey)) {
         requests++
-        if (await removeSaved(site, saved)) cleanup = '(backup delete confirmed)'
+        if (await removeSaved(site, saved)) { removed = true; cleanup = '(backup delete confirmed)' }
       }
       throw Error()
     } finally {
       await visitor.close()
     }
   }
+  // Only deleting the saved session removes a room, so a walk that breaks before that leaves it.
+  const left = () => (opened && !removed ? '(one room was left open. It empties itself after a day)' : '')
   let build = ''
   if (mode !== 'all') {
     // The robot plays made-up rounds only, and gets them as long as match files are not on for everyone.
@@ -226,8 +234,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
           if (!habits.length || !habits.every(h => known.has(h.id))) throw Error()
           await room()
         }, skipped],
-        // Saving the room and deleting it again is what removes the room, so the robot leaves nothing behind.
-        ['session', async () => { if (six !== false) await session() }, () => skipped() || cleanup],
+        // Saving the room and deleting it again is what removes the room.
+        ['session', async () => { if (six !== false) await session() }, () => skipped() || [cleanup, left()].filter(Boolean).join(' ')],
       ] satisfies Part[] : []),
       ['requests', async () => { if (unexpected || rooms !== Number(six) || sessions !== Number(six)) throw Error() }],
     ])
@@ -237,7 +245,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     ['solo keyboard', () => alone(false)],
     ['pages', pages],
     ['room', room],
-    ['session', session, () => cleanup],
+    ['session', session, () => [cleanup, left()].filter(Boolean).join(' ')],
     ['solo without API', () => alone(true, true)],
     ['requests', async () => {
       if (unexpected || rooms !== 1 || sessions !== 1 || !sockets) throw Error()
