@@ -28,7 +28,13 @@ function gitText(args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 })
 }
 
-function scanPatch(commit: string, patch: string, matcher?: RegExp): Fault[] {
+/** Reads a text as it is, without the zero bytes of wide text, and with the joins of a file or branch name open. */
+const finder = (names?: RegExp) => (text: string) => {
+  const plain = text.replaceAll('\0', '')
+  return PERSONAL_PATH.test(plain) || [plain, plain.replace(/[_/\\]/g, ' '), plain.replace(/[_/\\-]/g, ' ')].some(form => names?.test(form))
+}
+
+function scanPatch(commit: string, patch: string, holds: (text: string) => boolean): Fault[] {
   const faults: Fault[] = []
   let file: string | undefined
   let checkFile = false
@@ -38,10 +44,9 @@ function scanPatch(commit: string, patch: string, matcher?: RegExp): Fault[] {
   const add = (name: string, line: number) => faults.push({ commit, file: name, line })
   const flush = () => {
     if (file === undefined) return
-    const path = file.replace(/[_/\\]/g, ' ')
-    if (checkFile && ((matcher?.test(path) ?? false) || PERSONAL_PATH.test(`/${file}`))) add(file, 1)
+    if (checkFile && holds(`/${file}`)) add(file, 1)
     for (const item of added)
-      if ((matcher?.test(item.text) ?? false) || PERSONAL_PATH.test(item.text)) add(file, item.line)
+      if (holds(item.text)) add(file, item.line)
     file = undefined
     checkFile = false
     added = []
@@ -84,7 +89,7 @@ function scanPatch(commit: string, patch: string, matcher?: RegExp): Fault[] {
   return faults
 }
 
-function scanCommit(commit: string, matcher?: RegExp): Fault[] {
+function scanCommit(commit: string, holds: (text: string) => boolean): Fault[] {
   const shown = gitText([
     'show', '--format=%H%x00%B%x00', '--patch', '--unified=0', '--text', '--no-textconv', '--no-ext-diff', '--no-renames', '--no-color', '--diff-merges=first-parent', commit,
   ])
@@ -92,9 +97,9 @@ function scanCommit(commit: string, matcher?: RegExp): Fault[] {
   const end = shown.indexOf('\0', start + 1)
   if (start < 0 || end < 0) throw new Error('bad commit output')
   const message = shown.slice(start + 1, end)
-  const faults = scanPatch(commit, shown.slice(end + 1), matcher)
+  const faults = scanPatch(commit, shown.slice(end + 1), holds)
   message.split('\n').forEach((line, index) => {
-    if ((matcher?.test(line) ?? false) || PERSONAL_PATH.test(line))
+    if (holds(line))
       faults.push({ commit, file: 'commit message', line: index + 1 })
   })
   return faults
@@ -117,7 +122,7 @@ function run(): number {
     return 1
   }
   const checkedNames = names.filter(name => !allowed.has(name.toLowerCase()))
-  const matcher = checkedNames.length ? namePattern(checkedNames) : undefined
+  const holds = finder(checkedNames.length ? namePattern(checkedNames) : undefined)
 
   const commits = new Set<string>()
   const faults: Fault[] = []
@@ -127,10 +132,10 @@ function run(): number {
     if (more || !/^[a-f\d]{40,64}$/i.test(local) || !/^[a-f\d]{40,64}$/i.test(remote ?? '')) throw new Error('bad push update')
     if (/^0+$/.test(local)) continue
     // The name of a branch or a tag is public too, and so is what a tag says.
-    if (matcher?.test(ref.replace(/[_/-]/g, ' '))) faults.push({ commit: local, file: 'branch or tag name', line: 1 })
+    if (holds(ref)) faults.push({ commit: local, file: 'branch or tag name', line: 1 })
     for (let object = local; gitText(['cat-file', '-t', object]).trim() === 'tag';) {
       const tag = gitText(['cat-file', 'tag', object])
-      if ((matcher?.test(tag) ?? false) || PERSONAL_PATH.test(tag)) faults.push({ commit: object, file: 'tag message', line: 1 })
+      if (holds(tag)) faults.push({ commit: object, file: 'tag message', line: 1 })
       object = /^object (\S+)/.exec(tag)![1]!
     }
     // What the server already has is public. Only the rest can still be stopped.
@@ -139,7 +144,7 @@ function run(): number {
     for (const commit of gitText(args).split(/\r?\n/).filter(Boolean)) commits.add(commit)
   }
 
-  faults.push(...[...commits].flatMap(commit => scanCommit(commit, matcher)))
+  faults.push(...[...commits].flatMap(commit => scanCommit(commit, holds)))
   const seen = new Set<string>()
   for (const fault of faults) {
     const file = `/${hide(fault.file, names)}`.replace(PERSONAL_PATH, '***').slice(1)

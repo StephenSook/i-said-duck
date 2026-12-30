@@ -228,12 +228,12 @@ test('a home folder without a person in it is normal text', () => {
 
 test('an empty file, a hidden diff, a branch name and a tag cannot carry a name out', () => {
   const stopped = (carry: (repo: ReturnType<typeof makeRepo>) => ReturnType<ReturnType<typeof makeRepo>['run']>) => {
-    const repo = makeRepo(['Quillfeather'])
+    const repo = makeRepo(['Quillfeather', 'Zor-kex'])
     try {
       repo.commit('notes.txt', 'ordinary text')
       const result = carry(repo)
       expect(result.status, result.stdout + result.stderr).toBe(1)
-      expect(result.stdout + result.stderr).not.toMatch(/quillfeather/i)
+      expect(result.stdout + result.stderr).not.toMatch(/quillfeather|zor-kex/i)
       return result.stdout
     } finally {
       rmSync(repo.root, { recursive: true })
@@ -246,6 +246,9 @@ test('an empty file, a hidden diff, a branch name and a tag cannot carry a name 
     return repo.run()
   })).toContain('list.dat:2')
   expect(stopped(repo => repo.run(undefined, 'refs/heads/next/quillfeather-round'))).toContain('branch or tag name')
+  expect(stopped(repo => repo.run(undefined, 'refs/heads/next/zor-kex_round'))).toContain('branch or tag name')
+  expect(stopped(repo => { repo.commit('by-zor-kex.txt', 'ordinary text'); return repo.run() })).toContain(':1')
+  expect(stopped(repo => { repo.commit('wide.txt', [...'Quillfeather'].join('\0')); return repo.run() })).toContain('wide.txt:1')
   expect(stopped(repo => {
     repo.git(['tag', '-a', 'v1', '-m', 'Thanks to Quillfeather'])
     return repo.run(repo.git(['rev-parse', 'v1']), 'refs/tags/v1')
