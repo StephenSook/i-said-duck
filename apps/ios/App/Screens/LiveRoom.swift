@@ -362,7 +362,7 @@ private struct OnlineCoach: View {
                                 HStack(spacing: 24) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                                 VStack(alignment: .leading, spacing: 8) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                             }.buttonStyle(.quiet)
-                            if selected == key { SeatCode(text: link.absoluteString, number: n) }
+                            if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)") }
                         }.card()
                     }
                 }
@@ -380,9 +380,7 @@ private struct OnlineCoach: View {
                             }
                         }.buttonStyle(.quiet)
                         if selected == "screen" {
-                            SeatCode(text: link.absoluteString, number: 0)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("Big screen QR code")
+                            SeatCode(text: link.absoluteString, name: "Big screen")
                         }
                         Text("Open this on a TV or a laptop. Everybody can look at it.")
                             .fixedSize(horizontal: false, vertical: true)
