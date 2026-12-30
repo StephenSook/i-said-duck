@@ -221,7 +221,7 @@ private struct LiveReveal: View {
                         throw Refusal(field: "who", why: "Choose only seats that answered.", fix: "Choose one seat.")
                     }
                     line.handle(.command(.finish(now.round.id, job)))
-                }, nearbyBack: { finishing = false }, online: facts, busy: line.busy)
+                }, nearbyBack: { finishing = false }, fault: line.player.fault, online: facts, busy: line.busy)
             } else if table {
                 TableScreen(table: clock, solo: false) { table = false }
             } else {

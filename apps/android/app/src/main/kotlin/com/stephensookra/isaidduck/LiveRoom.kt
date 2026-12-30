@@ -303,9 +303,9 @@ internal class LiveRoom : ViewModel() {
     var coach by mutableStateOf<OnlineCoach?>(null)
         private set
 
-    fun hostOnline(context: Context, content: Content) {
-        if (coach == null && BuildConfig.ROOM_SITE.isNotBlank()) {
-            coach = OnlineCoach(store(context), content, dial)
+    fun hostOnline(context: Context, content: Content, site: String = BuildConfig.ROOM_SITE) {
+        if (coach == null && site.isNotBlank()) {
+            coach = OnlineCoach(store(context), content, dial, site)
         }
     }
 
