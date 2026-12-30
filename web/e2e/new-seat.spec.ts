@@ -41,6 +41,7 @@ test('the coach can keep or reopen a seat and return to a draft', async ({ page 
   await enter(keep)
   await expect(change).toBeFocused()
   expect(requests).toBe(0)
+  await page.waitForTimeout(450) // a second press within 400 ms counts as the same one
   await enter(change)
   await expect(page.getByRole('dialog', { name: 'Make a new code for seat 2? The old phone leaves the seat.' })).toBeVisible()
   const make = page.getByRole('button', { name: 'Make a new code' })
