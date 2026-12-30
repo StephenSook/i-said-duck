@@ -23,3 +23,11 @@ The solo start panel listened to every keydown, even when a text box had focus. 
 - The three files that timed out in full runs passed alone: no-clash 42/42, weak-words 5/5, and shaky-finger 5/5. `node --test "apps/ios/scripts/*.test.mjs"` passed 26 tests.
 
 No live server browser test or physical device test was run.
+
+## After the agent
+
+- It called one thing a fault that is not one. The opening picture on the first page ends at the first key, on purpose. We left its change to that page out and took that check out of the test.
+- What stays are the tests: an arrow through a wall is refused with its reason and never counted, and typing in any coach field stays in that field. We ran them on three screen sizes, 6 of 6.
+- Both things worked before. Now a test says so.
+
+Commits: 59042511aca7, 7a3ea6ee429b
