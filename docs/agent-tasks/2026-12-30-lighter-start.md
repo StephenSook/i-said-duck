@@ -137,3 +137,11 @@ Each column covers 85 modules with positive lengths. Zero means absent from the 
 - The release, art, look, words, facts, test routing, scenes, leak and size checks passed separately. Facts listed 19 manual comparisons and six gaps. The release check had zero released rounds to compare.
 - The sandbox blocked the local pipe for `pnpm exec tsx scripts/check_size.ts` and stopped `pnpm check` at the facts check. I ran the same TypeScript scripts with `pnpm exec node --import tsx`. The server test workers could not listen on localhost. No server tests ran.
 - The preview could not listen on port 4391. The requests for extra permissions failed. Playwright listed the new draft and offline test in three projects. Neither `first-look.spec.ts` nor `alone.spec.ts` ran. I could not verify the four widths, keyboard, reduced motion, visual stability, timing or offline use in a browser. I did not run GitHub Linux or combine the other branches.
+
+## After the agent
+
+- We read every changed line. The moves keep the same code, and live rooms ask the same "why" question as before.
+- On our Mac the first button now waits for 137,425 bytes. The limit stays at 140,000.
+- We ran what the agent could not: `pnpm check` with 196 server tests, every browser test at three sizes (609, 559 and 546 passed), both live room tests, and the 27 look tests. Nothing failed.
+
+Commits: 3e8c032ebc44
