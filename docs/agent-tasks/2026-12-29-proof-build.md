@@ -36,5 +36,15 @@ Use `confirmed` or `disagreed`. The build rejects unknown or repeated ids, inval
 - Full Vitest in place passed 1,924, failed 31 and skipped 1 before the last wording test. All failures came from three files needing scratch space outside the source tree. In an isolated copy here, all 124 tests in those files passed. The final focused Vitest run passed 217 across 22 files.
 - Typecheck, lint, build, facts, words and test route checks passed. I moved Playwright's temporary cache under ignored test output after lint picked up its generated JavaScript. The size check measured 139,494 compressed bytes before the first button, down from 139,512.
 - `pnpm check` stopped when the sandbox blocked a local tsx pipe. I ran the affected scripts with `pnpm exec node --import tsx`. The full command remains unverified.
-- Playwright could not listen on port 4391. I wrote `scripts/check_proof.ts` to run after the build without a server. The sandbox denied Chromium startup. Approval requests for the blocked checks returned "approval request failed". The browser assertions did not run. Widths 320, 390, 768 and 1366, keyboard use, control height and reduced motion remain unchecked. Chromium exited. No server stayed open.
+- Playwright could not listen on port 4391. I wrote a script to run after the build without a server. The sandbox denied Chromium startup. Approval requests for the blocked checks returned "approval request failed". The browser assertions did not run. Widths 320, 390, 768 and 1366, keyboard use, control height and reduced motion remain unchecked. Chromium exited. No server stayed open.
 - I used no real footage or match data. I made no commit.
+
+## After the agent
+
+- We read the change and ran what it could not: `pnpm check`, 377 Python tests in place, and 370 page tests at three sizes. All passed.
+- Its browser check was a loose script that nothing ran. We moved it to `web/e2e/proof-table.spec.ts` and removed the script. It passed at 320, 390, 768 and 1366 pixels.
+- We looked at the table on a wide page.
+
+Not checked: a season of real matches.
+
+Commits: b5d02a36c02a, 4f210039861d
