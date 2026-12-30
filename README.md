@@ -62,7 +62,7 @@ See `/story` for the round in pictures.
 | `apps` | Phone and tablet apps |
 
 Before a push, the hook checks every added line and every commit message for private names and home folder paths.
-Set `duck.privateNames` to a file outside this repo, with one name on each line. The optional `duck.allowedWords` file has one normal word per line.
+Set `duck.privateNames` to a file outside this repo, with one name on each line. The optional `duck.allowedWords` file has one normal word or phrase per line.
 If `duck.privateNames` is not set, the check says it did not run and lets the push continue.
 
 The shared run configurations are Site, All checks, Browser tests, Live rooms, Habit count and WebStorm rule.

@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { hide, namePattern, privateNames } from './leak_scan.ts'
+import { namePattern, privateNames } from './leak_scan.ts'
 
 const PERSONAL_PATH = /(?:\/(?:Users|home)\/[^/\\\s"'`]+|[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/][^/\\\s"'`]+)/i
 type Fault = { commit: string; file: string; line: number }
@@ -20,7 +20,6 @@ function allowedWords(file: string | undefined): Set<string> | string {
   if (file === undefined) return new Set()
   if (!file || !existsSync(file)) return 'allowed words file is missing'
   const words = readFileSync(file, 'utf8').split(/\r?\n/).map(word => word.trim()).filter(Boolean)
-  if (words.some(word => /\s/.test(word))) return 'allowed words file must have one word per line'
   return new Set(words.map(word => word.toLowerCase()))
 }
 
@@ -28,10 +27,22 @@ function gitText(args: string[]): string {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 })
 }
 
-/** Reads a text as it is, without the zero bytes of wide text, and with the joins of a file or branch name open. */
-const finder = (names?: RegExp) => (text: string) => {
-  const plain = text.replaceAll('\0', '')
-  return PERSONAL_PATH.test(plain) || [plain, plain.replace(/[_/\\]/g, ' '), plain.replace(/[_/\\-]/g, ' ')].some(form => names?.test(form))
+// The bytes of a picture hold every short word by chance. There only a longer name means something.
+// eslint-disable-next-line no-control-regex -- control characters are how we know that this is not text
+const BYTES = /[\ufffd\0-\x08\x0e-\x1a]/
+const LONG = 7
+const open = (text: string) => text.replace(/[_/\\-]/g, ' ')
+
+/** Reads a text as it is, with its zero bytes out, and with the joins of a file or branch name open. */
+function finder(names: string[]) {
+  const pattern = (some: string[]) => some.length ? namePattern([...new Set(some.flatMap(name => [name, open(name)]))]) : undefined
+  const all = pattern(names)
+  const long = pattern(names.filter(name => name.length >= LONG))
+  return (text: string) => {
+    const known = BYTES.test(text) ? long : all
+    return [text, text.replaceAll('\0', ''), text.replaceAll('\0', ' ')]
+      .some(form => PERSONAL_PATH.test(form) || known?.test(form) || known?.test(form.replace(/[_/\\]/g, ' ')) || known?.test(open(form)))
+  }
 }
 
 function scanPatch(commit: string, patch: string, holds: (text: string) => boolean): Fault[] {
@@ -122,7 +133,7 @@ function run(): number {
     return 1
   }
   const checkedNames = names.filter(name => !allowed.has(name.toLowerCase()))
-  const holds = finder(checkedNames.length ? namePattern(checkedNames) : undefined)
+  const holds = finder(checkedNames)
 
   const commits = new Set<string>()
   const faults: Fault[] = []
@@ -147,7 +158,7 @@ function run(): number {
   faults.push(...[...commits].flatMap(commit => scanCommit(commit, holds)))
   const seen = new Set<string>()
   for (const fault of faults) {
-    const file = `/${hide(fault.file, names)}`.replace(PERSONAL_PATH, '***').slice(1)
+    const file = holds(`/${fault.file}`) ? '***' : fault.file
     const key = `${fault.commit}:${file}:${fault.line}`
     if (seen.has(key)) continue
     seen.add(key)

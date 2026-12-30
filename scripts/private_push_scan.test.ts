@@ -174,7 +174,7 @@ test('a private name in an added file name stops the push without showing the na
     const head = repo.commit('Quillfeather.txt', 'ordinary text')
     const result = repo.run(head)
     expect(result.status).toBe(1)
-    expect(result.stdout).toContain(`${head} ***.txt:1`)
+    expect(result.stdout).toContain(`${head} ***:1`)
     expect(result.stdout).not.toContain('Quillfeather')
   } finally {
     rmSync(repo.root, { recursive: true })
@@ -239,7 +239,7 @@ test('an empty file, a hidden diff, a branch name and a tag cannot carry a name 
       rmSync(repo.root, { recursive: true })
     }
   }
-  expect(stopped(repo => { repo.commit('about-Quillfeather.txt', ''); return repo.run() })).toContain('about-***.txt')
+  expect(stopped(repo => { repo.commit('about-Quillfeather.txt', ''); return repo.run() })).toMatch(/ \*\*\*:1/)
   expect(stopped(repo => {
     repo.commit('.gitattributes', '*.dat -diff')
     repo.commit('list.dat', 'one\nQuillfeather')
@@ -249,8 +249,25 @@ test('an empty file, a hidden diff, a branch name and a tag cannot carry a name 
   expect(stopped(repo => repo.run(undefined, 'refs/heads/next/zor-kex_round'))).toContain('branch or tag name')
   expect(stopped(repo => { repo.commit('by-zor-kex.txt', 'ordinary text'); return repo.run() })).toContain(':1')
   expect(stopped(repo => { repo.commit('wide.txt', [...'Quillfeather'].join('\0')); return repo.run() })).toContain('wide.txt:1')
+  expect(stopped(repo => { repo.commit('fields.txt', 'a\0Quillfeather\0b'); return repo.run() })).toContain('fields.txt:1')
+  expect(stopped(repo => { repo.commit('notes.txt', 'Zor kex was here'); return repo.run() })).toContain('notes.txt:1')
   expect(stopped(repo => {
     repo.git(['tag', '-a', 'v1', '-m', 'Thanks to Quillfeather'])
     return repo.run(repo.git(['rev-parse', 'v1']), 'refs/tags/v1')
   })).toContain('tag message')
+}, 30_000)
+
+test('a short name by chance in the bytes of a picture does not stop a push, a long one does', () => {
+  const repo = makeRepo(['Zork', 'Quillfeather', 'Seat 1'], ['seat 1'])
+  try {
+    const bytes = (word: string) => '\x89PNG\0\x01 ' + word + ' \x02\ufffd'
+    repo.commit('picture.png', bytes('zork'))
+    repo.commit('notes.txt', 'seat 1 goes first')
+    const fine = repo.run()
+    expect(fine.status, fine.stdout).toBe(0)
+    repo.commit('other.png', bytes('Quillfeather'))
+    expect(repo.run().status).toBe(1)
+  } finally {
+    rmSync(repo.root, { recursive: true })
+  }
 }, 30_000)
