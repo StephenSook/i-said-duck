@@ -47,3 +47,5 @@ Stephen asked for an optional clip of the coach's own sentence in each recorded 
 - A security review found that an M4A file can hide a name or the hour of the recording in many places. We take MP3 only now, and 80 lines of code are gone. The notes about M4A above are from before that.
 
 Not done: a real voice. It needs a person, a yes in writing and somebody who listens to the whole clip.
+
+Commits: 9bf7fb5d312e, 257f72c1e55b
