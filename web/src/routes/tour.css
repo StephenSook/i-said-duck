@@ -1,5 +1,7 @@
 @media screen {
   .tour { display: flex; flex-direction: column; height: 100dvh; }
+  /* The bar has its own buttons, and the menu would lie half under it. */
+  .tour:has(.tour-bar) header.bar { display: none; }
   .tour-round { flex: 1; overflow: auto; overflow-anchor: none; }
   .tour-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 16px; max-height: 50dvh; overflow: auto; line-height: 1.25; }
   .tour-bar :is(.button, .toggle) { padding-inline: 12px; font-size: 1rem; }

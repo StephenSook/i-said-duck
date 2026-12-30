@@ -12,17 +12,13 @@ import './tour.css'
 const content = { ...sample, madeUp: true, recorded: [] }
 export const start = (_link: unknown, habitId?: string) => newRoom(content, { revealAfter: 0, habitId })
 
-type Cue = { seconds: number; run: (page: HTMLElement) => boolean; line?: string; ready?: (page: HTMLElement) => boolean }
+type Cue = { seconds: number; run: (page: HTMLElement) => boolean; line?: string }
 function press(seconds: number, name: string, selector: string): Cue {
-  const find = (page: HTMLElement) => {
+  return { seconds, run(page) {
     const buttons = [...page.querySelectorAll<HTMLButtonElement>(selector)].filter(b => b.textContent === name)
     const button = buttons[0]
-    if (buttons.length !== 1 || !button || button.disabled || button.closest('[inert], [aria-disabled=true]')) return
-    if (button.checkVisibility({ visibilityProperty: true })) return button
-  }
-  return { seconds, ready: page => !!find(page), run(page) {
-    const button = find(page)
-    if (!button) return false
+    if (buttons.length !== 1 || !button || button.disabled || button.closest('[inert], [aria-disabled=true]')) return false
+    if (!button.checkVisibility({ visibilityProperty: true })) return false
     button.click()
     return true
   } }
@@ -37,13 +33,20 @@ function show(selector: string, line?: string, seconds = 0): Cue {
   } }
 }
 
-// Use the pad's keyboard path. Each lock must find the next seat before drawing again.
-export const destinations = (second: boolean) => ['Middle gap', second ? 'The corner' : 'Top stairs', 'Back yard', 'Far shed', 'Home wall']
+// Use the pad's keyboard path. Each lock must find the next seat before drawing again. An empty name stays where it is.
+export const destinations = (second: boolean) => second ? ['', 'The corner', '', '', ''] : ['Middle gap', 'Top stairs', 'Back yard', 'Far shed', 'Home wall']
 function drawings(second: boolean, line: string): Cue[] {
   return destinations(second).flatMap((name, i): Cue[] => [
     { seconds: 0, line: i === 0 ? line : undefined, run(page) {
       const pad = page.querySelector(`[aria-label="Seat ${i + 1} of 5"] .drawpad-wide`)
       const place = pad?.querySelector<HTMLSelectElement>('select[aria-label="No drawing? Choose a place"]')
+      if (!name) {
+        const stay = [...pad?.querySelectorAll('button') ?? []].find(b => b.textContent === 'Stay here')
+        if (!stay || stay.disabled || !stay.checkVisibility() || stay.ariaPressed === 'true') return false
+        stay.click()
+        pad?.querySelector('svg.drawing')?.scrollIntoView({ block: 'center', behavior: 'instant' })
+        return true
+      }
       const drone = second && i === 1
       const ability = pad?.querySelector<HTMLSelectElement>('select[id$="-a"]')
       if (!place || place.disabled || !place.checkVisibility() || place.value || ![...place.options].some(o => o.value === name)) return false
@@ -66,7 +69,7 @@ export const cues: Cue[] = [
   press(6, 'Draw what you would do', '.start-in button.main-button'),
   ...drawings(false, 'Each seat gets a different arrow for the same words.'),
   press(1, 'Skip', '.result-options button.toggle'),
-  show('.reveal-map svg.map', 'Five arrows appear, but none clears the alarm box.'),
+  show('.reveal-map svg.map', 'Five arrows, five plans. Nobody clears the alarm box.'),
   press(7, 'Change the words', '.reveal-card button.main-button'),
   { seconds: 0, line: 'The new sentence gives seat 2 the job.', run(page) {
     const field = page.querySelector<HTMLTextAreaElement>('form .beside textarea')
@@ -78,11 +81,11 @@ export const cues: Cue[] = [
     return true
   } },
   press(7, 'Try it on a similar round', '.retry button'),
-  ...drawings(true, 'Five new arrows answer those words on a similar round.'),
+  ...drawings(true, 'Five new answers to those words, on a similar round.'),
   press(1, 'Skip', '.result-options button.toggle'),
-  show('.reveal-map svg.map', 'Seat 2 clears the corner with a drone.'),
+  show('.reveal-map svg.map', 'Seat 2 sends a drone. The other four wait.'),
   press(7, 'Put both side by side', '.reveal-card button.main-button'),
-  show('section:has(.compare-words) svg.map', 'The two maps show where the paths changed.'),
+  show('section:has(.compare-words) svg.map', 'Side by side: five plans became two.'),
   show('section:last-child:has(.compare-words) svg.map', undefined, 4),
   press(5, 'Write the last line', '.result-options button.button'),
   show('form .beside input[id$="-skipIf"]', 'The last line says when to skip the check.'),
@@ -131,14 +134,9 @@ export function Tour() {
     const root = page.current!
     const delay = next ? 0 : cue.seconds * 1000
     let live = true
-    let expired = false
     const observer = new MutationObserver(attempt)
     function attempt() {
-      if (!live) return
-      if (!cue.run(root)) {
-        if (expired) end('missing')
-        return
-      }
+      if (!live || !cue.run(root)) return
       live = false
       scroll.current = root.scrollTop
       observer.disconnect()
@@ -146,14 +144,11 @@ export function Tour() {
       move(index + 1)
       if (cue.line) skip(false)
     }
-    // Check a missing button even while the visitor has time to read.
+    // A slow connection needs time to bring the next screen.
     const deadline = window.setTimeout(() => {
-      expired = true
-      if (delay <= 3500 || (cue.ready && !cue.ready(root))) {
-        live = false
-        end('missing')
-      }
-    }, 3500)
+      live = false
+      end('missing')
+    }, delay + 10_000)
     const begin = () => {
       observer.observe(root, { subtree: true, childList: true, attributes: true })
       // A lock releases the pad in a promise, even when Next skips the delay.

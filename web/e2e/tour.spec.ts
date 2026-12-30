@@ -5,11 +5,26 @@ const bar = (page: Page) => page.getByRole('region', { name: 'Practice tour' })
 const control = (page: Page, name: string) => bar(page).getByRole('button', { name, exact: true })
 const storage = (page: Page) => page.evaluate(() => [{ ...sessionStorage }, { ...localStorage }])
 
+// The clock is held, but the page's files load in real time. Move on only when none is on its way.
+async function play(page: Page, ms: number) {
+  let open = 0
+  const more = () => { open++ }
+  const less = () => { open-- }
+  page.on('request', more).on('requestfinished', less).on('requestfailed', less)
+  for (let left = ms; left > 0; left -= 250) {
+    await page.clock.runFor(Math.min(left, 250))
+    await expect.poll(() => open, { intervals: [10] }).toBeLessThanOrEqual(0)
+  }
+  page.off('request', more).off('requestfinished', less).off('requestfailed', less)
+}
+
 async function start(page: Page, reduced = false) {
   await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
   await page.clock.install({ time: 1000 })
   await page.clock.pauseAt(10_000)
   await page.goto('/#tour', { waitUntil: 'networkidle' })
+  // React shows a page that waited for its file only when time passes.
+  await play(page, 500)
   await expect(bar(page)).toContainText('Example answers')
   await expect(bar(page)).toContainText('made-up rounds')
   await expect(page.locator('.sentence')).toContainText('Somebody clear the alarm box')
@@ -40,7 +55,7 @@ test('the whole tour plays on the practice screens in about a minute', async ({ 
     return changes
   })
   for (const [at, selector] of checks) {
-    await page.clock.runFor((at - time) * 1000)
+    await play(page, (at - time) * 1000)
     time = at
     const target = page.locator(selector).first()
     await expect(target).toBeInViewport()
@@ -53,7 +68,11 @@ test('the whole tour plays on the practice screens in about a minute', async ({ 
     if (at < 74) await expect(pause).toBeFocused()
     if (selector === '.reveal-card') await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
     if (selector === 'textarea') await expect(target).toHaveValue(/Seat 2, clear/)
-    if (selector.includes('compare-words')) await expect(page.locator(selector)).toHaveCount(2)
+    if (selector.includes('compare-words')) {
+      await expect(page.locator(selector)).toHaveCount(2)
+      await expect(page.locator('section:has(.compare-words)').first()).toContainText('5 plans')
+      await expect(page.locator('section:has(.compare-words)').last()).toContainText('2 plans')
+    }
     await fits(page)
   }
   expect(lines.size).toBe(9)
@@ -65,14 +84,14 @@ test('the whole tour plays on the practice screens in about a minute', async ({ 
 
 test('a tap, a key and a wheel pause the round, then I can take over', async ({ page }, info) => {
   await start(page)
-  await page.clock.runFor(7200)
+  await play(page, 7200)
   const place = page.getByLabel(/No drawing/)
   await expect(place).toHaveValue('Middle gap')
   const map = page.locator('svg.drawing')
   if (info.project.use.hasTouch) await map.tap()
   else await map.click()
   await expect(control(page, 'Resume')).toBeVisible()
-  await page.clock.runFor(15_000)
+  await play(page, 15_000)
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
   await control(page, 'Resume').click()
   await map.hover()
@@ -86,7 +105,7 @@ test('a tap, a key and a wheel pause the round, then I can take over', async ({ 
   await expect(bar(page)).toHaveCount(0)
   await pick(page, 'Garden')
   await lock(page).click()
-  await page.clock.runFor(75_000)
+  await play(page, 75_000)
   await expect(page.getByRole('heading', { name: 'Seat 2 of 5' })).toBeVisible()
 })
 
@@ -110,12 +129,28 @@ test('reduced motion waits for Next at every step by keyboard', async ({ page })
 
 test('a missing action stops the tour without pressing its neighbour', async ({ page }) => {
   await start(page)
-  await page.locator('.main-button').evaluate(el => el.remove())
-  await page.clock.runFor(4_000)
+  await page.locator('.main-button').evaluate(el => { (el as HTMLElement).style.visibility = 'hidden' })
+  await play(page, 17_000)
   await expect(page.getByRole('alert')).toContainText('The tour stopped')
   await expect(page.locator('textarea')).toHaveCount(0)
   await page.getByRole('button', { name: 'Use my words' }).click()
+  await play(page, 500)
   await expect(page.locator('textarea')).toBeVisible()
+})
+
+test('a slow connection does not end the tour', async ({ page }) => {
+  let held = 0
+  await start(page)
+  await page.route('**/assets/*.js', async route => {
+    held++
+    // The clock moves 7 seconds while this file is on its way.
+    await page.clock.runFor(7_000)
+    await route.continue()
+  })
+  await play(page, 24_000)
+  expect(held).toBeGreaterThan(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(bar(page).getByRole('status')).not.toHaveText('The coach asks somebody to clear the alarm box.')
 })
 
 test('the start link skips a blank opening and Pause lets me step once', async ({ page }) => {
@@ -125,10 +160,11 @@ test('the start link skips a blank opening and Pause lets me step once', async (
   await page.goto('/')
   const before = await storage(page)
   await page.getByRole('link', { name: /Watch the whole round/ }).click()
+  await play(page, 500)
   await control(page, 'Pause').click()
   await control(page, 'Next').click()
   await expect(page.getByLabel(/No drawing/)).toHaveValue('Middle gap')
-  await page.clock.runFor(80_000)
+  await play(page, 80_000)
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
   expect(await storage(page)).toEqual(before)
 })
@@ -144,12 +180,14 @@ test('an open round needs permission and survives the tour', async ({ page }) =>
   await pick(page, 'Garden')
   const before = await storage(page)
   await page.goto('/#tour')
+  await play(page, 500)
   await expect(control(page, 'Start tour')).toBeVisible()
   await control(page, 'Start tour').click()
   await expect(control(page, 'Pause')).toBeVisible()
-  await page.clock.runFor(74_000)
+  await play(page, 74_000)
   await card(page)
   expect(await storage(page)).toEqual(before)
   await page.goBack()
+  await play(page, 500)
   await expect(page.getByLabel(/No drawing/)).toHaveValue('Garden')
 })

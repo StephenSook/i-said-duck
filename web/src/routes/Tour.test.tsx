@@ -46,13 +46,16 @@ it('accepts both sets of example routes and offers the named actions through the
     await send('coach', { type: 'seal', roundId, wording, goals: [GOALS[0]!.goal] })
     for (const seat of SEATS) {
       const name = destinations(second)[seat - 1]
-      const place = step.room.content.places[sceneId]!.find(p => p.name === name)!
+      const place = step.room.content.places[sceneId]!.find(p => p.name === name)
+      const from = step.room.content.places[sceneId]![0]!.routeFrom[seat][0]!
       const stamp = second && seat === 2 ? { ability: 'Drone', at: 1 } : null
-      await send(seat, { type: 'lock', roundId, draft: { path: place.routeFrom[seat], endLevel: place.level, leaveAt: 0, stamp } })
+      await send(seat, { type: 'lock', roundId, draft: place ? { path: place.routeFrom[seat], endLevel: place.level, leaveAt: 0, stamp } : { path: [from], hold: true, endLevel: 0, leaveAt: 0, stamp } })
     }
     expect(screen()).toContain('>Skip</button>')
     await send('coach', { type: 'reveal', roundId })
     expect(screen()).toContain(second ? 'Put both side by side' : 'Change the words')
+    // The sentences on the bar say these two counts.
+    expect(step.room.shown.at(-1)!.reading.groups).toHaveLength(second ? 2 : 5)
     if (!second) {
       await send('coach', { type: 'next', roundId })
       expect(screen()).toContain('Try it on a similar round')
