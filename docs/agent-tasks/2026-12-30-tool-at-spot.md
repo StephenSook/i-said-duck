@@ -19,6 +19,14 @@ Asked: play a live room on the public site from start to end as a judge would, a
 - `pnpm check`, and the drawing tests at laptop and phone size.
 - The size guard and the test that keeps walk finding out of the opening page both refused the first version.
 
-**Not checked:** the two phone apps still use the end of the path. That is the next task. No person has reviewed the code.
+**After a second reading.** Codex read the change and found eight faults. All were fixed.
+- The place of the tool jumped by up to 27 metres as a path grew, because we looked at 21 points only. We now find the nearest point on each piece of the path.
+- A walk that loaded slowly could replace a newer drawing.
+- A drawing kept from before this change still used the tool at the end.
+- A tool was placed on a spot on another level, and a failed download said that there was a wall.
+- Two lines still showed our estimate as exact, a screen reader did not hear the time, and a gap under a second was claimed against an estimate.
+- Saved answers compared how far along the path a tool was used, not where.
 
-Commits: 40127fbcb834, 25fdda979107
+**Not checked:** the two phone apps still use the end of the path. That is the next task. No test holds a walk back while somebody draws. No person has reviewed the code.
+
+Commits: 40127fbcb834, 25fdda979107, 318659a73367
