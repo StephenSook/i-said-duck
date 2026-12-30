@@ -22,3 +22,11 @@ I checked the four reports against the web code before editing. All four paths e
 Playwright listed 174 cases in the six changed browser suites. Vite could not listen on port 4391 before or after the changes. The sandbox also blocked the Cloudflare test workers. Requests for approval failed. No browser or server tests ran.
 
 I could not check the four widths, keyboard, reduced motion, real offline reloads or a live timeout in a browser. I did not inspect the server's visitor limit. Recovery uses the current tab's storage. It does not restore a closed tab. I did not deploy or commit.
+
+## After the agent
+- We ran what its sandbox could not: `pnpm check`, and the six browser test files at laptop and phone size. All passed.
+- The question about an unfinished round could be opened twice when the page drew itself again. It now opens once.
+
+**Not checked:** a real phone. No person has reviewed the code.
+
+Commits: 8b3f909014f6, f3a137342936
