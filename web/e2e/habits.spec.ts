@@ -683,3 +683,14 @@ test('a press on a habit does not leave a range behind for every word', async ({
   expect(words).toBeGreaterThan(200)
   expect(await ranges(), 'one for each time the page is measured, not one for each word').toBeLessThan(100)
 })
+
+test('a link to a habit we do not have says so, and a new choice clears the line', async ({ page }) => {
+  const line = page.getByText('That link names a habit we do not have. Here is another one.', { exact: true })
+  await page.goto('/habits?habit=not-a-real-one')
+  await expect(line).toBeVisible()
+  await page.getByLabel('Side').selectOption({ index: 1 })
+  await expect(line).toHaveCount(0)
+  await page.goto('/habits')
+  await expect(page.locator('.hb-words h1, .hb-words h2').first()).toBeVisible()
+  await expect(line).toHaveCount(0)
+})

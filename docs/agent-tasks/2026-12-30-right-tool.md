@@ -29,3 +29,12 @@ Keep the reader's record of every ability. Count only a drone that reaches the d
 - Gradle could not lock the wrapper file. With a local cache it could not resolve the download host. Android room tests, app tests and release lint did not run.
 - The sandbox blocked local ports for the server tests and Playwright on port 4391. I saw no server assertion run. The new keyboard and reduced motion test covers widths 320, 390, 768 and 1366. Layout and button size remain unchecked in a browser.
 - Requests to run outside the sandbox returned "approval request failed". I started no simulator or emulator. I made no commit.
+
+## After the agent
+
+- We ran what the sandbox blocked: 196 server tests, all Android tests and the release check, and the browser test for a smoke.
+- The Android time strip had a second copy of the rule. It broke a test that was right, so we put the strip back. The rule already sits in the visit it reads.
+- One Android test took the drone away but still said that the seat cleared the spot. That cannot happen, so the test now has a drone.
+- We looked at the page after a smoke at two widths.
+
+Commits: 6e5ade20e7eb, 9e5f150437b5
