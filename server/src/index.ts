@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { mayOpen, type Limit } from './limit.ts'
 import { passOf, solo } from './match.ts'
 import { json, refuse } from './reply.ts'
 import type { Room } from './room.ts'
@@ -10,6 +11,7 @@ export interface Env {
   ASSETS: Fetcher
   BUILD_ID: string
   DB: D1Database
+  ROOM_LIMIT?: Limit
   ROOMS: DurableObjectNamespace<Room>
 }
 
@@ -30,6 +32,12 @@ export default {
 
     if (pathname === '/api/rooms') {
       if (!is('POST')) return refuse(405, 'method', 'Only POST works here.', 'Use POST.')
+      // Only opening is limited. Joining, playing and saving never are.
+      if (!(await mayOpen(env.ROOM_LIMIT, request))) {
+        const reply = refuse(429, 'rooms', 'Too many rooms were just opened from this internet connection.', 'Wait one minute, then try again.')
+        reply.headers.set('retry-after', '60')
+        return reply
+      }
       // The page where a judge tries to peek needs a room that it knows by heart. It asks for a made-up one.
       const id = randomBytes(16).toString('base64url')
       return json(await env.ROOMS.getByName(id).create(id, passOf(request), searchParams.has('made-up')), 201)

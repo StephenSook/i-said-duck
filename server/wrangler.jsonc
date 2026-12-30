@@ -16,6 +16,8 @@
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   // Saved sessions. This id is not a key: it opens nothing without our Cloudflare sign-in.
   "d1_databases": [{ "binding": "DB", "database_name": "i-said-duck", "database_id": "5f9110a1-3469-4f5c-9fc2-d1594e2bbf44", "migrations_dir": "migrations" }],
+  // Rooms one internet connection may open: 40 in 60 seconds. A whole team can share one connection. The id is only a number of our own.
+  "ratelimits": [{ "name": "ROOM_LIMIT", "namespace_id": "8301", "simple": { "limit": 40, "period": 60 } }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // The deploy script sets the real id.
   "vars": { "BUILD_ID": "local" }
