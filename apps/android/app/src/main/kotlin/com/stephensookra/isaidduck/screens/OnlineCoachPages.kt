@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.stephensookra.isaidduck.*
@@ -23,6 +24,7 @@ import com.stephensookra.isaidduck.room.dates
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.nearestPlace
+import com.stephensookra.isaidduck.room.readable
 import com.stephensookra.isaidduck.room.share
 import kotlinx.coroutines.delay
 
@@ -104,15 +106,18 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
 @Composable
 private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
     var selected by remember { mutableIntStateOf(0) }
-    Title("Open the five seats")
+    Title(if (page.seats.all { it.joined }) "All five are in" else "Open the five seats")
     Text("${page.seats.count { it.joined }} of 5 joined", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     if (coach.ready) for (place in page.seats) {
         val link = coach.ticket?.link(place) ?: continue
         val number = place.seat.number
         Card {
-            ShareSeat(link, "Share seat $number")
-            QuietButton(if (selected == number) "Hide code" else "Show code for seat $number") {
-                selected = if (selected == number) 0 else number
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                ShareSeat(link, "Share seat $number")
+                QuietButton(if (selected == number) "Hide code" else "Show code",
+                    spoken = if (selected == number) "Hide code" else "Show code for seat $number") {
+                    selected = if (selected == number) 0 else number
+                }
             }
             if (selected == number) SeatCode(link, number)
         }
@@ -133,8 +138,7 @@ private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
     Card {
         MapPicture(floor.world, page.scene, page.notes.spot, "They set up here",
             Modifier.picture("They set up at ${floor.world.nearestPlace(page.notes.spot.middle)}."))
-        Text(page.notes.text)
-        Text("${page.notes.early.share}, ${page.notes.early.dates}", style = Type.small)
+        Text(readable(page.notes.text))
         CoachSentence(if (page.before == null) "Your sentence" else "Change the words", coach.words) { coach.words = it }
         Goals(coach.goals) { coach.goals = it }
     }

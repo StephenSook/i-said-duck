@@ -112,7 +112,7 @@ struct MapSource: View {
 
 struct RoomCard: View {
     let title, words: String
-    var detail, feelLine: String?
+    var detail, feelLine, share: String?
     var seat: Seat?
 
     var body: some View {
@@ -123,6 +123,7 @@ struct RoomCard: View {
                 if let detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
                 if let feelLine { Text(feelLine) }
                 Text(Sentences.cardGuide).font(.small)
+                if let share { ShareLink("Share this card", item: share).buttonStyle(.quiet) }
             }.card().lookedOver(by: seat)
         } footer: { EmptyView() }
     }
@@ -323,21 +324,29 @@ private struct OnlineCoach: View {
     let line: RoomLine
     @State private var selected: Seat?
 
+    private func share(_ link: URL, _ number: Int) -> some View {
+        ShareLink(item: link, preview: SharePreview("Join the room")) { Text("Share seat \(number)") }
+    }
+
+    private func show(_ seat: Seat, _ number: Int) -> some View {
+        Button(selected == seat ? "Hide code" : "Show code") { selected = selected == seat ? nil : seat }
+            .accessibilityLabel(selected == seat ? "Hide code" : "Show code for seat \(number)")
+    }
+
     @ViewBuilder var body: some View {
         switch line.player.coachPage {
         case .lobby(let seats, let habits):
             Page(tone: Look.paleSky, maxWidth: 760) {
-                Title(text: "Open the five seats")
+                Title(text: seats.allSatisfy(\.joined) ? "All five are in" : "Open the five seats")
                 Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
                 ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
                     if !line.busy, let link = line.ticket?.link(place) {
                         let n = place.seat.rawValue
                         VStack(alignment: .leading, spacing: 8) {
-                            ShareLink(item: link, preview: SharePreview("Join the room")) {
-                                Text("Share seat \(n)")
-                            }.buttonStyle(.quiet)
-                            Button(selected == place.seat ? "Hide code" : "Show code for seat \(n)") {
-                                selected = selected == place.seat ? nil : place.seat
+                            // Side by side, all five seats fit on one phone screen. Large text puts them under each other.
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 24) { share(link, n); show(place.seat, n) }
+                                VStack(alignment: .leading, spacing: 8) { share(link, n); show(place.seat, n) }
                             }.buttonStyle(.quiet)
                             if selected == place.seat { SeatCode(text: link.absoluteString, number: n) }
                         }.card()
@@ -364,7 +373,9 @@ private struct OnlineCoach: View {
                 Title(text: "\(locked) of 5 locked")
                 Text(round.wording).font(.quote)
                 Text("\(said) of \(locked) said why.")
-                if locked < 5 { Text("You can show it when all five lock, or after 30 seconds.") }
+                TimelineView(.explicit([Date.now, from].sorted())) { context in
+                    if locked < 5 && context.date < from { Text("You can show it when all five lock, or after 30 seconds.") }
+                }
             } footer: {
                 TimelineView(.explicit([Date.now, from].sorted())) { context in
                     Button("Show the arrows") { line.handle(.command(.reveal(round.id))) }
@@ -377,7 +388,8 @@ private struct OnlineCoach: View {
                 LiveReveal(now: now, before: before, control: control, seat: nil, floor: floor, guess: nil)
                     .id(now.round.id)
             } else if case .finished(let all, let card, _) = line.player.view {
-                RoomCard(title: "Your last line", words: all, feelLine: card.feelLine)
+                RoomCard(title: "Your last line", words: all, feelLine: card.feelLine,
+                         share: [all, card.feelLine, Sentences.cardGuide, line.player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"))
             } else {
                 Page(tone: Look.sun) { ProgressView("Joining") } footer: { EmptyView() }
             }
@@ -403,8 +415,7 @@ private struct OnlineWords: View {
                             .accessibilityElement().accessibilityLabel("They set up at \(world.nearestPlace(to: round.notes.middle)).")
                     }
                     MapSource(madeUp: round.scene.madeUp)
-                    Text(round.notes.text)
-                    Text("\(round.notes.early.share), \(round.notes.early.dates)").font(.small)
+                    Text(readable(round.notes.text))
                 }.card()
             } right: {
                 VStack(alignment: .leading, spacing: 12) {

@@ -33,7 +33,7 @@ struct Start: View {
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
-                Button(game.site.canJoin ? "Join a room" : "Join with no internet") { game.joining = true }
+                if game.sentence == nil { Button("Use my words") { game.edit(sentence) } }
                 Button("Play with no internet") {
                     game.hosting = true
                     game.joining = true
@@ -49,7 +49,7 @@ struct Start: View {
                 }.buttonStyle(.main)
                     .focused($focus, equals: .draw)
                     .accessibilityFocused($spoken, equals: .draw)
-                // The example stands here, so somebody who opens the app sees it without scrolling.
+                // The example and the way into a room stand here, so nobody has to scroll to find them.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 24) { others }
                     VStack(spacing: 0) { others }
@@ -76,14 +76,12 @@ struct Start: View {
     }
 
     @ViewBuilder private var others: some View {
-        if game.sentence == nil {
-            if writing.scene.id == game.content.scenes.first?.scene.id {
-                Button("Play the example") { tryIt = false; playing = true }
-                    .focused($focus, equals: .play)
-                    .accessibilityFocused($spoken, equals: .play)
-            }
-            Button("Use my words") { game.edit(sentence) }
+        if game.sentence == nil && writing.scene.id == game.content.scenes.first?.scene.id {
+            Button("Play the example") { tryIt = false; playing = true }
+                .focused($focus, equals: .play)
+                .accessibilityFocused($spoken, equals: .play)
         }
+        Button(game.site.canJoin ? "Join a room" : "Join with no internet") { game.joining = true }
     }
 
     private var habit: some View {
