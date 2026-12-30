@@ -17,3 +17,13 @@ Prepare both online coach screens for issue 134. Leave the server and rooms with
 - DuckKit passed 307 tests with a local module cache and SwiftPM's nested sandbox off. Swift type checked App and Shared against the simulator SDK. Look.swift still warns about a closure.
 - Node 24 ran pnpm check. The sandbox blocked the tsx pipe at check:facts. The approval request failed. Lint, type checks, build and pnpm test passed separately. Vitest passed 2,125 with one skipped. All 57 phone source checks passed. Facts, words, look, test routes, scenes, leaks and size passed separately. Facts lists 19 manual checks and 6 missing items.
 - Gradle could not lock its cache or open a local socket. Android compilation and tests remain unchecked. Xcode could not write package caches. No full app build, device, browser, width, keyboard, reduced motion or live server test. No app or server left running.
+
+## After the agent
+
+We read the whole change and took one thing out. A code of 22 letters stood above each new QR code. Nobody types that, and the QR code and the share button already carry it.
+
+Then every package test on both phones passed, the iPhone app built for the simulator, and the Android tests and lint passed. No phone, simulator screen or real server has shown the new button yet.
+
+This stays unmerged until the server part of issue 134 is there. The first page already gets the seats today, so the button would show there and be refused.
+
+Commits: 623b8b63c9b0, 9dbc47a3e6be
