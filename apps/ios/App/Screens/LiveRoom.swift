@@ -228,6 +228,11 @@ private struct LiveReveal: View {
             } else {
                 Page(tone: Look.paleSky) {
                     RevealBoard(now: facts, me: seat, onlineCoach: line.player.coaching, guess: line.player.revealGuess, clock: clock, position: $position) {
+                        if line.player.coaching {
+                            CoachRead(answered: now.answers.map(\.seat), corrected: now.coachReading != nil, busy: line.busy) { reading in
+                                line.handle(.command(.readRound(now.round.id, reading)))
+                            }
+                        }
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }
@@ -241,11 +246,12 @@ private struct LiveReveal: View {
                             Button("Change the words") { line.handle(.command(.next(now.round.id))) }
                                 .buttonStyle(.main).disabled(line.busy)
                         }
-                        Button("Finish") { finishing = true }.buttonStyle(.quiet)
+                        Button("Finish") { finishing = true }.buttonStyle(.quiet).disabled(line.busy)
                     }
                 } footer: { EmptyView() }
             }
         }
+        .onChange(of: now.coachReading, initial: true) { plan = facts.suggestedLine }
         .onChange(of: [now.coachReading, before?.coachReading, control?.coachReading]) { old, new in
             let update = facts.caption.isEmpty ? "Our reading. " + facts.title : facts.caption.joined(separator: " ")
             AccessibilityNotification.Announcement(old.first == new.first ? change ?? update : update).post()

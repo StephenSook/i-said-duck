@@ -9,6 +9,21 @@ const kit = '../Packages/DuckKit/Sources/DuckKit/'
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const web = read('../../../web/src/local/room.ts')
 
+const coachRead = read('../../../web/src/reveal/CoachRead.tsx')
+for (const [phone, live, form, words] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift', '../App/Screens/Reveal.swift', kit + 'Words.swift'],
+  ['Android', app + 'screens/OnlineCoachPages.kt', app + 'screens/Reveal.kt', room + 'Words.kt'],
+]) {
+  test(phone + ' offers the website reading choices in a live room', () => {
+    assert.ok(read(live).includes('CoachRead('), 'live coach form')
+    const source = read(form) + read(words)
+    for (const label of ['I read it differently', 'Use our reading', 'Who clears the spot?', 'One seat',
+      'Two or more seats', 'Nobody', 'I cannot tell', 'Which seat?', 'Which seats?', 'Use my reading', 'Cancel']) {
+      assert.ok(coachRead.includes(label) && source.includes('"' + label + '"'), label)
+    }
+  })
+}
+
 for (const [phone, file, seats] of [
   ['iPhone', '../App/Screens/TableScreen.swift', /^\s*seats$/m],
   ['Android', app + 'screens/TableScreen.kt', /for \(seat in Seat.all\)/],

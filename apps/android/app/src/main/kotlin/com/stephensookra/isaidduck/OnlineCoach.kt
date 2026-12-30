@@ -39,7 +39,7 @@ internal class OnlineCoach(
     var words by mutableStateOf("")
     var goals by mutableStateOf(listOf(Goal.OneClears))
     var finishing by mutableStateOf(false)
-    var line by mutableStateOf(LastLine())
+    var line by mutableStateOf<LastLine?>(null)
 
     init { if (ticket == null) create() }
 
@@ -95,6 +95,11 @@ internal class OnlineCoach(
     }
 
     private fun update(next: SeatState) {
+        val previous = (state.view as? View.Revealed)?.now
+        val shown = (next.view as? View.Revealed)?.now
+        if (shown != null && (previous == null || previous.id != shown.id || previous.coachReading != shown.coachReading)) {
+            line = null
+        }
         state = next
         if (next.token == null) {
             maps?.clear()
@@ -123,7 +128,7 @@ internal class OnlineCoach(
         words = ""
         goals = emptyList()
         finishing = false
-        line = LastLine()
+        line = null
     }
 
     fun send(action: CoachAction) { live?.command(action) }

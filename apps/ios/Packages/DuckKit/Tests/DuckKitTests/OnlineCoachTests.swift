@@ -33,6 +33,54 @@ private struct Desk {
     }
 }
 
+@Test func coachReadingMessages() throws {
+    let cases: [(CoachReading?, String)] = [
+        (.seats([.two]), "[2]"), (.seats([.one, .two]), "[1,2]"),
+        (.seats([]), "[]"), (.unsure, #""unsure""#), (nil, "null")
+    ]
+    for (choice, value) in cases {
+        let action = CoachAction.readRound("made-up-round-1", choice)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let text = String(decoding: try encoder.encode(action), as: UTF8.self)
+        #expect(text == #"{"coachReading":\#(value),"roundId":"made-up-round-1","type":"coach-reading"}"#)
+    }
+}
+
+@Test func coachReadingFitsOnlyTheCurrentReveal() throws {
+    var desk = Desk()
+    try desk.join()
+    let action = CoachAction.readRound("made-up-round-1", .unsure)
+    try desk.receive(sample("view-coach-waiting"))
+    #expect(!action.fits(desk.room.coachPage, desk.room.view, at: desk.wall))
+    try desk.receive(sample("view-revealed"))
+    #expect(action.fits(nil, desk.room.view, at: desk.wall))
+    #expect(!CoachAction.readRound("made-up-round-2", nil).fits(nil, desk.room.view, at: desk.wall))
+    #expect(!CoachAction.readRound("made-up-round-1", .seats([.five])).fits(nil, desk.room.view, at: desk.wall))
+}
+
+@Test func coachReadingWaitsForTheRoomBeforeSuggestingASeat() throws {
+    var desk = Desk()
+    try desk.join()
+    let content = try madeUp()
+    func suggestion(_ room: LiveSeat) -> String? {
+        guard case .revealed(let now, _, _) = room.view else { return nil }
+        return now.reveal(in: content).suggestedLine.who
+    }
+    try desk.receive(sample("view-revealed"))
+    let read = CoachAction.readRound("made-up-round-1", .seats([.two]))
+    #expect(desk.give(.command(read)) == [.post(read)])
+    #expect(desk.give(.command(read)).isEmpty)
+    #expect(suggestion(desk.room) == "Seat 1")
+    try desk.receive(sample("view-revealed-corrected"))
+    #expect(suggestion(desk.room) == "Seat 2")
+    let undo = CoachAction.readRound("made-up-round-1", nil)
+    #expect(desk.give(.command(undo)) == [.post(undo)])
+    #expect(suggestion(desk.room) == "Seat 2")
+    try desk.receive(sample("view-revealed"))
+    #expect(suggestion(desk.room) == "Seat 1")
+}
+
 @Test func liveCountdownCoachWaitsOnlyOnTheLiveTransition() throws {
     var desk = Desk()
     try desk.join()

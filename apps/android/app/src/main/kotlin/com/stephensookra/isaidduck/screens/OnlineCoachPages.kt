@@ -197,6 +197,7 @@ private fun Waiting(page: CoachPage.Waiting) {
 @Composable
 private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: View.Revealed, fault: Step.Refused?) {
     val now = view.now
+    val seats = now.answers.map { it.seat }
     val position = remember { mutableDoubleStateOf(-1.0) }
     var table by remember { mutableStateOf(false) }
     if (table) {
@@ -207,8 +208,7 @@ private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: 
         BackHandler { coach.finishing = false }
         val details = remember(floor, now) { now.details(floor) }
         var localFault by remember { mutableStateOf<Step.Refused?>(null) }
-        val seats = now.answers.map { it.seat }
-        return LastLineForm(null, coach.line, localFault ?: fault, online = details, busy = !coach.ready,
+        return LastLineForm(null, coach.line ?: details.suggestedLine, localFault ?: fault, online = details, busy = !coach.ready,
             seats = seats, back = { coach.finishing = false }, put = { coach.line = it; localFault = null }) { plan ->
             val seat = plan.assignedSeat
             if (seat != null && seat !in seats) {
@@ -222,7 +222,11 @@ private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: 
     }
     Page("Live room", Paint.paleSky, null, footer = {}) {
         Fault(fault)
-        LiveReveal(maps, floor, view, coach.state, position, { table = true }) {
+        LiveReveal(maps, floor, view, coach.state, position, { table = true }, correction = {
+            CoachRead(seats, now.coachReading != null, enabled = coach.ready) { reading ->
+                coach.send(CoachAction.ReadRound(now.id, reading))
+            }
+        }) {
             if (now.id != "round-6") MainButton("Change the words", enabled = coach.ready) {
                 coach.send(CoachAction.Next(now.id))
             }

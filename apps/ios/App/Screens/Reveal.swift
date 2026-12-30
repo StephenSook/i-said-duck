@@ -11,7 +11,12 @@ struct Reveal: View {
     var body: some View {
         Page(tone: Look.paleSky) {
             RevealBoard(now: now.reveal, clock: TableModel(content: game.room.content, shown: now), position: $position) {
-                CoachRead(now: now).id(now.id)
+                CoachRead(answered: now.arrows.map(\.seat), corrected: now.coachReading != nil) { reading in
+                    game.act { room throws(Refusal) in try room.readRound(now.id, reading) }
+                    if case .revealed(let shown, _) = game.room.view {
+                        AccessibilityNotification.Announcement(shown.reveal.title).post()
+                    }
+                }.id(now.id)
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
                 side {
                     Button(TableWords.open) { game.open(.table) }
@@ -37,13 +42,18 @@ struct Reveal: View {
     }
 }
 
-private struct CoachRead: View {
+struct CoachRead: View {
     private enum Choice: String, CaseIterable {
         case one = "One seat", many = "Two or more seats", nobody = "Nobody", unsure = "I cannot tell"
     }
 
-    let now: Shown
-    @Environment(Game.self) private var game
+    let answered: [Seat]
+    let corrected: Bool
+    var busy = false
+    let save: (CoachReading?) -> Void
+    private enum Target { case button, question }
+    @AccessibilityFocusState private var spokenFocus: Target?
+    @FocusState private var focus: Target?
     @State private var open = false
     @State private var choice: Choice?
     @State private var seats: Set<Seat> = []
@@ -63,26 +73,29 @@ private struct CoachRead: View {
         seats.removeAll()
     }
 
-    private func save(_ reading: CoachReading?) {
-        game.act { room throws(Refusal) in try room.readRound(now.id, reading) }
-        close()
-        if case .revealed(let shown, _) = game.room.view {
-            AccessibilityNotification.Announcement(shown.reveal.title).post()
-        }
-    }
-
     var body: some View {
-        if now.coachReading != nil {
-            Button("Use our reading") { save(nil) }.buttonStyle(.quiet)
-        } else {
-            Button("I read it differently") { if open { close() } else { open = true } }
-                .buttonStyle(.quiet)
-                .accessibilityValue(open ? "Expanded" : "Collapsed")
-            if open {
+        if !answered.isEmpty {
+            Button(corrected ? "Use our reading" : "I read it differently") {
+                if corrected { save(nil) }
+                else if open { close() }
+                else { open = true }
+            }
+            .buttonStyle(.quiet).disabled(busy)
+            .accessibilityValue(corrected ? "" : open ? "Expanded" : "Collapsed")
+            .accessibilityFocused($spokenFocus, equals: .button)
+            .focused($focus, equals: .button)
+            .onChange(of: corrected) { if corrected { close() } }
+            .onChange(of: open) {
+                spokenFocus = open ? .question : .button
+                focus = open ? .question : .button
+            }
+            if open && !corrected {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Who clears the spot?").font(.strong).accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($spokenFocus, equals: .question)
+                        .focusable().focused($focus, equals: .question)
                     ForEach(Choice.allCases, id: \.self) { item in
-                        let enabled = item != .many || now.answers.count >= 2
+                        let enabled = item != .many || answered.count >= 2
                         Toggle(item.rawValue, isOn: Binding(get: { choice == item }, set: { _ in
                             if choice != item { choice = item; seats.removeAll() }
                         }))
@@ -90,8 +103,7 @@ private struct CoachRead: View {
                     }
                     if choice == .one || choice == .many {
                         Text(choice == .one ? Sentences.whichSeat : "Which seats?").font(.strong).accessibilityAddTraits(.isHeader)
-                        ForEach(now.arrows) { arrow in
-                            let seat = arrow.seat
+                        ForEach(answered, id: \.self) { seat in
                             Toggle("Seat \(seat.rawValue)", isOn: Binding(get: { seats.contains(seat) }, set: { on in
                                 if choice == .one { seats = [seat] }
                                 else if on { seats.insert(seat) }
@@ -105,6 +117,7 @@ private struct CoachRead: View {
                 }
                 .toggleStyle(CheckStyle())
                 .card()
+                .disabled(busy)
                 .accessibilityAction(.escape, close)
             }
         }

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
@@ -33,6 +36,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -137,7 +141,9 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
             Results(now.details, alone = true)
             now.details.feelLine?.let { Text(it) }
         }
-        CoachRead(game, now)
+        CoachRead(now.arrows.map { it.seat }, now.coachReading != null) { reading ->
+            game.send(Coach) { ClientMsg.ReadRound(now.id, reading) }
+        }
         if (first) QuietButton(now.lastAction) { game.open(Extra.LastLine) }
     }
 }
@@ -147,15 +153,22 @@ private enum class Choice(val label: String) {
 }
 
 @Composable
-private fun CoachRead(game: Game, now: Shown) {
-    if (now.coachReading != null) {
-        QuietButton("Use our reading") { game.send(Coach) { ClientMsg.ReadRound(now.id, null) } }
-        return
-    }
+internal fun CoachRead(answered: List<Seat>, corrected: Boolean, enabled: Boolean = true, save: (CoachReading?) -> Unit) {
+    if (answered.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    QuietButton("I read it differently") { open = !open }
-    if (!open) return
-    BackHandler { open = false }
+    val button = remember { FocusRequester() }
+    fun close() {
+        open = false
+        button.requestFocus()
+    }
+    QuietButton(if (corrected) "Use our reading" else "I read it differently", Modifier.focusRequester(button), enabled = enabled) {
+        if (corrected) save(null) else if (open) close() else open = true
+    }
+    LaunchedEffect(corrected) { if (corrected && open) close() }
+    if (!open || corrected) return
+    BackHandler { if (enabled) close() }
+    val question = remember { FocusRequester() }
+    LaunchedEffect(Unit) { question.requestFocus() }
     var choice by remember { mutableStateOf<Choice?>(null) }
     var seats by remember { mutableStateOf(emptyList<Seat>()) }
     val ready = when (choice) {
@@ -165,12 +178,13 @@ private fun CoachRead(game: Game, now: Shown) {
         null -> false
     }
     Column(Modifier.onPreviewKeyEvent {
-        if (it.key == Key.Escape) { open = false; true } else false
+        if (it.key == Key.Escape) { if (enabled) close(); true } else false
     }) {
         Card {
-            Text("Who clears the spot?", Modifier.semantics { heading() }, style = Type.strong)
+            val title = "Who clears the spot?"
+            Text(title, Modifier.focusRequester(question).focusable().semantics { heading(); paneTitle = title }, style = Type.strong)
             for (item in Choice.entries) {
-                Toggle(item.label, choice == item, enabled = item != Choice.Many || now.arrows.size >= 2) {
+                Toggle(item.label, choice == item, enabled = enabled && (item != Choice.Many || answered.size >= 2)) {
                     if (item != choice) {
                         choice = item
                         seats = emptyList()
@@ -179,9 +193,8 @@ private fun CoachRead(game: Game, now: Shown) {
             }
             if (choice == Choice.One || choice == Choice.Many) {
                 Text(if (choice == Choice.One) Sentences.WHICH_SEAT else "Which seats?", Modifier.semantics { heading() }, style = Type.strong)
-                for (arrow in now.arrows) {
-                    val seat = arrow.seat
-                    Toggle("Seat ${seat.number}", seat in seats) { on ->
+                for (seat in answered) {
+                    Toggle("Seat ${seat.number}", seat in seats, enabled = enabled) { on ->
                         seats = when {
                             choice == Choice.One -> listOf(seat)
                             on -> seats + seat
@@ -190,11 +203,10 @@ private fun CoachRead(game: Game, now: Shown) {
                     }
                 }
             }
-            MainButton("Use my reading", enabled = ready) {
-                val reading = CoachReading(if (choice == Choice.Unsure) null else seats)
-                game.send(Coach) { ClientMsg.ReadRound(now.id, reading) }
+            MainButton("Use my reading", enabled = enabled && ready) {
+                save(CoachReading(if (choice == Choice.Unsure) null else seats.sortedBy { it.number }))
             }
-            QuietButton("Cancel") { open = false }
+            QuietButton("Cancel", enabled = enabled) { close() }
         }
     }
 }

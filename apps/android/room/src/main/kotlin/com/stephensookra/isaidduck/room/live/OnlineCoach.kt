@@ -15,11 +15,18 @@ fun Goal.mark() = buildJsonObject {
     put("grade", "best")
 }
 
+val RevealDetails.suggestedLine: LastLine get() {
+    if (team != null) return LastLine("", "a drone", "when we go in", "they move it")
+    val who = if (result == GoalResult.Met) clears.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty() else ""
+    return LastLine(who, "a drone", "before anyone goes in", "you see it is not there")
+}
+
 sealed class CoachAction(private val type: String, private val id: String? = null) {
     class Pick(val habitId: String) : CoachAction("pick")
     class Seal(id: String, val words: String, val goals: List<Goal>) : CoachAction("seal", id)
     class Reveal(id: String) : CoachAction("reveal", id)
     class Next(id: String) : CoachAction("next", id)
+    class ReadRound(id: String, val choice: CoachReading?) : CoachAction("coach-reading", id)
     class Finish(id: String, val line: LastLine) : CoachAction("finish", id)
 
     internal fun fits(state: SeatState, now: Long): Boolean {
@@ -28,6 +35,10 @@ sealed class CoachAction(private val type: String, private val id: String? = nul
             is Pick -> page is CoachPage.Lobby && page.habits.any { it.id == habitId }
             is Seal -> page is CoachPage.Writing && page.roundId == id && goals.isNotEmpty()
             is Reveal -> page is CoachPage.Waiting && page.round.id == id && page.ready(now)
+            is ReadRound -> state.view is View.Revealed && state.view.now.id == id &&
+                state.view.now.answers.isNotEmpty() && choice?.seats.orEmpty().all { seat ->
+                    state.view.now.answers.any { it.seat == seat }
+                }
             is Next, is Finish -> state.view is View.Revealed && state.view.now.id == id
         }
     }
@@ -41,6 +52,11 @@ sealed class CoachAction(private val type: String, private val id: String? = nul
                 put("wording", action.words)
                 put("goals", JsonArray(action.goals.map { it.mark() }))
             }
+            is ReadRound -> put("coachReading", when (val choice = action.choice) {
+                null -> JsonNull
+                else -> choice.seats?.let { seats -> JsonArray(seats.map { JsonPrimitive(it.number) }) }
+                    ?: JsonPrimitive("unsure")
+            })
             is Finish -> with(action.line) {
                 put("who", who)
                 put("when", `when`)
