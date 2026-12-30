@@ -100,7 +100,7 @@ private struct CoachRead: View {
                         }
                     }
                     Button("Use my reading") { save(choice == .unsure ? .unsure : .seats(seats.sorted())) }
-                        .buttonStyle(.main).disabled(!ready).opacity(ready ? 1 : 0.5)
+                        .buttonStyle(.main).disabled(!ready)
                     Button("Cancel", action: close).buttonStyle(.quiet).keyboardShortcut(.cancelAction)
                 }
                 .toggleStyle(CheckStyle())

@@ -185,7 +185,8 @@ struct LiveBar: View {
                     dismiss()
                 }.buttonStyle(.quiet)
             }
-            if let fault = line.player.fault, line.player.status != .stopped {
+            // The last line shows a refusal beside its own field, so it does not say it here too.
+            if let fault = line.player.fault, line.player.status != .stopped, !(line.player.coaching && ["who", "withWhat", "when", "skipIf", "leftOpen"].contains(fault.field)) {
                 Fault(why: line.player.coaching ? fault.why : readable(fault.why),
                       fix: line.player.coaching ? fault.fix : readable(fault.fix))
             }
@@ -384,17 +385,39 @@ private struct OnlineCoach: View {
                 Title(text: "\(locked) of 5 locked")
                 Text(round.wording).font(.quote)
                 Text("\(said) of \(locked) said why.")
-                TimelineView(.explicit([Date.now, from].sorted())) { context in
-                    if locked < 5 && context.date < from { Text("You can show it when all five lock, or after 30 seconds.") }
+                Once(from) { ready in
+                    if locked < 5 && !ready { Text("You can show it when all five lock, or after 30 seconds.") }
                 }
             } footer: {
-                TimelineView(.explicit([Date.now, from].sorted())) { context in
+                Once(from) { ready in
                     Button("Show the arrows") { line.handle(.command(.reveal(round.id))) }
-                        .buttonStyle(.main).disabled(line.busy || (locked < 5 && context.date < from))
+                        .buttonStyle(.main).disabled(line.busy || (locked < 5 && !ready))
                 }
             }
             .onChange(of: locked) { AccessibilityNotification.Announcement("\(locked) of 5 locked").post() }
         }
+    }
+}
+
+/// Its content learns when a moment has passed. A TimelineView missed that moment on a real iPhone, and the button stayed off.
+private struct Once<Content: View>: View {
+    let moment: Date
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var passed: Date?
+
+    init(_ moment: Date, @ViewBuilder content: @escaping (Bool) -> Content) {
+        self.moment = moment
+        self.content = content
+    }
+
+    var body: some View {
+        content(passed == moment || Date.now >= moment)
+            .task(id: moment) {
+                while Date.now < moment {
+                    do { try await Task.sleep(for: .seconds(max(0.05, moment.timeIntervalSinceNow))) } catch { return }
+                }
+                passed = moment
+            }
     }
 }
 

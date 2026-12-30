@@ -13,6 +13,9 @@ enum Look {
     static let night = Color(hex: 0x2B2A7C)
     static let wall = Color(hex: 0xD9D3BD)
     static let quietText = Color(hex: 0x5F5C48)
+    /// A main button that is off, in the website's colours.
+    static let off = Color(hex: 0xCFD3DC)
+    static let offText = Color(hex: 0x46506A)
 }
 
 extension Color {
@@ -195,13 +198,14 @@ struct QuietButton: ButtonStyle {
 struct MainButton: ButtonStyle {
     var fill = Look.ink
     var text = Color.white
+    @Environment(\.isEnabled) private var on
     @Environment(\.accessibilityReduceMotion) private var still
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.button).multilineTextAlignment(.center).foregroundStyle(text)
+        configuration.label.font(.button).multilineTextAlignment(.center).foregroundStyle(on ? text : Look.offText)
             .padding(.horizontal, 24).padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(fill, in: .rect(cornerRadius: 26)).contentShape(.rect(cornerRadius: 26))
+            .background(on ? fill : Look.off, in: .rect(cornerRadius: 26)).contentShape(.rect(cornerRadius: 26))
             .opacity(configuration.isPressed ? 0.85 : 1)
             .scaleEffect(configuration.isPressed && !still ? 0.97 : 1)
             .animation(still ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
