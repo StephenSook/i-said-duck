@@ -56,7 +56,9 @@ self.addEventListener('install', event => {
 self.addEventListener('fetch', event => {
   const request = event.request
   if (request.method !== 'GET' || !files.has(request.url)) return
-  event.respondWith(fetch(request, { cache: 'no-cache' }).catch(() => caches.match(request, { cacheName: version })))
+  // A name with a hash never changes, so only the page itself is asked for again.
+  const fresh = new URL(request.url).pathname.startsWith('/assets/') ? {} : { cache: 'no-cache' }
+  event.respondWith(fetch(request, fresh).catch(() => caches.match(request, { cacheName: version, ignoreVary: true })))
 })
 `
 }

@@ -33,7 +33,6 @@ export function Shell({ madeUpRound, context, tone, title, bare = false, loops =
   const offline = !useOnline() && <p className="fault mt-0 mb-3" role="status">{solo
     ? 'You are offline. Rooms need the internet.'
     : 'You are offline. Keep this tab open until you reconnect.'}</p>
-  if (offline && solo && window.duckSeason) return <main className="min-h-screen bg-sun p-4">{offline}</main>
   return (
     <div className={`page ${TONES[tone]} ${className}`} data-loops={loops || undefined} data-paused={paused || undefined}>
       <div className="page-first">

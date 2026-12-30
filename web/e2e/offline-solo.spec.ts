@@ -100,7 +100,9 @@ test('the judge switch and every served season file bypass the worker', async ({
   await page.unrouteAll()
   await context.setOffline(true)
   await expect(page.getByText(offline)).toBeVisible()
-  await expect(button(page, draw)).toHaveCount(0)
+  // A round that is open goes on, with the season it started with.
+  await expect(button(page, draw)).toBeVisible()
+  expect(await page.evaluate(() => window.duckSeason?.address)).toBe('/solo/v1/')
   await page.reload()
   await expect(button(page, draw)).toBeVisible()
   expect(await page.evaluate(() => [window.duckSeason, sessionStorage['duck-source']])).toEqual([undefined, 'sample'])

@@ -94,9 +94,13 @@ it('returns the network reply even for errors and uses only this build on a fail
   w.fetch.mockRejectedValue(new TypeError('offline'))
   expect(await w.get('/')).toBe('stored')
   expect(await w.get('/fonts/nunito.woff2')).toBe('stored')
+  // A file with a hash in its name never changes, so the browser may use its own copy.
+  const hashed = w.addAll.mock.calls[0]![0].map(r => new URL(r.url).pathname).find(path => path.startsWith('/assets/'))!
+  await w.get(hashed)
+  expect(w.fetch).toHaveBeenLastCalledWith(expect.any(Request), {})
   const version = w.caches.open.mock.calls[0]![0]
   expect(version).toMatch(/^duck-solo-.+/)
-  expect(w.match).toHaveBeenCalledWith(expect.any(Request), { cacheName: version })
+  expect(w.match).toHaveBeenCalledWith(expect.any(Request), { cacheName: version, ignoreVary: true })
   await w.fire('activate')
   expect(w.caches.delete.mock.calls).toEqual([['duck-solo-old']])
 })
@@ -128,7 +132,7 @@ it('waits for idle in production and leaves the Vite dev pages alone', () => {
   expect(main).toMatch(/import\.meta\.env\.PROD[\s\S]*requestIdleCallback[\s\S]*serviceWorker\.register/)
 })
 
-it('shows only the offline line for a served solo season and keeps the sample playable', async () => {
+it('keeps an open round on the page when the internet drops, whichever season it plays', async () => {
   vi.doMock('./src/ui/motion.ts', () => ({ useOnline: () => false }))
   vi.doMock('./src/ui/loops.ts', () => ({ usePaused: () => false }))
   vi.doMock('./src/ui/Bar.tsx', () => ({ Bar: () => null }))
@@ -141,7 +145,7 @@ it('shows only the offline line for a served solo season and keeps the sample pl
   try {
     vi.stubGlobal('window', { duckSeason: { address: '/solo/v1/' } })
     expect(render()).toContain('You are offline. Rooms need the internet.')
-    expect(render()).not.toContain('Round here')
+    expect(render()).toContain('Round here')
     vi.stubGlobal('window', {})
     expect(render()).toContain('Round here')
   } finally { vi.unstubAllGlobals() }
