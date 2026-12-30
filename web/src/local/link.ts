@@ -23,6 +23,7 @@ const CHANGED = 'The reading changed. Check it again.'
 
 export type LinkState = {
   matchEnded?: boolean
+  advancedFrom?: string | undefined
   mismatch: string | null
   at: 'joining' | 'open' | 'left' | 'no-room' | 'refused'
   role: Role | null
@@ -103,7 +104,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         reading = null
         rewrite = null
         justRefused = true
-        set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
+        set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false, advancedFrom: undefined })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const page = msg.view
         if (page.phase === 'drawing' || page.phase === 'guessing' || page.phase === 'coach-waiting')
@@ -175,7 +176,8 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         }
         const words = rewrite
         rewrite = null
-        set({ view, waiting: !!reading, fault, ...(greeting ? { at: 'open', editWords: undefined } : {}) })
+        const advancedFrom = view.phase === 'writing' && view.before ? state.advancedFrom : undefined
+        set({ view, advancedFrom, waiting: !!reading, fault, ...(greeting ? { at: 'open', editWords: undefined } : {}) })
         if (words && !greeting && view.phase === 'writing' && view.before) {
           send({ ...words, roundId: view.roundId })
         }
@@ -243,7 +245,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
     }
     rewrite = change
     if (msg.type === 'lock' && lockSlot) retry = msg
-    set({ waiting: true, fault: null })
+    set({ waiting: true, fault: null, ...(change && { advancedFrom: change.roundId }) })
   }
   return {
     get: () => state, send,

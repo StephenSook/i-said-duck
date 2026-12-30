@@ -60,3 +60,29 @@ I wrote tests first. The old lobby test run found a team in storage. Other failu
 - **4.** A tab can send before it learns about the change. The server must give each pick a distinct revision and check it on seal (`server/src/rules.ts` lines 31-32 and 70-85).
 - **5.** A writing view can still trigger a pending seal in another tab (`local/link.ts` original lines 169-174). The server needs one advance-and-seal operation or a reply tied to the requesting tab.
 - The server sends seat status only in the lobby. A new tab without the reveal can show the finished line and save controls, but lacks the earlier answers. The browser must allow storage for recovery. I did not check the four widths, keyboard or reduced motion in a browser.
+
+## After a third reading
+
+I worked outside Air because Stephen assigned this copy to Codex.
+
+Stephen asked me to check eight findings and fix the website side. I traced each path in the web code. The practice record covers finding 8.
+
+- **1.** The old page could take a seat and then refuse to keep its key. The coach, player and screen now retry an unknown visit before opening or joining. The retry waits up to 1.5 seconds. If it fails, the room still opens. This tab keeps the key for a reload at the room's address. A later check cannot turn it into a shared key.
+- **2.** A missing address hid and erased judge tickets. It now hides them. Opening an ordinary room leaves the hidden ticket intact. A confirmed judge link or the server's redirect on leaving clears the other visit's keys. Failed departures offer another try. All return keys still expire after 24 hours.
+- **3.** No shared ticket migration. Older rooms lose their way back once, except where this tab's seat key and invite match a dated copy still within its original 24 hours.
+- **4.** Closing a match room removed the only copy of a delete key when storage failed. The open page now keeps that key by room until deletion. Closing or reloading the page still loses an unsaved key.
+- **6.** Privacy limits the 24 hours to links, seat numbers and keys saved to rejoin. Drafts, arrows and rounds stay in the tab. Saving a delete key still retires the stored coach ticket after a successful read back. It leaves the open connection alone.
+- **7.** The coach's own advance now identifies the rewrite that requested it. The writing page skips the warning for that change. An open draft in a second tab still needs review.
+
+### Checks
+
+I wrote the tests first. The first run had 11 failures and 159 passes. Further tests failed on an old seat, a lost writing reply and a second room during an outage. All 173 focused tests then passed. The fixtures are made up (`madeUp: true`).
+
+`pnpm test` passed 2,125 Vitest tests and 41 script tests with one Vitest skip. Types, lint, build and the whitespace check passed. Both privacy versions fit 310 words. The build measured 139,645 bytes before the first button and 19,785 bytes for drawing. No limits changed.
+
+`pnpm check` passed releases and art. The sandbox blocked the local tsx pipe at facts. Automatic approval review rejected the retry with "approval request failed". Facts, words, look, test routes, scenes, size and both leak scans passed separately with `node --import tsx`.
+
+### Still open
+
+- **5.** The two races in the previous section still need server changes. A tab can send before seeing a new habit. Two simultaneous rewrites still share the same advance reply.
+- Playwright listed the retry and delayed rewrite cases. I did not run browsers or the server suite. The live redirect, reloads, keyboard, reduced motion and layouts at 320, 390, 768 and 1366 pixels remain unchecked. I did not verify the host's history policy. I left the changes uncommitted.

@@ -270,6 +270,15 @@ it('reports a failed write and removes a stale round when the quota runs out', (
   expect(data['duck-together']).toBeUndefined()
 })
 
+it('leaves the tour and examples to their own pages with an unfinished round', () => {
+  storage()
+  saveTogether(locked(), readTogether(false).turn)
+  expect(roundQuestion('/', '/judges')).toBeTruthy()
+  for (const to of ['/#tour', '/?example=reveal', '/?habit=test&example=other']) {
+    expect(roundQuestion(to, '/judges')).toBeNull()
+  }
+})
+
 it('guards both destinations from judges, story and every other page', () => {
   storage()
   expect(roundQuestion('/together', '/judges')).toBeNull()

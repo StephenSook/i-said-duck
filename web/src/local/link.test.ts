@@ -94,6 +94,20 @@ it('sends the rewrite only after the room names the new round', () => {
   expect(sent.map(m => m.type)).toEqual(['next'])
   events.message(next)
   expect(sent[1]).toEqual({ type: 'seal', roundId: next.view.roundId, wording: 'Wait here.', goals })
+  expect(link.get().advancedFrom).toBe(change.roundId)
+  const other = coachRoom()
+  other.events.message(next)
+  expect(other.link.get().advancedFrom).toBeUndefined()
+})
+
+it('recognizes its own advance after a lost writing reply without resending the words', () => {
+  const { link, events, greet, sent, change } = coachRoom()
+  link.send({ type: 'seal', roundId: change.roundId, wording: 'Wait here.', goals: [...goals] })
+  events.lost('left')
+  greet('coach')
+  events.message(fixture('view-writing-again'))
+  expect(sent.map(m => m.type)).toEqual(['next'])
+  expect(link.get().advancedFrom).toBe(change.roundId)
 })
 
 it('never starts the next round after cancelling an offline rewrite', () => {

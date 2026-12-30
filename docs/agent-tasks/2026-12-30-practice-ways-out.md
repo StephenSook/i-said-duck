@@ -48,3 +48,13 @@ I wrote the test first. It failed because the shared question was missing. It pa
 ### Limits
 
 I did not run the browser cases or check widths, keyboard or reduced motion on screen. A typed address or a link opened in a new tab leaves the current page alone or follows the browser's existing rules. The warning covers links that open in the current tab.
+
+## After a third reading
+
+I worked outside Air because Stephen assigned this copy to Codex.
+
+Stephen asked me to check finding 8. The link check discarded the part after the question mark or hash. That made the tour and examples look like the first page. Both now skip the unfinished-round question. The tour keeps its own question. Ordinary first-page and Together links still check for unfinished work. I left `RoundQuestion` in its own `Suspense`.
+
+I wrote the test first. The old code asked about an unfinished made-up round (`madeUp: true`) on `/#tour`. The test now passes for the tour and example links. It also checks that the ordinary first page still asks. All 173 focused tests passed. The live room record gives the full checks and the sandbox limit on `pnpm check`.
+
+I did not run browser tests or check the four widths, keyboard or reduced motion on screen. I left the changes uncommitted.

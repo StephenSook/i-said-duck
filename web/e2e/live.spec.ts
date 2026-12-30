@@ -51,6 +51,24 @@ async function revealedRoom(context: BrowserContext) {
 test.describe('live ways back', () => {
   test.use({ reducedMotion: 'reduce' })
 
+  test('both pages retry before joining and keep their place on reload after two failures', async ({ context, page }) => {
+    const coach = await context.newPage()
+    const calls: string[] = []
+    await context.route('**/solo/now', route => { calls.push('check'); return route.abort() })
+    coach.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/api/rooms')) calls.push('open') })
+    page.on('websocket', () => calls.push('join'))
+    await coach.goto('/coach')
+    await expect(coach.locator('.doors a')).toHaveCount(6)
+    await page.goto((await coach.locator('.doors a').first().getAttribute('href'))!)
+    await expect(page).toHaveURL(/\/play\?room=[\w-]{22}$/)
+    expect(calls).toEqual(['check', 'check', 'open', 'check', 'check', 'join'])
+    await context.unroute('**/solo/now')
+    await coach.reload()
+    await expect(coach.getByLabel('Seat 1 joined')).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'You are seat 1' })).toBeVisible()
+  })
+
   test('coach and player close their tabs and return to a full room', async ({ context }) => {
     const { coach } = await openTabs(context, { seats: 0, big: false })
     const address = coach.url()
@@ -193,6 +211,7 @@ test.describe('live ways back', () => {
     await expect.poll(() => dropped).toBe(true)
     await expect(coach.getByText('The round changed.')).toBeVisible()
     await expect(coach.getByRole('button', { name: 'Try it on a similar round' })).toBeDisabled()
+    await expect(page.getByText('The round changed.')).toHaveCount(0)
     await page.reload()
     await expect(page.getByLabel('New sentence')).toHaveValue(text)
     await expect(goal).toBeChecked({ checked: picked })

@@ -14,7 +14,7 @@ import { keep, kept } from '../local/keep.ts'
 import { sealCode } from '../local/seal.ts'
 import { connect, useLink, writingKey } from '../local/link.ts'
 import { joinedHere, openRoom, type OpenRoom } from '../local/tabs.ts'
-import { forgetCoach, recentCoach, rememberJoined, requestLiveTicket, storeCoach, watchTickets } from '../local/liveTicket.ts'
+import { useVisitReady, retryVisit, forgetCoach, recentCoach, rememberJoined, requestLiveTicket, storeCoach, watchTickets } from '../local/liveTicket.ts'
 import { roomKind, roomSeason } from '../local/roomKind.ts'
 import { InLiveRoom, lobbySource, useRoomContent } from '../local/inLiveRoom.ts'
 import { dialLive } from '../local/liveRoom.ts'
@@ -46,6 +46,10 @@ import type { ScreenProps } from './Play.tsx'
 
 /** Opens a live room if a server answers. A practice room lives in this tab. */
 export function Coach() {
+  return useVisitReady('coach') ? <CoachRoom /> : <RoomWait />
+}
+
+function CoachRoom() {
   const [params, setParams] = useSearchParams()
   const roomId = params.get('room')
   const [unsaved, setUnsaved] = useState<RoomCreated | null>(null)
@@ -71,7 +75,9 @@ export function Coach() {
     const cancel = new AbortController()
     attempt.current = cancel
     setOpening(true)
-    void requestLiveTicket(cancel.signal).then((reply) => {
+    // The initial visit check came before the offer. Check again on an explicit new room.
+    const retry = roomId || resume ? retryVisit() : undefined
+    void Promise.resolve(retry).then(() => requestLiveTicket(cancel.signal)).then((reply) => {
       if (cancel.signal.aborted) return
       const made = reply ?? openTicket()
       const previous = recentCoach()
@@ -83,7 +89,7 @@ export function Coach() {
       setOpening(false)
       attempt.current = null
     })
-  }, [setParams])
+  }, [setParams, roomId, resume])
   useEffect(() => {
     if (!roomId && !resume) {
       let on = true
@@ -105,11 +111,10 @@ export function Coach() {
   const lost = room === 'broken' || roomId !== null && !ticket
   const ended = live && roomEnded(link.at)
   const { view } = link
-  // Deleting a saved session closes the room. The last page stays, with the reply and the only copy of the delete key.
   const finished = view?.phase === 'finished'
   // The answer is on night. The pages beside it, where the coach writes, are on sky.
   const [aside, setAside] = useState(false)
-  if (link.matchEnded) return <MatchOver />
+  if (link.matchEnded) return <><MatchOver />{roomId && <SaveSession key={roomId} roomId={roomId} boxed />}</>
 
   return (
     <Shell tone={view?.phase === 'finished' || view?.phase === 'revealed' && !aside ? 'night' : 'sky'} title="Coach" loops={view?.phase !== 'coach-waiting'}>
@@ -127,7 +132,7 @@ export function Coach() {
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
-      ) : view && ticket ? <RoomRound live={live} view={view}><CoachScreen onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} onSave={setSaved} /></RoomRound>
+      ) : view && ticket ? <RoomRound live={live} view={view}><CoachScreen advancedFrom={link.advancedFrom} onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} onSave={setSaved} /></RoomRound>
         : (link.at === 'joining' || !live) && <RoomWait />}
       {live && roomId && !finished && <SaveSession key={roomId} roomId={roomId} boxed />}
       {live && roomId && <SessionNotice key={'notice-' + roomId} roomId={roomId} />}
@@ -142,8 +147,8 @@ function rewriteFrom(slot: string, roundId: string, before: string) {
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
-  alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
+export function CoachScreen({ advancedFrom, alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
+  advancedFrom?: string | undefined; alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
   onRead?: ReadRound; onSave?: (saved: boolean) => void
   view: View & { redo?: Card; joined?: Seat[] }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
@@ -159,7 +164,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
   const [check, setCheck] = useState({ form, changed: false, pick: '' })
   if (form !== check.form) {
     const pickedHere = view.phase === 'writing' && check.pick === view.habit.id
-    setCheck({ form, changed: !!form && !!check.form && !pickedHere, pick: '' })
+    setCheck({ form, changed: !!form && !!check.form && !pickedHere && advancedFrom !== check.form, pick: '' })
   }
   const review = check.changed && <div className="flex flex-wrap items-center gap-2" role="alert">
     <span>The round changed.</span>

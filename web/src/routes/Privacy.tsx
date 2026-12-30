@@ -7,7 +7,7 @@ import '../ui/how.css'
 const sections = [
   {
     title: 'Browser', seat: 1, doing: 'draws', ground: 'bg-deep-sky',
-    text: 'Drafts, arrows and rounds stay until you close this tab. Live invites, seat numbers and keys expire within 24 hours. Saving a delete key clears that coach key. Practice links carry words and goals. Results add arrows and cards. Hints and delete keys never expire. A site copy stays for offline practice.',
+    text: 'Drafts, arrows and rounds stay until you close this tab. Links, seat numbers and keys saved to rejoin live rooms expire within 24 hours. Practice links carry words and goals. Results add arrows and cards. Hints and delete keys never expire. A site copy stays for offline practice.',
   },
   {
     title: 'Live rooms', seat: 5, doing: 'waits', ground: 'bg-night',

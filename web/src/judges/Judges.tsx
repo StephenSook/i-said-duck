@@ -45,6 +45,16 @@ export async function openLink(code: string, ask: typeof fetch = fetch): Promise
   } catch { return 'lost' }
 }
 
+const leave = '/solo/judge/leave'
+export async function leaveLink(ask: typeof fetch = fetch) {
+  try {
+    const reply = await ask(leave, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    if (reply.type !== 'opaqueredirect') return false
+    switchVisit('open')
+    return true
+  } catch { return false }
+}
+
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
   const real = selected && !selected.data.madeUp
@@ -67,6 +77,7 @@ export function Judges() {
     })
   }, [hash, navigate])
   // Only the server knows how this browser got in. Scripts cannot read the cookie.
+  const [failed, setFailed] = useState(false)
   const [link, setLink] = useState(false)
   useEffect(() => { void window.duckNow?.then(now => setLink(!!now.judge)) }, [])
   return (
@@ -82,7 +93,11 @@ export function Judges() {
       {entry === 'lost' && <p className="card" role="alert">We could not reach the site. Open the private link again.</p>}
       {link && <div className="card">
         <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
-        <a className="toggle justify-self-start" href="/solo/judge/leave" onClick={() => switchVisit('open')}>Go back to made-up rounds</a>
+        <a className="toggle justify-self-start" href={leave} onClick={event => {
+          event.preventDefault()
+          void leaveLink().then(ok => { if (ok) location.replace('/'); else setFailed(true) })
+        }}>Go back to made-up rounds</a>
+        {failed && <p role="alert">Could not leave. Try again.</p>}
       </div>}
       <nav aria-label="Examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {examples.map(([path, label, line]) => (

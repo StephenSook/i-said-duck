@@ -37,8 +37,10 @@ export const hasOpenPractice = (ignore?: (room: PackedRoom) => boolean) => !!ope
 export const unfinishedPass = () => openPractice(room => !room.passing || !room.now || !hasWork(room, 'start'))
 
 export function roundQuestion(to: string, here: string) {
-  const path = to.split(/[?#]/, 1)[0]
+  const [address, hash] = to.split('#')
+  const [path, query] = address!.split('?')
   if (path !== '/' && path !== '/together') return null
+  if (path === '/' && (hash === 'tour' || new URLSearchParams(query).has('example'))) return null
   const table = unfinishedTable()
   const pass = path === '/' && (!table || here === '/') ? unfinishedPass() : undefined
   return pass || table ? { to, pass } : null

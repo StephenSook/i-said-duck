@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { setVisit, switchVisit, rememberJoined, forgetCoach, recentCoach, requestLiveTicket, seatKey, storeCoach, storeSeat, watchTickets } from './liveTicket.ts'
+import { retryVisit, setVisit, switchVisit, rememberJoined, forgetCoach, recentCoach, requestLiveTicket, seatKey, storeCoach, storeSeat, watchTickets } from './liveTicket.ts'
 import { saveDetails } from '../ui/SaveSession.tsx'
 import { roomKind } from './roomKind.ts'
 import { connect, type Heard } from './link.ts'
@@ -190,12 +190,75 @@ it('withdraws an offer already on screen on expiry or a change of visit', () => 
   } finally { stop() }
 })
 
-it('offers nothing on a malformed visit reply', () => {
+it('keeps existing tickets hidden on a malformed reply and saves new ones in the tab', () => {
   browser()
   storeCoach(ticket)
   setVisit({ address: '/solo/test/', judge: null } as unknown as typeof judge)
   expect(recentCoach()).toBeNull()
-  expect(storeCoach(ticket)).toBe(false)
+  expect(storeCoach({ ...ticket, roomId: code(8) })).toBe(true)
+  setVisit(open)
+  expect(recentCoach()?.roomId).toBe(ticket.roomId)
+})
+
+it('checks an unknown visit before choosing an existing room or reusing a seat', async () => {
+  browser()
+  setVisit(judge)
+  storeCoach(ticket)
+  storeSeat(ticket.roomId, ticket.screenCode, code(9))
+  setVisit({})
+  const ask = vi.fn().mockResolvedValue(Response.json(judge))
+  vi.stubGlobal('fetch', ask)
+  await retryVisit()
+  expect(recentCoach()?.roomId).toBe(ticket.roomId)
+  expect(seatKey(ticket.roomId)).toBe(code(9))
+  await retryVisit()
+  expect(ask).toHaveBeenCalledExactlyOnceWith('/solo/now', expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) }))
+})
+
+it('bounds a second visit check and ignores a fault even with a valid body', async () => {
+  const data = browser()
+  setVisit({})
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(open, { status: 503 })))
+  try {
+    await retryVisit()
+    expect(timeout).toHaveBeenCalledWith(1500)
+    expect(storeCoach(ticket)).toBe(true)
+    expect(Object.keys(data)).toHaveLength(0)
+  } finally { timeout.mockRestore() }
+})
+
+it('a second failed check cannot overwrite the first room on the same tab', () => {
+  browser()
+  setVisit({})
+  storeCoach(ticket)
+  setVisit({})
+  storeCoach({ ...ticket, roomId: code(8) })
+  expect(recentCoach(ticket.roomId)?.roomId).toBe(ticket.roomId)
+  forgetCoach(ticket.roomId)
+  expect(recentCoach(ticket.roomId)).toBeNull()
+  expect(recentCoach(code(8))?.roomId).toBe(code(8))
+})
+
+it('returns by room in the same tab after a failed check without sharing or renewing keys', () => {
+  const data = browser()
+  setVisit({})
+  const { roomId, screenCode } = ticket
+  expect(storeCoach(ticket)).toBe(true)
+  expect(storeSeat(roomId, screenCode, code(9))).toBe(true)
+  expect(Object.values(sessionStorage).map(text => JSON.parse(text).visit)).toEqual(['unknown', 'unknown'])
+  for (const reply of [{}, open]) {
+    setVisit(reply)
+    expect(recentCoach(roomId)?.roomId).toBe(roomId)
+    expect(seatKey(roomId)).toBe(code(9))
+  }
+  expect(recentCoach()).toBeNull()
+  vi.advanceTimersByTime(86_399_999)
+  rememberJoined(roomId, [1])
+  storeSeat(roomId, screenCode, code(9))
+  expect(Object.keys(data)).toHaveLength(0)
+  vi.advanceTimersByTime(1)
+  expect(Object.keys(sessionStorage)).toHaveLength(0)
 })
 
 it.each(['open', 'judge'] as const)('clears tab-only keys when switching to %s', to => {
@@ -224,12 +287,27 @@ it.each([[judge, open], [open, judge]])('separates visits from %j to %j', (from,
   expect(recentCoach(roomId)).toBeNull()
   expect(seatKey(roomId, screenCode)).toBeNull()
   setVisit(to)
-  expect(Object.keys(data)).toHaveLength(0)
-  expect(Object.keys(sessionStorage)).toHaveLength(0)
-  Object.assign(data, old)
+  expect({ ...data }).toEqual(old)
+  expect(Object.keys(sessionStorage)).toHaveLength(1)
   expect(recentCoach()).toBeNull()
   expect(recentCoach(roomId)).toBeNull()
   expect(seatKey(roomId, screenCode)).toBeNull()
+  storeCoach({ ...ticket, roomId: code(8) })
+  setVisit(from)
+  expect(recentCoach()?.roomId).toBe(roomId)
+  expect(seatKey(roomId)).toBe(code(9))
+  switchVisit(to === open ? 'open' : 'judge')
+  expect(recentCoach()?.roomId).toBe(code(8))
+  expect(Object.keys(data)).toHaveLength(1)
+  expect(Object.keys(sessionStorage)).toHaveLength(0)
+})
+
+it('does not offer a timed ticket from before visits were recorded', () => {
+  const data = browser()
+  data['duck-live-coach'] = JSON.stringify({ ...ticket, madeAt: Date.now(), season: 'sample' })
+  setVisit(open)
+  expect(recentCoach()).toBeNull()
+  expect(Object.keys(data)).toHaveLength(0)
 })
 
 it('stores only joined seat numbers without extending the coach ticket', () => {
@@ -284,6 +362,24 @@ it.each([1, 'screen'] as const)('expires the tab copy for %s at the first deadli
   events.open()
   expect(reload.get().at).toBe('refused')
   reload.close()
+})
+
+it('keeps an old seat only in its original tab and only until its original deadline', () => {
+  const data = browser()
+  const { roomId, screenCode, seatCodes } = ticket
+  const token = code(9)
+  const old = { madeUp: true, season: 'sample', madeAt: Date.now() - 86_399_999, token }
+  data['duck-live-seat-' + roomId + '.' + screenCode] = JSON.stringify(old)
+  data['duck-live-seat-' + roomId + '.' + seatCodes[0]] = JSON.stringify({ ...old, token: code(8) })
+  sessionStorage.setItem('duck-key-' + roomId + '-sample', JSON.stringify(token))
+  sessionStorage.setItem('duck-code-' + roomId + '-sample', JSON.stringify(screenCode))
+  setVisit(open)
+  expect(seatKey(roomId)).toBe(token)
+  expect(seatKey(roomId, seatCodes[0])).toBeNull()
+  expect(Object.keys(data)).toHaveLength(0)
+  vi.advanceTimersByTime(1)
+  expect(seatKey(roomId)).toBeNull()
+  expect(Object.keys(sessionStorage)).toHaveLength(0)
 })
 
 it('removes older untimed live entries but keeps practice', () => {

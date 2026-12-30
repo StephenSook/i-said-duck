@@ -4,6 +4,8 @@ import { remove, save, savedLink, SessionError, sessionId } from '../local/sessi
 import { forgetCoach } from '../local/liveTicket.ts'
 import { Qr } from './SeatCodes.tsx'
 
+// The finished view can disappear while the page and its Delete button stay open.
+const unsaved = new Map<string, SessionCreated>()
 const FRONT = 'duck-saved-'
 const slot = (roomId: string) => FRONT + roomId
 /** The room this browser saved the session from, so the link itself leads back to the delete button after the room is gone. */
@@ -36,9 +38,11 @@ function savedFor(roomId: string): { made: SessionCreated | null; unreadable: bo
 }
 
 export function saveDetails(roomId: string, reply: SessionCreated) {
+  unsaved.set(roomId, reply)
   try { localStorage.setItem(slot(roomId), JSON.stringify(reply)) } catch { return false }
   const kept = savedFor(roomId).made
   if (kept?.id !== reply.id || kept.deleteKey !== reply.deleteKey) return false
+  unsaved.delete(roomId)
   forgetCoach(roomId)
   return true
 }
@@ -49,10 +53,10 @@ export function MissingDelete() {
 
 export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: string; coachKey?: string | undefined; boxed?: boolean }) {
   const [initial] = useState(() => savedFor(roomId))
-  const [made, setMade] = useState(initial.made)
+  const [made, setMade] = useState(() => unsaved.get(roomId) ?? initial.made)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
-  const [stored, setStored] = useState(true)
+  const [stored, setStored] = useState(() => !unsaved.has(roomId))
   const [gone, setGone] = useState(false)
   const [note, setNote] = useState('')
   const active = useRef(false)
@@ -79,6 +83,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
         await remove(made.id, made.deleteKey).catch(error => {
           if (!(error instanceof SessionError && error.kind === 'missing')) throw error
         })
+        unsaved.delete(roomId)
         try { localStorage.removeItem(slot(roomId)) } catch { setStored(false) }
         moveFocus.current = true
         setMade(null)
@@ -118,7 +123,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
       : link ? <>
         <a ref={linkTarget} className="wrap-anywhere underline" href={link}>{link}</a>
         <Qr text={link} label="Code for the saved session" />
-        <p className="m-0">They draw first, then see the saved answers. Open the link in this browser to delete the session.</p>
+        <p className="m-0">They draw first, then see the saved answers. {stored && 'Open the link in this browser to delete the session.'}</p>
         {!stored && <p className="fault m-0" role="alert">Storage is off. Keep this page open to delete the session.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="button" onClick={copy}>Copy the link</button>
