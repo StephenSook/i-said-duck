@@ -148,6 +148,10 @@ Loading keeps its final size. Empty shows the button that fills it. An error say
 | Everything on first load | 900 KB |
 | First button, slow phone | 2.5 s |
 | First button, laptop | 1.0 s |
+| Largest picture or text, slow phone | 2.5 s |
+| Animation frame limit | 34 ms |
+| Frames above animation frame limit | 5 % |
+| Longest animation frame | 200 ms |
 | Tracking and cookie boxes | None |
 
 Sizes are compressed. Fonts have their own row because the button does not wait for them: the words show in a font of the device until ours arrive. A test holds the fonts back and presses the button.
