@@ -165,7 +165,7 @@ export function sure(h: Habit, later = true): string[] {
   const early = period(h, 'early')
   return [
     ...h.early.from ? [`We estimated they did this in ${percents(h)} of rounds in the first matches. We counted ${rate(h.early)}, ${early}.`] : [],
-    smallSample(h) ? h.thin ? 'It depends on one match, so there are too few rounds to say.' : 'Too few rounds to say.' : h.thin ? 'It depends on one match. Without it, we would not call this a habit.' : 'It still counts as a habit if we leave out the early match with the most hits.',
+    later && smallSample(h) ? h.thin ? 'It depends on one match, so there are too few rounds to say.' : 'Too few rounds to say.' : h.thin ? 'It depends on one match. Without it, we would not call this a habit.' : 'It still counts as a habit if we leave out the early match with the most hits.',
     often(h.quality),
     ...(later ? [
       ...h.boxes.length && h.early.from ? [`${checked} ${period(h)}.`] : [],

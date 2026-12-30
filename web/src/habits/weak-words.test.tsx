@@ -14,7 +14,7 @@ const seed = 0x5eed1234
 test('habit words stay within the counts in made-up samples', () => {
   let state = seed
   const random = () => {
-    state = (Math.imul(state, 1664525) + 1013904223) | 0
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) | 0
     return (state >>> 0) / 0x1_0000_0000
   }
   const pick = <T,>(values: readonly T[]) => values[Math.floor(random() * values.length)]!
@@ -77,7 +77,6 @@ test('habit words stay within the counts in made-up samples', () => {
     )
     const shown = text(html)
     const list = text(html.match(/<ol class="hb-all">([\s\S]*?)<\/ol>/)?.[1] ?? '')
-    const heading = text(html.match(/<h2 class="hb-who"[^>]*>(.*?)<\/h2>/)?.[1] ?? '')
     const note = text(renderToStaticMarkup(<Verdict
       note={{ team: h.team, map: h.map, side: h.side, ability: h.ability, place: '' }} data={data} onShow={() => {}}
     />))
@@ -90,15 +89,14 @@ test('habit words stay within the counts in made-up samples', () => {
       expect([...words, shown].join(' '), `sample ${i} has no later test`).not.toMatch(untestedClaim)
       expect(shown, `sample ${i} old note has no later test`).not.toMatch(/would still hold|Still true\./i)
     }
-    if (h.state !== 'alive') expect(shown, `sample ${i} did not hold`).not.toMatch(/Practise this|Try this habit|Play as the attackers/)
-    if (smallSample(h)) expect(shown, `sample ${i} has few rounds`).not.toMatch(/Practise this|Try this habit|Play as the attackers/)
+    if (h.state === 'dead') expect(shown, `sample ${i} did not hold`).not.toMatch(/Practise this|Try this habit|Play as the attackers/)
     if (smallSample(h)) {
       expect(Object.values(holds(h)).join(' '), `sample ${i} status has few rounds`).toMatch(/few rounds|too few rounds/i)
       expect(confidence.join(' '), `sample ${i} confidence text has few rounds`).toMatch(/few rounds|too few rounds/i)
       expect(notes.join(' '), `sample ${i} old note has few rounds`).toMatch(/few rounds|too few rounds/i)
-      expect(heading, `sample ${i} page heading has few rounds`).toMatch(/few rounds|too few rounds/i)
+      expect(shown, `sample ${i} page has few rounds`).toMatch(/too few rounds|No later matches yet/i)
       expect(list, `sample ${i} habit list has few rounds`).toMatch(/few rounds|too few rounds/i)
-      expect(note, `sample ${i} old note has few rounds`).toMatch(/few rounds|too few rounds/i)
+      expect(note, `sample ${i} old note has few rounds`).toMatch(/too few rounds|Not tested yet/i)
     }
     for (const line of words.filter(value => /\d+%/.test(value))) {
       expect(line, `sample ${i} rate has a count`).toContain(rate(h.early))
@@ -106,3 +104,16 @@ test('habit words stay within the counts in made-up samples', () => {
     if (list.includes('%')) expect(list, `sample ${i} page rate has a count`).toContain(rate(h.early))
   }
 }, 5_000)
+
+test('the page before the guess is the same whatever the later matches say', () => {
+  const base = shipped()
+  const before = (state: 'alive' | 'dead' | 'unclear', hits: number, rounds: number) => {
+    const h = habit([[15, 25], [15, 25]], [[hits, rounds]], { id: 'made-up-guess', team: 'Team 1', state, range: [0.4, 0.8] })
+    const data = { ...base, madeUp: true, habits: [h], ready: [h.id], habitMadeUp: { [h.id]: true } }
+    return renderToStaticMarkup(<MemoryRouter initialEntries={[`/habits?habit=${h.id}`]}><Page data={data} /></MemoryRouter>)
+  }
+  const held = before('alive', 12, 20)
+  expect(text(held)).toContain('Practise this')
+  expect(before('dead', 1, 20)).toBe(held)
+  expect(before('unclear', 1, 3)).toBe(held)
+})

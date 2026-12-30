@@ -69,7 +69,7 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
 export function Verdict({ note, data, onShow }: { note: Note | null; data: HabitData; onShow: Show }) {
   if (!note) return <div className="hb-open" data-note="unmatched"><b>Could not match this line.</b></div>
   const { word, habit, elsewhere } = check(note, data)
-  const label = !habit?.later.rounds ? 'Not tested yet. Too few rounds.' : smallSample(habit) ? 'Too few rounds.' : WORD[word]
+  const label = word === 'no-count' ? WORD[word] : !habit!.later.rounds ? 'Not tested yet.' : smallSample(habit!) ? 'Too few rounds.' : WORD[word]
   return <div className="hb-open" data-note={word}>
     <b className="text-xl">{label}</b>
     {word === 'gone' && <span>Your notes on {note.team} are out of date.</span>}
