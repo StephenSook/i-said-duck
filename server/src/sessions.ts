@@ -7,7 +7,7 @@ import { MAX, ParseError, parseDraft } from '@duck/contracts/parse'
 import type { Env } from './index.ts'
 import { StepFailed, during, logFailure } from './log.ts'
 import { behindWall, type Floor } from './floors.ts'
-import { askSwitch, fingerprint, matchFloors } from './match.ts'
+import { askFor, askSwitch, fingerprint, matchFloors, type Lent } from './match.ts'
 import { json, refuse } from './reply.ts'
 import { drawingFault, feelCounted, type RoomState } from './rules.ts'
 
@@ -21,14 +21,14 @@ const roundOnly = ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt 
   ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt })
 
 /** Only a room calls this, with its own state. Running it twice changes nothing.
- *  `version` is the version of the match files it played, or null. False when this session was deleted, by its coach or with all match files.
+ *  `version` is the version of the match files it played, or null, and `key` the fingerprint of the judge link it was opened with. False when this session was deleted, by its coach or with all match files.
  *  That is asked in the same step that writes, so a delete can never fall in between. */
-export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: SessionCreated, version: string | null): Promise<boolean> {
+export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: SessionCreated, { version, key }: Lent): Promise<boolean> {
   const last = state.shown.at(-1)!
   const card = state.card!
   const done = await db.batch([
-    db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1) AND (?9 IS NULL OR EXISTS (SELECT 1 FROM match_versions WHERE version = ?9 AND ready = 1))')
-      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString(), Number(version !== null), version),
+    db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version, match_key) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1) AND (?9 IS NULL OR EXISTS (SELECT 1 FROM match_versions WHERE version = ?9 AND ready = 1))')
+      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString(), Number(version !== null), version, key),
     ...state.shown.map((shown, n) => db.prepare('INSERT OR IGNORE INTO session_rounds (session, n, shown) SELECT id, ?, ? FROM sessions WHERE id = ?').bind(n, JSON.stringify(feelCounted(shown)), id)),
     db.prepare('SELECT 1 FROM sessions WHERE id = ?').bind(id),
   ])
@@ -55,14 +55,14 @@ async function bodyOf(request: Request, field: string): Promise<unknown> {
   return (body as Record<string, unknown>)[field]
 }
 
-/** A session from a match room opens only while the switch says on. Its coach can still delete it. */
+/** A session from a match room opens only while the switch says on, and only while the judge link it was made with is the one in use. Its coach can still delete it. */
 async function closed(db: D1Database, id: string): Promise<Response | null> {
-  const row = await during('find where the session came from', () => db.prepare('SELECT from_match, match_version FROM sessions WHERE id = ?').bind(id).first<{ from_match: number; match_version: string | null }>())
+  const row = await during('find where the session came from', () => db.prepare('SELECT from_match, match_version AS version, match_key AS key FROM sessions WHERE id = ?').bind(id).first<{ from_match: number } & Lent>())
   if (row?.from_match !== 1) return null
-  const { mode } = await askSwitch(db, row.match_version ?? undefined)
+  const { mode } = await askFor(db, row)
   if (mode === 'on') return null
   if (mode === 'unknown') return refuse(503, 'session', 'Saved sessions are not answering.', 'Wait a minute and try again.')
-  return refuse(404, 'id', 'This session used match files, and they are switched off.', 'Open a new room.')
+  return refuse(404, 'id', 'This session used match files, and they are closed now.', 'Open a new room.')
 }
 
 async function save(request: Request, env: Env): Promise<Response> {

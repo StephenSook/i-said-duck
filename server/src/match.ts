@@ -23,7 +23,9 @@ export const passOf = (request: Request) => request.headers.get('cookie')?.match
  *  `link` is the setting JUDGE_LINK, the fingerprint of the code in that link. Without it nobody gets in. */
 export type Said = { mode: 'on' | 'off' | 'unknown'; version: string | null; everyone: boolean; link: string | null }
 const said = (mode: Said['mode']): Said => ({ mode, version: null, everyone: false, link: null })
-const opens = ({ everyone, link }: Said, pass: string | null) => everyone || (pass !== null && link === fingerprint(pass))
+/** Whether a key opens match files now. `key` is a fingerprint, as the setting is. */
+const fits = ({ everyone, link }: Said, key: string | null) => everyone || (key !== null && key === link)
+const keyOf = (pass: string | null) => (pass === null ? null : fingerprint(pass))
 /** Asked again every time and never remembered, so off means off at the next request. With a version, on also means that this version was checked and not deleted. */
 export async function askSwitch(db: D1Database, wanted?: string): Promise<Said> {
   if (Date.now() >= MATCH_ENDS) return said('off')
@@ -40,22 +42,31 @@ export async function askSwitch(db: D1Database, wanted?: string): Promise<Said> 
   } catch { return said('unknown') } finally { clearTimeout(timer) }
 }
 
+/** The same question for a match room or a saved match session. Each keeps the fingerprint of the key it was opened with, so a new judge link shuts them too.
+ *  One without a key was opened while everybody could come in, and closes when only judges may. */
+export async function askFor(db: D1Database, { version, key }: Lent): Promise<Said> {
+  const now = await askSwitch(db, version ?? undefined)
+  return now.mode !== 'on' || fits(now, key) ? now : said('off')
+}
+export type Lent = { version: string | null; key: string | null }
+
 async function read(db: D1Database, version: string, name: string): Promise<string | null> {
   const { results } = await db.prepare('SELECT body FROM match_files WHERE version = ? AND name = ? ORDER BY n').bind(version, name).all<{ body: string }>()
   return results.length ? results.map((r) => r.body).join('') : null
 }
 
 /** The rounds for a new live room, or null for the made-up ones. A coach without the judge link gets made-up ones, and so does everybody after a fault. */
-export async function matchRounds(db: D1Database, pass: string | null): Promise<{ version: string; rounds: Rounds } | null> {
+export async function matchRounds(db: D1Database, pass: string | null): Promise<{ version: string; key: string | null; rounds: Rounds } | null> {
   const now = await askSwitch(db)
   const { version } = now
-  if (!version || !opens(now, pass)) return null
+  const key = keyOf(pass)
+  if (!version || !fits(now, key)) return null
   try {
     const text = await read(db, version, 'rooms')
     if (!text) return null
     const { habits, scenes } = parseRounds(JSON.parse(text))
     const rounds = forRooms({ habits, scenes })
-    return rounds.habits.length ? { version, rounds } : null
+    return rounds.habits.length ? { version, key: key === now.link ? key : null, rounds } : null
   } catch (e) {
     logFailure('open a room, read its rounds', e)
     return null
@@ -81,15 +92,20 @@ export async function matchFloors(db: D1Database, version: string): Promise<Floo
 const empty = (status: number, more: Record<string, string> = {}) => new Response(null, {
   status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', ...more },
 })
-const move = (to: string, cookie?: string) => empty(303, { location: to, ...(cookie !== undefined && { 'set-cookie': cookie }) })
 const cookie = (code: string, seconds: number) => `${COOKIE}=${code}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${seconds}`
 
-/** GET /solo/judge/<code> is the judge link. It keeps the code in a cookie until judging ends. GET /solo/judge/leave takes it away again. */
-async function judge(db: D1Database, code: string): Promise<Response> {
-  if (code === 'leave') return move('/', cookie('', 0))
+/** The judge link is /judges#<code>. A browser never sends what is behind the #, so the page sends the code here, in the body of a POST, and no server writes it down.
+ *  The code then stays in a cookie until judging ends. */
+async function judge(db: D1Database, request: Request): Promise<Response> {
+  const origin = request.headers.get('origin')
+  if (origin && origin !== new URL(request.url).origin) return empty(403)
+  // Read no more than a code, whatever comes.
+  const body = request.body?.getReader()
+  const code = new TextDecoder().decode((await body?.read())?.value?.subarray(0, 23))
+  void body?.cancel().catch(() => {})
   const { version, link } = await askSwitch(db)
-  if (!version || !/^[\w-]{22}$/.test(code) || link !== fingerprint(code)) return move('/judges?closed')
-  return move('/', cookie(code, Math.floor((MATCH_ENDS - Date.now()) / 1000)))
+  if (!version || !/^[\w-]{22}$/.test(code) || link !== fingerprint(code)) return empty(403)
+  return empty(204, { 'set-cookie': cookie(code, Math.floor((MATCH_ENDS - Date.now()) / 1000)) })
 }
 
 /** Somebody who was let into a match room, or got the link of a saved match session, needs its map to draw on. The id is that link, and nobody can guess it.
@@ -97,11 +113,11 @@ async function judge(db: D1Database, code: string): Promise<Response> {
 async function guest(env: Env, kind: string, id: string): Promise<Said> {
   try {
     if (kind === 'room') {
-      const version = await env.ROOMS.getByName(id).matchVersion()
-      return version ? await askSwitch(env.DB, version) : said('off')
+      const lent = await env.ROOMS.getByName(id).lent()
+      return lent ? await askFor(env.DB, lent) : said('off')
     }
-    const row = await env.DB.prepare('SELECT from_match, match_version FROM sessions WHERE id = ?').bind(id).first<{ from_match: number; match_version: string | null }>()
-    return row?.from_match === 1 ? await askSwitch(env.DB, row.match_version ?? undefined) : said('off')
+    const row = await env.DB.prepare('SELECT from_match, match_version AS version, match_key AS key FROM sessions WHERE id = ?').bind(id).first<{ from_match: number } & Lent>()
+    return row?.from_match === 1 ? await askFor(env.DB, row) : said('off')
   } catch (e) {
     logFailure('find the maps of a room', e)
     return said('unknown')
@@ -116,11 +132,13 @@ const MAPS: Record<string, (file: string) => string> = {
 /** Two kinds of address, and both work with the room server off, except for the maps of a live room.
  *  GET /solo/now says which season a page loads. Pages are plain files, so they ask this once when they open. `null` means the made-up one.
  *  `judge` is there only for somebody with the judge link. With ?room=<id> or ?saved=<id> it says where the maps of that room or saved session are.
+ *  POST /solo/judge takes the code of the judge link, and GET /solo/judge/leave takes the cookie away again.
  *  GET /solo/<version>/<file>.json gives one of the nine files. */
 export async function solo(request: Request, env: Env, { pathname: path, searchParams }: URL): Promise<Response> {
-  if (request.method !== 'GET') return empty(405, { allow: 'GET' })
   const db = env.DB
-  if (path.startsWith('/solo/judge/')) return judge(db, path.slice(12))
+  if (path === '/solo/judge') return request.method === 'POST' ? judge(db, request) : empty(405, { allow: 'POST' })
+  if (request.method !== 'GET') return empty(405, { allow: 'GET' })
+  if (path === '/solo/judge/leave') return empty(303, { location: '/', 'set-cookie': cookie('', 0) })
   if (path === '/solo/now') {
     const say = (address: string | null, judge = false) => Response.json({ address, ...(judge && { judge }) }, { headers: empty(200).headers })
     for (const kind of ['room', 'saved']) {
@@ -128,7 +146,7 @@ export async function solo(request: Request, env: Env, { pathname: path, searchP
       if (id !== null) return say(/^[\w-]{22}$/.test(id) && (await guest(env, kind, id)).version ? `/solo/${kind}-${id}/` : null)
     }
     const now = await askSwitch(db)
-    return now.version && opens(now, passOf(request)) ? say(`/solo/${now.version}/`, !now.everyone) : say(null)
+    return now.version && fits(now, keyOf(passOf(request))) ? say(`/solo/${now.version}/`, !now.everyone) : say(null)
   }
   const [, folder, name] = path.match(/^\/solo\/([\w-]{1,64})\/([a-z/]{1,20})\.json$/) ?? []
   if (!folder || !name || !SOLO_FILES.includes(name)) return empty(404)
@@ -138,7 +156,7 @@ export async function solo(request: Request, env: Env, { pathname: path, searchP
   const now = kind ? await guest(env, kind, id!) : await askSwitch(db, folder)
   const { version } = now
   if (!version) return empty(now.mode === 'unknown' ? 503 : 404)
-  if (!kind && !opens(now, passOf(request))) return empty(404)
+  if (!kind && !fits(now, keyOf(passOf(request)))) return empty(404)
   try {
     const text = await read(db, version, `solo/${name}`)
     if (text === null) return empty(404)

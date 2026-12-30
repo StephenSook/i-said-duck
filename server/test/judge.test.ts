@@ -36,6 +36,8 @@ const visit = (path: string, cookie = '', init: RequestInit = {}, using: Env = e
   worker.fetch(new Request(`https://duck.test${path}`, { ...init, redirect: 'manual', headers: { ...(cookie && { cookie }), ...init.headers } }) as Request<unknown, IncomingRequestCfProperties>, using)
 const pass = (code = CODE) => `__Host-judge=${code}`
 const season = async (path = '/solo/now', cookie = '') => (await (await visit(path, cookie)).json() as { address: string | null }).address
+/** What the page does with the code behind the # of the judge link. */
+const enter = (code: string, init: RequestInit = {}, using?: Env) => visit('/solo/judge', '', { method: 'POST', body: code, ...init }, using)
 /** Every way to a match file that somebody without the link could try. */
 async function seen(cookie = ''): Promise<string[]> {
   const found: string[] = []
@@ -73,22 +75,36 @@ describe('without the link', () => {
 })
 
 describe('the link', () => {
-  it('sets a cookie that scripts cannot read, goes to the first page, and then everything opens', async () => {
-    const reply = await visit('/solo/judge/' + CODE)
-    expect([reply.status, reply.headers.get('location'), reply.headers.get('cache-control'), reply.headers.get('referrer-policy'), await reply.text()]).toEqual([303, '/', 'no-store', 'no-referrer', ''])
+  it('sets a cookie that scripts cannot read, and then everything opens', async () => {
+    const reply = await enter(CODE)
+    expect([reply.status, reply.headers.get('location'), reply.headers.get('cache-control'), reply.headers.get('referrer-policy'), await reply.text()]).toEqual([204, null, 'no-store', 'no-referrer', ''])
     const cookie = reply.headers.get('set-cookie')!
     expect(cookie).toMatch(/^__Host-judge=[\w-]{22}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=\d+$/)
     expect(Number(/Max-Age=(\d+)/.exec(cookie)![1]) * 1000).toBeLessThanOrEqual(MATCH_ENDS - Date.now() + 1000)
     expect(await seen('theme=dark; ' + cookie.split(';')[0]! + '; other=1')).toEqual(['now', ...SOLO_FILES, 'room'])
   })
-  it('that is wrong, or that comes while the switch is off, says that it is closed and sets nothing', async () => {
-    const closed = async (path: string) => { const reply = await visit(path); return [reply.status, reply.headers.get('location'), reply.headers.get('set-cookie')] }
-    expect(await closed('/solo/judge/' + OTHER)).toEqual([303, '/judges?closed', null])
+  it('that is wrong, or that comes while the switch is off, is refused and sets nothing', async () => {
+    const refused = async (code: string, init?: RequestInit) => { const reply = await enter(code, init); return [reply.status, reply.headers.get('set-cookie'), await reply.text()] }
+    const no = [403, null, '']
+    for (const code of [OTHER, '', 'x', CODE + 'x', ' ' + CODE, CODE + '\n', JSON.stringify(CODE), 'x'.repeat(100_000)]) expect(await refused(code)).toEqual(no)
+    expect(await refused(CODE, { headers: { origin: 'https://elsewhere.test' } })).toEqual(no)
     await set('DATA_MODE', 'made-up')
-    expect(await closed('/solo/judge/' + CODE)).toEqual([303, '/judges?closed', null])
+    expect(await refused(CODE)).toEqual(no)
     vi.spyOn(Date, 'now').mockReturnValue(MATCH_ENDS)
     await set('DATA_MODE', 'judges')
-    expect(await closed('/solo/judge/' + CODE)).toEqual([303, '/judges?closed', null])
+    expect(await refused(CODE)).toEqual(no)
+  })
+  it('never works as an address, because servers write addresses down', async () => {
+    for (const path of ['/solo/judge/' + CODE, '/solo/judge?' + CODE, '/solo/judge?code=' + CODE]) {
+      const reply = await visit(path)
+      expect([reply.status >= 400, reply.headers.get('set-cookie'), reply.headers.get('location')]).toEqual([true, null, null])
+    }
+  })
+  it('opens only for the exact word judges', async () => {
+    for (const word of ['Judges', 'JUDGES', 'judges ', 'judge', 'judges2']) {
+      await set('DATA_MODE', word)
+      expect([word, await seen(pass()), (await enter(CODE)).status]).toEqual([word, [], 403])
+    }
   })
   it('stops working for everybody when a new one is made', async () => {
     expect(await season('/solo/now', pass())).toBe('/solo/v1/')
@@ -157,10 +173,35 @@ describe('somebody who was let into a match room', () => {
     await set('DATA_MODE', 'made-up')
     expect(await nothing(roomId)).toEqual([null, 404])
   })
-  it('keeps the floors when the judge link changes, because the room is still open', async () => {
-    const { roomId } = await open()
+  it('is shut out when the judge link changes, and stays out when the switch is turned off and on', async () => {
+    const { roomId, coachToken } = await open()
+    const coach = await Phone.join(roomId, { token: coachToken })
+    expect(coach.heard.join()).toContain(TEAM)
     await set('JUDGE_LINK', hash(OTHER))
+    const shut = async () => {
+      expect([await season(`/solo/now?room=${roomId}`), (await visit(`/solo/room-${roomId}/world.json`)).status]).toEqual([null, 404])
+      const again = await Phone.join(roomId, { token: coachToken }).catch(() => null)
+      expect(again?.heard.join() ?? '').not.toContain(TEAM)
+    }
+    await shut()
+    await set('DATA_MODE', 'made-up')
+    await set('DATA_MODE', 'judges')
+    await shut()
+    // The same key again, or everybody: then it is open again.
+    await set('JUDGE_LINK', hash(CODE))
     expect(await season(`/solo/now?room=${roomId}`)).toBe(`/solo/room-${roomId}/`)
+    await set('JUDGE_LINK', hash(OTHER))
+    await set('DATA_MODE', 'match')
+    expect(await season(`/solo/now?room=${roomId}`)).toBe(`/solo/room-${roomId}/`)
+  })
+  it('that a stranger opened for everyone closes when only judges may come in, and a judge\'s own room stays', async () => {
+    await set('DATA_MODE', 'match')
+    const [stranger, wrong, judge] = [await open(''), await open(pass(OTHER)), await open()]
+    for (const { roomId } of [stranger, wrong, judge]) expect(await season(`/solo/now?room=${roomId}`)).toBe(`/solo/room-${roomId}/`)
+    await set('DATA_MODE', 'judges')
+    expect(await season(`/solo/now?room=${stranger.roomId}`)).toBe(null)
+    expect(await season(`/solo/now?room=${wrong.roomId}`)).toBe(null)
+    expect(await season(`/solo/now?room=${judge.roomId}`)).toBe(`/solo/room-${judge.roomId}/`)
   })
   it('a room id does not open the page season, and a room page cannot ask with the judge cookie for more', async () => {
     const { roomId } = await open()
@@ -171,7 +212,7 @@ describe('somebody who was let into a match room', () => {
 
 describe('somebody with a saved match session', () => {
   const ID = 'saved_saved_saved_save'
-  const save = (match: number, version: string | null = null) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version) VALUES (?, 'room', 'key', '{}', '{}', '', '2030-01-01', ?, ?)").bind(ID, match, version).run()
+  const save = (match: number, version: string | null = null, key: string | null = hash(CODE)) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version, match_key) VALUES (?, 'room', 'key', '{}', '{}', '', '2030-01-01', ?, ?, ?)").bind(ID, match, version, key).run()
   it('gets the floors while the switch is on, and only for a session from a match room', async () => {
     expect(await season(`/solo/now?saved=${ID}`)).toBe(null)
     await save(1)
@@ -185,11 +226,29 @@ describe('somebody with a saved match session', () => {
     await save(0)
     expect([await season(`/solo/now?saved=${ID}`), (await visit(`/solo/saved-${ID}/world.json`)).status]).toEqual([null, 404])
   })
+  it('is shut out when the judge link changes, and a session from before the lock kept keys opens only for everyone', async () => {
+    const open = async () => [await season(`/solo/now?saved=${ID}`), (await visit(`/solo/saved-${ID}/world.json`)).status, (await visit(`/api/sessions/${ID}`)).status]
+    await save(1)
+    expect(await open()).toEqual([`/solo/saved-${ID}/`, 200, 200])
+    await set('JUDGE_LINK', hash(OTHER))
+    expect(await open()).toEqual([null, 404, 404])
+    expect((await visit(`/api/sessions/${ID}/lock`, '', { method: 'POST', body: '{}' })).status).toBe(404)
+    await set('DATA_MODE', 'match')
+    expect(await open()).toEqual([`/solo/saved-${ID}/`, 200, 200])
+    await env.DB.batch([env.DB.prepare('DELETE FROM sessions'), env.DB.prepare("UPDATE settings SET value = 'judges' WHERE name = 'DATA_MODE'")])
+    await save(1, null, null)
+    expect(await open()).toEqual([null, 404, 404])
+    // A lock without a key in use lets nobody in, also not a session without one.
+    await env.DB.prepare("DELETE FROM settings WHERE name = 'JUDGE_LINK'").run()
+    expect(await open()).toEqual([null, 404, 404])
+    await set('DATA_MODE', 'match')
+    expect(await open()).toEqual([`/solo/saved-${ID}/`, 200, 200])
+  })
 })
 
 it('an open room and a saved session keep the maps they were played on after a new upload', async () => {
   const { roomId } = await (await visit('/api/rooms', pass(), { method: 'POST' })).json() as RoomCreated
-  const save = (id: string, version: string | null) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version) VALUES (?, ?, 'key', '{}', '{}', '', '2030-01-01', 1, ?)").bind(id, id, version).run()
+  const save = (id: string, version: string | null) => env.DB.prepare("INSERT INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match, match_version, match_key) VALUES (?, ?, 'key', '{}', '{}', '', '2030-01-01', 1, ?, ?)").bind(id, id, version, hash(CODE)).run()
   await save('n'.repeat(22), 'v1')
   await save('o'.repeat(22), null)
   await env.DB.prepare("INSERT INTO match_versions VALUES ('v2', 1)").run()
@@ -207,5 +266,6 @@ it('a dead database lets nobody in and never says why', async () => {
   const using = { ...env, DB: { prepare() { throw new Error('no database') } } as unknown as D1Database }
   expect(await (await visit('/solo/now', pass(), {}, using)).json()).toEqual({ address: null })
   expect(await (await visit(`/solo/now?saved=${CODE}`, pass(), {}, using)).json()).toEqual({ address: null })
-  expect((await visit('/solo/judge/' + CODE, '', {}, using)).headers.get('location')).toBe('/judges?closed')
+  const reply = await enter(CODE, {}, using)
+  expect([reply.status, reply.headers.get('set-cookie')]).toEqual([403, null])
 })
