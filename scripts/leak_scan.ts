@@ -75,7 +75,7 @@ export function holdsLiveRound(text: string, ids: string[]): boolean {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-const namePattern = (names: string[], flags = 'iu') => new RegExp(`(?<![\\p{L}\\p{N}])(${names.map(escape).join('|')})(?![\\p{L}\\p{N}])`, flags)
+export const namePattern = (names: string[], flags = 'iu') => new RegExp(`(?<![\\p{L}\\p{N}])(${names.map(escape).join('|')})(?![\\p{L}\\p{N}])`, flags)
 
 /** A path can hold a name or an id too, so it is scanned as text and printed with those parts hidden. */
 export function hide(file: string, names: string[] = []): string {
