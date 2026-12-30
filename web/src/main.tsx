@@ -55,7 +55,7 @@ function RouteScroll() {
   return null
 }
 
-const { Page: RoundQuestion } = page(() => import('./ui/Bar.tsx').then(m => m.RoundQuestion))
+const { Page: RoundQuestion, first: loadQuestion } = page(() => import('./ui/Bar.tsx').then(m => m.RoundQuestion))
 
 // Another tab can change visits before this page first loads the room code.
 window.addEventListener('storage', event => {
@@ -97,7 +97,9 @@ const root = document.getElementById('root')!
 root.className = blank(location.pathname)
 const here = PAGES[location.pathname as keyof typeof PAGES] ?? PAGES['*']
 // When the file does not load, the page itself shows that and offers to try again.
-void here.first().catch(() => undefined).then(() => {
+// The question listens from the first press. Its code is in a file the page needs anyway. A stalled file never holds the page.
+const question = loadQuestion().catch(() => undefined)
+void here.first().catch(() => undefined).then(() => Promise.race([question, new Promise(done => setTimeout(done, 300))])).then(() => {
   root.className = ''
   const app = createRoot(root)
   if (!window.duckGuard?.(app)) app.render(<StrictMode><BrowserRouter useTransitions={false}><Pages /></BrowserRouter></StrictMode>)

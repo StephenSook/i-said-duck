@@ -229,6 +229,14 @@ test('the logo offers to keep custom words but skips an untouched round', async 
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
 })
 
+test('a page opens when the file with the question never comes', async ({ page }) => {
+  let held = 0
+  await page.route('**/assets/Bar-*.js', () => { held++ })
+  await page.goto('/together', { waitUntil: 'commit' })
+  await expect(page.getByLabel('One sentence for tomorrow')).toBeVisible()
+  expect(held).toBe(1)
+})
+
 test('Back resumes, Together asks before replacing a round and a typed address starts fresh', async ({ page }) => {
   await page.goto('/together')
   await page.getByLabel('One sentence for tomorrow').fill('Wait here.')
