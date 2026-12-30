@@ -9,7 +9,7 @@ import { checkFields, requireValid as check, type Documents } from './fields.ts'
 import { examplesFor } from './examples.ts'
 
 type Plan = { rounds: string[]; how: Goal['how']; words: string; why: string; place?: string }
-export type Season = { content: Content; examples: Content[]; data: HabitData; pairs: Plan[]; opening?: OpeningData; tests?: Record<string, unknown> }
+export type Season = { content: Content; examples: Content[]; data: HabitData; pairs?: Plan[]; opening?: OpeningData; tests?: Record<string, unknown> }
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length

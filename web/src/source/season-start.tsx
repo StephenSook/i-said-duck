@@ -23,7 +23,7 @@ function Gate({ address, choose, wanted }: Props) {
   const ready = typeof result === 'object' ? result : null
   const round = ready?.content.scenes[0]
   const habit = ready?.content.habits.find(h => h.id === round?.habitId)
-  const plan = ready?.pairs.find(p => p.rounds[0] === round?.scene.id)
+  const plan = ready?.pairs?.find(p => p.rounds[0] === round?.scene.id)
   const first = plan?.words ?? (habit ? firstWords(habit) : '')
   const index = plan ? GOALS.findIndex(g => g.goal.how === plan.how) : 0
   const { text, typed, setText, picked, setPicked, saved } = useSentence(`duck-words-${id}-start`, first, index)
