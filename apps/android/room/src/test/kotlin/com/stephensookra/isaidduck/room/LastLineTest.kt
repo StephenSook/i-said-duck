@@ -15,6 +15,21 @@ class LastLineTest {
         return room.after(Role.Player(seat(1)), ClientMsg.Lock(room.roundId, stayOn(room.drawing.scene.dot(seat(1))))).shown()
     }
 
+    @Test fun nearbyChecksOnlySeatsThatAnswered() {
+        val now = revealed("Wait here.").revealed.now
+        val plan = now.suggestedLine.copy(who = "Seat 1")
+        assertEquals("who", now.finishFault(plan.copy(who = "Seat 2"), nearby = true)?.field)
+        assertEquals("skipIf", now.finishFault(plan.copy(skipIf = "now"), nearby = true)?.field)
+        assertNull(now.finishFault(plan, nearby = true))
+        val card = now.card(plan)
+        val lines = card.personalLines(madeUp.world)
+        assertTrue(lines[0].startsWith("This is your job."))
+        assertTrue(lines[1].contains("No arrow from you in this one."))
+        val refused = card.personalLines(madeUp.world, setOf(seat(2)))
+        assertTrue(refused[1].contains("Your arrow was refused."))
+        assertTrue(refused[2].contains("No arrow from you in this one."))
+    }
+
     @Test fun websiteCases() {
         val file = repo.resolve("apps/android/room/src/test/resources/last-line.json")
         val table = lenient.decodeFromString<Table>(file.readText())

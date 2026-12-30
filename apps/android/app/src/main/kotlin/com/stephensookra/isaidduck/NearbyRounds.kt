@@ -1,7 +1,9 @@
 package com.stephensookra.isaidduck
 
 import com.stephensookra.isaidduck.core.SeatState
+import com.stephensookra.isaidduck.nearby.NearbyCard
 import com.stephensookra.isaidduck.nearby.mayGiveVerdict
+import com.stephensookra.isaidduck.nearby.readCode
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.LiveAnswer
 import com.stephensookra.isaidduck.room.live.LiveRound
@@ -70,6 +72,22 @@ internal fun countTogether(phones: Int, seats: List<SeatState>, moves: List<Live
     phones >= 3 && moves.size == phones && moves.all { seats.getOrNull(it.seat.number - 1) == SeatState.ANSWERED }
 
 internal fun countNumber(elapsedMs: Long) = (3 - elapsedMs / 600).coerceAtLeast(0).toInt()
+
+internal fun NearbyCard.safeToShare(round: String, digits: String?, codes: List<String>): Boolean {
+    val privateValues = buildList {
+        add("isaidduck-nearby:")
+        add(round)
+        if (!digits.isNullOrEmpty()) add(digits)
+        for (code in codes) {
+            val invite = Json.parseToJsonElement(readCode(code)).jsonObject
+            for (name in listOf("seatCode", "roomKey", "room")) add(invite.getValue(name).jsonPrimitive.content)
+        }
+    }
+    return (personal + text).all { line ->
+        val compact = line.filterNot { it.isWhitespace() }
+        privateValues.none { it in compact }
+    }
+}
 
 /** Keep all the scene fields. The drawing pad reads only some of them. */
 internal class NearbyRounds(val content: Content, scenes: String, selected: String? = null) {

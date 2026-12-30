@@ -15,24 +15,32 @@ private struct CardPicture: Transferable {
 }
 
 struct WriteLastLine: View {
-    let shown: Shown
+    let shown: Shown?
     @Environment(Game.self) private var game
     @Binding var line: LastLine
+    var nearbyFinish: ((LastLine) throws -> Void)?
+    var nearbyBack: (() -> Void)?
+    var emptyTitle = "Nobody answered."
+    @State private var nearbyFault: Refusal?
+    private var refusal: Refusal? { nearbyFinish == nil ? game.refusal : nearbyFault }
+    private var redo: Bool { nearbyFinish == nil && game.room.needsNewCard }
+    private var canAssign: Bool { shown?.canAssign == true }
+    private var seats: [Seat] { nearbyFinish == nil ? Seat.allCases : shown?.answers.map(\.seat) ?? [] }
     @FocusState private var focus: String?
     @AccessibilityFocusState private var spokenFocus: String?
 
-    private var together: Bool { shown.team != nil && line.pickOne != true }
-    private var plan: LastLine { line.cardJob(shown.team, pick: line.pickOne == true) }
+    private var together: Bool { shown?.team != nil && line.pickOne != true }
+    private var plan: LastLine { line.cardJob(shown?.team, pick: line.pickOne == true) }
 
     private var target: String? {
-        guard let field = game.refusal?.field else { return nil }
+        guard let field = refusal?.field else { return nil }
         if field != "who" { return field }
         if let missing = plan.missingField, missing != "who" { return missing }
-        return shown.result == .uncertain ? "seat" : "who"
+        return shown?.result == .uncertain ? "seat" : "who"
     }
 
     @ViewBuilder private func message(_ field: String) -> some View {
-        if target == field, let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+        if target == field, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
     }
 
     @ViewBuilder private func input(_ field: String, _ name: String, _ text: Binding<String>) -> some View {
@@ -47,27 +55,27 @@ struct WriteLastLine: View {
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760, refusalTarget: target) {
-            CoachTitle(lines: shown.canAssign ? ["Write the", "last line"] : ["Finish with", "these words"]) {
+            CoachTitle(lines: canAssign ? ["Write the", "last line"] : ["Finish with", "these words"]) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(game.room.needsNewCard ? "The card rules changed. Make this card again." : Sentences.cardGuide)
-                    if !shown.canAssign {
-                        if game.room.needsNewCard { Text(line.text) }
-                        Text(Sentences.unassigned(shown.result, shown.reason)).font(.strong)
-                    } else if shown.result == .uncertain {
-                        Text("\(TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
+                    Text(redo ? "The card rules changed. Make this card again." : Sentences.cardGuide)
+                    if !canAssign {
+                        if redo { Text(line.text) }
+                        Text(Sentences.unassigned(shown?.result ?? .missed, shown == nil ? emptyTitle : shown?.reason)).font(.strong)
+                    } else if shown?.result == .uncertain {
+                        Text("\(shown?.reason ?? TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
                     }
-                    if let team = shown.team {
+                    if let team = shown?.team {
                         if together { Text(team.line + ".").font(.strong) }
                         Toggle("Give one player the job instead", isOn: Binding(
                             get: { line.pickOne == true }, set: { line.pickOne = $0 }
                         )).toggleStyle(CheckStyle())
                     }
-                    if shown.canAssign && !together && shown.result != .uncertain {
+                    if canAssign && !together && shown?.result != .uncertain {
                         input("who", "Who checks it?", $line.who)
                     }
-                    if shown.canAssign && !together && !line.leftOpen && (shown.result == .uncertain || line.assignedSeat == nil) {
+                    if canAssign && !together && !line.leftOpen && (shown?.result == .uncertain || line.assignedSeat == nil) {
                         Choice(name: Sentences.whichSeat, value: line.assignedSeat.map { "Seat \($0.rawValue)" } ?? Sentences.chooseSeat) {
-                            ForEach(Seat.allCases, id: \.self) { seat in
+                            ForEach(seats, id: \.self) { seat in
                                 Button("Seat \(seat.rawValue)") { line.who = "Seat \(seat.rawValue)" }
                             }
                         }
@@ -76,12 +84,12 @@ struct WriteLastLine: View {
                         .id("seat")
                         message("seat")
                     }
-                    if shown.canAssign {
+                    if canAssign {
                         if !together { input("withWhat", "With what?", $line.withWhat) }
                         input("when", "When?", $line.when)
                         input("skipIf", together ? "Change this if" : "Skip it if", $line.skipIf)
                     }
-                    if shown.result != .met {
+                    if shown?.result != .met {
                         Toggle(Sentences.leaveOpen, isOn: $line.leftOpen).toggleStyle(CheckStyle())
                             .focused($focus, equals: "leftOpen")
                             .accessibilityFocused($spokenFocus, equals: "leftOpen")
@@ -92,11 +100,21 @@ struct WriteLastLine: View {
                 }
                 .card()
             }
-            .onChange(of: line) { game.forgetRefusal() }
-            Button("Back to the arrows") { game.open(.arrows) }.buttonStyle(.quiet)
+            .onChange(of: line) {
+                if nearbyFinish != nil { nearbyFault = nil } else { game.forgetRefusal() }
+            }
+            Button("Back to the arrows") {
+                if let nearbyBack { nearbyBack() } else { game.open(.arrows) }
+            }.buttonStyle(.quiet)
         } footer: {
             Button("Make the card") {
-                game.act { room throws(Refusal) in try room.finish(plan) }
+                if let nearbyFinish {
+                    do { try nearbyFinish(plan) }
+                    catch let fault as Refusal { nearbyFault = fault }
+                    catch { nearbyFault = Refusal(field: "phase", why: "This did not work.", fix: "Check the round and try again.") }
+                } else {
+                    game.act { room throws(Refusal) in try room.finish(plan) }
+                }
                 if let target {
                     focus = target
                     spokenFocus = target
@@ -110,6 +128,7 @@ struct CardPage: View {
     private let card: CardSheet
     private let seat: Seat?
     private let nearby: Bool
+    private var mine: String?
     @Environment(\.dismiss) private var dismiss
 
     init(card: Card, world: World) {
@@ -118,7 +137,8 @@ struct CardPage: View {
         nearby = false
     }
 
-    init(nearby card: CardSheet) {
+    init(nearby card: CardSheet, mine: String? = nil) {
+        self.mine = mine
         self.card = card
         seat = nil
         nearby = true
@@ -133,8 +153,12 @@ struct CardPage: View {
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
             VStack(alignment: .leading, spacing: 16) {
-                Title(text: nearby ? "Read this out loud." : card.title, size: 48)
-                if nearby { Text(card.title).font(.strong) }
+                if let mine {
+                    if !mine.isEmpty { Text(mine).font(.quote).accessibilityAddTraits(.isHeader) }
+                } else {
+                    Title(text: nearby ? "Read this out loud." : card.title, size: 48)
+                    if nearby { Text(card.title).font(.strong) }
+                }
                 Text(card.text).font(.quote)
                 ForEach(card.caption, id: \.self) { Text($0) }
                 Text(Sentences.counts).font(.strong).accessibilityAddTraits(.isHeader)
@@ -169,7 +193,7 @@ struct CardPage: View {
 
     @ViewBuilder private var actions: some View {
         if nearby {
-            Button("Done") { dismiss() }
+            if mine == nil { Button("Done") { dismiss() } }
         } else {
             Button("Start again") { game.startAgain() }
             if let next = game.room.nextPractice(in: game.content) {

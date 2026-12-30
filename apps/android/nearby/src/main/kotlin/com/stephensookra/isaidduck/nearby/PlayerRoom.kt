@@ -20,6 +20,7 @@ class PlayerView(
     val closed: Boolean = false,
     /** The coach's list of arrows is here. Before that the core already has seats, but not what they drew. */
     val shown: Boolean = true,
+    val card: NearbyCard? = null,
 )
 
 class LeaveTarget internal constructor(internal val saved: SavedRoom?, val seat: Int?)
@@ -67,12 +68,19 @@ private fun progress(text: String): Progress = try {
     Progress(closed = false, shown = true)
 }
 
+internal fun keyReply(envelope: String): Boolean = runCatching {
+    val msg = Json.parseToJsonElement(envelope).jsonObject.getValue("msg").jsonPrimitive.content
+    Json.parseToJsonElement(msg).jsonObject["type"] == JsonPrimitive("key")
+}.getOrDefault(false)
+
 class PlayerRoom(
     private val loop: RoomLoop,
     line: Line,
     private val file: RoomStorage,
     private val show: (PlayerView) -> Unit = {},
 ) : AutoCloseable {
+    private var requested: String? = null
+    private var card: NearbyCard? = null
     private var number: Long? = null
     private val link = RoomLink(loop, line, false, ::publish, ::connected, ::received, { lost() })
     private var core: PhoneRoom? = null
@@ -91,7 +99,7 @@ class PlayerRoom(
         private set
 
     private fun publish() {
-        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict, progress.closed, progress.shown)
+        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict, progress.closed, progress.shown, card)
         show(state)
     }
 
@@ -161,6 +169,7 @@ class PlayerRoom(
     }
 
     private fun connected(id: Long) {
+        requested = null
         number = id
         // An honest coach answers a phone that has the list at once. Before that she signs nothing until everyone is in.
         val listed = phone?.phonesIn != null
@@ -191,16 +200,21 @@ class PlayerRoom(
 
     private fun received(id: Long, text: String) {
         if (id != number) return
+        if (text.startsWith(CardKey.PREFIX)) {
+            val round = requested ?: return
+            if (card == null && progress.shown && phone?.seats != null) {
+                card = CardKey.read(text, round) ?: return
+                publish()
+            }
+            return
+        }
         step {
             val next = got(text)
             // Only a signed list makes the core send our key, including on reconnect.
             // Old digits survive a drop. A clock tick can send other messages.
             if (deadline != null && (next.phonesIn != phone?.phonesIn ||
                     next.warnings.any { it.round == null && it !in phone?.warnings.orEmpty() } ||
-                    next.send.any { envelope ->
-                        val msg = Json.parseToJsonElement(envelope).jsonObject.getValue("msg").jsonPrimitive.content
-                        Json.parseToJsonElement(msg).jsonObject["type"] == JsonPrimitive("key")
-                    })) coachAnswered()
+                    next.send.any(::keyReply))) coachAnswered()
             next
         }
     }
@@ -234,8 +248,23 @@ class PlayerRoom(
         }
         fault = null
         if (confirming && next.fault == null) digitsConfirmed = true
+        if (phone?.roundJson != next.roundJson) {
+            requested = null
+            card = null
+        }
         phone = next.copy(send = emptyList())
-        number?.let { id -> next.send.forEach { link.send(id, it) } }
+        number?.let { id ->
+            next.send.forEach { link.send(id, it) }
+            val signed = next.roundJson
+            if (deadline == null && card == null && requested == null && signed != null && digitsConfirmed &&
+                next.seats != null && next.missing == null && progress.shown) {
+                val round = Json.parseToJsonElement(signed).jsonObject.getValue("id").jsonPrimitive.content
+                CardKey.request(round)?.let {
+                    requested = round
+                    link.send(id, it)
+                }
+            }
+        }
         if (next.roundJson == null || next.seats != null) {
             clock?.cancel()
             clock = null
@@ -305,6 +334,8 @@ class PlayerRoom(
         core = null
         seat = null
         phone = null
+        requested = null
+        card = null
         fault = null
         stopped = false
         mustLeave = false

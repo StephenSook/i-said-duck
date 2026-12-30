@@ -245,6 +245,96 @@ class RoomsTest {
         assertEquals(0, lines.first().avoided)
     }
 
+    @Test fun cardReturnsWithThePhone() {
+        start()
+        play()
+        lines.first().drop()
+        val card = NearbyCard("Wait.", List(5) { "Stay where you start." })
+        desk.finish(card)
+        loop.advance()
+        assertNull(phones.first().state.card)
+        assertTrue(phones.drop(1).all { it.state.card == card })
+        loop.advance(1000)
+        assertEquals(card, phones.first().state.card)
+    }
+
+    @Test fun oldPlayerKeepsTheSentenceWithoutReceivingACard() {
+        val line = lines.first()
+        val legacy = object : Line by line {
+            override fun open(service: java.util.UUID, events: Line.Events) {
+                line.open(service, object : Line.Events by events {
+                    override fun got(peer: Pipe, text: String) {
+                        assertFalse(text.startsWith(CardKey.PREFIX))
+                        events.got(peer, text)
+                    }
+                })
+            }
+            override fun send(peer: Pipe, text: String) {
+                if (!text.startsWith(CardKey.PREFIX)) line.send(peer, text)
+            }
+        }
+        phones[0] = PlayerRoom(loop, legacy, files.first())
+        start()
+        play()
+        val before = phones.first().state.room!!.roundJson
+        val card = NearbyCard("Wait.", List(5) { "Stay where you start." })
+        desk.finish(card)
+        loop.advance()
+        assertNotNull(before)
+        assertEquals(before, phones.first().state.room!!.roundJson)
+        assertNull(phones.first().state.card)
+        assertTrue(phones.drop(1).all { it.state.card == card })
+    }
+
+    @Test fun oldCoachGetsOnlyOriginalMessages() {
+        desk.close()
+        val coach = newCoachRoom()
+        lateinit var link: RoomLink
+        fun send(step: CoachState) {
+            assertNull(step.fault)
+            for (out in step.send) link.send(out.line, out.text)
+        }
+        link = RoomLink(loop, air.coach, true, {}, {}, { id, text ->
+            assertFalse(text.startsWith(CardKey.PREFIX))
+            send(coach.got(id, text))
+        }, {})
+        try {
+            val invites = coach.invites()
+            link.start(serviceId(inviteDetails(invites.first()).first))
+            phones.forEachIndexed { index, phone -> phone.join(writeCode(invites[index])) }
+            loop.advance()
+            send(coach.closeJoining())
+            loop.advance()
+            phones.forEach { it.sameDigits() }
+            val old = JsonObject(round + ("id" to JsonPrimitive(java.util.UUID.randomUUID().toString())))
+            send(coach.startRound(old.toString(), goals))
+            loop.advance()
+            phones.forEachIndexed { index, phone -> phone.lock(draft(index)) }
+            loop.advance()
+            for (phone in phones) {
+                assertTrue(phone.state.shown)
+                assertNull(phone.state.card)
+                val signed = assertNotNull(phone.state.room?.roundJson)
+                assertEquals(old.getValue("wording"), Json.parseToJsonElement(signed).jsonObject["wording"])
+            }
+        } finally {
+            link.stop()
+            coach.close()
+        }
+    }
+
+    @Test fun cardsAreBoundToOneRoundAndVersion() {
+        val key = CardKey()
+        assertNull(CardKey.request(java.util.UUID.randomUUID().toString()))
+        assertNotNull(CardKey.request(key.id))
+        val card = NearbyCard("Wait.", List(5) { "Stay where you start." })
+        val packet = key.sign(card)
+        assertEquals(card, CardKey.read(packet, key.id))
+        assertNull(CardKey.read(packet, CardKey().id))
+        assertNull(CardKey.read(packet.replace("card:1:", "card:2:"), key.id))
+        assertNull(CardKey.read(packet + "AA", key.id))
+    }
+
     @Test fun fivePlayersFinishTwice() {
         air.pieceSize = 1
         start()

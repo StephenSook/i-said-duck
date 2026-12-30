@@ -581,15 +581,19 @@ extension Card {
     func handOff(_ spot: String, go: String? = nil) -> String { line.handOff(spot, go: go) }
 
     public func playerLines(in world: World) -> [String] {
+        zip(Seat.allCases, personalLines(in: world)).map { "Seat \($0.rawValue). \($1)" }
+    }
+
+    public func personalLines(in world: World, refused: Set<Seat> = []) -> [String] {
         guard let shown else { return [] }
         func place(_ name: String) -> String { name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name }
         let spot = place(world.nearestPlace(to: shown.round.notes.middle))
         let facts = shown.reveal
         return Seat.allCases.map { seat in
             let arrow = shown.arrows.first { $0.seat == seat }
-            let action = line.playerLine(seat, spot: spot, end: arrow?.path.last.map(world.stop), hold: arrow?.hold == true,
-                                         dead: habit.state == .dead, called: facts.calledNotClearing, cleared: facts.clears.contains(seat))
-            return "Seat \(seat.rawValue). \(action)"
+            return line.playerLine(seat, spot: spot, end: arrow?.path.last.map(world.stop), hold: arrow?.hold == true,
+                                   refused: refused.contains(seat), dead: habit.state == .dead,
+                                   called: facts.calledNotClearing, cleared: facts.clears.contains(seat))
         }
     }
 

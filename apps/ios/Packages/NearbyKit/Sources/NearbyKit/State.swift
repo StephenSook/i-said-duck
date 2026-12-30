@@ -70,7 +70,8 @@ public struct RevealCountdown: Equatable, Sendable {
 }
 
 public struct PlayerState {
-    public var wake: RoomWake { .nearby(radio, failed: seat == nil || needsReopen || fault != nil) }
+    public internal(set) var card: NearbyCard?
+    public var wake: RoomWake { .nearby(radio, failed: card != nil || seat == nil || needsReopen || fault != nil) }
     public private(set) var countdown: RevealCountdown?
     public enum Page { case joining, digits, waiting, draw, reason, ask, reveal, reopen }
     var needsReopen = false
@@ -128,6 +129,7 @@ public struct PlayerState {
         goals = step.goals
         twoLists = step.twoLists
         if roundJson != step.roundJson || locked || closed { askingReason = false }
+        if roundJson != step.roundJson { card = nil }
         roundJson = step.roundJson
         round = try step.roundJson.map(decode)
         drawing = try step.drawingJson.map(decode)
