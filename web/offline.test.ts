@@ -84,6 +84,27 @@ it('never calls respondWith on links, unknown files, other origins or writes', a
   expect(await w.get('/')).toBe('network')
 })
 
+it('only falls back to the first page for failed practice navigations', async () => {
+  const w = start()
+  const visit = (path: string, method = 'GET') => w.fire('fetch', {
+    url: new URL(path, origin).href, mode: 'navigate', method,
+  } as Request)
+  for (const path of ['/play', '/coach', '/screen', '/saved', '/judges', '/solo/judge/code', '/api/rooms',
+    '/api/sessions/x', '/together?code=x', '/?practice&other', '/?habit=x&judge=1', 'https://other.test/together'])
+    expect(visit(path), path).toBeUndefined()
+  expect(visit('/together', 'POST')).toBeUndefined()
+  expect(w.get('/together')).toBeUndefined()
+  expect(w.fetch).not.toHaveBeenCalled()
+  w.fetch.mockResolvedValueOnce('404')
+  expect(await visit('/together')).toBe('404')
+  expect(w.match).not.toHaveBeenCalled()
+  w.fetch.mockRejectedValue(new TypeError('offline'))
+  for (const path of ['/together', '/?practice', '/?habit=sample', '/?recording=0']) {
+    expect(await visit(path), path).toBe('stored')
+    expect(w.match).toHaveBeenLastCalledWith(origin + '/', { cacheName: expect.stringMatching(/^duck-solo-/), ignoreVary: true })
+  }
+})
+
 it('returns the network reply even for errors and uses only this build on a failed fetch', async () => {
   const w = start()
   await w.fire('install')

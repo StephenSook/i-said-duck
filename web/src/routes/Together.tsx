@@ -8,6 +8,7 @@ import { recordingFor } from '../local/recorded.ts'
 import { linkOf, readLink, saveStep } from '../local/useSteps.ts'
 import { Practice } from './Solo.tsx'
 import { endVisit } from '../local/library.ts'
+import { forgetMatching } from '../local/keep.ts'
 import { SEATS, type Room } from '../local/room.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
 import { openTicket } from '../local/ticket.ts'
@@ -18,6 +19,7 @@ import { Retrying } from '../ui/Broken.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { RoomWait } from '../ui/Join.tsx'
 import { Shell } from '../ui/Shell.tsx'
+import { SeatButton } from '../ui/SeatPicker.tsx'
 import { Title } from '../ui/Title.tsx'
 import { CoachScreen } from './Coach.tsx'
 import { PlayScreen } from './Play.tsx'
@@ -28,34 +30,30 @@ const typed = () => (performance.getEntriesByType('navigation')[0] as Performanc
 
 /** The coach, the phones and the big screen on one page, for somebody with one laptop. Each still gets only its own view, over the same kind of line. */
 export function Together() {
-  const { hash, state } = useLocation()
+  const { hash, state, key } = useLocation()
   // A copied link opens an empty pad. Only this tab can resume its shared table.
   if (readLink(hash) && !state?.table) {
     return <Practice choose={() => madeUp} together />
   }
-  return <SharedRoom />
+  // A fresh visit remounts the table. Updating a demonstration link keeps its key.
+  return <SharedRoom key={state?.table ?? key} />
 }
 
 function SharedRoom() {
   const action = useNavigationType()
+  const { state } = useLocation()
   // Try again remounts this page without changing the original link's navigation type.
   const retry = useContext(Retrying)
-  const [start, setStart] = useState(() => readTogether(retry || (action === 'POP' && (openedBefore || !typed()))))
+  const resume = action === 'PUSH' && state?.resume === true
+  const [start, setStart] = useState(() => readTogether(retry || resume || (action === 'POP' && (openedBefore || !typed()))))
   useEffect(() => { openedBefore = true }, [])
   return <Table key={start.room.id} start={start} again={() => { endVisit(); setStart(readTogether(false)) }} />
 }
 
-function SeatButton({ n, taken, current, preview, disabled, take }: {
-  n: Seat; taken: boolean; current?: boolean; preview?: boolean; disabled?: boolean; take: (seat: Seat) => void
-}) {
-  return <button className="toggle px-2 data-[done=true]:line-through" aria-pressed={current} data-done={taken}
-    disabled={taken || disabled} onClick={() => take(n)}>
-    {taken ? `Seat ${n} taken` : current || preview ? `Seat ${n}` : `Take seat ${n}`}
-  </button>
-}
-
 function Table({ start, again }: { start: ReturnType<typeof readTogether>; again: () => void }) {
   const navigate = useNavigate()
+  const { state, key } = useLocation()
+  const table = state?.table ?? key
   const slot = start.room.id
   const [ticket] = useState(() => ({ ...openTicket(), roomId: slot }))
   const [room, setRoom] = useState<OpenRoom | 'failed' | null>(null)
@@ -65,6 +63,7 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
   const latest = useRef(step)
   const move = useCallback((change: Partial<Turn>, next: Room = latest.current.room) => {
     const turn = { ...latest.current.turn, ...change }
+    if (!turn.demo && (turn.seat !== latest.current.turn.seat || change.withCoach)) forgetMatching(/^duck-draft-together-/)
     latest.current = { room: next, turn }
     setSaved(saveTogether(next, turn))
     setStep(latest.current)
@@ -99,8 +98,8 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
   const { seat, withCoach, demo } = turn
   useEffect(() => {
     const hash = demo ? linkOf({ room: step.room, side: turn.side }) : ''
-    if (location.hash !== hash) void navigate({ hash }, { replace: true, state: { table: true } })
-  }, [demo, step.room, turn.side, navigate])
+    if (location.hash !== hash) void navigate({ hash }, { replace: true, state: { table } })
+  }, [demo, step.room, turn.side, navigate, table])
   const passed = !demo && !withCoach && step.room.now.guesses.some(g => g.seat === seat)
   const answered = step.room.now.answers.map(a => a.seat)
   const who = withCoach || passed ? 'the coach' : `seat ${seat}`
@@ -212,7 +211,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
               {(demo || locked) && <b className="w-full sm:w-auto">{demo ? 'Phone' : instruction}</b>}
               {SEATS.map(n => <SeatButton key={n} n={n} current={n === seat} take={pass} preview={view.phase !== 'coach-waiting'}
                 taken={view.phase === 'coach-waiting' && done.includes(n)}
-                disabled={demo ? view.phase === 'coach-waiting' && link.busy : n !== seat && (!locked || link.busy)} />)}
+                disabled={view.phase === 'coach-waiting' && link.busy && (demo || n !== seat)} />)}
             </div>
             {demo && link.view.phase === 'revealed' ? <DemoAnswer shown={link.view.now} seat={s} />
               : demo && link.view.phase === 'drawing' && link.view.mine ? <p role="status">Getting your answer.</p>
@@ -220,7 +219,6 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
             {passing && done.length > 0 && view.lockedCount === done.length && <button type="button" className="toggle justify-self-start" onClick={() => give(true)}>Give it to the coach</button>}
           </section>
         }}</On>)}
-        {/* Every previous seat locked before passing. Only the current seat can add another lock. */}
         {passing && (withCoach || view.lockedCount > done.length) && <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="coach" aria-label="Coach screen">
           <h2 tabIndex={-1} className="m-0 text-2xl font-black">Coach</h2>
           {coach.fault && <p role="alert" className="fault m-0">{coach.fault}</p>}

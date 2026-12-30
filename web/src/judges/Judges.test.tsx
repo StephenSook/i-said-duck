@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { judgeGuide, withTaskCounts } from '../../../scripts/judges.ts'
 import { OwnPage, Page } from '../habits/Page.tsx'
 import { shipped } from '../habits/testing.ts'
+import { watchTickets } from '../local/liveTicket.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 
@@ -25,7 +26,23 @@ const leakCounts = {
 vi.stubGlobal('__BUILD_ID__', null)
 vi.stubGlobal('__JUDGE_GUIDE__', guide)
 vi.stubGlobal('__LEAK_COUNTS__', leakCounts)
-const { Judges, openLink } = await import('./Judges.tsx')
+const { Judges, openLink, leaveLink } = await import('./Judges.tsx')
+
+it('only leaves the judge visit after the server sends the browser back home', async () => {
+  const ask = vi.fn<typeof fetch>()
+  ask.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(new Response(null, { status: 503 }))
+  ask.mockResolvedValueOnce(new Response('<html>'))
+  ask.mockResolvedValueOnce({ type: 'opaqueredirect' } as Response)
+  const changed = vi.fn()
+  const stop = watchTickets(changed)
+  try {
+    for (const ok of [false, false, false, true]) {
+      expect(await leaveLink(ask)).toBe(ok)
+      expect(changed).toHaveBeenCalledTimes(ok ? 1 : 0)
+    }
+  } finally { stop() }
+  expect(ask).toHaveBeenCalledWith('/solo/judge/leave', expect.objectContaining({ redirect: 'manual' }))
+})
 
 it('sends the code of the private link in the body, never in an address', async () => {
   const code = 'abcdefghijklmnopqrstu_'

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Head } from '../art/Figures.tsx'
+import { switchVisit } from '../local/liveTicket.ts'
 import { selected } from '../source/index.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -44,6 +45,16 @@ export async function openLink(code: string, ask: typeof fetch = fetch): Promise
   } catch { return 'lost' }
 }
 
+const leave = '/solo/judge/leave'
+export async function leaveLink(ask: typeof fetch = fetch) {
+  try {
+    const reply = await ask(leave, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    if (reply.type !== 'opaqueredirect') return false
+    switchVisit('open')
+    return true
+  } catch { return false }
+}
+
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
   const real = selected && !selected.data.madeUp
@@ -59,9 +70,14 @@ export function Judges() {
     setEntry(code ? 'asking' : 'cut')
     if (!code) return
     // The first page loads again, because a page picks its season when it opens.
-    void openLink(code).then(said => { if (said === 'open') location.replace('/'); else setEntry(said) })
+    void openLink(code).then(said => {
+      if (said !== 'open') return setEntry(said)
+      switchVisit('judge')
+      location.replace('/')
+    })
   }, [hash, navigate])
   // Only the server knows how this browser got in. Scripts cannot read the cookie.
+  const [failed, setFailed] = useState(false)
   const [link, setLink] = useState(false)
   useEffect(() => { void window.duckNow?.then(now => setLink(!!now.judge)) }, [])
   return (
@@ -75,9 +91,13 @@ export function Judges() {
       {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
       {entry === 'cut' && <p className="card" role="alert">That private link is not whole. Copy all of it and open it again.</p>}
       {entry === 'lost' && <p className="card" role="alert">We could not reach the site. Open the private link again.</p>}
-      {real && link && <div className="card">
+      {link && <div className="card">
         <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
-        <a className="toggle justify-self-start" href="/solo/judge/leave">Go back to made-up rounds</a>
+        <a className="toggle justify-self-start" href={leave} onClick={event => {
+          event.preventDefault()
+          void leaveLink().then(ok => { if (ok) location.replace('/'); else setFailed(true) })
+        }}>Go back to made-up rounds</a>
+        {failed && <p role="alert">Could not leave. Try again.</p>}
       </div>}
       <nav aria-label="Examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {examples.map(([path, label, line]) => (

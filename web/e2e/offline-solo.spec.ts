@@ -73,6 +73,27 @@ test('one visit, then a new tab and five keyboard routes to the card offline', a
   await expect(solo.getByText(offline)).toHaveCount(0)
 })
 
+test('offline practice links reopen and Together restores the handoff', async ({ page, context }) => {
+  await page.goto('/')
+  await ready(page)
+  const before = await stored(page)
+  await page.goto('/together')
+  await enter(page.getByRole('button', { name: /Lock the words/ }))
+  await enter(button(page, 'Stay here'))
+  await enter(lock(page))
+  await expect(button(page, 'Show it with 1 of 5')).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await enter(button(page, "I'm seat 1"))
+  await expect(button(page, 'Show it with 1 of 5')).toBeVisible()
+  for (const path of ['/?practice', '/?habit=teapots-courtyard-defence-turret', '/?recording=0']) {
+    await page.goto(path)
+    await expect(button(page, draw)).toBeVisible()
+    await expect(page.getByText(offline)).toBeVisible()
+  }
+  expect(await stored(page)).toEqual(before)
+})
+
 test('the judge switch and every served season file bypass the worker', async ({ page, context }) => {
   await page.clock.setFixedTime(Date.UTC(2027, 0, 1))
   const files = soloFiles(true)

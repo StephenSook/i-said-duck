@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { roundQuestion } from '../local/useSteps.ts'
+import { endVisit } from '../local/keep.ts'
 import { isRoundLink } from '../source/pin.ts'
 import { Duck } from '../art/Duck.tsx'
 import { setPaused, usePaused } from './loops.ts'
@@ -8,9 +10,55 @@ import { Title } from './Title.tsx'
 
 const LINKS = [['/story', 'The story'], ['/habits', 'Habit map'], ['/together', 'Together'], ['/coach', 'Coach room'], ['/how', 'How it works']] as const
 
+export function RoundQuestion() {
+  const here = useLocation()
+  const navigate = useNavigate()
+  const [choice, setChoice] = useState<ReturnType<typeof roundQuestion>>(null)
+  useLayoutEffect(() => {
+    function ask(event: MouseEvent) {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
+      if (!link || link.origin !== location.origin || link.target && link.target !== '_self' || link.hasAttribute('download') || link.getAttribute('href')?.startsWith('#')) return
+      const question = roundQuestion(link.pathname + link.search + link.hash, here.pathname)
+      if (!question) return
+      event.preventDefault()
+      setChoice(question)
+    }
+    document.addEventListener('click', ask, true)
+    return () => document.removeEventListener('click', ask, true)
+  }, [here.pathname])
+  function choose(action: string) {
+    if (!choice) return
+    setChoice(null)
+    if (!action) return
+    const resume = action === 'resume'
+    if (resume && choice.pass) {
+      const { step, habit } = choice.pass
+      if (here.state?.step !== step) void navigate('/?habit=' + encodeURIComponent(habit), { state: { step } })
+      return
+    }
+    if (resume && here.pathname === '/together' && !here.hash) return
+    const to = resume ? '/together' : choice.to
+    // The season loader reads practice links before the app starts.
+    if (to.startsWith('/?practice')) {
+      endVisit()
+      return location.assign(to)
+    }
+    void navigate(to, { state: { resume, fresh: !to.startsWith('/together') } })
+  }
+  return choice && <dialog ref={node => { if (node && !node.open) node.showModal() }} onClose={e => choose(e.currentTarget.returnValue)} className="card m-auto" aria-label="Unfinished round">
+    <p className="mt-0 font-bold">You have a round to finish.</p>
+    <form method="dialog" className="flex flex-wrap gap-2">
+      <button className="button" value="resume">Go on</button>
+      <button className="toggle" value="restart">Start over</button>
+    </form>
+  </dialog>
+}
+
 /** `bare` leaves out the links, for a page that somebody joined with a code. `loops` shows the pause button, on pages where something moves by itself. */
 export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {
-  const shared = isRoundLink(useLocation())
+  const here = useLocation()
+  const shared = isRoundLink(here)
   const paused = usePaused()
   const still = useStill()
   const logo = useRef<HTMLAnchorElement>(null)

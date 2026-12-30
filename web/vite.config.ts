@@ -66,6 +66,7 @@ export default defineConfig(({ command, isPreview }) => {
     define: {
       __BUILD_ID__: JSON.stringify(id),
       __CLIP_INDEX__: JSON.stringify(index),
+      __MAP_HABITS__: JSON.stringify(season.habits.map(h => h.id)),
       __MADE_UP_HABIT_RESULT__: JSON.stringify(madeUpHabitResult()),
       __MARKED_READER_RESULT__: JSON.stringify(text),
       __READER_GUESSES__: JSON.stringify(guesses),

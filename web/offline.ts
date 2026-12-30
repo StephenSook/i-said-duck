@@ -45,7 +45,7 @@ self.addEventListener('activate', event => event.waitUntil(activate()))
   if (!manifest) return cleanup + "self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))"
 
   // One atomic install. A redirect, a partial deploy or an HTML fallback cannot replace a working set.
-  return cleanup + `
+  return cleanup + String.raw`
 const files = new Map(Object.entries(${manifest}).map(([path, integrity]) => [self.location.origin + path, integrity]))
 self.addEventListener('install', event => {
   const requests = Array.from(files, ([url, integrity]) => new Request(url, {
@@ -55,10 +55,18 @@ self.addEventListener('install', event => {
 })
 self.addEventListener('fetch', event => {
   const request = event.request
-  if (request.method !== 'GET' || !files.has(request.url)) return
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  let fallback = request
+  if (!files.has(request.url)) {
+    if (request.mode !== 'navigate' || url.origin !== self.location.origin) return
+    const practice = url.pathname === '/' && /^\?(practice|habit=[\w-]+|recording=[\w-]+)$/.test(url.search)
+    if (!practice && !(url.pathname === '/together' && !url.search)) return
+    fallback = self.location.origin + '/'
+  }
   // A name with a hash never changes, so only the page itself is asked for again.
-  const fresh = new URL(request.url).pathname.startsWith('/assets/') ? {} : { cache: 'no-cache' }
-  event.respondWith(fetch(request, fresh).catch(() => caches.match(request, { cacheName: version, ignoreVary: true })))
+  const fresh = url.pathname.startsWith('/assets/') ? {} : { cache: 'no-cache' }
+  event.respondWith(fetch(request, fresh).catch(() => caches.match(fallback, { cacheName: version, ignoreVary: true })))
 })
 `
 }
