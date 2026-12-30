@@ -77,6 +77,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
 
   const { path, hold, leaveAt, ability, level } = pad
   const at = pad.at ?? (ability && level === round.notes.spotLevel ? toolAt(path, round.notes.spot) : 1)
+  // Our own choice can lie between the steps of the slider. The slider shows it exactly.
+  const between = pad.at === null && at > 0 && at < 1
   const limits = { topSpeed: constants.topSpeed, roundEndsAt }
   const draft: Draft = hold
     ? { path: [start], leaveAt: 0, stamp: ability ? { ability, at: 0 } : null, endLevel: me.level, hold: true }
@@ -235,7 +237,11 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           {ability && !hold && (
             <label className="grid" htmlFor={`${id}-s`}>
               <span>Where on your path? <b>{at === 1 ? 'At the end' : at === 0 ? 'At the start' : `${Math.round(at * 100)}% of the way`}</b></span>
-              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={pad.at === null ? 'any' : 0.05} value={at} onChange={(e) => change({ at: Math.round(Number(e.target.value) * 20) / 20 })} />
+              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={between ? 'any' : 0.05} value={at} onChange={(e) => {
+                  const next = Number(e.target.value)
+                  // One key press moves a little from a place between two steps. Go on to a step on that side.
+                  change({ at: between ? Math[next < at ? 'floor' : 'ceil'](next * 20) / 20 : next })
+                }} />
             </label>
           )}
           <div className="flex flex-wrap items-end gap-2">

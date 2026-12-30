@@ -143,6 +143,13 @@ test('a chosen place for a tool stays through a reload and a change of mind', as
   await expect(where).toHaveAttribute('step', 'any')
   const said = Number((await page.getByText(/Where on your path\?/).innerText()).match(/(\d+)%/)![1])
   expect(Math.round(Number(await where.inputValue()) * 100)).toBe(said)
+  // The first key press moves it, to the next step on that side.
+  await where.press('ArrowLeft')
+  const lower = Number(await where.inputValue()) * 100
+  expect(lower).toBeLessThan(said)
+  expect(lower % 5).toBeCloseTo(0)
+  await where.press('ArrowRight')
+  expect(Number(await where.inputValue()) * 100).toBeCloseTo(lower + 5)
   await where.fill('0.25')
   await expect(page.getByText(/Where on your path\?/)).toContainText('25% of the way')
   await tool.selectOption('')
