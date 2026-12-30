@@ -35,10 +35,15 @@ export function kept<T>(key: string, damaged: T | null = null): T | null {
   }
 }
 
-export function forgetMatching(pattern: RegExp) {
+/** Every note of this tab, also those the browser would not save. */
+export function keptKeys() {
   const keys = new Set(memory.keys())
   try { for (const key of Object.keys(sessionStorage)) keys.add(key) } catch { /* storage is off */ }
-  for (const key of keys) if (pattern.test(key)) keep(key, null)
+  return keys
+}
+
+export function forgetMatching(pattern: RegExp) {
+  for (const key of keptKeys()) if (pattern.test(key)) keep(key, null)
 }
 
 export const sentenceSlot = 'duck-sentences'

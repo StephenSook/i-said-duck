@@ -1,5 +1,5 @@
 import { bundled, isRoundLink, pin, roomAddress } from './pin.ts'
-import { clearMatchData, mayShow, releaseSeason, watchMatchEnd } from './matchEnd.ts'
+import { clearMatchData, mayShow, releaseSeason, sawMatch, watchMatchEnd } from './matchEnd.ts'
 import { MatchOver } from '../ui/MatchOver.tsx'
 import { readSeason } from './read.ts'
 import { useEffect, useState } from 'react'
@@ -95,7 +95,8 @@ async function select(address: string, wanted?: string) {
 // The page opens only after a choice.
 async function start(configured: string) {
   if (!mayShow(false, Date.now())) clearMatchData()
-  else if (!configured) watchMatchEnd()
+  // Also on a page that shows made-up rounds: it can hold what an earlier visit kept.
+  else if (sawMatch()) watchMatchEnd()
   const wanted = history.state?.duckPin as string | undefined
   const address = wanted ? roomAddress(configured, wanted) : configured
   const practice = location.pathname === '/' && location.search === '?practice'

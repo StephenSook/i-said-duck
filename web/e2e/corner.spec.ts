@@ -1,7 +1,7 @@
-// Run against the built site with pnpm exec playwright test web/src/ui/corner.spec.ts
+// Run after pnpm build with pnpm e2e corner.spec.ts.
 import { expect, test } from '@playwright/test'
 
-test.use({ baseURL: 'http://127.0.0.1:' + (process.env.E2E_PORT ?? '4391') })
+test.use({ baseURL: 'http://127.0.0.1:' + (process.env.E2E_PORT ?? '4179') })
 
 for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1366, 768]] as const) {
   test('the home mark keeps its place and works by keyboard at ' + width, async ({ page }) => {

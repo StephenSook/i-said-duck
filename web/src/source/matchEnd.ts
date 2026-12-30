@@ -1,5 +1,5 @@
 import type { Season } from './season.ts'
-import { forgetMatching, keep, kept, sentenceSlot } from '../local/keep.ts'
+import { forgetMatching, keep, kept, keptKeys, sentenceSlot } from '../local/keep.ts'
 
 export const MATCH_ENDS = Date.UTC(2027, 1, 3, 23)
 export const mayShow = (madeUp: boolean, now: number) => madeUp || now < MATCH_ENDS
@@ -61,15 +61,22 @@ function clearRows(store: Storage, key: string) {
   if (keep.length !== rows.length) store.setItem(key, JSON.stringify(data.rows ? { rows: keep } : keep))
 }
 
+/** True in a browser that saw match rounds before, so it may still keep some. */
+export function sawMatch() {
+  try { return !!(localStorage.getItem('duck-match') ?? sessionStorage.getItem('duck-match')) } catch { return false }
+}
+
 export function clearMatchData() {
   keep('duck-match', null)
   forgetMatching(/^duck-(draft|table)-match-/)
   try { localStorage.removeItem('duck-match') } catch { /* private browsing */ }
+  for (const key of keptKeys()) {
+    const room = /^duck-floors-(?:room|saved)([\w-]+)$/.exec(key)
+    if (room) clearRoom(room[1]!)
+  }
   try {
     const solo = sessionStorage.getItem('duck-source')?.endsWith(',false]')
     for (const key of Object.keys(sessionStorage)) {
-      const room = /^duck-floors-(?:room|saved)([\w-]+)$/.exec(key)
-      if (room) clearRoom(room[1]!)
       if (solo && key.startsWith('duck-step-')) {
         const seal = kept<{ room?: { now?: { sealHash?: string } } }>(key)?.room?.now?.sealHash
         if (seal) clearRoom('alone-' + seal)
@@ -84,6 +91,8 @@ export function clearMatchData() {
   for (const key of [sentenceSlot, 'duck-coach-cards']) {
     try { clearRows(localStorage, key) } catch { /* Leave unreadable libraries alone. */ }
   }
+  // A browser tells only the other tabs. A list on this page reads its rows again too, so it cannot save an old one back.
+  globalThis.window?.dispatchEvent(new Event('storage'))
 }
 
 // These modules keep aliases to the first map, scene list and filter choices after React unmounts.

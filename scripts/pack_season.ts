@@ -61,8 +61,13 @@ export function checkedSeason(from: string, version: string) {
     files.set(name, bytes)
   }
   try {
-    return { files, madeUp: seasonOf(input, true).data.madeUp }
-  } catch (error) { throw new Refusal(error instanceof ExampleError ? error.message : why(input)) }
+    const { data, tests } = seasonOf(input, true)
+    // Only here, not on the page: a visitor's clock can be a day behind, and that must not close the season for them.
+    const today = new Date().toLocaleDateString('sv')
+    if (!data.madeUp && Object.values(tests ?? {}).some(row => typeof row === 'object' && String((row as { to?: string }).to) > today))
+      throw new Refusal('A test result has a date after today.')
+    return { files, madeUp: data.madeUp }
+  } catch (error) { throw error instanceof Refusal ? error : new Refusal(error instanceof ExampleError ? error.message : why(input)) }
 }
 
 function pack() {

@@ -35,5 +35,8 @@ Clear match rounds at 11 pm UTC on February 3, 2027, even offline. Keep made-up 
 - Merged with the fix for late map downloads. The first page is 139,511 gzip bytes, the drawing step 19,599.
 - `pnpm check` passed. DuckKit passed 239. The Android room and app tests and its release check passed.
 - Not checked: a real phone that sleeps through the end, and a TV.
+- Two reviewers found saved match cards that outlived the end: on a made-up page they stayed in storage, and on the coach page they stayed on the screen. Two new browser tests failed first, then passed.
+- With storage switched off, drawings of a left match room stayed in the memory of the page. They are now cleared too.
+- Known and left: a person who typed the code of a made-up room by hand, during match weeks, sees the end page at that one moment. A reload brings the room back.
 
-Commits: fc93fa0b2eae, 0037e3b23950, 9ee5045e7f7f
+Commits: fc93fa0b2eae, 0037e3b23950, 9ee5045e7f7f, d03390b1cdc7, c357106315a5

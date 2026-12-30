@@ -1,11 +1,22 @@
 import { expect, test } from 'vitest'
 import { madeUp } from '../content.ts'
 import { files } from '../habits/testing.ts'
+import { testResults } from './fields.ts'
 import { seasonOf } from './season.ts'
 
 function sample() {
   const { pond, ...rest } = files()
   return structuredClone({ ...rest, world: pond.world, places: { madeUp: true, places: madeUp.places }, scenes: madeUp.scenes, habits: { madeUp: true, habits: pond.habits } })
+}
+
+const repeatedResults = () => {
+  const span = { people: 2, rounds: 8, from: '2030-02-01', to: '2030-02-03', countedBy: 'Made-up count' }
+  return {
+    madeUp: true,
+    samePerson: { ...span, agreements: 3, pairs: 4 },
+    otherPeople: { ...span, agreements: 15, pairs: 20 },
+    coachTime: { ...span, withPageSeconds: 30, withoutPageSeconds: 45 },
+  }
 }
 
 test('the shipped documents pass every check together', () => {
@@ -61,6 +72,29 @@ test('bad fields anywhere in a set refuse the whole season', () => {
     const set = sample()
     change(set)
     expect(() => seasonOf(set), String(change)).toThrow()
+  }
+})
+
+test('repeated-answer and coach-time results need complete, dated measurements', () => {
+  expect(testResults(repeatedResults())).toBe(true)
+
+  const changes: ((tests: ReturnType<typeof repeatedResults>) => void)[] = [
+    tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).pairs },
+    tests => { tests.otherPeople.agreements = tests.otherPeople.pairs + 1 },
+    tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).from },
+    tests => { tests.otherPeople.to = '2030-01-31' },
+    tests => { delete (tests.coachTime as Partial<typeof tests.coachTime>).people },
+    tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).rounds },
+    tests => { tests.otherPeople.people = 1 },
+    tests => { tests.coachTime.withPageSeconds = 0 },
+    tests => { tests.coachTime.withoutPageSeconds = -1 },
+    tests => { delete (tests.coachTime as Partial<typeof tests.coachTime>).withoutPageSeconds },
+    tests => { delete (tests.coachTime as Partial<typeof tests.coachTime>).withPageSeconds },
+  ]
+  for (const change of changes) {
+    const tests = repeatedResults()
+    change(tests)
+    expect(testResults(tests)).toBe(false)
   }
 })
 

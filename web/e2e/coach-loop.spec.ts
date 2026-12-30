@@ -99,7 +99,7 @@ test('open a coach room from both menus', async ({ page }) => {
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 768 })
     await page.goto('/')
-    if (width < 768) await press(page, 'Menu')
+    if (width < 1024) await press(page, 'Menu')
     const link = page.getByRole('link', { name: 'Coach room' })
     await expect(link).toBeInViewport()
     await whole(page)
