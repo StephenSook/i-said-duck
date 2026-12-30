@@ -4,7 +4,6 @@ import SwiftUI
 struct LiveRoom: View {
     let line: RoomLine
     @Environment(\.dynamicTypeSize) private var textSize
-    @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     private var player: LiveSeat { line.player }
 
@@ -48,14 +47,10 @@ struct LiveRoom: View {
                 } footer: { EmptyView() }
             }
         }
-        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice))
+        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice, live: line))
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
-        .onChange(of: phase, initial: true) { _, next in
-            if next == .background { line.handle(.pause) }
-            if next == .active { line.handle(.start) }
-        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             if player.hasMatch { line.handle(.tick) }
         }

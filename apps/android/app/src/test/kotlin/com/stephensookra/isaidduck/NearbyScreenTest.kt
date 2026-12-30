@@ -43,6 +43,18 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         }
     }
 
+    @Test fun onlyConfirmedOpenNearbyRoundsAskForAnArrow() {
+        val rounds = rounds()
+        val signed = rounds.make(rounds.first, rounds.firstWords)
+        val room = PhoneState(2, "023456", signed, null, false, null, null, "[]",
+            emptyList(), OwnArrow.FINE, CoachGoals.NotOpened, false, null, emptyList(), emptyList())
+        fun progress(confirmed: Boolean, closed: Boolean = false) =
+            PlayerView(1, room, LinkState.READY, null, false, confirmed, closed = closed).progress()
+        assertNull(progress(false)?.drawing)
+        assertEquals(requireNotNull(nearbyRound(signed)).id, progress(true)?.drawing)
+        assertNull(progress(true, closed = true)?.drawing)
+    }
+
     @Test fun nearbyTimeLimits() {
         val rounds = rounds()
         val round = Json.parseToJsonElement(rounds.make(rounds.first, rounds.firstWords)).jsonObject
@@ -235,14 +247,14 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         doesNotSee("One question, then it locks")
         doesNotSee("Lock my arrow")
         sees("Waiting for the others.")
-        sees("Get a quiet update on your lock screen.")
+        sees("See updates on your lock screen. A new round can make a sound.")
         page.runOnIdle { closed = false }
         page.runOnIdle { room = room.copy(locked = true, missing = listOf(2)) }
         doesNotSee("One question, then it locks")
         doesNotSee("Missing seats")
         doesNotSee("Waiting for the others.")
-        doesNotSee("Get a quiet update on your lock screen.")
-        doesNotSee("Tell me when the arrows open")
+        doesNotSee("See updates on your lock screen. A new round can make a sound.")
+        doesNotSee("Tell me when something happens")
         press("Open mine now")
         sees("Open your arrow before three phones sign?")
         press("Wait")

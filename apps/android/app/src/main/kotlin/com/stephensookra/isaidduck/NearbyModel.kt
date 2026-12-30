@@ -28,7 +28,7 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
     override fun onCleared() { session?.close() }
 
     inner class Session(val coach: Boolean, private var code: String?, val discarding: Boolean = false) {
-        val alerts = RoomAlerts()
+        val alerts = RoomAlerts(nearby = true)
         private val loop = RoomThread()
         private val line = BluetoothLine(app, loop, coach) { alerts.enabled }
         private var desk: CoachDesk? = null
@@ -58,10 +58,10 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
         }
 
         private fun playerRoom() = PlayerRoom(loop, line, file) { view ->
+            val progress = view.progress()
             main.execute {
                 player = view
-                val open = view.digitsConfirmed && view.shown && view.room?.seats != null
-                alerts.update(if (closed || view.card != null || view.stopped || view.savedConflict) null else RoomProgress(opened = open))
+                alerts.update(if (closed) null else progress)
             }
         }
 

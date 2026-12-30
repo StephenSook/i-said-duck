@@ -441,6 +441,51 @@ private struct FakeLine {
     }
 }
 
+@Test @MainActor func roundAlertOnlyForANewDrawingWhileAway() throws {
+    var line = FakeLine()
+    try line.join()
+    let first = try #require(line.seat.drawingID)
+    let alerts = RoundAlerts()
+    var changes: [Bool] = []
+    alerts.show = { changes.append($0) }
+    alerts.update(first)
+    alerts.away = true
+    alerts.update(first)
+    #expect(changes.isEmpty)
+    alerts.update("made-up-next")
+    alerts.update("made-up-next")
+    #expect(changes == [true])
+    alerts.away = false
+    alerts.away = true
+    alerts.update("made-up-next")
+    alerts.update(first)
+    #expect(changes == [true, false])
+    alerts.update("made-up-last")
+    alerts.update(nil)
+    #expect(changes == [true, false, true, false])
+}
+
+@Test @MainActor func roundAlertSurvivesReconnectAndClearsAtClose() throws {
+    var line = FakeLine()
+    let alerts = RoundAlerts()
+    var changes: [Bool] = []
+    alerts.show = { changes.append($0) }
+    alerts.away = true
+    try line.join()
+    alerts.update(line.seat.drawingID)
+    line.give(.lost(0))
+    alerts.update(line.seat.drawingID)
+    line.advance(1)
+    line.give(.opened)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-drawing")))
+    alerts.update(line.seat.drawingID)
+    #expect(changes == [true])
+    line.give(.lost(4004))
+    alerts.update(line.seat.drawingID)
+    #expect(changes == [true, false])
+}
+
 @Test(arguments: ["pending", "answered", "missing", "guess"])
 func drawingNoticeAtReveal(_ scenario: String) throws {
     let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)

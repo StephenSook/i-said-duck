@@ -10,27 +10,42 @@ import WidgetKit
 }
 
 private struct RoomWidget: Widget {
+    private func visible(_ context: ActivityViewContext<RoomAttributes>) -> LockNotice {
+        context.isStale && context.state == .ready ? .room : context.state
+    }
+
+    @ViewBuilder private func message(_ context: ActivityViewContext<RoomAttributes>) -> some View {
+        if visible(context) == .ready {
+            Text(LockNotice.roundTitle).font(.headline)
+            Text(LockNotice.roundBody)
+        } else {
+            Text("Last update").font(.caption)
+            Text(visible(context).text).font(.headline)
+            if context.isStale { Text("Open the app to see the room now.").font(.subheadline) }
+        }
+    }
+
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoomAttributes.self) { context in
-            VStack(alignment: .leading) {
-                Text("Last update").font(.caption)
-                Text(context.state.text).font(.headline)
-                if context.isStale { Text("Open the app to see the room now.").font(.subheadline) }
-            }.padding(16)
+            VStack(alignment: .leading) { message(context) }.padding(16)
+                .widgetURL(visible(context) == .ready ? context.attributes.roundURL : nil)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { Text(context.state.text) }
+                DynamicIslandExpandedRegion(.center) {
+                    if visible(context) == .ready { VStack { message(context) } }
+                    else { Text(visible(context).text) }
+                }
             } compactLeading: {
                 Image(systemName: context.state == .opened ? "lock.open" : "lock")
-                    .accessibilityLabel(context.state.text)
+                    .accessibilityLabel(visible(context).text)
             } compactTrailing: {
                 if case .locked(let count, let total) = context.state {
                     Text("\(count)/\(total)").monospacedDigit()
                 }
             } minimal: {
                 Image(systemName: context.state == .opened ? "lock.open" : "lock")
-                    .accessibilityLabel(context.state.text)
-            }
+                    .accessibilityLabel(visible(context).text)
+            }.widgetURL(visible(context) == .ready ? context.attributes.roundURL : nil)
         }
     }
 }

@@ -145,6 +145,7 @@ private struct Locked {
 }
 
 @MainActor @Observable final class RoomLine: NSObject, URLSessionWebSocketDelegate {
+    let roundAlerts = RoundAlerts()
     let maps: LiveMaps
     private(set) var player: LiveSeat
     private let saved: SavedPlay
@@ -207,6 +208,7 @@ private struct Locked {
     }
 
     func handle(_ event: LiveSeat.Event) {
+        defer { roundAlerts.update(left ? nil : player.drawingID) }
         timer?.cancel()
         #if DEBUG
         if case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
