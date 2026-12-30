@@ -325,9 +325,10 @@ def _slug(*words: str) -> str:
     return "-".join("".join(kept).split())
 
 
-def _boxes(t: Table, case: Case, near: np.ndarray) -> list[dict]:
-    """One box for each round counted, in playing order. The match becomes M1, M2 and so on."""
+def box_rows(t: Table, case: Case):
+    """Pair each public box with its private round and use time before dropping the keys."""
     c, r = t.casts[case.ability], t.rounds
+    near = _near(c, case.x, case.y, RADIUS)
     base, hits = case.rows["base"], case.rows["hits"]
     # The use we show for a round: the first one in the spot, or else the first one at all.
     shown: dict[int, int] = {}
@@ -340,25 +341,24 @@ def _boxes(t: Table, case: Case, near: np.ndarray) -> list[dict]:
     label = {m: f"M{i}" for i, m in enumerate(dict.fromkeys(int(t.match[i]) for i in every), 1)}
     early = set(base["early"].tolist())
     hit = set(hits["early"].tolist()) | set(hits["later"].tolist())
-    out = []
     for row in every:
         q, j = r.row(row, named=True), shown.get(row)
-        out.append({
+        box = {
             "hit": row in hit, "part": "early" if row in early else "later",
             "match": label[int(t.match[row])], "date": str(t.day[row]), "roundNumber": q["round_number"],
             "stood": None if j is None else {"x": round(c["x"][j]), "y": round(c["y"][j])},
             "event": q["event"], "patch": q["patch"], "opponent": q["opponent"], "agent": case.agent,
             "weapon": q["weapons"][q["agents"].index(case.agent)], "comp": q["agents"],
             "window": None if j is None else window(c["second"][j]),
-        })  # fmt: skip
-    return out
+        }  # fmt: skip
+        yield box, q, None if j is None else float(c["second"][j])
 
 
 def _to_habit(t: Table, case: Case, floors: levels.Floors) -> dict:
     c = t.casts[case.ability]
     base, hits = case.rows["base"], case.rows["hits"]
     near = _near(c, case.x, case.y, RADIUS)
-    boxes = _boxes(t, case, near)
+    boxes = [box for box, _, _ in box_rows(t, case)]
 
     places, storeys = set(), Counter()
     in_early = t.mark(base["early"])[c["row"]]

@@ -13,6 +13,7 @@ import polars as pl
 
 import answers
 import build_all
+import clips
 import habits
 import load
 import made_up
@@ -204,6 +205,15 @@ def page_files() -> dict[str, str]:
         for side in ("defence", "attack")
     }
     depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
+    picks = [
+        pick
+        for side, (cases, _, _) in by_side.items()
+        for pick in clips.examples(habits.Table(casts, rounds, side), cases)
+    ]
+    starts: dict[tuple, set[tuple[int, str]]] = {}
+    for pick in picks:
+        starts.setdefault(pick.key, set()).add((int(pick.start), pick.ability))
+    film = clips.build(picks, rounds, s.example_walks(casts, starts), made_up=True)
     depth.update(stands.export(standing))
     for row in depth["common"] + depth["newSpots"] + depth["stands"]:
         del row["events"]  # season_page.py reads the names and drops them too
@@ -225,6 +235,7 @@ def page_files() -> dict[str, str]:
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", secondHabit=second, ownHabits=own, habits=found),
+        "season/clips.json": json.dumps(film, separators=(",", ":")) + "\n",
         "season/choices.json": _saved(secondHabit=second, choices=choices),
         # A practice round needs its own habit only, and a slow phone waits for this file.
         "season/practice.json": _saved(habits=[h for h in found if h["id"] in played]),
