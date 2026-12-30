@@ -47,7 +47,10 @@ internal class OnlineCoach(
     var finishedSession by mutableStateOf<SessionPanel?>(null)
         private set
 
-    init { if (ticket == null && sessions.pages.isEmpty() && !sessions.unreadable) create() }
+    init {
+        if (sessions.pending != null) sessions.pending?.save()
+        else if (ticket == null && sessions.pages.isEmpty() && !sessions.unreadable) create()
+    }
 
     fun create() {
         if (call != null || live != null) return
@@ -164,18 +167,32 @@ internal class OnlineCoach(
 internal class SavedSessions(private val site: String, private val store: SeatStore) {
     var pages by mutableStateOf(emptyList<SessionPanel>())
         private set
+    var pending by mutableStateOf<SessionPanel?>(null)
+        private set
     val unreadable: Boolean
 
     init {
         val restored = runCatching { store.readSessions(site) }.getOrNull()
         pages = restored.orEmpty().mapNotNull { CoachSession.restore(it, site)?.let { page -> SessionPanel(page, this) } }
-        unreadable = restored == null || pages.size != restored.size
+        val waiting = runCatching { store.readWaitingSession(site) }
+        pending = waiting.getOrNull()?.let { CoachSession.restore(it, site, System.currentTimeMillis())?.let { page -> SessionPanel(page, this) } }
+        unreadable = restored == null || pages.size != restored.size || waiting.isFailure || (waiting.getOrNull() != null && pending == null)
+    }
+
+    fun storeWaiting(page: SessionPanel): Boolean {
+        val record = page.waiting ?: return false
+        pending = page
+        return store.saveWaitingSession(site, record)
     }
 
     fun update(page: SessionPanel): Boolean {
         val others = pages.filterNot { it === page || it.link == page.link }
         pages = if (page.gone) others else listOf(page) + others
-        return !unreadable && store.saveSessions(site, pages.mapNotNull { it.receipt })
+        val stored = if (page.receipt != null || page.gone) !unreadable && store.saveSessions(site, pages.mapNotNull { it.receipt }) else true
+        if (!stored || !page.shouldClearWaiting || pending !== page) return stored
+        val removed = store.saveWaitingSession(site, null)
+        if (removed) pending = null
+        return removed
     }
 }
 
@@ -192,7 +209,18 @@ internal class SessionPanel(private val page: CoachSession, private val sessions
     var gone by mutableStateOf(false)
         private set
 
-    fun save() = send(page.save())
+    val waiting get() = page.waiting
+    val shouldClearWaiting get() = page.shouldClearWaiting
+
+    fun save() {
+        if (page.receipt != null) {
+            stored = sessions.update(this)
+            return
+        }
+        val request = page.save() ?: return
+        stored = sessions.storeWaiting(this)
+        send(request)
+    }
     fun open() {
         confirm = false
         send(page.open())
@@ -229,7 +257,7 @@ internal class SessionPanel(private val page: CoachSession, private val sessions
                 link = page.link
                 gone = page.gone
                 note = page.note
-                if (gone || (request.method == "POST" && link != null)) {
+                if (gone || (request.method == "POST" && (link != null || page.shouldClearWaiting))) {
                     stored = sessions.update(this)
                     if (gone && !stored) note = "Could not remove the saved link from this phone."
                 }

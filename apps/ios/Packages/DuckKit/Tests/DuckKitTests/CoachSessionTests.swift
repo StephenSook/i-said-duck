@@ -31,6 +31,7 @@ import Testing
         #expect(!post.httpShouldHandleCookies && post.timeoutInterval == 5)
         page.receive(201, json: true, body: response())
         let receipt = try #require(page.receipt)
+        #expect(page.waiting == nil && page.shouldClearWaiting)
         let stored = try JSONEncoder().encode([receipt])
         let restored = try #require(try JSONDecoder().decode([SessionReceipt].self, from: stored).first)
         let later = try #require(CoachSession(restored, site: site))
@@ -61,15 +62,45 @@ import Testing
         Data(#"{"id":"\#(codes[7])","deleteKey":"\#(codes[8])"}"#.utf8)
     }
 
+    @Test func waitingTicketCanRetryForOneDayWithoutChangingItsRequest() throws {
+        let started = Date(timeIntervalSince1970: 1_000)
+        let record = WaitingSession(try ticket(), savedAt: started)
+        #expect(record.isFresh(at: started.addingTimeInterval(86_399)))
+        #expect(!record.isFresh(at: started.addingTimeInterval(86_400)))
+        let stored = try JSONDecoder().decode(WaitingSession.self, from: JSONEncoder().encode(record))
+        let page = try #require(CoachSession(stored, site: site, now: started.addingTimeInterval(1)))
+        let post = try #require(page.save())
+        #expect(page.waiting?.savedAt == started)
+        #expect(post.value(forHTTPHeaderField: "Authorization") == "Bearer " + codes[1])
+        #expect(post.httpBody == Data(#"{"roomId":"\#(codes[0])"}"#.utf8))
+        #expect(String(describing: stored) == "Waiting session")
+        #expect(String(reflecting: stored) == "Waiting session")
+        page.receive(201, json: true, body: response())
+        #expect(page.shouldClearWaiting && page.waiting == nil)
+        #expect(page.link?.absoluteString == "https://example.org/saved#" + codes[7])
+    }
+
     @Test func refusedLostAndMalformedSavesCanRetry() throws {
+        let refused = CoachSession(try ticket())
+        #expect(refused.save() != nil)
+        refused.receive(403, json: true, body: response())
+        #expect(refused.save()?.httpMethod == nil)
+
         let page = CoachSession(try ticket())
         let request = try #require(page.save())
-        page.receive(403, json: true, body: response())
-        #expect(page.note == "The room server could not do that. Try again.")
+        page.receive(503, json: true, body: response())
+        #expect(page.note.contains("The room server could not do that. Try again."))
         #expect(page.link == nil)
         #expect(page.save() == request)
         page.receive(0, json: false)
+        #expect(page.waiting != nil && !page.shouldClearWaiting)
         #expect(page.note.contains("The link may still work.") && page.note.contains("Check your connection."))
+        #expect(page.save() == request)
+        page.receive(-1, json: false)
+        #expect(page.waiting != nil)
+        #expect(page.save() == request)
+        page.receive(201, json: false, body: response())
+        #expect(page.waiting != nil)
         for bad in ["{}", #"{"id":"\#(codes[1])","deleteKey":"\#(codes[8])"}"#,
                     #"{"id":"\#(codes[7])","deleteKey":"\#(codes[7])"}"#] {
             #expect(page.save() == request)

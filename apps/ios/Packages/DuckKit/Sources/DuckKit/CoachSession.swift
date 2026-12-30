@@ -12,10 +12,28 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
     }
 }
 
+public struct WaitingSession: Codable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+    fileprivate let ticket: [String]
+    public let savedAt: Date
+    public var description: String { "Waiting session" }
+    public var debugDescription: String { "Waiting session" }
+
+    public init(_ ticket: CoachTicket, savedAt: Date = .now) {
+        self.ticket = ticket.record(match: ticket.hasMatch)
+        self.savedAt = savedAt
+    }
+
+    public func isFresh(at now: Date = .now) -> Bool {
+        now.timeIntervalSince(savedAt) >= 0 && now.timeIntervalSince(savedAt) < 86_400
+    }
+}
+
 @MainActor @Observable public final class CoachSession: CustomStringConvertible {
     nonisolated public var description: String { "Coach session" }
     private let origin: URL
     private var ticket: CoachTicket?
+    public private(set) var waiting: WaitingSession?
+    public private(set) var shouldClearWaiting = false
     public private(set) var receipt: SessionReceipt?
     public private(set) var note = ""
     public private(set) var gone = false
@@ -33,6 +51,14 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
         self.ticket = ticket
     }
 
+    public init?(_ waiting: WaitingSession, site: RoomSite, now: Date = .now) {
+        guard waiting.isFresh(at: now),
+              let ticket = try? CoachTicket(saved: waiting.ticket, site: site) else { return nil }
+        origin = ticket.invite.site!
+        self.ticket = ticket
+        self.waiting = waiting
+    }
+
     public init?(_ receipt: SessionReceipt, site: RoomSite) {
         guard let base = URL(string: site.origin), !site.origin.isEmpty,
               site.origin == receipt.origin, receipt.valid else { return nil }
@@ -46,6 +72,8 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
 
     func save() -> URLRequest? {
         guard let ticket, !busy else { return nil }
+        waiting = waiting ?? WaitingSession(ticket)
+        shouldClearWaiting = false
         var post = request(.save, "POST", key: ticket.token)
         post.setValue("application/json", forHTTPHeaderField: "Content-Type")
         post.httpBody = Data(#"{"roomId":"\#(ticket.invite.room)"}"#.utf8)
@@ -84,6 +112,11 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
             } else { note = "The link may still work. Try deleting it again." }
             return
         }
+        if action == .save && (400...499).contains(status) && json {
+            ticket = nil
+            waiting = nil
+            shouldClearWaiting = true
+        }
         if status == 0 { note = "Check your connection." }
         else if status == -1 { note = "The room server took too long to answer." }
         else if !json { note = "There is no room server here." }
@@ -96,6 +129,8 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
                 case let saved = SessionReceipt(origin: ticket.saved[0], id: id, deleteKey: key, savedAt: .now), saved.valid {
             receipt = saved
             self.ticket = nil
+            waiting = nil
+            shouldClearWaiting = true
             return
         } else { note = "We could not read the room server reply." }
         if action == .save && (status <= 0 || status >= 500 || (200...299).contains(status)) {
@@ -103,13 +138,14 @@ public struct SessionReceipt: Codable, Sendable, CustomStringConvertible {
         }
     }
 
-    public func send(_ action: Action) async {
+    public func send(_ action: Action, beforeSave: (() -> Void)? = nil) async {
         let next = switch action {
         case .save: save()
         case .open: open()
         case .remove: remove()
         }
         guard let next else { return }
+        if action == .save { beforeSave?() }
         let config = SeasonConnection.configuration
         config.timeoutIntervalForResource = 5
         let session = URLSession(configuration: config)

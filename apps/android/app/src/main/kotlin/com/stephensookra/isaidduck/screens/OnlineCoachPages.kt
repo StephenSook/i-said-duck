@@ -254,6 +254,9 @@ private fun SavedSessionList(sessions: SavedSessions) {
     var selected by remember { mutableStateOf<SessionPanel?>(null) }
     val page = selected
     if (sessions.unreadable) Text("Could not read your saved sessions.")
+    sessions.pending?.let { pending ->
+        QuietButton("One room may be saved. Try again.") { pending.save() }
+    }
     if (page != null) {
         BackHandler { selected = null }
         key(page) { SaveSession(page) }

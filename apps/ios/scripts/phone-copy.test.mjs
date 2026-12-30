@@ -24,6 +24,21 @@ for (const [phone, live, form, words] of [
   })
 }
 
+test('both phones use the same lost-save retry words', () => {
+  for (const file of ['../App/Screens/LiveRoom.swift', app + 'screens/OnlineCoachPages.kt']) {
+    assert.ok(read(file).includes('One room may be saved. Try again.'))
+  }
+})
+
+test('both phones store the waiting ticket before the save request starts', () => {
+  const ios = read(kit + 'CoachSession.swift')
+  const android = read(app + 'OnlineCoach.kt')
+  assert.ok(ios.indexOf('beforeSave?()') < ios.indexOf('session.bytes(for: next'))
+  assert.ok(android.indexOf('sessions.storeWaiting(this)') < android.indexOf('send(request)'))
+  assert.ok(read('../App/RoomLine.swift').includes('waiting session '))
+  assert.ok(read(app + 'LiveRoom.kt').includes('waiting-session:$site'))
+})
+
 for (const [phone, file, seats] of [
   ['iPhone', '../App/Screens/TableScreen.swift', /^\s*seats$/m],
   ['Android', app + 'screens/TableScreen.kt', /for \(seat in Seat.all\)/],

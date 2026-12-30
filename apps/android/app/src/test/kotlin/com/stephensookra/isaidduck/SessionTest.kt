@@ -871,6 +871,42 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    @Test fun waitingTicketIsStoredBeforeSendAndRepeatedReceiptStaysOneRow() {
+        val site = "https://example.org"
+        val codes = (0..9).map { it.toString().repeat(22) }
+        val ticket = CoachTicket(site, codes[0], codes[1], codes.slice(2..6), wall)
+        val body = """{"id":"${codes[8]}","deleteKey":"${codes[9]}"}"""
+        val store = SeatStore(page.activity)
+        page.runOnIdle {
+            val sessions = store.sessions(site)
+            val first = CoachSession(ticket)
+            assertNotNull(first.save())
+            val panel = SessionPanel(first, sessions)
+            assertTrue(sessions.storeWaiting(panel))
+            assertEquals(codes[0], store.readWaitingSession(site)?.ticket?.invite?.room)
+            first.receive(201, true, body)
+            assertTrue(sessions.update(panel))
+            assertNull(store.readWaitingSession(site))
+
+            val retry = CoachSession(ticket)
+            assertNotNull(retry.save())
+            val replay = SessionPanel(retry, sessions)
+            assertTrue(sessions.storeWaiting(replay))
+            retry.receive(201, true, body)
+            assertTrue(sessions.update(replay))
+            assertEquals(1, sessions.pages.size)
+            assertEquals(1, store.readSessions(site).size)
+
+            val refused = CoachSession(ticket)
+            assertNotNull(refused.save())
+            val refusal = SessionPanel(refused, sessions)
+            assertTrue(sessions.storeWaiting(refusal))
+            refused.receive(403, true, "{}")
+            assertTrue(sessions.update(refusal))
+            assertNull(store.readWaitingSession(site))
+        }
+    }
+
     @Test fun aNewSessionRestoresTheDrawingAndSendsTheHeldLock() {
         val first = page.runOnIdle { start() }
         page.runOnIdle {
