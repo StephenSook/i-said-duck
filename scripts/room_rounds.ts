@@ -5,11 +5,12 @@ import { sample } from '../web/src/content.ts'
 import { MAX_ROUNDS } from '../server/src/rules.ts'
 
 // Example coaching choices for the checks only. A live coach supplies the goals.
+// Each team has its own count, so a coach has something to choose by. The ranges come from the same method as the sample season's.
 const drills = [
-  { team: 'Finches', place: 'Low road', hits: 13, alive: 'clear-with-ability' },
-  { team: 'Wrens', place: 'Middle gap', hits: 10, alive: 'go-around' },
-  { team: 'Puffins', place: 'Back yard', hits: 1, alive: 'clear-with-ability' },
-  { team: 'Kites', place: 'Garden', hits: 5, alive: 'clear-with-ability' },
+  { team: 'Finches', place: 'Low road', early: 34, range: [0.516, 0.73], hits: 13, alive: 'clear-with-ability' },
+  { team: 'Wrens', place: 'Middle gap', early: 27, range: [0.387, 0.608], hits: 10, alive: 'go-around' },
+  { team: 'Puffins', place: 'Back yard', early: 30, range: [0.442, 0.661], hits: 1, alive: 'clear-with-ability' },
+  { team: 'Kites', place: 'Garden', early: 23, range: [0.317, 0.535], hits: 5, alive: 'clear-with-ability' },
 ] as const
 
 export function best(h: Habit, state: Habit['state']): Goal['how'] {
@@ -27,7 +28,7 @@ export function buildRooms() {
   const habits: Habit[] = []
   const scenes: SceneRecord[] = []
   const base = sample.habits[0]!
-  for (const { team, place, hits } of drills) {
+  for (const { team, place, early, range, hits } of drills) {
     const { x, y } = sample.world.places.find(p => p.name === place)!.at
     const spot = Array.from({ length: 16 }, (_, i) => {
       const angle = i * Math.PI / 8
@@ -35,14 +36,20 @@ export function buildRooms() {
     })
     const id = 'drill-' + team.toLowerCase()
     let remaining = hits
+    let toMove = early - base.early.hits
     const boxes = base.boxes.map(b => {
-      const hit = b.part === 'early' ? b.hit : remaining-- > 0
+      let hit = b.part === 'early' ? b.hit : remaining-- > 0
+      if (b.part === 'early' && toMove && hit === toMove < 0) {
+        hit = !hit
+        toMove -= Math.sign(toMove)
+      }
       return { ...b, hit, stood: hit ? { x: Math.round(x), y } : null, window: hit ? 'buy' as const : null }
     })
     const later = { ...base.later, hits }
-    habits.push({ ...base, id, team: 'The ' + team, spot, boxes, later,
-      cells: [{ x: Math.round(x), y, level: 0, count: base.early.hits }],
-      timing: { buy: base.early.hits, s0to20: 0, s20to40: 0, after: 0 },
+    habits.push({ ...base, id, team: 'The ' + team, spot, boxes, later, range: [...range],
+      early: { ...base.early, hits: early },
+      cells: [{ x: Math.round(x), y, level: 0, count: early }],
+      timing: { buy: early, s0to20: 0, s20to40: 0, after: 0 },
       state: hits / later.rounds >= 0.4 ? 'alive' : hits / later.rounds <= 0.1 ? 'dead' : 'unclear' })
     const starts = [[20, 48], [29, 48], [36, 47], [51, 19], [47, 11]] as const
     for (let i = 0; i < MAX_ROUNDS; i++) {
