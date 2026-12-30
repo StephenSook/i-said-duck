@@ -65,14 +65,14 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Paint.sun)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
             if (maps != null) LiveBar(state, leave)
-            if (coach.saveFailed) Text("Could not save the room. Keep the app open.")
+            if (coach.saveFailed) Text("Could not save the room. Keep the app open.", Modifier.padding(horizontal = 16.dp))
             val fault = state.fault?.let { Step.Refused(it.field, it.why, it.fix) }
             val page = state.coachPage
             val view = state.view
             val floor = maps?.floor
             if ((coach.ready && page !is CoachPage.Lobby) || coach.finishedSession?.screenLink != null) {
                 var sharing by remember { mutableStateOf(false) }
-                QuietButton("Seats and big screen") { sharing = true }
+                QuietButton("Seats and big screen", Modifier.padding(horizontal = 16.dp)) { sharing = true }
                 if (sharing) androidx.compose.ui.window.Dialog(onDismissRequest = { sharing = false }) {
                     Page("Seats and big screen", Paint.paleSky, null, footer = {
                         MainButton("Back") { sharing = false }

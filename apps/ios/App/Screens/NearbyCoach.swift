@@ -70,6 +70,7 @@ struct NearbyCoach: View {
     @State private var edited = false
     @State private var visibleRound: String?
     @State private var goals: [Goal]?
+    @State private var goalsBefore: [Goal]?
     @State private var refusal: Refusal?
     @State private var finishing = false
     @State private var line = LastLine()
@@ -191,6 +192,7 @@ struct NearbyCoach: View {
                     } else {
                         Button("Change the words") {
                             guard let next = example.choices(state).first else { return }
+                            goalsBefore = goals
                             let map = game.room.content
                             if map.opening(next.scene.id).first == map.opening(current.round.scene.id).first {
                                 sceneID = next.scene.id
@@ -237,6 +239,7 @@ struct NearbyCoach: View {
                 Button("Back to the arrows") {
                     choose(current.round.scene.id)
                     sentence = current.round.wording
+                    goals = goalsBefore
                     desk.cancelRewrite()
                 }.buttonStyle(.quiet)
             }
