@@ -5,7 +5,7 @@ import { Vector3 } from 'three/src/math/Vector3.js'
 import { Vector2 } from 'three/src/math/Vector2.js'
 import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'
 import type { World } from '../map/route.ts'
-import { position, timeline } from './model.ts'
+import { isClose, position, timeline } from './model.ts'
 import { paper } from './paper.ts'
 
 const ink = '#0a1a33'
@@ -92,8 +92,9 @@ export function buildScene(canvas: HTMLCanvasElement, world: World, shown: Local
     }
     // Neutral before entry. Only the reader's window makes a coverage claim.
     band(0, start, '#829cb9')
-    if (!shown.coachReading) band(covered, limit, ink)
-    if (!shown.coachReading && covered > start) {
+    const timed = !shown.coachReading && !isClose(shown)
+    if (timed) band(covered, limit, ink)
+    if (timed && covered > start) {
       const count = Math.max(2, Math.ceil((covered - start) * height / 3))
       const pitch = (covered - start) / (count - 0.6)
       for (let i = 0; i < count; i++) {

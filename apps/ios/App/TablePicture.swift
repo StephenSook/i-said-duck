@@ -153,7 +153,7 @@ enum TableInk {
         band(back, 0, table.start, TableInk.early.opacity(0.35))
         band(front, 0, table.start, TableInk.early.opacity(0.55))
 
-        guard table.coachWord == nil else { return }
+        guard table.timed else { return }
         let stripes = TableInk.stripes(table, secondsPerStripe: 10 / picture.perSecond)
         if !stripes.isEmpty {
             for stripe in stripes { band(back, stripe.lowerBound, stripe.upperBound, Look.deepCoral.opacity(0.35)) }
