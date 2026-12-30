@@ -107,11 +107,10 @@ export async function checkSite(wanted: string, site: string, say: Tools['say'],
   const season = await reads(() => readSeason(address, new AbortController()), pass)
   for (const name of files) {
     const file = await read(address + name + '.json', pass)
-    if (name === clipStem && file.status === 404 && !season?.loadClips) {
-      if (season?.clipIndex) say('This server does not offer clips. The page will show still rounds.')
+    if (name === clipStem && !season?.clipIndex) {
+      if (file.status !== 404) wrong('This season has replays that its round list does not name.')
       continue
     }
-    if (name === clipStem && !season?.loadClips) good = false
     say(name + '.json ' + file.status + ' ' + Buffer.byteLength(file.text) + ' bytes')
     if (file.status !== 200 || file.kept || Buffer.byteLength(file.text) > limit) good = false
   }

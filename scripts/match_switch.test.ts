@@ -125,15 +125,13 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
     if (lent) return new Response(fault === 'room maps' ? '{}' : lent === 'places' || lent === 'habits' ? '{}' : lent === 'maps' ? floors() : text(lent), { headers: { ...headers, 'x-season-version': 'room-' + JUDGE }, status: ['world', 'maps', 'places', ...fault === 'room habits' ? ['habits'] : []].includes(lent) ? 200 : 404 })
     if (pathname === '/solo/now') return new Response(JSON.stringify({ address: fault === 'off' || !pass ? null : '/solo/v1/' }), { headers })
     if (pathname.endsWith('/season/clips.json')) {
-      const open = fault === 'open clips' || (pass && ['clips', 'bad clips'].includes(fault))
+      const open = fault === 'open clips' || (pass && ['clips', 'bad clips', 'spare clips'].includes(fault))
       return new Response(fault === 'bad clips' ? '{}' : film, { status: open ? 200 : 404, headers })
     }
     if (!pass && !(fault === 'open file' && pathname.endsWith('/answers.json'))) return new Response(null, { status: 404, headers })
     const name = pathname.match(/^\/solo\/v1\/(.+)\.json$/)?.[1] ?? ''
     if (name === 'season/habits' && fault.includes('clips')) {
-      return Response.json({ ...JSON.parse(match(text(name))), clipIndex }, {
-        headers: fault === 'old clips' ? headers : { ...headers, 'x-season-clips': '1' },
-      })
+      return Response.json({ ...JSON.parse(match(text(name))), ...(fault !== 'spare clips' && { clipIndex }) }, { headers })
     }
     if (fault === 'rooms' && name === 'rooms') return new Response('{}', { headers })
     if (!Object.values(names).includes(name)) return new Response(null, { status: 404, headers })
@@ -154,8 +152,7 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
   const withClips = await run('clips', true)
   expect(withClips.code).toBe(0)
   expect(withClips.said).toContain('season/clips.json 200 ' + Buffer.byteLength(film) + ' bytes')
-  expect((await run('old clips', true)).code).toBe(0)
-  for (const fault of ['bad clips', 'missing clips']) expect((await run(fault, true)).code).toBe(1)
+  for (const fault of ['bad clips', 'missing clips', 'spare clips']) expect((await run(fault, true)).code).toBe(1)
   const behind = await run('', true)
   expect(behind).toEqual({ code: 0, said: [good.said[0], 'Without the judge link: closed.', ...good.said.slice(2)] })
   for (const [leak, said] of [

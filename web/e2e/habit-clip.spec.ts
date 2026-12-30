@@ -97,21 +97,20 @@ test('reduced motion steps through the still picture', async ({ page }) => {
   }
 })
 
-for (const mode of ['old server', 'missing after opening', 'play']) {
+for (const mode of ['no round list', 'missing after opening', 'play']) {
   test('uploaded habit clips, ' + mode, async ({ page }) => {
     await page.clock.install({ time: MATCH_ENDS - 60_000 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const files = soloFiles(false)
     const json = readFileSync(new URL('../../content/made-up/season/clips.json', import.meta.url), 'utf8')
     const clipIndex = JSON.parse(json, (key, value) => key === 'players' ? undefined : value)
-    Object.assign(files.season, { clipIndex })
+    if (mode !== 'no round list') Object.assign(files.season, { clipIndex })
     const match = (file: unknown) => JSON.stringify(file, (k, v) => k === 'madeUp' ? false : v)
     await page.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/paper/' } }))
     const headers = { 'X-Season-Version': 'paper', 'Cache-Control': 'no-store' }
     for (const key of Object.keys(names) as (keyof typeof names)[]) {
       await page.route('**/solo/paper/' + names[key] + '.json', route => route.fulfill({
-        contentType: 'application/json', body: match(files[key]),
-        headers: mode !== 'old server' && key === 'season' ? { ...headers, 'X-Season-Clips': '1' } : headers,
+        contentType: 'application/json', body: match(files[key]), headers,
       }))
     }
     let loads = 0
@@ -126,7 +125,7 @@ for (const mode of ['old server', 'missing after opening', 'play']) {
     await expect(group.locator('.hb-open')).toBeVisible()
     const open = group.getByRole('button', { name: watch })
     expect(loads).toBe(0)
-    if (mode !== 'old server') {
+    if (mode !== 'no round list') {
       await expect(open).toBeVisible()
       expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(48)
       await enter(open)
