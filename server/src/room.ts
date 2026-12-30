@@ -1,7 +1,7 @@
 // One room, one Durable Object. It takes one message at a time, saves, and only then shows anybody anything.
 // It may be put to sleep between any two messages, so nothing that matters lives only in memory.
 import { DurableObject } from 'cloudflare:workers'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomInt } from 'node:crypto'
 import type { ClientMsg, Draft, Fault, PublicScene, Role, RoomCreated, Seat, ServerMsg, SessionCreated } from '@duck/contracts'
 import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { sealBytes } from '@duck/contracts/seal'
@@ -45,6 +45,8 @@ export class Room extends DurableObject<Env> {
   private readonly pace = new Map<WebSocket, { left: number; at: number; over: number }>()
   /** Tests plant a leak here to prove they would catch one. */
   view = viewFor
+  /** Which round a new room starts on. Tests that must know it set this. */
+  draw: (n: number) => number = randomInt
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -251,7 +253,7 @@ export class Room extends DurableObject<Env> {
 
   private tools(): Tools {
     return {
-      now: Date.now(), salt: secret, rounds: this.rounds,
+      now: Date.now(), draw: this.draw, salt: secret, rounds: this.rounds,
       seal: (...parts) => createHash('sha256').update(sealBytes(...parts)).digest('hex'),
     }
   }

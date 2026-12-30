@@ -3,12 +3,15 @@ import { runInDurableObject } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import type { Draft, Point, SessionCreated, SessionOpened } from '@duck/contracts'
 import { beforeEach, describe, expect, it } from 'vitest'
-import made from '../rounds/made-up.json' with { type: 'json' }
-import { WORDS, type Table, arrow, inside, lock, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
+import made from '../../content/made-up/room-rounds.json' with { type: 'json' }
+import { ROUNDS, WORDS, type Table, arrow, inside, lock, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
 
 const plain = (path: Point[]): Draft => ({ path, leaveAt: 0, stamp: null, endLevel: 0 })
-const THROUGH = plain([{ x: 20, y: 48 }, { x: 20, y: 36 }])
-const AROUND = plain([{ x: 20, y: 48 }, { x: 16, y: 46 }])
+/** Where seat 1 stands. There is a wall of the made-up map straight above, and open floor to the left. */
+const DOT = (({ x, y }) => ({ x, y }))(ROUNDS[0]!.scene.players.find((p) => p.seat === 1)!)
+const THROUGH = plain([DOT, { x: DOT.x, y: 36 }])
+const AROUND = plain([DOT, { x: DOT.x - 4, y: DOT.y - 2 }])
+const BLOCKED = plain([DOT, { x: DOT.x - 6, y: DOT.y }])
 const BEHIND = { field: 'path', why: 'That is behind a wall.', fix: 'Drag from your dot and go around it.' }
 
 const seatOne = (t: Table, draft: Draft) => t.players[0]!.ask({ type: 'lock', roundId: 'round-1', draft })
@@ -83,7 +86,7 @@ describe('match rounds', () => {
     await set('MATCH_VERSION', version)
   }
   /** Not a wall of the made-up map. It stands between seat 1 and AROUND. */
-  const WALL = [{ x: 17, y: 40 }, { x: 18.9, y: 40 }, { x: 18.9, y: 51 }, { x: 17, y: 51 }]
+  const WALL = [{ x: DOT.x - 3, y: 40 }, { x: DOT.x - 1.1, y: 40 }, { x: DOT.x - 1.1, y: 51 }, { x: DOT.x - 3, y: 51 }]
   const start = async () => {
     const t = await sitDown()
     await startRound(t)
@@ -98,12 +101,11 @@ describe('match rounds', () => {
   for (const as of ['world', 'maps'] as const) it(`use the walls that were uploaded with them, from ${as}`, async () => {
     await upload('v1', [WALL], as)
     const t = await start()
-    const blocked = plain([{ x: 20, y: 48 }, { x: 14, y: 48 }])
-    expect((await seatOne(t, blocked)).why).toBe(BEHIND.why)
+        expect((await seatOne(t, BLOCKED)).why).toBe(BEHIND.why)
     expect((await seatOne(t, THROUGH)).refused).toBeNull() // the made-up wall is not on this map
     await finish(t)
     const { id } = await save(t)
-    const reply = await visit(id, blocked)
+    const reply = await visit(id, BLOCKED)
     expect([reply.status, await reply.json()]).toEqual([422, BEHIND])
     expect((await visit(id, THROUGH)).status).toBe(200)
   })
@@ -111,7 +113,7 @@ describe('match rounds', () => {
     await upload('v1', [WALL])
     const t = await start()
     await upload('v2', [WALL.map((p) => ({ ...p, y: p.y - 20 }))])
-    expect((await seatOne(t, plain([{ x: 20, y: 48 }, { x: 14, y: 48 }]))).refused).toBeNull()
+    expect((await seatOne(t, BLOCKED)).refused).toBeNull()
   })
   it('a visitor whose page is older than the newest upload is held to that older map too', async () => {
     await upload('v1', [])
@@ -119,7 +121,7 @@ describe('match rounds', () => {
     await finish(t)
     const { id } = await save(t)
     await upload('v2', [WALL])
-    expect((await visit(id, plain([{ x: 20, y: 48 }, { x: 14, y: 48 }]))).status).toBe(200)
+    expect((await visit(id, BLOCKED)).status).toBe(200)
   })
   it('a visitor whose page shows another upload keeps an arrow that is clear there, until that upload is deleted', async () => {
     await upload('v0', [])
@@ -127,10 +129,9 @@ describe('match rounds', () => {
     const t = await start()
     await finish(t)
     const { id } = await save(t)
-    const blocked = plain([{ x: 20, y: 48 }, { x: 14, y: 48 }])
-    expect((await visit(id, blocked)).status).toBe(200)
+        expect((await visit(id, BLOCKED)).status).toBe(200)
     await env.DB.prepare("UPDATE match_versions SET ready = -1 WHERE version = 'v0'").run()
-    expect((await visit(id, blocked)).status).toBe(422)
+    expect((await visit(id, BLOCKED)).status).toBe(422)
   })
   it('a room reads the walls of its own upload, and only once', async () => {
     await upload('v0', [])
@@ -144,8 +145,7 @@ describe('match rounds', () => {
       } }
       Object.assign(room, { env: { ...env, DB: db } })
     })
-    const blocked = plain([{ x: 20, y: 48 }, { x: 14, y: 48 }])
-    for (let n = 0; n < 3; n++) expect((await seatOne(t, blocked)).why).toBe(BEHIND.why)
+        for (let n = 0; n < 3; n++) expect((await seatOne(t, BLOCKED)).why).toBe(BEHIND.why)
     for (const seat of [2, 3, 4, 5] as const) expect((await lock(t, seat)).refused).toBeNull()
     expect(asked.sort()).toEqual(['v1 solo/maps', 'v1 solo/world'])
     expect(await inside(t, (_, ctx) => (ctx.storage.kv.get<{ walls: unknown }[]>('floors'))![0]!.walls)).toEqual([WALL]) // kept with the room, also while it sleeps
@@ -156,7 +156,7 @@ describe('match rounds', () => {
     await env.DB.prepare("UPDATE match_files SET name = 'away' || name WHERE name LIKE 'solo/%'").run()
     expect((await lock(t, 2)).refused).toBeNull()
     await env.DB.prepare("UPDATE match_files SET name = substr(name, 5) WHERE name LIKE 'away%'").run()
-    expect((await seatOne(t, plain([{ x: 20, y: 48 }, { x: 14, y: 48 }]))).why).toBe(BEHIND.why)
+    expect((await seatOne(t, BLOCKED)).why).toBe(BEHIND.why)
   })
   it('no walls, or walls that cannot be read: the room goes on and takes the arrow', async () => {
     await upload('v1', [WALL])

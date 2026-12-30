@@ -8,18 +8,25 @@ import { MADE_UP } from '../src/rounds.ts'
 import type { RoomState } from '../src/rules.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
+/** The habit these tests play. Its early hits are rarely seen later, so its last line says to skip the check. */
+export const HABIT = MADE_UP.habits.find((h) => h.state === 'dead')!
+/** Its rounds, each followed by the one it leads to. A test room starts on the first. */
+export const ROUNDS = MADE_UP.scenes.filter((s) => s.habitId === HABIT.id)
+/** The habit on Low road, for the tests where somebody has to walk to the spot and clear it, and its rounds. */
+export const LOW = MADE_UP.habits.find((h) => h.id === 'drill-finches')!
+export const LOW_ROUNDS = MADE_UP.scenes.filter((s) => s.habitId === LOW.id)
 export const WORDS = 'Somebody clear the low road first.'
 export const GOALS: Goal[] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
 export const web = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://duck.test${path}`, init))
 
 /** Each seat ends on its own number, so a leaked arrow can be told apart in plain text. */
-export const mark = (seat: Seat, scene = 0) => {
-  const me = MADE_UP.scenes[scene]!.scene.players.find((p) => p.seat === seat)!
+export const mark = (seat: Seat, scene = 0, rounds = ROUNDS) => {
+  const me = rounds[scene]!.scene.players.find((p) => p.seat === seat)!
   return +(me.x + 2 + seat / 1000 + 0.0004).toFixed(4)
 }
-export const arrow = (seat: Seat, more: Partial<Draft> = {}, scene = 0): Draft => {
-  const me = MADE_UP.scenes[scene]!.scene.players.find((p) => p.seat === seat)!
-  return { path: [{ x: me.x, y: me.y }, { x: mark(seat, scene), y: me.y }], leaveAt: 1, stamp: null, endLevel: 0, ...more }
+export const arrow = (seat: Seat, more: Partial<Draft> = {}, scene = 0, rounds = ROUNDS): Draft => {
+  const me = rounds[scene]!.scene.players.find((p) => p.seat === seat)!
+  return { path: [{ x: me.x, y: me.y }, { x: mark(seat, scene, rounds), y: me.y }], leaveAt: 1, stamp: null, endLevel: 0, ...more }
 }
 
 export class Phone {
@@ -95,10 +102,13 @@ export async function sitDown(): Promise<Table> {
   const screen = await Phone.join(room.roomId, { seatCode: room.screenCode })
   const players: Phone[] = []
   for (const code of room.seatCodes) players.push(await Phone.join(room.roomId, { seatCode: code }))
-  return { room, stub: env.ROOMS.getByName(room.roomId), coach, screen, players }
+  const stub = env.ROOMS.getByName(room.roomId)
+  // A room starts on a round drawn by chance. A test must know where its players stand, so this one starts on the first.
+  await runInDurableObject(stub, (instance) => { (instance as Room).draw = () => 0 })
+  return { room, stub, coach, screen, players }
 }
 export async function startRound(t: Table, wording = WORDS) {
-  await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+  await t.coach.ask({ type: 'pick', habitId: HABIT.id })
   await t.coach.ask({ type: 'seal', roundId: 'round-1', wording, goals: GOALS })
 }
 export const lock = (t: Table, seat: Seat, more: Partial<Draft> = {}, roundId = 'round-1', scene = 0) =>

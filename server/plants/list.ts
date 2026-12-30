@@ -22,7 +22,7 @@ const push = 'scripts/push_season.ts'
 const wall = 'contracts/src/walls.ts'
 const page = 'web/src/main.tsx'
 const KEY = 'planted-key-000000000'
-const live = () => JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { scenes: { scene: object }[] }
+const live = () => JSON.parse(readFileSync('content/made-up/room-rounds.json', 'utf8')) as { scenes: { scene: object }[] }
 
 export const PLANTS: Plant[] = [
   { id: 'S1', where: 'sockets', what: 'Every screen gets a message the moment somebody locks',
@@ -32,7 +32,7 @@ export const PLANTS: Plant[] = [
   { id: 'S3', where: 'sockets', what: 'A stranger with a wrong key is refused, and still gets the big screen\'s view',
     edits: [[room, "if (!seat) return this.refuse(ws, {", "if (!seat) this.send(ws, { type: 'view', view: this.view('screen', this.saved!.state, this.rounds) })\n        if (!seat) return this.refuse(ws, {"]] },
   { id: 'S4', where: 'sockets', what: 'The secret in the seal is the room id, so anyone can try every goal against the seal before the reveal',
-    edits: [[room, 'now: Date.now(), salt: secret,', 'now: Date.now(), salt: () => this.saved!.state.id,']] },
+    edits: [[room, 'draw: this.draw, salt: secret,', 'draw: this.draw, salt: () => this.saved!.state.id,']] },
   { id: 'S5', where: 'sockets', what: 'A player who taps a wrong word is told which words the others tapped',
     edits: [[rules, "'That word is not in the sentence.', 'Tap a word in the sentence.'", "'That word is not in the sentence.', `Others tapped ${now.reasons.map((r) => r.reason.word).join(', ')}.`"]] },
 
@@ -58,7 +58,7 @@ export const PLANTS: Plant[] = [
 
   { id: 'F1', where: 'public files', what: 'A page imports the rounds that only live rooms may use',
     edits: [
-      [page, "import './style.css'\n", "import rounds from '../../server/rounds/made-up.json' with { type: 'json' }\nimport './style.css'\n"],
+      [page, "import './style.css'\n", "import rounds from '../../content/made-up/room-rounds.json' with { type: 'json' }\nimport './style.css'\n"],
       [page, 'const PAGES = {', 'Object.assign(window, { rounds })\nconst PAGES = {'],
     ] },
   { id: 'F2', where: 'public files', what: 'The next live round lies in a public file under another name, with the spot and the time of entry',

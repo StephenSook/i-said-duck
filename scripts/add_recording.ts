@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import type { Shown } from '@duck/contracts'
-import { MADE_UP } from '../server/src/rounds.ts'
+import { PLAYED } from '../server/src/rounds.ts'
 import { released, withRecordings } from '../web/src/local/recordingMaps.ts'
 import { sample, type Released, type Header, type RecordedRound, type RecordedSession, type SavedArrows } from '../web/src/content.ts'
 import { ABILITIES, placesFor } from '../web/src/ground.ts'
@@ -22,8 +22,8 @@ const privateWords = /[\p{C}@\u2013\u2014\u2018-\u201d]|https?:|www\.|\d{6,}|\d:
 const incomplete = 'Use a finished session with one answer from each of the same five seats in every round.'
 
 function release(round: Shown, extra: Released) {
-  const record = MADE_UP.scenes.find(r => r.scene.id === round.scene.id)
-  const habit = MADE_UP.habits.find(h => h.id === record?.habitId)
+  const record = PLAYED.scenes.find(r => r.scene.id === round.scene.id)
+  const habit = PLAYED.habits.find(h => h.id === record?.habitId)
   const walks = record && placesFor(record.scene)
   if (!record || !habit || !walks || walks.length !== sample.world.places.length)
     throw new Refusal('Use a known made-up room or practice round.')
@@ -91,7 +91,7 @@ export async function convert(input: unknown, consent: string, people: number, o
     throw new Refusal('Check each new sentence for names and private details, then repeat it exactly with --approve-words.')
   // Do not publish the id of an unseen next round.
   for (const record of additions.scenes) {
-    const next = MADE_UP.scenes.find(s => s.scene.id === record.scene.id)?.similarId ?? record.similarId
+    const next = PLAYED.scenes.find(s => s.scene.id === record.scene.id)?.similarId ?? record.similarId
     record.similarId = additions.scenes.some(s => s.scene.id === next) ? next : record.scene.id
   }
   return { madeUp: true, group, people, consent, rounds,
