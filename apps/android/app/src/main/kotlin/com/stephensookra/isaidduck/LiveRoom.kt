@@ -390,7 +390,8 @@ internal class Session(
             else store.repairDrawing(saved)
         }
         pad.onSketch = { if (state.view is View.Drawing) keep(dragging = true) }
-        player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update, now)
+        player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update, now,
+            elapsedMs = android.os.SystemClock::elapsedRealtime)
         player.start()
     }
 

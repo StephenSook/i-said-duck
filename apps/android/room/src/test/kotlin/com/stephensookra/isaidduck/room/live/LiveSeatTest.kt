@@ -158,10 +158,81 @@ class LiveSeatTest {
         }
     }
 
-    private val seat = LiveSeat("made-up-code-3", ::after, { Fake(it).also(lines::add) })
+    private val seat = LiveSeat("made-up-code-3", ::after, { Fake(it).also(lines::add) }, elapsedMs = { time })
     private val lock = Json.decodeFromString<ClientMsg>(fixture("lock", "client"))
     private val guess = assertIs<ClientMsg.Guess>(Json.decodeFromString<ClientMsg>(fixture("guess", "client")))
     private val skip = ClientMsg.Skip(guess.roundId)
+
+    private fun reveal() {
+        seat.start()
+        line.welcome()
+        line.page()
+        line.page("revealed")
+        assertTrue(tasks.any { it.due == 600L })
+        assertEquals(3, seat.state.countdown)
+    }
+
+    @Test fun countdownOnceEvenWhenTheReadingChanges() {
+        reveal()
+        advance(700)
+        line.page("revealed-corrected")
+        assertTrue(tasks.any { it.due == 1200L })
+        assertEquals(2, seat.state.countdown)
+        advance(600)
+        assertEquals(1, seat.state.countdown)
+        advance(600)
+        assertNull(seat.state.countdown)
+        line.page("revealed")
+        assertEquals(15000L, tasks.single().due)
+    }
+
+    @Test fun countdownDoesNotWaitForMissedBeatsAfterSleep() {
+        reveal()
+        time = 2000
+        seat.checkTime()
+        assertNull(seat.state.countdown)
+        assertEquals(15000L, tasks.single().due)
+    }
+
+    @Test fun countdownLostLineAndReturn() {
+        reveal()
+        line.events.lost()
+        assertNull(seat.state.countdown)
+        advance(1000)
+        line.welcome()
+        line.page("revealed")
+        assertEquals(16000L, tasks.single().due)
+        assertNull(seat.state.countdown)
+        line.events.message(fixture("view-drawing").replace("made-up-round-1", "made-up-round-2"))
+        seat.close()
+        seat.start()
+        line.welcome()
+        line.page("revealed-compare")
+        assertEquals(16000L, tasks.single().due)
+        assertNull(seat.state.countdown)
+    }
+
+    @Test fun countdownNewRoundAfterLateJoin() {
+        seat.start()
+        line.welcome()
+        line.page("revealed")
+        assertEquals(15000L, tasks.single().due)
+        line.events.message(fixture("view-drawing").replace("made-up-round-1", "made-up-round-2"))
+        line.page("revealed-compare")
+        assertTrue(tasks.any { it.due == 600L })
+        assertEquals(3, seat.state.countdown)
+        line.page("finished")
+        assertNull(seat.state.countdown)
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test fun countdownRefusalIsImmediate() {
+        reveal()
+        line.events.message(fixture("refused"))
+        assertEquals("roundId", seat.state.fault?.field)
+        assertNull(seat.state.countdown)
+        assertEquals(15000L, tasks.single().due)
+    }
 
     @Test fun unreadableUpdateGetsAFreshViewWithTheSameKey() {
         seat.start()

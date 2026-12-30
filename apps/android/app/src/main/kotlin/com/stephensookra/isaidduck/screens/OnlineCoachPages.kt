@@ -59,7 +59,7 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
             val page = state.coachPage
             val view = state.view
             val floor = maps?.floor
-            if (view is View.Revealed && maps != null && floor != null && !state.canRejoin) {
+            if (view is View.Revealed && maps != null && floor != null && !state.canRejoin && !coach.expired) {
                 key(view.now.id) { CoachResult(coach, maps, floor, view, fault) }
             } else key(page?.javaClass, view?.javaClass, state.canRejoin) {
                 Page("Live room", if (view is View.Finished) Paint.night else Paint.paleSky, null, footer = {
@@ -207,10 +207,11 @@ private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: 
     }
     Page("Live room", Paint.paleSky, null, footer = {}) {
         Fault(fault)
-        LiveReveal(maps, floor, view, null, null, position) { table = true }
-        if (now.id != "round-6") MainButton("Change the words", enabled = coach.ready) {
-            coach.send(CoachAction.Next(now.id))
+        LiveReveal(maps, floor, view, coach.state, position, { table = true }) {
+            if (now.id != "round-6") MainButton("Change the words", enabled = coach.ready) {
+                coach.send(CoachAction.Next(now.id))
+            }
+            MainButton("Write the last line", enabled = coach.ready) { coach.finishing = true }
         }
-        MainButton("Write the last line", enabled = coach.ready) { coach.finishing = true }
     }
 }

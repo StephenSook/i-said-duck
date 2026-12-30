@@ -88,6 +88,7 @@ internal class OnlineCoach(
         state = SeatState(token = room.coachToken)
         live = LiveSeat("", ::after, { dial(room.invite, it) }, coachToken = room.coachToken,
             packedMaps = content.examples.map { it.world.name }.toSet(), match = room.match,
+            elapsedMs = android.os.SystemClock::elapsedRealtime,
             changed = ::update, finish = { it.copy(view = it.display(maps.floor ?: content), finishedRound = null) })
         if (active) live?.start()
     }

@@ -24,6 +24,9 @@ val View.waitingForRoom: Boolean
         is View.Revealed, is View.Finished -> false
     }
 
+private const val BEAT_MS = 600L
+fun countNumber(elapsedMs: Long) = (3 - elapsedMs / BEAT_MS).coerceAtLeast(0).toInt()
+
 data class SeatState(
     val status: Status = Status.Joining,
     val seat: Seat? = null,
@@ -36,6 +39,7 @@ data class SeatState(
     val finishedRound: LiveShown? = null,
     val coachPage: CoachPage? = null,
     val sending: Boolean = false,
+    val countdown: Int? = null,
 ) {
     val held get() = pending != null && status != Status.Online
 
@@ -98,6 +102,7 @@ class LiveSeat(
     coachToken: String? = null,
     private val packedMaps: Set<String> = emptySet(),
     match: Boolean = false,
+    private val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private val coaching = coachToken != null
     var state = if (coaching) SeatState(token = coachToken) else initial
@@ -105,6 +110,7 @@ class LiveSeat(
             field = value
             changed(value)
         }
+    private val seenReveals = mutableSetOf<String>()
     private var missed = false
     private var tries = 0
     private var lockSends = if (initial.pending is ClientMsg.Lock) 1 else 0
@@ -119,6 +125,7 @@ class LiveSeat(
     val matchTimeLeft get() = if (hasMatch) MATCH_ENDS - now() else Long.MAX_VALUE
 
     fun checkTime() {
+        current?.tickCount()
         cutoff?.invoke()
         cutoff = null
         if (!hasMatch || state.status == Status.Closed) return
@@ -195,8 +202,49 @@ class LiveSeat(
         private var silence: Cancel? = null
         private var ping: Cancel? = null
         private var welcomed = false
+        // Belongs to this connection. A restored drawing cannot start a count on the first view.
+        private var waitingRound: String? = null
+        private var began = 0L
+        private var beat: Cancel? = null
+
+        private fun cancelCount() {
+            beat?.invoke()
+            beat = null
+        }
+
+        // Handler delays pause in deep sleep. On resume, skip beats that have already passed.
+        fun tickCount() {
+            if (current !== this || state.countdown == null) return
+            if (matchEnded) return end(Status.Closed)
+            cancelCount()
+            val elapsed = elapsedMs() - began
+            val number = countNumber(elapsed).takeIf { it > 0 }
+            if (number != null) beat = after(BEAT_MS - elapsed % BEAT_MS, ::tickCount)
+            if (number != state.countdown) state = state.copy(countdown = number)
+        }
+
+        private fun countdown(page: View, fault: ServerMsg.Refused?): Int? {
+            if (page !is View.Revealed) {
+                cancelCount()
+                waitingRound = when (page) {
+                    is View.Drawing -> page.round.id
+                    is View.Guessing -> page.round.id
+                    else -> null
+                }
+                return null
+            }
+            val id = page.now.id
+            if (!seenReveals.add(id)) return state.countdown.takeIf { (state.view as? View.Revealed)?.now?.id == id }
+            cancelCount()
+            if (waitingRound != id || fault != null) return null
+            began = elapsedMs()
+            beat = after(BEAT_MS, ::tickCount)
+            return countNumber(0)
+        }
 
         fun stop() {
+            cancelCount()
+            if (state.countdown != null) state = state.copy(countdown = null)
             silence?.invoke()
             ping?.invoke()
             line.close()
@@ -290,8 +338,10 @@ class LiveSeat(
                         if (current !== this) return
                         answered()
                         missed = false
+                        cancelCount()
+                        waitingRound = (reply.page as? CoachPage.Waiting)?.round?.id
                         if (reply.page is CoachPage.Waiting) reply.page.openAfter(state.coachPage, now())
-                        state = state.copy(status = Status.Online, coachPage = reply.page, view = null,
+                        state = state.copy(status = Status.Online, coachPage = reply.page, view = null, countdown = null,
                             sending = false, fault = state.fault.takeIf { state.status == Status.Online })
                         return
                     }
@@ -314,9 +364,9 @@ class LiveSeat(
                     missed = false
                     answered()
                     if (!welcomed) return end(Status.Failed, msg)
-                    state = if (msg.field == "scene.madeUp") {
-                        state.copy(view = null, pending = null, guess = null, fault = msg)
-                    } else state.copy(fault = msg, pending = null, sending = false)
+                    cancelCount()
+                    val refused = state.copy(fault = msg, pending = null, sending = false, countdown = null)
+                    state = if (msg.field == "scene.madeUp") refused.copy(view = null, guess = null) else refused
                 }
                 is ServerMsg.Page -> {
                     val page = msg.view
@@ -349,6 +399,7 @@ class LiveSeat(
                             ServerMsg.Refused("roundId", "The words changed.", "Read the new words and draw again.")
                         (action is ClientMsg.Lock || action is ClientMsg.Say) && page !is View.Drawing && page !is View.Guessing ->
                             ServerMsg.Refused("phase", "The round moved on.", "Check the reveal for your answer.")
+                        page is View.Revealed && waitingRound == page.now.id -> state.fault
                         greeting || page != state.view -> null
                         else -> state.fault
                     }
@@ -361,7 +412,7 @@ class LiveSeat(
                         else -> null
                     }
                     state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess,
-                        coachPage = null, sending = false)
+                        coachPage = null, sending = false, countdown = countdown(page, fault))
                     if (greeting && pending != null) send(pending)
                 }
             }
