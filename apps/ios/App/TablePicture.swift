@@ -74,6 +74,24 @@ private struct SidewaysDrag: UIGestureRecognizerRepresentable {
     }
 }
 
+enum TableInk {
+    static let early = Color(hex: 0x829CB9)
+    static func ribbon(_ seat: Seat, following: Seat?) -> Color {
+        following == nil ? Look.deepSky : seat == following ? Look.ink : Color(hex: 0x4F7391)
+    }
+
+    static func stripes(_ table: TableModel, secondsPerStripe: Double) -> [ClosedRange<Double>] {
+        let open = table.covered - table.start
+        guard open > 0 else { return [] }
+        let count = max(2, ceil(open / secondsPerStripe))
+        let pitch = open / (count - 0.5)
+        return (0..<Int(count)).map {
+            let start = table.start + Double($0) * pitch
+            return start...(start + pitch / 2)
+        }
+    }
+}
+
 @MainActor private struct TableDrawing {
     let table: TableModel
     let picture: TableProjection
@@ -85,8 +103,6 @@ private struct SidewaysDrag: UIGestureRecognizerRepresentable {
 
     private static let inside = Color(hex: 0x3A4A66)
     private static let walls = Color(hex: 0xBDCFE2)
-    private static let early = Color(hex: 0x829CB9)
-    private static let faint = Color(hex: 0x4F7391)
 
     /// The eye looks down, so everything above the sheet is in front of it, and everything below is seen through it.
     func draw(in context: GraphicsContext) {
@@ -133,18 +149,15 @@ private struct SidewaysDrag: UIGestureRecognizerRepresentable {
             guard second >= low, second <= high else { return }
             context.stroke(shape(table.spot.map { picture.place($0, at: second) }), with: .color(colour), style: StrokeStyle(lineWidth: wide, lineJoin: .round))
         }
-        if low == 0 { context.fill(shape(table.spot.map { picture.place($0) }), with: .color(Self.early.opacity(0.5))) }
-        band(back, 0, table.start, Self.early.opacity(0.35))
-        band(front, 0, table.start, Self.early.opacity(0.55))
+        if low == 0 { context.fill(shape(table.spot.map { picture.place($0) }), with: .color(TableInk.early.opacity(0.5))) }
+        band(back, 0, table.start, TableInk.early.opacity(0.35))
+        band(front, 0, table.start, TableInk.early.opacity(0.55))
 
         guard table.coachWord == nil else { return }
-        let open = table.covered - table.start
-        if open > 0 {
-            let count = max(2, (open * picture.perSecond / 10).rounded(.up))
-            let pitch = open / (count - 0.5)
-            let stripes = (0..<Int(count)).map { table.start + pitch * Double($0) }
-            for stripe in stripes { band(back, stripe, stripe + pitch / 2, Look.deepCoral.opacity(0.35)) }
-            for stripe in stripes { band(front, stripe, stripe + pitch / 2, Look.deepCoral) }
+        let stripes = TableInk.stripes(table, secondsPerStripe: 10 / picture.perSecond)
+        if !stripes.isEmpty {
+            for stripe in stripes { band(back, stripe.lowerBound, stripe.upperBound, Look.deepCoral.opacity(0.35)) }
+            for stripe in stripes { band(front, stripe.lowerBound, stripe.upperBound, Look.deepCoral) }
             for side in [front[0], front[front.count - 1]] {
                 let (from, to) = (max(table.start, low), min(table.covered, high))
                 if from < to { context.stroke(Path { $0.addLines([picture.place(side, at: from), picture.place(side, at: to)]) }, with: .color(Look.deepCoral), lineWidth: 2) }
@@ -157,7 +170,7 @@ private struct SidewaysDrag: UIGestureRecognizerRepresentable {
 
     // MARK: the paths
 
-    private func colour(_ ribbon: Ribbon) -> Color { following == nil ? Look.deepSky : ribbon.id == following ? Look.ink : Self.faint }
+    private func colour(_ ribbon: Ribbon) -> Color { TableInk.ribbon(ribbon.id, following: following) }
 
     private func draw(_ piece: [Moment], of ribbon: Ribbon, in context: GraphicsContext) {
         guard piece.count > 1 else { return }

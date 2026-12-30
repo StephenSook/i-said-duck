@@ -84,13 +84,21 @@ public struct TableProjection {
 
     /// The seat whose number, or whose path, is under a finger. `second` is where the yellow dots are.
     public func seat(at tap: CGPoint, labels: [CGRect], second: Double) -> Seat? {
-        if let label = labels.firstIndex(where: { $0.insetBy(dx: -6, dy: -6).contains(tap) }) { return table.ribbons[label].id }
+        table.seat(at: tap, labels: labels, second: second, project: place)
+    }
+}
+
+extension TableModel {
+    public func seat(at tap: CGPoint, labels: [CGRect], second: Double, project: (Moment) -> CGPoint?) -> Seat? {
+        if let label = labels.firstIndex(where: { $0.insetBy(dx: -6, dy: -6).contains(tap) }) { return ribbons[label].id }
         let finger = Point(x: tap.x, y: tap.y)
-        let near = table.ribbons.map { ribbon in
-            let line = (ribbon.moments + (second > ribbon.end.second ? [ribbon.at(second)] : [])).map { Point(x: place($0).x, y: place($0).y) }
+        let near = ribbons.map { ribbon in
+            let moments = ribbon.moments + (second > ribbon.end.second ? [ribbon.at(second)] : [])
+            let line = moments.compactMap(project).map { Point(x: $0.x, y: $0.y) }
+            guard line.count == moments.count else { return Double.infinity }
             return zip(line, line.dropFirst()).reduce(Double.infinity) { min($0, metres(from: finger, toLine: $1.0, $1.1)) }
         }
         guard let closest = near.indices.min(by: { near[$0] < near[$1] }), near[closest] <= 22 else { return nil }
-        return table.ribbons[closest].id
+        return ribbons[closest].id
     }
 }

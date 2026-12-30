@@ -1,3 +1,4 @@
+import ARKit
 import DuckKit
 import SwiftUI
 
@@ -7,6 +8,13 @@ struct TableScreen: View {
     @State private var turn = -0.55
     @State private var second: Double
     @State private var following: Seat?
+    @State private var camera = false
+    private static let printed = Bundle.main.resourceURL.flatMap { try? PrintedMap(folder: $0) }
+    private var card: PrintedMap? {
+        guard ARImageTrackingConfiguration.isSupported, ARWorldTrackingConfiguration.isSupported,
+              let card = Self.printed, card.fits(table) else { return nil }
+        return card
+    }
     private let rows: [String]
     private let solo: Bool
     private let back: () -> Void
@@ -29,6 +37,21 @@ struct TableScreen: View {
     private var status: TableModel.Status { table.status(at: second) }
 
     var body: some View {
+        Group {
+            if camera, let card {
+                CardCamera(card: card, table: table, second: second, following: following, onFollow: follow, back: { camera = false }) {
+                    details
+                }
+            } else {
+                ordinary
+            }
+        }
+        .background(Look.paleSky.ignoresSafeArea())
+        .onAppear { Sides.mayTurn = true }
+        .onDisappear { Sides.mayTurn = false }
+    }
+
+    private var ordinary: some View {
         HStack(spacing: 0) {
             if wide {
                 VStack(spacing: 0) {
@@ -38,30 +61,39 @@ struct TableScreen: View {
                 .frame(width: width * 0.55)
             }
             Page(tone: Look.paleSky) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Title(text: TableWords.title)
-                    if solo {
-                        Text("\(table.ribbons.count == 5 ? TableWords.all : "You drew every answer.") \(TableWords.guide)")
-                    } else {
-                        Text(table.ribbons.isEmpty ? "Nobody answered" : TableWords.guide)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    // As wide as the screen, and low enough that the slider is under it.
-                    if !wide { picture.frame(height: min(width, height * 0.5)).padding(.horizontal, -16) }
-                    clock
-                    Text(TableWords.window(table)).font(.strong)
-                    if table.coachWord == nil { Text(TableWords.ring(table)).font(.small) }
-                    if let line = table.feelLine { Text(line) }
-                }
-                seats
+                heading
+                details
             } footer: {
                 Button("Back to the arrows", action: back).buttonStyle(.main)
             }
         }
-        .background(Look.paleSky.ignoresSafeArea())
-        .onAppear { Sides.mayTurn = true }
-        .onDisappear { Sides.mayTurn = false }
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if !camera { Title(text: TableWords.title) }
+            if solo {
+                Text("\(table.ribbons.count == 5 ? TableWords.all : "You drew every answer.") \(TableWords.guide)")
+            } else {
+                Text(table.ribbons.isEmpty ? "Nobody answered" : TableWords.guide)
+            }
+        }
+    }
+
+    @ViewBuilder private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !camera && !wide { picture.frame(height: min(width, height * 0.5)).padding(.horizontal, -16) }
+            clock
+            if camera { heading }
+            if !camera, card != nil {
+                Button("Show it on the printed card") { camera = true }
+                    .buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+            }
+            Text(TableWords.window(table)).font(.strong)
+            if table.coachWord == nil { Text(TableWords.ring(table)).font(.small) }
+            if let line = table.feelLine { Text(line) }
+        }
+        seats
     }
 
     private var picture: some View {
@@ -105,7 +137,7 @@ struct TableScreen: View {
                     let next = way == .increment ? second.rounded(.down) + 1 : second.rounded(.up) - 1
                     second = min(max(next, 0), table.end)
                 }
-            if !wide || textSize.isAccessibilitySize { turns }
+            if !camera && (!wide || textSize.isAccessibilitySize) { turns }
             // The longest of these lines always has its room, at every text size, so nothing jumps when a seat is chosen.
             ZStack(alignment: .topLeading) {
                 ForEach(table.ribbons, id: \.id) { ribbon in

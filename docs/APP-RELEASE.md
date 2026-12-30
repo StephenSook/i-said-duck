@@ -31,7 +31,8 @@ Decided on December 28, 2026. `ITSAppUsesNonExemptEncryption` is `false`.
 
 ## Privacy answers
 
-- The microphone turns words into text on the phone. The camera reads a seat code. No sound and no picture is kept.
+- The microphone turns words into text on the phone. The app keeps no sound.
+- The camera reads a seat code. On supported iPhones and iPads it can also show arrows on the printed Pondside card. Camera pictures stay on the device. The app does not save them.
 - In a live room, the words, arrows and reasons go to our server and are gone after 24 hours. In a room with no internet they never go to a server.
 - `PrivacyInfo.xcprivacy` names two system calls: the time since start (`35F9.1`) and the date of a file in our own folder (`C617.1`, called by Rust's standard library). Tracking is off.
 
