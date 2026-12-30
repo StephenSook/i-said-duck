@@ -138,3 +138,19 @@ test('both last-card widgets offer the same practice action', () => {
 test('starting again forgets the words, another opening keeps them', () => {
   assert.ok(read('../App/DuckApp.swift').includes('if next == nil { saved.clearSolo() }'))
 })
+
+test('coach big screen copy matches on both phones', () => {
+  const ios = read('../App/Screens/LiveRoom.swift')
+  const iosSeatCode = read('../App/Screens/NearbyCoach.swift')
+  const android = read(app + 'screens/OnlineCoachPages.kt')
+  for (const words of ['Big screen', 'Share big screen link', 'Share the big screen link', 'Hide code',
+    'Open this on a TV or a laptop. Everybody can look at it.']) {
+    assert.ok(ios.includes(words) && android.includes(words), words)
+  }
+  assert.ok(ios.includes('Text("Big screen"') && android.includes('Text("Big screen"'))
+  assert.ok(ios.includes('show("screen", "the big screen")') && ios.includes('"Show code for \\(name)"'))
+  assert.ok(android.includes('Show code for the big screen'))
+  assert.ok(ios.includes('SeatCode(text: link.absoluteString, name: "Big screen")') &&
+    iosSeatCode.includes('"\\(name) QR code"'))
+  assert.ok(android.includes('Big screen QR code'))
+})
