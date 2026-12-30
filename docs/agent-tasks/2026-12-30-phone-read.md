@@ -40,4 +40,6 @@ I added both sets of room tests and the copy checks before changing either app. 
 
 We read every changed line and changed none.
 
+Tried on a real Pixel 10 and on an iPhone simulator, with a big screen open. The big screen showed the correction, and then our own reading again. On a real iPhone we only saw the form.
+
 Commits: 80e90b497efe

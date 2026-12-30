@@ -34,4 +34,8 @@ No simulator, emulator, commit or deployment.
 
 We read every changed line. The privacy words needed a change, as it said. We wrote them on the site and in both apps.
 
-Commits: 3cbdd5659421, 7da0d043e387
+The list showed bare links, which all look the same. It now says when each session was saved.
+
+Tried on a real Pixel 10 and on an iPhone simulator: a full round with five web players, save, close the app, open it again, find the session and delete it. Not tried: a real iPhone.
+
+Commits: 3cbdd5659421, 7da0d043e387, fe8a08987360

@@ -37,4 +37,6 @@ Android checked the server screen code when it opened a room, then threw it away
 
 The same "seat 0" shortcut came along from the iPhone. We gave this helper the spoken words too.
 
+Tried on a real Pixel 10: the code opened a big screen that followed two rounds to the card.
+
 Commits: 7a1386cdd368, 35a8350bbfd2
