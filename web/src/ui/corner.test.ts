@@ -30,6 +30,8 @@ it('every idle loop uses the visible drawing and lasts 4 to 8 seconds', () => {
     'motion/Story.tsx repeat: -1',
     // A connection timer, a deadline clock, two finite clocks and a wheel gesture, none of them idle drawings.
     'net/dial.ts setInterval(', 'routes/Coach.tsx setInterval(',
+    // The offline cutoff checks the wall clock until the last match day.
+    'source/matchEnd.ts setTimeout(',
     // One-shot waits and timeouts. Check a new timer in case it starts itself again.
     ...['main.tsx', 'net/dial.ts', 'net/dial.ts', 'habits/useHabits.ts', 'local/liveTicket.ts', 'reveal/idle.ts',
       'local/peekRoom.ts', 'local/session.ts', 'local/wire.ts', 'motion/Story.tsx', 'reveal/Opening.tsx', 'reveal/save.ts', 'source/season-start.tsx'].map(path => path + ' setTimeout('),

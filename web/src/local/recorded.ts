@@ -1,22 +1,20 @@
-import type { Content } from '../content.ts'
-import { recordingsForScene, runLabel, type RunSource } from './recordings.ts'
+import { recordingsForScene, rewrites, runLabel, type Run, type RunSource } from './recordings.ts'
 import { apply, SEATS, type Room } from './room.ts'
-export { date, validDates, recordingsForScene, runLabel, type RunSource } from './recordings.ts'
+export { date, validDates, recordingsForScene, rewrites, runLabel, type Run, type RunSource } from './recordings.ts'
 
-export type Run = Content['recorded'][number]
-
-export function runFacts(source: RunSource, count = source.rounds?.length ?? 1) {
+export function runFacts(source: RunSource, count = source.count ?? source.rounds?.length ?? 1) {
   const seen = source.sawRoundBefore ? 'They saw this round before.' : 'Their first look.'
   return `${runLabel(source)} ${count} ${count === 1 ? 'round' : 'rounds'}. ${seen}${source.practiceGoal ? ' Using the practice goal.' : ''}`
 }
 
-export function matchingRecordings(room: Room) {
+export function matchingRecordings(room: Room): Run[] {
   if (room.passing || room.phase !== 'drawing' || room.now.answers.length) return []
-  return recordingsForScene(room.content, room.now.sceneId).filter(r => r.wording === room.now.wording)
+  const runs = room.shown.length || room.now.prior ? rewrites(room) : recordingsForScene(room.content, room.now.sceneId)
+  return runs.filter(r => r.wording === room.now.wording && r.kind === room.now.kind)
 }
 
 export function recordingFor(room: Room, matches = matchingRecordings(room)) {
-  return matches.find(r => r.id === room.now.recordingId) ?? matches[0]
+  return room.now.recordingId ? matches.find(r => r.id === room.now.recordingId) : matches[0]
 }
 
 export function afterLock(room: Room) {

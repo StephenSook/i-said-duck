@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the live lobby
 import { MemoryRouter } from 'react-router'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import maps from '../../../content/made-up/maps.json'
 import { sample } from '../content.ts'
 import { placesFor } from '../ground.ts'
@@ -18,14 +18,41 @@ import { connect } from './link.ts'
 import { dialRoom } from '../net/dial.ts'
 import { apply, newRoom, viewFor } from './room.ts'
 import { earlyOnly } from './setup.ts'
+import { sealCode, sealHash } from './seal.ts'
+import { GOALS } from '../ui/words.ts'
 
 vi.mock('../net/dial.ts', () => ({ dialRoom: vi.fn(() => ({ send: vi.fn(), close: vi.fn() })) }))
 const page = vi.hoisted(() => ({ selected: undefined as Season | undefined, seasonId: 'test' }))
 vi.mock('../source/index.ts', () => page)
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+beforeEach(() => { vi.useFakeTimers({ now: Date.UTC(2027, 0, 1), toFake: ['Date'] }) })
+afterEach(() => { vi.useRealTimers() })
 const pond = sample.scenes[0]!.scene
 const roof = soloFiles(true).scenes.find(r => r.scene.map === 'rooftops')!.scene
 const season = seasonOf(soloFiles(false))
+
+it('shows the same code on both live screens while drawing, and the answers only to the coach', async () => {
+  const room = newRoom(sample)
+  const { id } = room.now
+  const wording = 'Wait here.'
+  const goals = [GOALS[0]!.goal]
+  const salt = 'ab'.repeat(16)
+  const hash = await sealHash(room.id, id, wording, goals, salt)
+  const step = apply(room, 'coach', { type: 'seal', roundId: id, wording, goals }, { now: 1, salt, hash })
+  if ('refused' in step) throw Error(step.refused.why)
+  const props = { slot: room.id, send: vi.fn(), busy: false, fault: null }
+  for (const role of ['coach', 1] as const) {
+    const view = viewFor(role, step.room)
+    const html = renderToStaticMarkup(<MemoryRouter><RoomRound live view={view}>
+      {role === 'coach' ? <CoachScreen {...props} view={view} ticket={null} onNew={vi.fn()} />
+        : <PlayScreen {...props} view={view} seat={role} />}
+    </RoomRound></MemoryRouter>)
+    expect(html).toContain('Code ' + sealCode(hash))
+    expect(html.includes(GOALS[0]!.say)).toBe(role === 'coach')
+    expect(html).not.toContain(salt)
+  }
+})
+
 const matches = seasonOf(JSON.parse(JSON.stringify(soloFiles(true)).replaceAll('"madeUp":true', '"madeUp":false')))
 
 it('shows the match floor and label only after the room supplies a scene', () => {
@@ -52,6 +79,12 @@ it('shows the match floor and label only after the room supplies a scene', () =>
       expect(screen).toContain('Roof hatch')
       expect(screen).toContain('Counted in matches')
       expect(screen).not.toContain('Counted in made-up rounds')
+    }
+    vi.setSystemTime(Date.UTC(2027, 2, 1))
+    for (const view of [drawing, writing]) {
+      const closed = renderToStaticMarkup(<RoomRound live view={view}>Old map</RoomRound>)
+      expect(closed).toContain('These match rounds are over.')
+      expect(closed).not.toContain('Old map')
     }
     expect(phone(viewFor(1, { ...newRoom(sample), phase: 'drawing' }))).toContain('Counted in made-up rounds')
   } finally {
@@ -80,6 +113,9 @@ it('uses the saved floor for the visitor and refuses the same name with a differ
     expect(html).toContain('Seat 1 ends at Roof hatch')
     expect(html).toContain('Counted in matches')
     expect(html).not.toContain('Counted in made-up rounds')
+    vi.setSystemTime(Date.UTC(2027, 1, 3, 23))
+    expect(render()).toContain('These match rounds are over.')
+    expect(render()).not.toContain('Roof hatch')
   } finally {
     page.selected = undefined
   }

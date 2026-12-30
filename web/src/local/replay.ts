@@ -2,9 +2,10 @@ import type { Draft, Shown } from '@duck/contracts'
 import { joinsPlan } from '@duck/reader'
 import type { Content, RecordedRound, RecordedSession, SavedArrows } from '../content.ts'
 import { GOALS } from '../ui/words.ts'
-import { afterLock, date, matchingRecordings, recordingFor, recordingsForScene, SKIPPED, type Run, type RunSource } from './recorded.ts'
+import { afterLock, date, matchingRecordings, recordingFor, recordingsForScene, rewrites, SKIPPED, type Run, type RunSource } from './recorded.ts'
 import type { Step, StepLink } from './useSteps.ts'
-import { apply, newRoom, SEATS, type Room } from './room.ts'
+import { apply, MAX_ROUNDS, newRoom, SEATS, type Room } from './room.ts'
+import { sealHash } from './seal.ts'
 
 // The first page never needs this file. It arrives with the first result or the idle demo.
 function playFive(room: Room, data: SavedArrows) {
@@ -29,7 +30,7 @@ function playFive(room: Room, data: SavedArrows) {
   return result
 }
 
-// Rebuild the coach's reading separately. The visitor's seal and finish still belong to their own practice.
+// Rebuild each recorded reading without changing the visitor's seal.
 export function replayRound(content: Content, round: RecordedRound, index: number) {
   const scene = content.scenes[round.scene]?.scene
   if (!scene?.madeUp || !round.madeUp || !date(round.recordedOn)) throw Error('Missing practice round.')
@@ -58,35 +59,78 @@ async function loadRecording(content: Content, run: Run) {
     scene: content.scenes.findIndex(s => s.scene.id === run.sceneId),
     wording: run.wording, kind: run.kind, recordedOn, sawRoundBefore, goals: [GOALS[0]!.goal],
   }]
-  const first = tries[0]
-  if (!first || first.sawRoundBefore !== sawRoundBefore || first.wording !== run.wording || first.recordedOn !== recordedOn ||
-    content.scenes[first.scene]?.scene.id !== run.sceneId ||
+  const position = run.position ?? 0
+  const selected = tries[position]
+  if (!selected || selected.kind !== run.kind || selected.sawRoundBefore !== sawRoundBefore ||
+    selected.wording !== run.wording || selected.recordedOn !== recordedOn || content.scenes[selected.scene]?.scene.id !== run.sceneId ||
     ('rounds' in data && (data.group !== group || data.people !== people || data.consent !== run.consent)))
     throw Error('This recording does not match.')
-  const rounds = tries.map((round, i) => ({
-    ...source, recordedOn: round.recordedOn, sawRoundBefore: round.sawRoundBefore, shown: replayRound(content, round, i),
+  const rounds = (position ? [selected] : tries).map((round, i) => ({
+    ...source, recordedOn: round.recordedOn, sawRoundBefore: round.sawRoundBefore, shown: replayRound(content, round, position + i),
   }))
+  // Older session headers named only the opening. Recover their index after the first reveal.
+  const later = 'index' in run && !run.later && !position && tries.length > 1
+    ? tries.slice(1).map(({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }) =>
+      ({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore })) : undefined
   const multiple = recordingsForScene(content, run.sceneId).filter(r => r.wording === run.wording).length > 1
-  return { first, source: { ...source, rounds, ...(multiple ? { id: run.id } : {}) } }
+  return { selected, source: { ...source, key: run.id, count: tries.length, rounds, later, ...(multiple || position ? { id: run.id } : {}) } }
+}
+
+// Rebuild only the attempts the sender opened, in the order they chose.
+async function withPrevious(room: Room, prior: string[]) {
+  const first = room.content.recorded.find(r => r.id === prior[0])
+  if (!first || prior.length >= MAX_ROUNDS) throw Error('Missing previous round.')
+  const { content, id, revealAfter, now } = room
+  let next = newRoom(content, { id, revealAfter, sceneId: first.sceneId })
+  for (const key of prior) {
+    const run = next.shown.length ? rewrites(next).find(r => r.id === key) : first
+    if (!run) throw Error('Missing previous round.')
+    const roundId = next.now.id
+    const sealed = apply(next, 'coach', { type: 'seal', roundId, wording: run.wording, goals: now.goals }, { now: now.sealedAt })
+    if ('refused' in sealed) throw Error(sealed.refused.why)
+    sealed.room.now.recordingId = key
+    const result = await openRecording(sealed.room, run)
+    const step = apply(result, 'coach', { type: 'next', roundId }, { now: now.sealedAt })
+    if ('refused' in step) throw Error(step.refused.why)
+    next = step.room
+  }
+  const roundId = next.now.id
+  const { wording, goals, salt } = now
+  const hash = await sealHash(id, roundId, wording, goals, salt)
+  const sealed = apply(next, 'coach', { type: 'seal', roundId, wording, goals }, { now: now.sealedAt, salt, hash })
+  if ('refused' in sealed) throw Error(sealed.refused.why)
+  if (sealed.room.now.sceneId !== now.sceneId) throw Error('This recording does not match.')
+  sealed.room.now.recordingId = now.recordingId
+  return sealed.room
 }
 
 // A comparison needs the previous attempt. A card needs the coach's final choices.
 export async function sharedStep(room: Room, link: StepLink): Promise<Step> {
   const draw: Step = { room, side: '' }
+  if (room.now.wording !== link.words || room.now.sceneId !== link.round || (link.prior?.length ?? 0) >= MAX_ROUNDS) return draw
   const reword = link.step === 'reword'
-  if (!reword && link.step !== 'reveal' && link.step !== 'last') return draw
+  if (link.prior && link.step === 'draw') {
+    const pad = { ...room, now: { ...room.now, prior: link.prior, recordingId: link.run } }
+    const match = rewrites(pad).find(r => r.wording === link.words && (!link.run || r.id === link.run))
+    if (match) pad.now.kind = match.kind
+    return { room: pad, side: '' }
+  }
+  // Card edits stay local. Its shared link opens the public result.
+  const retry = link.prior && (link.step === 'compare' || link.step === 'card')
+  if (!reword && link.step !== 'reveal' && link.step !== 'last' && !retry) return draw
   // A reword link points at the next scene, with the words of the one just shown.
   const sceneId = reword
     ? room.content.scenes.find(s => s.habitId === room.habitId && s.similarId === link.round)?.scene.id
     : link.round
   if (!sceneId) return draw
-  const practice = { ...room, now: { ...room.now, sceneId, recordingId: link.run } }
-  const matches = matchingRecordings(practice)
-  const run = link.run ? matches.find(r => r.id === link.run) : matches.length === 1 ? matches[0] : undefined
-  if (!run) return draw
   try {
-    const result = await recordedRoom(practice, run)
-    if (!reword) return { room: result, side: link.step === 'last' ? 'last' : '' }
+    const start = { ...room, now: { ...room.now, sceneId, recordingId: link.run } }
+    const practice = link.prior ? await withPrevious(start, link.prior) : start
+    const matches = matchingRecordings(practice)
+    const run = link.run ? matches.find(r => r.id === link.run) : matches.length === 1 ? matches[0] : undefined
+    if (!run) return draw
+    const result = await openRecording(practice, run)
+    if (!reword) return { room: result, side: link.step === 'last' || link.step === 'compare' ? link.step : '' }
     const next = apply(result, 'coach', { type: 'next', roundId: result.now.id }, { now: result.now.sealedAt })
     return 'room' in next ? { room: next.room, side: '' } : draw
   } catch {
@@ -96,9 +140,14 @@ export async function sharedStep(room: Room, link: StepLink): Promise<Step> {
 
 // Load only after a lock, skip or shared recording link. The visitor never gets a seat in this room.
 export async function recordedRoom(room: Room, run: Run) {
-  if (recordingFor(room) !== run) throw Error('This recording does not match.')
-  const { first, source } = await loadRecording(room.content, run)
-  const result = playFive(room, first)
+  return openRecording(room.now.prior ? await withPrevious(room, room.now.prior) : room, run)
+}
+
+async function openRecording(room: Room, run: Run) {
+  const match = recordingFor(room)
+  if (!match || match.id !== run.id) throw Error('This recording does not match.')
+  const { selected, source } = await loadRecording(room.content, match)
+  const result = playFive(room, selected)
   return { ...result, recordings: { ...room.recordings, [room.now.id]: source } }
 }
 

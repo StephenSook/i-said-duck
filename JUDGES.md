@@ -16,10 +16,10 @@ Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and s
 
 [Rules](https://cloud9.devpost.com/rules) | Screen | Test
 ---|---|---
-"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 23 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
-"Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | [Practice](web/src/routes/Solo.tsx) at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
-"solving a real problem for a real audience" | [Coach](web/src/routes/Coach.tsx) and five seats at `/coach` | [room.spec.ts](web/e2e/room.spec.ts)
-"How creative and novel is the concept and does the project differ from existing concepts?" | [Reveal](reader/ts/read.ts) after the last arrow | [look.spec.ts](web/e2e/look.spec.ts)
+"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 33 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
+"Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | One person plays the whole loop alone at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
+"solving a real problem for a real audience" | A coach gives five players one sentence at `/coach` | [live.spec.ts](web/e2e/live.spec.ts), seven devices in one round
+"How creative and novel is the concept and does the project differ from existing concepts?" | Five people draw the same sentence alone. All arrows open at once. New words go side by side | [secrecy.test.ts](server/test/secrecy.test.ts), [reveal.spec.ts](web/e2e/reveal.spec.ts)
 "Does the video clearly demonstrate the project working end-to-end?" | No film | None
 
 ## Check privacy
@@ -38,14 +38,14 @@ The test below catches a planted leak, then checks that nobody sees another play
 - **The iPhone app to install**. Android is under GitHub Releases.
 - **Match data on a screen**. Made-up teams, maps and rounds only. No Cloud9 insight.
 - **Sessions with people**. No coach or team yet.
-- **Live rooms on several devices**. The pages join the room server. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. Only a script has played a room at the online address.
+- **Live rooms on several devices**. The pages join the room server. A script played on a real iPhone, in Safari and our app. Two real Android phones shared one room. No person has played live.
 - **Most work ran outside JetBrains tools**.
 <!-- not-there-yet:end -->
 
 ## What we do not claim
 
 - [Counts](docs/METHOD.md) show whether habits held in later matches. We make no predictions.
-- Arrows cannot tell us who understood. Nobody tested whether rewording wins rounds.
+- Arrows cannot show who understood. Nobody tested if rewording helps.
 - Throws show where the player stood. The landing spot is unknown.
 - No person has checked the pairs of similar rounds, marks or map floors.
 - The iPhone app has not run on a real iPad. Neither app has had screen reader testing.

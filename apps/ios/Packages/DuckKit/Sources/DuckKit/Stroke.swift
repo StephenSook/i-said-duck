@@ -13,6 +13,11 @@ public struct Stroke: Sendable {
         self.most = most
     }
 
+    public func stoppedShort(at finger: Point) -> Bool {
+        guard let end = path.last, !atLimit, metres(end, finger) > 3 else { return false }
+        return floor.world.contains(finger) && !floor.touches(finger, finger)
+    }
+
     public mutating func begin(at p: Point) {
         let previous = (path, times)
         path = [path[0]]

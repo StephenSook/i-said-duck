@@ -98,9 +98,15 @@ export async function convert(input: unknown, consent: string, people: number, o
 
 type Row = SavedArrows | RecordedSession
 
+function header({ group, consent, people, rounds }: RecordedSession): Header {
+  const [first, ...later] = rounds.map(({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }) =>
+    ({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }))
+  return { ...first!, group, consent, people, ...(later.length && { later }) }
+}
+
 export function append(index: Header[], rows: Row[], session: Import) {
   if (index.length !== rows.length) throw new Refusal('Check that both recording files have the same number of entries.')
-  const { group, consent, people } = session
+  const { group } = session
   const seen = new Set<number>()
   for (const row of rows) {
     if (!('rounds' in row) || row.group !== group) continue
@@ -109,12 +115,15 @@ export function append(index: Header[], rows: Row[], session: Import) {
       throw new Refusal('Skip this session because it is already in the file.')
     for (const round of row.rounds) seen.add(round.scene)
   }
-  const rounds = session.rounds.map(r => ({ ...r, sawRoundBefore: r.sawRoundBefore || seen.has(r.scene) }))
-  const { scene, wording, kind, recordedOn, sawRoundBefore } = rounds[0]!
-  const header: Header = { madeUp: true, group, consent, people, scene, wording, kind, recordedOn, sawRoundBefore }
-  const headers = [...index, header]
+  const rounds = session.rounds.map(r => {
+    const sawRoundBefore = r.sawRoundBefore || seen.has(r.scene)
+    seen.add(r.scene)
+    return { ...r, sawRoundBefore }
+  })
   const { released: updated = released, ...run } = session
-  return { index: headers, rows: [...rows, { ...run, rounds }], released: updated, groups: new Set(headers.flatMap(h => h.group ? [h.group] : [])).size }
+  const entries = [...rows, { ...run, rounds }]
+  const headers = entries.map((row, i) => 'rounds' in row ? header(row) : index[i]!)
+  return { index: headers, rows: entries, released: updated, groups: new Set(headers.flatMap(h => h.group ? [h.group] : [])).size }
 }
 
 function add(session: Import) {

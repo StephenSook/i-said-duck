@@ -1,6 +1,8 @@
 package com.stephensookra.isaidduck
 
 import com.stephensookra.isaidduck.nearby.DeskPhase
+import com.stephensookra.isaidduck.nearby.NearbyCard
+import com.stephensookra.isaidduck.nearby.PlayerView
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.appInvite
 
@@ -10,7 +12,9 @@ internal data class Locks(val locked: Int, val total: Int) {
 
 // This is the entire list of facts the second display can receive. Never pass a room view or notes.
 internal sealed interface BigPage {
-    data class Waiting(val sentence: String?, val locks: Locks) : BigPage
+    data class Waiting(val sentence: String?) : BigPage {
+        val status get() = "Getting the five answers. Waiting for the others."
+    }
     data class Open(
         val sentence: String, val count: String, val world: World, val scene: PublicScene,
         val spot: List<Point>, val arrows: List<MapArrow>, val timing: List<Shown.Arrow>,
@@ -31,11 +35,11 @@ private val publicCalls = buildSet {
 private fun publicCall(words: String) = words.takeIf { words in publicCalls }
 
 internal fun waitingPage(view: View.CoachWaiting) =
-    BigPage.Waiting(publicCall(view.round.wording), Locks(view.lockedCount, Seat.all.size))
+    BigPage.Waiting(publicCall(view.round.wording))
 
-internal fun waitingPage(phase: DeskPhase, words: String?, locked: Int, total: Int) =
+internal fun waitingPage(phase: DeskPhase, words: String?) =
     if (phase == DeskPhase.DRAWING || phase == DeskPhase.OPENING)
-        BigPage.Waiting(words?.let(::publicCall), Locks(locked, total))
+        BigPage.Waiting(words?.let(::publicCall))
     else null
 
 internal fun inkPoint(pen: Boolean, x: Float, y: Float, width: Int, height: Int): Point? {
@@ -48,17 +52,36 @@ internal fun canDictate(sdk: Int, local: Boolean) = sdk >= 31 && local
 internal fun dictated(start: String, current: String, words: String?) =
     words?.trim()?.lines()?.joinToString(" ")?.takeIf { start == current && it.isNotBlank() }
 
-internal data class RoomProgress(val locks: Locks? = null, val opened: Boolean = false)
+internal data class RoomProgress(
+    val locks: Locks? = null, val opened: Boolean = false, val drawing: String? = null,
+    val timeLeft: Long = Long.MAX_VALUE,
+)
+
+internal fun PlayerView.progress(): RoomProgress? {
+    if (card != null || stopped || savedConflict) return null
+    val phone = room
+    val drawing = if (seat != null && digitsConfirmed && !closed && phone != null &&
+        !phone.locked && phone.seats == null && phone.missing == null
+    ) nearbyRound(phone.roundJson)?.id else null
+    return RoomProgress(opened = digitsConfirmed && shown && phone?.seats != null, drawing = drawing)
+}
 
 internal class RoomNotices {
     var enabled = false
     private var seen = false
+    private val rounds = mutableSetOf<String>()
+    private var showing: String? = null
+    val body get() = if (showing != null) "Draw your arrow." else null
     var text: String? = null
         private set
 
     fun changed(room: RoomProgress?, background: Boolean): Boolean {
+        val previous = showing
+        val drawing = room?.drawing
+        val fresh = drawing != null && rounds.add(drawing)
+        showing = drawing?.takeIf { enabled && background && (fresh || it == previous) }
         val next = message(room, background)
-        if (next == text) return false
+        if (next == text && previous == showing) return false
         text = next
         return true
     }
@@ -72,6 +95,7 @@ internal class RoomNotices {
             return null
         }
         if (room.opened) return if (seen) null else "The arrows are open."
+        if (room.drawing != null) return if (showing != null) "A new round is ready" else null
         return room.locks?.let { "Room open. $it." } ?: "Room open."
     }
 }
@@ -97,4 +121,4 @@ private fun cardLine(text: String) = text.takeUnless {
 }
 
 internal fun finishedLine(view: View) = (view as? View.Finished)?.text?.let(::cardLine)
-internal fun nearbyLine(phase: DeskPhase, words: String) = if (phase == DeskPhase.CLOSED) cardLine(words) else null
+internal fun nearbyLine(card: NearbyCard?) = card?.text?.let(::cardLine)

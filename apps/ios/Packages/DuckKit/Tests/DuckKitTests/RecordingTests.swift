@@ -12,6 +12,54 @@ import Testing
         return try "[" + String(contentsOf: file, encoding: .utf8) + "]"
     }
 
+    @Test func missingReleaseKeepsOriginalAnswerIndex() throws {
+        let content = try madeUp()
+        let extra = index.replacing(#""scene":0"#, with: #""scene":\#(content.scenes.count)"#)
+        let headers = Data((extra.replacing("Group 1", with: "Group 2").dropLast() + "," + index.dropFirst()).utf8)
+        let original = try rows()
+        let answers = Data((original.replacing("Group 1", with: "Group 2").dropLast() + "," + original.dropFirst()).utf8)
+        let runs = try Recording.list(content, headers)
+        #expect(runs.map(\.id) == [1])
+        let run = try #require(runs.first)
+        #expect(try run.play(answers, mine: nil).rounds.count == 2)
+    }
+
+    @Test func releasedRecording() throws {
+        let content = try madeUp()
+        let record = content.scenes[0]
+        let walks = try #require(content.places[record.scene.id])
+        func json(_ value: some Encodable) throws -> String {
+            String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+        }
+        let scene = try json(record).replacing(record.scene.id, with: "released").replacing(record.similarId, with: "released")
+        let file = try """
+        {"madeUp":true,"scenes":[\(scene)],"habits":[\(json(content.habit(record.habitId)))],"places":{"released":\(json(walks))}}
+        """.replacing(record.habitId, with: "released-habit")
+        let position = content.scenes.count
+        let later = #""later":[{"madeUp":true,"scene":\#(position),"kind":"new-words","wording":"Clear the box now.","recordedOn":"2030-01-03","sawRoundBefore":true}]"#
+        let header = index.replacing(#""scene":0"#, with: #""scene":\#(position),\#(later)"#)
+        let answers = try rows().replacing(#""scene": 0"#, with: #""scene": \#(position)"#)
+        let runs = try Recording.list(content, Data(header.utf8), released: Data(file.utf8))
+        let run = try #require(runs.first)
+        #expect(run.places == walks)
+        let result = try run.play(Data(answers.utf8), mine: nil)
+        #expect(result.rounds.map(\.shown.round.scene.id) == ["released", "released"])
+        let retryOnly = index.replacing(#""scene":0"#, with: #""scene":0,\#(later)"#)
+        let mixed = Data((retryOnly.dropLast() + "," + index.dropFirst()).utf8)
+        let original = try rows()
+        let retry = answers.replacing(#""scene": \#(position)"#, with: #""scene": 0"#, maxReplacements: 1)
+        let both = Data((retry.dropLast() + "," + original.dropFirst()).utf8)
+        let full = try Recording.list(content, mixed, released: Data(file.utf8))
+        let first = try #require(full.first)
+        #expect(try first.play(both, mine: nil).rounds.map(\.shown.round.scene.id) == [record.scene.id, "released"])
+        for bad in ["[", file.replacing("true", with: "false"), file.replacing("players", with: "missing")] {
+            let remaining = try Recording.list(content, mixed, released: Data(bad.utf8))
+            #expect(remaining.map(\.id) == [1])
+            let other = try #require(remaining.first)
+            #expect(try other.play(both, mine: nil).rounds.count == 2)
+        }
+    }
+
     @Test func sharedSession() throws {
         let content = try madeUp()
         let shipped = try Data(contentsOf: repo.appending(path: "web/src/source/recordings.json"))

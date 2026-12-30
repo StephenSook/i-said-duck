@@ -3,7 +3,7 @@ import { Poster } from '../ui/Poster.tsx'
 import { Title } from '../ui/Title.tsx'
 
 export function SeasonChange({ wanted, invite }: { wanted: string; invite?: string | undefined }) {
-  const base = document.querySelector<HTMLScriptElement>('script[data-app][data-source]')?.dataset.source?.trim()
+  const base = window.duckSource
   const available = wanted === bundled || (base && roomAddress(base, wanted))
   return <div className="start flex"><Poster coach="listens" title={<Title lines={['Change', 'seasons']} size="xl" stack />}>
     <div className="grid gap-4 justify-items-start">

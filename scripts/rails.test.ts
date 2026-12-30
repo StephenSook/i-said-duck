@@ -164,7 +164,7 @@ describe('the job count', () => {
   const split = ci.match(/part: \[([\d, ]+)\]/)![1]!.split(', ')
   const walks = ci.match(/walk: \[([\w, -]+)\]/)![1]!.split(', ')
   const parts = [...split.map(n => `browser (${n})`), 'look (laptop)', 'look (phone)', 'look (small-phone)', ...walks.map(n => `robot (${n})`)]
-  const names = ['check', 'browsers', 'history', 'python', 'spec', 'android', 'ios', 'rust', 'bridges', ...parts]
+  const names = ['check', 'attack', 'browsers', 'history', 'python', 'spec', 'android', 'ios', 'rust', 'bridges', ...parts]
   const jobs = (omit: string[] = [], failed = '', result = 'failure') =>
     joinParts(names.filter(n => !omit.includes(n)).map(n => [n, n === failed ? result : 'success']))
 
@@ -201,6 +201,12 @@ describe('the job count', () => {
     for (const job of EXPECTED) expect(yml).toMatch(new RegExp(`^ {2}${job}:$`, 'm'))
   })
   it('the command fails on an empty list', () => expect(node('scripts/check_jobs.ts', [], { NEEDS: '' }).status).toBe(1))
+})
+
+it('runs test routing as part of pnpm check', () => {
+  const scripts = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }).scripts
+  expect(scripts['check:test-routes']).toBe('node --import tsx scripts/check_test_routes.ts')
+  expect(scripts.check).toContain('/^check:(?!test$)/')
 })
 
 it('only a named finding counts as a caught leak, never a crash or a slow test', () => {

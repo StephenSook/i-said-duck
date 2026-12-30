@@ -285,7 +285,8 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const [guess, setGuess] = useState('')
   const [asking, setAsking] = useState(false)
   const ready = data.ready.includes(habit.id)
-  const practise = ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>Practise this</Link>
+  // Before the later matches are open, this button must not give the answer away.
+  const practise = ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>{look.later && habit.state === 'dead' ? 'Try an old round' : 'Practise this'}</Link>
   return (
     <>
       <div className="grid gap-1">
@@ -542,6 +543,7 @@ function AllHabits({ data, now, later, visit }: { data: HabitData; now: string; 
               <b>{h.team}, {plain(h.ability)}</b>
               <span>{'at' in h && 'Standing spot, '}{nice(h.map)}, {h.side}</span>
               <span>{rate(h.early)}, {'at' in h ? when(h.early) : period(h, 'early')}</span>
+              {later && 'range' in h && smallSample(h) && <span>Few rounds.</span>}
               {'range' in h && h.early.from && <span>Our estimate: {percents(h)} of rounds.</span>}
             </button></li>
           ))}
@@ -603,7 +605,7 @@ export function OwnPage({ data }: { data: HabitData }) {
         <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {period(h, 'early')}.</p>
         {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {totalPeriod(h.others, h.map, data)}.</p>}
         {!few && (canAttack
-          ? <Link className="button col-span-full justify-self-start" to={`/?habit=${h.id}`}>Play as the attackers</Link>
+          ? <Link className="button col-span-full justify-self-start" to={`/?habit=${h.id}`}>{h.state === 'dead' ? 'Play an old round as the attackers' : 'Play as the attackers'}</Link>
           : <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>)}
       </div>
       {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">

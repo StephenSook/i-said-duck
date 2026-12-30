@@ -5,12 +5,16 @@ import { headers, listings, sample } from './sample.ts'
 import type { World } from './map/route.ts'
 
 export type Recording = RecordedRun & Pick<Shown, 'feelCount'> & { consent: string; group?: string }
-export type Listing = Omit<Recording, 'answers' | 'reasons' | 'feelCount'> & { index: number }
+export type RoundHeader = Pick<Recording, 'madeUp' | 'wording' | 'kind' | 'recordedOn' | 'sawRoundBefore'> & { scene: number }
+export type Listing = Omit<Recording, 'answers' | 'reasons' | 'feelCount'> & { index: number; later?: RoundHeader[] }
 export type Header = Omit<Listing, 'id' | 'index' | 'sceneId'> & { scene: number }
 export type SavedArrows = Pick<Shown, 'feelCount'> & { madeUp: true; answers: Omit<RecordedRun['answers'][number], 'roundId'>[]; reasons: RecordedRun['reasons'] }
 
-// Solo files can name a reviewer that the live room contract does not carry.
-export type PracticeRecord = Omit<SceneRecord, 'approvedBy'> & { approvedBy: SceneRecord['approvedBy'] | 'agent' | 'person' }
+// Solo files can carry an opening goal and extra reviewer choices.
+export type PracticeRecord = Omit<SceneRecord, 'approvedBy'> & {
+  approvedBy: SceneRecord['approvedBy'] | 'agent' | 'person'
+  goal?: Goal['how']
+}
 
 export function approval(record?: { approvedBy?: string | null; pickedBecause?: string }) {
   if (!record) return ''
@@ -20,7 +24,7 @@ export function approval(record?: { approvedBy?: string | null; pickedBecause?: 
   return '' // an old file does not say, so we do not either
 }
 
-export type RecordedRound = SavedArrows & Omit<Header, 'group' | 'consent' | 'people'> & { goals: Goal[] }
+export type RecordedRound = SavedArrows & RoundHeader & { goals: Goal[] }
 export type RecordedSession = { madeUp: true; group: string; people: number; consent: string; rounds: RecordedRound[] }
 type InlineSession = Omit<Listing, 'index'> & RecordedSession
 

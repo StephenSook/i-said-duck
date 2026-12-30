@@ -40,7 +40,7 @@ it('checks at the deadline and leaves twenty quiet seconds after a finish or a t
     target.dispatchEvent(new Event('visibilitychange'))
     vi.advanceTimersByTime(20_000)
     expect(play).toHaveBeenLastCalledWith(true)
-    vi.advanceTimersByTime(15_999)
+    vi.advanceTimersByTime(20_999)
     expect(play.mock.calls.flat()).toEqual([true])
     vi.advanceTimersByTime(1)
     expect(play).toHaveBeenLastCalledWith(false)

@@ -1,0 +1,35 @@
+{
+  "madeUp": true,
+  "origin": "https://i-said-duck.stephensookra.workers.dev",
+  "cases": [
+    {
+      "scene": "pond-2", "words": "Wait + look & go #2?", "solo": true,
+      "ending": [
+        "Watch:",
+        "Jun 10, 2030, The Otters, Pondside, Round 22",
+        "May 10, 2030, The Herons, Pondside, Round 10",
+        "Apr 10, 2030, The Moles, Pondside, Round 23",
+        "Try it yourself: https://i-said-duck.stephensookra.workers.dev/?practice#round=pond-2&step=draw&words=Wait+%2B+look+%26+go+%232%3F"
+      ]
+    },
+    {
+      "scene": "roof-1", "words": "Check café's door!", "solo": true,
+      "ending": [
+        "Watch:",
+        "Mar 15, 2031, Acorns, Rooftops, Round 3",
+        "Mar 14, 2031, Teapots, Rooftops, Round 20",
+        "Mar 13, 2031, Anchors, Rooftops, Round 18",
+        "Try it yourself: https://i-said-duck.stephensookra.workers.dev/?practice#round=roof-1&step=draw&words=Check+caf%C3%A9%27s+door%21"
+      ]
+    },
+    {
+      "scene": "pond-3", "words": "Private call.", "solo": false,
+      "ending": [
+        "Watch:",
+        "May 10, 2030, The Herons, Pondside, Round 1",
+        "Apr 10, 2030, The Moles, Pondside, Round 20",
+        "Mar 10, 2030, The Otters, Pondside, Round 12"
+      ]
+    }
+  ]
+}

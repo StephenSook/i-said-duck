@@ -6,6 +6,7 @@ const fields = (value: unknown): Fields =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {}
 const count = (n: unknown, total: number): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= total
+const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 const date = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
   && new Date(s).toISOString().startsWith(s)
@@ -29,7 +30,7 @@ function aiCheck(facts: unknown): [string, string, string] | undefined {
 }
 
 // These two ran on match data. Saying "not tested" would hide that, and the numbers need a yes first.
-const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it on match data. We need a yes from Cloud9 to show the numbers.', '']
+const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it on match data. This page cannot show those numbers.', '']
 
 export function testTable(source: unknown, example?: unknown) {
   const file = fields(source)
@@ -39,22 +40,26 @@ export function testTable(source: unknown, example?: unknown) {
 
 // Only the versioned season reader can supply results in place of the build examples.
 export function seasonTable(example: ReturnType<typeof testTable>, season?: { tests?: Fields }) {
-  if (season?.tests?.madeUp !== false) return example
+  if (typeof season?.tests?.madeUp !== 'boolean') return example
   return table({}, season.tests, undefined, example.rows)
 }
 
 function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[]) {
   const rows: Row[] = []
-  function row(question: string, needs: string, value: unknown,
+  /** Without `needs` the question appears only once it was measured. */
+  function row(question: string, needs: string | null, value: unknown,
     result: (data: Fields, total: number) => [string, string] | undefined,
     otherwise?: [string, string, string]) {
+    if (needs === null && value === undefined) return
     const data = fields(value)
-    const { from, to, total } = data
-    if (date(from) && date(to) && from <= to && typeof total === 'number' && Number.isSafeInteger(total) && total > 0) {
+    const { from, to } = data
+    const total = data.total ?? data.rounds
+    const hidden = fallback && value === tests.habits && 'faded' in data && from === '' && to === ''
+    if ((hidden || (date(from) && date(to) && from <= to)) && positive(total)) {
       const answer = result(data, total)
       if (answer) {
         if (fallback) answer[1] = answer[1].replace(/\.$/, '') + '. Counted by ' + data.countedBy + '.'
-        rows.push([question, ...answer, from === to ? day(from) : `${day(from)} to ${day(to)}`])
+        rows.push([question, ...answer, hidden ? 'Dates unavailable' : from === to ? day(from) : `${day(from)} to ${day(to)}`])
         return
       }
     }
@@ -63,12 +68,17 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
       rows.push(fallback[rows.length]!)
       return
     }
-    rows.push([question, ...otherwise ?? ['Not tested yet', 'Needs ' + needs, ''] as const])
+    rows.push([question, ...otherwise ?? ['Not tested yet', needs === null ? 'The result is not complete.' : 'Needs ' + needs, ''] as const])
   }
 
-  row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held }, total) => {
-    if (count(held, total)) return [held === 0 ? 'None held' : held === total ? 'All held' : 'Some held',
-      `${held} of ${total} ${fallback ? '' : 'made-up '}habits`]
+  row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held, faded, unclear, from }, total) => {
+    if (!count(held, total)) return
+    const label = `${total} ${tests.madeUp === false ? '' : 'made-up '}${total === 1 ? 'habit' : 'habits'}`
+    const answer = held === 0 ? 'None held' : held === total ? 'All held' : 'Some held'
+    if (faded === undefined && unclear === undefined) return [answer, `${held} of ${label}`]
+    if (!count(faded, total) || !count(unclear, total) || held + faded + unclear !== total) return
+    const first = from ? `${held} of ${label} held` : `${label} tested. ${held} held`
+    return [held === 0 && unclear ? 'Not clear yet' : answer, `${first}. ${faded} faded. ${unclear} unclear.`]
   })
   row('Does the simple count beat the other methods?', '', tests.methods, ({ simple, raw, model }, total) => {
     if (typeof simple !== 'number' || typeof raw !== 'number' || typeof model !== 'number'
@@ -77,10 +87,11 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     return [simple > best ? 'Yes, it scored highest' : simple === best ? 'It tied for first' : 'No, it lost',
       `${total} cases. Simple ${simple}, plain ${raw}, model ${model}.`]
   }, PRIVATE)
+  const why = 'Rounds in one match are linked, so counting them separately makes luck look less likely than it is.'
   row('Could it be luck?', '', tests.luck, ({ round, team, match }, total) => {
     if (count(round, total) && count(team, total) && count(match, total))
-      return ['Habits that passed the luck check', `Of ${total} habits, ${round} by round, ${team} by team per match, ${match} by match.`]
-  }, PRIVATE)
+      return ['Habits that passed the luck check', `Of ${total} ${fallback && tests.madeUp ? 'made-up ' : ''}${total === 1 ? 'habit' : 'habits'}, ${round} by round, ${team} by team per match, ${match} by match. ${why}`]
+  }, [PRIVATE[0], PRIVATE[1] + ' ' + why, ''])
   row('Do our words change if we move the doorway a little?', 'the same paths with the doorway moved.', tests.doorway, ({ advice, metres }, total) => {
     if (count(advice, total) && typeof metres === 'number' && [1, 2, 4].includes(metres))
       return [advice ? 'Yes, the advice changed' : 'No change', `${advice} of ${total} moves by ${metres} m`]
@@ -94,5 +105,23 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
       return [newWords > sameWords ? 'New words did better' : newWords < sameWords ? 'New words did worse' : 'Same score',
         `Met the goal with new words ${newWords} of ${total} times, same words ${sameWords} of ${total}.`]
   })
+  row('Does one person draw the same way twice?', null, tests.samePerson,
+    ({ agreements, pairs, people, rounds }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && positive(rounds))
+        return [`${agreements} of ${pairs} pairs matched`, `Same words twice, with other rounds between. ${people} people, ${rounds} rounds.`]
+    })
+  row('Do two people draw the same way?', null, tests.otherPeople,
+    ({ agreements, pairs, people, rounds }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && people >= 2 && positive(rounds))
+        return [`${agreements} of ${pairs} pairs matched`, `Same words. ${people} people, ${rounds} rounds. Two arrows can differ and both be fair.`]
+    })
+  row('How fast can a coach see who understood it another way?', null, tests.coachTime,
+    ({ withPageSeconds, withoutPageSeconds, people, rounds }) => {
+      if (typeof withPageSeconds === 'number' && Number.isFinite(withPageSeconds) && withPageSeconds > 0
+        && typeof withoutPageSeconds === 'number' && Number.isFinite(withoutPageSeconds) && withoutPageSeconds > 0
+        && positive(people) && positive(rounds))
+        return [`${withPageSeconds} seconds with this page, ${withoutPageSeconds} without`,
+          `The middle time. ${people} people, ${rounds} rounds of the same kind.`]
+    })
   return { headings: ['Question', 'Answer', 'Count or next step', 'Date'], rows }
 }

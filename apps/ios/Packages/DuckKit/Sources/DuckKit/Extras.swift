@@ -6,6 +6,33 @@ public enum PhoneHints {
     }
 }
 
+@MainActor public final class RoundAlerts {
+    private var seen = Set<String>()
+    private var showing: String?
+    public init() {}
+    public var show: ((Bool) -> Void)?
+    public var away = false {
+        didSet { if !away { update(nil) } }
+    }
+
+    public func update(_ drawing: String?) {
+        if let drawing, seen.insert(drawing).inserted, away {
+            showing = drawing
+            show?(true)
+        } else if let showing, showing != drawing {
+            self.showing = nil
+            show?(false)
+        }
+    }
+}
+
+extension LiveSeat {
+    public var drawingID: String? {
+        guard status != .stopped, case .drawing(let current, nil, _) = view, pending == nil else { return nil }
+        return current.round.id
+    }
+}
+
 extension LockNotice {
     public func showKeepOpen(waiting: Bool) -> Bool {
         waiting && self != .opened
@@ -28,7 +55,8 @@ public struct BuiltInSentence: Equatable, Sendable {
 
 public enum BigScreen: Equatable, Sendable {
     case ready
-    case waiting(BuiltInSentence?, locked: Int, total: Int)
+    case waiting(BuiltInSentence?)
+    public static let waitingText = "Getting the five answers. Waiting for the others."
     case open(Map)
     case finished(FinishedLine)
 
@@ -91,18 +119,18 @@ public enum BigScreen: Equatable, Sendable {
     }
 
     public func hidingEdits(_ edited: Bool) -> Self {
-        guard edited, case .waiting(_, let locked, let total) = self else { return self }
-        return .waiting(nil, locked: locked, total: total)
+        guard edited, case .waiting = self else { return self }
+        return .waiting(nil)
     }
 
     public var finishedLine: FinishedLine? {
         if case .finished(let line) = self { line } else { nil }
     }
 
-    public var notice: LockNotice? {
+    public func coachNotice(locked: Int, total: Int) -> LockNotice? {
         switch self {
         case .ready: .room
-        case .waiting(_, let locked, let total): .locked(locked, total)
+        case .waiting: .locked(locked, total)
         case .open: .opened
         case .finished: nil
         }
@@ -114,7 +142,7 @@ extension Room {
         switch view {
         case .writing: .ready
         case .drawing(let draw):
-            .waiting(BuiltInSentence(draw.round.wording, content: content), locked: draw.locked.count, total: Seat.allCases.count)
+            .waiting(BuiltInSentence(draw.round.wording, content: content))
         case .revealed(let shown, _):
             .open(.init(shown, words: shown.round.wording, world: content.world))
         case .finished(let card): .last(card.text, card.shown)

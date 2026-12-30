@@ -60,14 +60,14 @@ const plain = fields<World>(world)
 const map: Check = v => plain(v) || floor(v)
 const path = list(point, 1, 512)
 const walks = fields<Place>({ ...place, routeFrom: fields({ 1: path, 2: path, 3: path, 4: path, 5: path }) })
-const scene = fields<PracticeRecord>({
+const round = {
   schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, 300), roundEndsAt: number(0, 300),
   pickedBecause: text, approvedBy: one('us', 'coach', 'agent', 'person'), approvedAt: nullable(day), use: one('solo'),
   scene: fields<PracticeRecord['scene']>({
     schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, 300), quality, floor: one('footsteps', 'hand'),
     players: list(fields({ ...xy, level, seat: nullable(integer(1, 5)), agent: text, ours: flag, ageSeconds: number(0, 2) }), 5, 10),
   }),
-})
+} satisfies Record<keyof Omit<PracticeRecord, 'goal'>, Check>
 const team = { team: text, map: text, side }
 const ability = { agent: text, ability: text }
 const habit = fields<Habit>({
@@ -95,21 +95,36 @@ type Example = Pick<Habit, 'map' | 'early' | 'later' | 'others'> & { habitId: st
 const examples = list(fields<Example>({ map: text, habitId: id, early: count, later: count, others: count }), 2, 256)
 const span = { total: integer(1), from: day, to: day, countedBy: text }
 const score = number(-Number.MAX_VALUE, 0)
+const tested = { from: day, to: day, countedBy: text, people: integer(1), rounds: integer(1) }
+const seconds = number(Number.MIN_VALUE, Number.MAX_VALUE)
+/** Pairs of arrows for the same words, and how many of them gave the same answer. */
+const agreement = (people: number): Check => v => object(v) && Number(v.agreements) <= Number(v.pairs)
+  && fields({ ...tested, agreements: n, pairs: integer(1), people: integer(people) })(v)
+const heldOnly = fields({ ...span, held: n })
+const breakdown = fields({ ...span, from: countDay, to: countDay, held: n, faded: n, unclear: n })
 const results: Record<string, Check> = {
-  habits: fields({ ...span, held: n }),
+  habits: v => heldOnly(v) || (object(v) && breakdown(v) && !!v.from === !!v.to
+    && Number(v.held) + Number(v.faded) + Number(v.unclear) === v.total),
   methods: fields({ ...span, simple: score, raw: score, model: score }),
   luck: fields({ ...span, round: n, team: n, match: n }),
   doorway: fields({ ...span, advice: n, metres: one(1, 2, 4) }),
   arrows: fields({ ...span, agreed: n, target: integer(1) }),
   words: fields({ ...span, sameWords: n, newWords: n }),
+  samePerson: agreement(1),
+  otherPeople: agreement(2),
+  // The middle of the measured times. One very slow or very fast try must not decide it.
+  coachTime: fields({ ...tested, withPageSeconds: seconds, withoutPageSeconds: seconds }),
 }
-const tests: Check = v => object(v) && v.madeUp === false && Object.keys(v).length > 1 &&
+export const testResults: Check = v => object(v) && Object.keys(v).length > 1 &&
   Object.entries(v).every(([key, row]) => key === 'madeUp' || (Object.hasOwn(results, key) && results[key]!(row)
     && object(row) && String(row.from) <= String(row.to)
-    && Object.entries(row).every(([k, value]) => k === 'metres' || typeof value !== 'number' || value <= Number(row.total))))
+    && (!('total' in row) || Object.entries(row).every(([k, value]) => k === 'metres' || typeof value !== 'number' || value <= Number(row.total)))))
+const tests: Check = v => object(v) && flag(v.madeUp) && testResults(v)
+  && (!v.madeUp || Object.keys(v).every(k => ['madeUp', 'habits', 'luck'].includes(k)))
 /** Every field of `need`, and any of `may`. */
 const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check => v => object(v) &&
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)
+const scene = withAny(round, { goal: one('clear-with-ability', 'ignore', 'go-around') })
 const change = fields<NonNullable<MainPlayer['change']>>({ changed: nullable(flag), hits: n, rounds: integer(1), from: countDay, to: countDay })
 const main = withAny(holders, { missingMovement: n, change: nullable(change) })
 const optional = (shape: Record<string, Check>): Check => v =>
@@ -188,13 +203,14 @@ export type Documents = Omit<Files, 'pond' | 'maps'> & {
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: PracticeRecord[]
-  habits: Omit<Files['season'], 'ownTeam' | 'permissions'> & { opening?: OpeningData }
+  habits: Pick<Files['season'], 'madeUp' | 'habits'> & { opening?: OpeningData }
   maps: { madeUp: boolean; maps: Floor[]; note?: string; examples?: Example[] }
 }
 const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 0, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
-  season: (v: unknown) => withAny(season, { ownTeam: text, tests, permissions })(v),
+  // examplesFor checks the two optional choices against the playable rounds after joining the files.
+  season: withAny(season, { ownTeam: text, tests, permissions, secondHabit: () => true, ownHabits: () => true }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: (v: unknown) => fields(search)(v) || fields({ ...search, depth })(v),
@@ -202,6 +218,11 @@ const parts = {
     || fields({ ...maps, examples })(v) || fields({ ...maps, examples, note: text })(v),
 }
 const documents = fields<Documents>(parts)
+
+/** The three files that somebody who was let into a room may load. The walks stay empty, because the page works them out from the room's own starts. */
+export function checkFloors(input: { world: unknown; maps: unknown }): asserts input is Pick<Documents, 'world' | 'maps'> {
+  requireValid(map(input.world) && fields(maps)(input.maps))
+}
 
 /** The files whose own shape is wrong. For the command that packs a season. */
 export const brokenFiles = (input: Record<string, unknown>) => (Object.keys(parts) as (keyof Documents)[]).filter(key => !parts[key](input[key]))
@@ -211,6 +232,8 @@ export function checkFields(input: unknown): asserts input is Documents {
   const d = input as Documents
   const allow = d.season.permissions
   const dates = allow?.dates !== false
+  const summary = d.season.tests?.habits
+  if (object(summary) && 'faded' in summary) requireValid(!!summary.from === dates)
   const evidence = d.tried.depth
   const habits = [...d.habits.habits, ...d.season.habits]
   const counts = [

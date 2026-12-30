@@ -40,6 +40,7 @@ test('each count names the events and distinct patches of its own rounds, includ
   const sample = shipped()
   expect(sample.madeUp).toBe(true)
   const h = sample.habits.find(h => h.id === 'geese-pondside-alarm')!
+  h.byEye = { watched: 1, confirmed: 1 }
   for (const b of h.boxes) {
     if (b.part === 'early') b.event = b.patch === '0.1' ? 'Winter Cup' : 'Spring Cup'
     else {

@@ -314,7 +314,6 @@ internal class LiveRoom : ViewModel() {
 
     fun leave() {
         incoming = null
-        session?.alerts?.update(null)
         session?.close()
         session = null
         link = ""
@@ -326,6 +325,7 @@ internal class LiveRoom : ViewModel() {
 internal class Session(
     content: Content, private val store: SeatStore, private val link: String, invite: Invite,
     load: LoadFloor = seasonLoader(invite, content.constants),
+    now: () -> Long = System::currentTimeMillis,
     dial: (Events) -> Line = { Socket(invite, it) },
 ) {
     private val code = invite.code
@@ -366,11 +366,12 @@ internal class Session(
             else store.repairDrawing(saved)
         }
         pad.onSketch = { if (state.view is View.Drawing) keep(dragging = true) }
-        player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update)
+        player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update, now)
         player.start()
     }
 
     fun close() {
+        alerts.update(null)
         player.close()
         maps.clear()
     }
@@ -405,7 +406,13 @@ internal class Session(
         madeUp = maps.madeUp
         state = next
         alerts.update(when (next.status) {
-            Status.Online, Status.Joining, Status.Retrying -> RoomProgress(opened = next.view is View.Revealed)
+            Status.Online, Status.Joining, Status.Retrying -> RoomProgress(
+                opened = next.view is View.Revealed,
+                timeLeft = player.matchTimeLeft,
+                drawing = (next.view as? View.Drawing)?.takeIf {
+                    next.seat != null && it.mine == null && next.pending == null
+                }?.round?.id,
+            )
             else -> null
         })
         if (next.token != null) {

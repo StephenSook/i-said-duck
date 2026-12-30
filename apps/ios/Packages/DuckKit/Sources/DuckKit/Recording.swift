@@ -13,6 +13,12 @@ private struct Header: Decodable, Sendable {
     let group, consent, recordedOn, wording, kind: String
     let scene, people: Int
     let sawRoundBefore: Bool
+    let later: [Later]?
+
+    struct Later: Decodable, Sendable {
+        let madeUp: Bool
+        let scene: Int
+    }
 }
 
 private struct Session: Decodable {
@@ -83,11 +89,17 @@ public struct Recording: Identifiable, Sendable {
     public let endsAt: Double
     public var label: String { "\(header.group). Recorded run, \(header.people) people, \(readable(header.recordedOn))." }
 
-    public static func list(_ content: Content, _ index: Data) throws -> [Self] {
+    public var places: [Place] { content.places[round.scene.id] ?? [] }
+
+    public static func list(_ base: Content, _ index: Data, released: Data? = nil) throws -> [Self] {
+        let content = released.flatMap { try? base.withRecordings($0) } ?? base
         let list = try JSONDecoder().decode([Header].self, from: index)
-        return try list.enumerated().map { i, h in
+        return try list.enumerated().compactMap { i, h in
             guard h.madeUp, h.people == Seat.allCases.count, h.group.wholeMatch(of: /Group [1-9][0-9]*/) != nil,
                   dayIsValid(h.consent), dayIsValid(h.recordedOn), h.kind == "first" else { throw broken }
+            // Keep the original answer index even when another recording needs a missing scene.
+            guard content.scenes.indices.contains(h.scene),
+                  (h.later ?? []).allSatisfy({ $0.madeUp && content.scenes.indices.contains($0.scene) }) else { return nil }
             let round = try makeRound(content, h.scene, h.wording, 1)
             return Self(content: content, header: h, count: list.count, id: i, round: round, endsAt: content.scenes[h.scene].roundEndsAt)
         }

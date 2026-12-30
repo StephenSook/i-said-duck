@@ -1,13 +1,15 @@
-import type { Point, Seat } from '@duck/contracts'
+import type { Goal, Point, Seat } from '@duck/contracts'
 import { sample } from '../sample.ts'
 import type { Content } from '../content.ts'
 import { WINDOWS, isWeapon } from '../habits/count.ts'
 import { join, same as sameCount, type HabitData } from '../habits/join.ts'
 import { readOpening, type OpeningData } from '../local/peek-opening.ts'
 import { hitsWall, inWorld } from '../map/route.ts'
-import { checkFields, requireValid as check } from './fields.ts'
+import { checkFields, requireValid as check, type Documents } from './fields.ts'
+import { examplesFor } from './examples.ts'
 
-export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData; tests?: Record<string, unknown> }
+type Plan = { rounds: string[]; how: Goal['how']; words: string; why: string; place?: string }
+export type Season = { content: Content; examples: Content[]; data: HabitData; pairs?: Plan[]; opening?: OpeningData; tests?: Record<string, unknown> }
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
@@ -136,26 +138,32 @@ function checkHabits(data: HabitData) {
   })
 }
 
-export function seasonOf(input: unknown): Season {
-  checkFields(input)
-  const { world, habits, scenes, places, maps } = input
-  const floors = [world, ...maps.maps]
+export function checkWorlds(floors: Documents['world'][]) {
   check(distinct(floors.map(w => w.name)))
   for (const w of floors) {
     const inside = (p: Point) => inWorld(p, w)
     check(w.walls.every(wall => wall.every(inside)) && w.places.every(p => inside(p.at)) && distinct(w.places.map(p => p.name)))
     if (w.starts) check(inside(w.starts.attack) && inside(w.starts.defence))
   }
+  return floors
+}
+
+export function seasonOf(input: unknown, strict = false): Season {
+  checkFields(input)
+  const { world, habits, scenes, places, maps } = input
+  const floors = checkWorlds([world, ...maps.maps])
   check(places.madeUp === world.madeUp && habits.madeUp === world.madeUp && scenes.every(s => s.scene.madeUp === world.madeUp))
-  const data = join({ ...input, pond: { ...habits, world, scenes } })
+  const ordered = floors.flatMap(w => scenes.filter(r => r.scene.map === w.name))
+  const data = join({ ...input, pond: { ...habits, world, scenes: ordered } })
   checkHabits(data)
+  if (strict) examplesFor(input.season, data.habits, data.ready, true)
   check(habits.habits.every(h => h.map === world.name))
   check(distinct(scenes.map(r => r.scene.id)) && Object.keys(places.places).length === scenes.length)
   const { tests } = input.season
   if (tests) check(tests.madeUp === world.madeUp)
   if (data.permissions?.roundPairs === false) {
     check(!maps.examples)
-    return { content: sample, examples: [sample], data, tests }
+    return { content: sample, examples: [sample], pairs: [], data, tests }
   }
   const playable = new Set(scenes.map(r => r.scene.map))
   check(playable.has(world.name) && [...playable].every(name => Object.hasOwn(data.worlds, name)))
@@ -180,7 +188,14 @@ export function seasonOf(input: unknown): Season {
     checkRounds(example)
     return example
   })
-  const season = { content: examples[0]!, examples, data, tests }
+  // Use the same lookup as bundled pairs, but each uploaded round can have its own plan.
+  const pairs = scenes.flatMap(({ goal, scene, habitId }): Plan[] => {
+    if (!goal || goal === 'clear-with-ability') return []
+    const thing = data.habits.find(h => h.id === habitId)!.ability.toLowerCase()
+    const words = goal === 'ignore' ? `Leave the ${thing} alone.` : `Go around the ${thing}.`
+    return [{ rounds: [scene.id], how: goal, words, why: '' }]
+  })
+  const season = { content: examples[0]!, examples, pairs, data, tests }
   if (habits.opening) return { ...season, opening: readOpening(habits.opening, habits.habits, world) }
   return season
 }

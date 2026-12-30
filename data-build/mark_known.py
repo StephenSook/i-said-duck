@@ -10,6 +10,8 @@ gives you the commands to run. By hand they look like this:
                                               we approve this pair for this habit
     python mark_known.py use habit-id round-id twin seen agent
                                               the same, when an AI agent looked for us and no person did
+    python mark_known.py use habit-id round-id twin seen us go-around
+                                              the same, and both rounds ask the players to go around it
 
 The marks stay in the private folder. An enemy without a mark never leaves this Mac. Nothing but the last
 command can approve a pair. `seen` is the print of what the page showed, so nobody approves a round they did
@@ -26,6 +28,7 @@ from pathlib import Path
 FILE = "known.json"
 APPROVED = "approved.json"
 
+GOALS = ("clear-with-ability", "ignore", "go-around")
 WHO = {"us": "APPROVED BY A PERSON", "coach": "APPROVED BY A PERSON", "agent": "APPROVED BY AN AI AGENT"}
 
 
@@ -88,8 +91,10 @@ def _built_with(pair: dict, known: dict) -> bool:
     return True
 
 
-def approve(folder: Path, pair: dict, seen: str, by: str = "us") -> None:
+def approve(folder: Path, pair: dict, seen: str, by: str = "us", goal: str | None = None) -> None:
     known = read(folder)
+    if goal is not None and goal not in GOALS:
+        raise ValueError("The goal is clear-with-ability, ignore or go-around.")
     if by not in WHO:
         raise ValueError("A pair is approved by us, by coach or by agent.")
     if any(i not in known for i in _ids(pair)):
@@ -102,7 +107,7 @@ def approve(folder: Path, pair: dict, seen: str, by: str = "us") -> None:
     if by == "agent" and old and old["by"] != "agent" and old["print"] == _published_print(pair, known):
         raise ValueError("A person approved this pair already. An agent cannot take that over.")
     now = datetime.now(UTC).isoformat(timespec="seconds")
-    line = {"by": by, "at": now, "print": _published_print(pair, known)}
+    line = {"by": by, "at": now, "print": _published_print(pair, known)} | ({"goal": goal} if goal else {})
     _write(folder, APPROVED, read(folder, APPROVED) | {_name(pair): line})
 
 
@@ -128,7 +133,7 @@ def main(words: list[str]) -> int:
     folder = load.out_dir()
     if words[0] == "use":
         pair = next((p for p in pairs(folder) if _name(p).split() == words[1:4]), None)
-        if pair and len(words) in (5, 6):
+        if pair and len(words) in (5, 6, 7):
             approve(folder, pair, *words[4:])
             print("Approved. Run scenes.py again to rebuild.")
             return 0

@@ -27,6 +27,8 @@ import Testing
     private let skip = DeviceWait()
     var now = ContinuousClock.now
     var silent = false
+    var legacy = false
+    var cardMessages = 0
 
     func skipDevice(on peer: UUID, for duration: Duration) {
         guard let other = peers[peer] else { return }
@@ -56,6 +58,10 @@ import Testing
     }
 
     func send(_ message: String, to peer: UUID) {
+        if message.hasPrefix("isaidduck-card:") {
+            if legacy { return }
+            peers[peer]?.cardMessages += 1
+        }
         sent += 1
         guard let other = peers[peer], let bytes = NearbyWire.frame(message) else {
             Issue.record("No line for this message.")

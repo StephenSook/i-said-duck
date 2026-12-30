@@ -81,10 +81,31 @@ test('a claimed seat retries the map or asks for a new room', () => {
   assert.ok(!page.includes('new code'))
 })
 
-test('the Lock Screen shows the last update and promises no alert', () => {
+for (const file of [kit + 'WidgetFacts.swift', app + 'ExtraRules.kt']) {
+  test(file + ' uses the same private round alert on both phones', () => {
+    const source = read(file)
+    for (const words of ['A new round is ready', 'Draw your arrow.']) {
+      assert.ok(source.includes('"' + words + '"'), words)
+    }
+  })
+}
+
+test('a round tap can reopen a saved seat without a player link on the Lock Screen', () => {
+  const widget = read('../Widgets/DuckWidgets.swift')
+  assert.ok(widget.includes('.widgetURL('))
+  const game = read('../App/DuckApp.swift')
+  assert.ok(game.includes('LastRoom.link(') && game.includes('player.comeBack('))
+  // The join page opens by itself when a nearby seat is saved. Only a room that is running may stop the tap.
+  assert.ok(game.includes('guard game.line == nil, game.nearby == nil, !game.hosting, let alert = game.lastAlert'))
+  const alerts = read(app + 'RoomAlerts.kt')
+  assert.ok(alerts.includes('.setContentText(notices.body)'))
+  assert.ok(read(app + 'MainActivity.kt').includes('roundTap('))
+})
+
+test('the Lock Screen keeps the last update when the line stops', () => {
   const buttons = read('../App/RoomExtras.swift')
   assert.ok(buttons.includes('RoomActivityControl'))
-  assert.ok(!buttons.includes('Tell me when the arrows open'))
+  assert.ok(!buttons.includes('Tell me when something happens'))
   assert.ok(buttons.includes('Keep the app open'))
   // Locking the phone must not take it away: that is the only time anybody sees it.
   assert.ok(buttons.includes('control.old = next != .active'))
@@ -92,6 +113,9 @@ test('the Lock Screen shows the last update and promises no alert', () => {
   const card = read('../Widgets/DuckWidgets.swift')
   assert.ok(card.includes('Last update'))
   assert.ok(card.includes('if context.isStale { Text("Open the app to see the room now.")'))
+  // VoiceOver must drop the round prompt at the same time as the visible text.
+  assert.ok(!card.includes('.accessibilityLabel(context.state.text)'))
+  assert.ok(card.includes('.accessibilityLabel(visible(context).text)'))
 })
 
 test('a new line on iPhone starts on the level of the player', () => {

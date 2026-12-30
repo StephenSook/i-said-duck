@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck.room
 
 import com.stephensookra.isaidduck.room.live.FeelCount
+import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -131,6 +132,20 @@ val Habit.counts: List<HabitCount> get() {
         HabitCount("Other teams", others.share, others.dates))
 }
 val Habit.countLines get() = counts.map { "${it.name}: ${it.words}, ${it.dates}" }
+
+val Habit.watchLines: List<String> get() {
+    val floor = map ?: return emptyList()
+    val name = if (floor == floor.lowercase()) floor.replace('-', ' ').replaceFirstChar { it.uppercase() } else floor
+    val newest = boxes.filter { it.hit && !it.date.isNullOrEmpty() && !it.opponent.isNullOrBlank() && it.roundNumber != null }
+        .sortedWith(compareByDescending<Habit.Example> { it.date }.thenByDescending { it.roundNumber }.thenBy { it.match })
+    if (newest.isEmpty()) return emptyList()
+    val matches = mutableSetOf<String>()
+    // The first round of each match, then the rest of them.
+    val rounds = newest.partition { matches.add(it.match) }
+    return listOf("Watch:") + (rounds.first + rounds.second).take(3).map {
+        "${day(it.date!!)}, ${it.opponent}, $name, Round ${it.roundNumber}"
+    }
+}
 
 val Shown.Arrow.spoken: String get() {
     val tool = draft.stamp?.let { ", with a ${it.ability.lowercase()}" }.orEmpty()
@@ -416,15 +431,17 @@ internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: B
     }
 }
 
-fun View.Finished.playerLines(world: World): List<String> {
+fun View.Finished.playerLines(world: World): List<String> =
+    Seat.all.zip(personalLines(world)) { seat, action -> "Seat ${seat.number}. $action" }
+
+fun View.Finished.personalLines(world: World, refused: Set<Seat> = emptySet()): List<String> {
     val now = shown ?: return emptyList()
     fun place(name: String) = if (name.startsWith("The ")) "the " + name.drop(4) else name
     val spot = place(world.nearestPlace(now.notes.spot.middle))
     return Seat.all.map { seat ->
         val arrow = now.arrows.find { it.seat == seat }
-        val action = line.playerLine(seat, spot, arrow?.let { world.stop(it.draft.path.last()) }, arrow?.draft?.hold == true,
-            habit.state == Habit.State.Dead, now.details.calledNotClearing, seat in now.details.clears)
-        "Seat ${seat.number}. $action"
+        line.playerLine(seat, spot, arrow?.let { world.stop(it.draft.path.last()) }, arrow?.draft?.hold == true,
+            habit.state == Habit.State.Dead, now.details.calledNotClearing, seat in now.details.clears, seat in refused)
     }
 }
 
@@ -446,5 +463,10 @@ internal fun View.Finished.text(clears: List<Seat>?): String {
     return "$choice The drawing did not settle it. $body"
 }
 
-val View.Finished.shareText get() =
-    (listOf(text) + caption + Sentences.COUNTS + habit.countLines + Sentences.CARD_GUIDE + Sentences.MADE_UP).joinToString("\n")
+val View.Finished.shareText: String get() {
+    val lines = listOf(text) + caption + Sentences.COUNTS + habit.countLines + Sentences.CARD_GUIDE + Sentences.MADE_UP + habit.watchLines
+    val round = shown?.takeIf { it.scene.madeUp } ?: return lines.joinToString("\n")
+    fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+    val link = "https://i-said-duck.stephensookra.workers.dev/?practice#round=${encode(round.scene.id)}&step=draw&words=${encode(round.wording)}"
+    return (lines + "Try it yourself: $link").joinToString("\n")
+}

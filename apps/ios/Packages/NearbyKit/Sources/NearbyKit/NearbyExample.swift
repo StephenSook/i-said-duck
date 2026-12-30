@@ -48,26 +48,42 @@ public struct NearbyExample {
         content.choices(played: state.played, after: state.round?.round.scene.id)
     }
 
-    private func publicWords(_ round: Round, digits: String?, codes: [String]) -> String? {
+    private func privateValues(_ round: Round, digits: String?, codes: [String]) -> [String]? {
         // A coach can paste a code into the sentence. Keep the signed words intact in the room.
-        var words = round.wording
         var privateText = [round.id] + [digits].compactMap { $0 }
         for code in codes {
             guard let invite = try? SeatInvite.parse(NearbyWire.read(code)) else { return nil }
             privateText += [code, invite.seatCode, invite.roomKey, invite.room]
         }
-        for value in privateText where !value.isEmpty {
-            words = words.replacingOccurrences(of: value, with: "[removed]")
-        }
-        return words
+        return privateText.filter { !$0.isEmpty }
     }
 
-    func card(_ state: DeskState, codes: [String]) -> CardSheet? {
+    func card(_ state: DeskState, codes: [String], plan: LastLine) throws -> (CardSheet, NearbyCard) {
         guard let round = state.round?.round,
               let record = content.scenes.first(where: { $0.scene.id == round.scene.id }),
               let habit = content.habits.first(where: { $0.id == record.habitId }),
-              let words = publicWords(round, digits: state.digits, codes: codes) else { return nil }
-        return CardSheet(nearby: words, habit: habit, shown: words == round.wording ? read(state) : nil)
+              let values = privateValues(round, digits: state.digits, codes: codes) else { throw RoomFault.unreadable }
+        let shown = read(state)
+        let refused = Set(state.refused.compactMap { Seat(rawValue: Int($0.seat)) })
+        let card: NearbyCard
+        if let shown {
+            let decision = try shown.nearbyCard(plan)
+            card = NearbyCard(text: decision.text, personal: decision.personalLines(in: content.world, refused: refused))
+        } else {
+            guard plan.leftOpen else { throw Refusal.leaveOpen }
+            card = NearbyCard(text: LastLine(leftOpen: true).text, personal: Seat.allCases.map { seat in
+                if refused.contains(seat) { return "Your arrow was refused." }
+                return state.answers.contains { $0.seat == seat } ? "" : "No arrow from you in this one."
+            })
+        }
+        for text in [card.text] + card.personal {
+            let compact = text.filter { !$0.isWhitespace }
+            if text.contains("isaidduck-nearby:") || values.contains(where: { compact.contains($0) }) {
+                throw Refusal(field: "phase", why: "Keep the room code off the card.", fix: "Take it out of your sentence.")
+            }
+        }
+        let safe = !values.contains { round.wording.contains($0) }
+        return (CardSheet(nearby: card.text, habit: habit, shown: safe ? shown : nil), card)
     }
 
     @MainActor public func bigScreen(_ desk: CoachDesk, visibleRound: String? = nil) -> BigScreen {
@@ -79,10 +95,11 @@ public struct NearbyExample {
             fallthrough
         case .waiting:
             let sentence = state.round.flatMap { BuiltInSentence($0.round.wording, content: content) }
-            return .waiting(sentence, locked: Int(state.lockedCount), total: Int(state.phonesIn))
+            return .waiting(sentence)
         case .reveal:
             guard let round = state.round?.round,
-                  let words = publicWords(round, digits: state.digits, codes: desk.codes) else { return .ready }
+                  let values = privateValues(round, digits: state.digits, codes: desk.codes) else { return .ready }
+            let words = values.reduce(round.wording) { $0.replacingOccurrences(of: $1, with: "[removed]") }
             if let shown = read(state) { return .open(.init(shown, words: words, world: content.world)) }
             return .open(.init(state.answers, round: round, words: words, world: content.world, emptyTitle: state.emptyTitle))
         case .finished:
@@ -98,11 +115,12 @@ public struct NearbyExample {
         guard desk.canStart() else { return }
         try check.send(sentence, goals: goals)
         guard case .drawing(let draw) = check.view, var round = rounds[scene.scene.id] else { throw RoomFault.unreadable }
-        round["id"] = UUID().uuidString
+        let key = CardKey()
+        round["id"] = key.id
         round["wording"] = draw.round.wording
         round["sealedAt"] = Date().ISO8601Format(.iso8601(timeZone: .gmt, includingFractionalSeconds: true))
         round["sealHash"] = String(repeating: "0", count: 64)
-        desk.startRound(try json(round), goals: try json(goals.map(\.fields)))
+        desk.startRound(try json(round), goals: try json(goals.map(\.fields)), key: key)
     }
 
     // The coach compares the actual outbound round, after the core makes the seal.
@@ -146,7 +164,7 @@ public struct NearbyExample {
 
 extension PlayerState {
     public func notice(visibleRound: String?) -> LockNotice? {
-        guard seat != nil, page != .reopen, radio != .closed else { return nil }
+        guard card == nil, seat != nil, page != .reopen, radio != .closed else { return nil }
         guard page == .reveal, let visibleRound, visibleRound == round?.round.id else { return .room }
         return radio == .retrying ? nil : .opened
     }

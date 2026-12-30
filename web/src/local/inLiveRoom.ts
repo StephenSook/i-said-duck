@@ -4,6 +4,7 @@ import { madeUp, sample } from '../content.ts'
 import { fitsMap } from '../ground.ts'
 import type { World } from '../map/route.ts'
 import { selected } from '../source/index.ts'
+import { lentWorlds } from './lent.ts'
 
 export const InLiveRoom = createContext(false)
 
@@ -19,6 +20,8 @@ export function lobbySource(map: string): boolean | null {
 
 export function roomFloor(scene: PublicScene, season = selected, extra?: World[]): World | 'loading' | null {
   if (fitsMap(scene, sample.world)) return sample.world
+  const own = lentWorlds().find(w => fitsMap(scene, w))
+  if (own) return own
   const worlds = season?.data.worlds
   const world = worlds && Object.hasOwn(worlds, scene.map) && worlds[scene.map]
   if (world && fitsMap(scene, world)) return world

@@ -1,6 +1,6 @@
 # Match files: upload, check, switch off, delete
 
-For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), beside the saved sessions. It is on the free plan we already use. The site build and this repo never hold them. **The switch is off until you turn it on.**
+For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), beside the saved sessions. It is on the free plan we already use. The site build and this repo never hold them. **The switch is off until you turn it on, and then only people with the private judge link see match files.**
 
 ## Before the first time
 
@@ -20,15 +20,31 @@ pnpm data:push --from ~/duck/v1 --rooms ~/duck/rooms.json --names ~/duck/names.t
 
 It refuses unknown fields, listed names, series ids, times of day, recorded arrows and spare files. Every point must be on its own map, and every map must be in the season. It reads the sizes back before the site uses the new version. If anything fails, the site keeps the version it had. An upload never turns the switch on. Without `--rooms`, live rooms use made-up rounds.
 
-## 2. Turn on and check
+## 2. Turn on for judges, and check
 
 ```sh
-pnpm data:switch match
-pnpm data:switch check https://ADDRESS-OF-THE-SITE
+pnpm data:switch judge-link https://ADDRESS-OF-THE-SITE
+pnpm data:switch judges
+pnpm data:switch check judges https://ADDRESS-OF-THE-SITE
 pnpm data:switch status
 ```
 
-The check prints status codes, sizes and whether the shape is right, never what is in a file. Then open a room yourself and look at the team on the coach's page.
+The first command puts the judge link on your clipboard. It never prints it. Paste it in the private testing notes for judges, and nowhere else: not in this repo, an issue, a message or a film. Its code stays in the Keychain of this Mac, and the database holds only a fingerprint of it. Run the command again to copy the same link. With `--new` it makes another one, and every older link stops working at the next request. If a step fails, the command says which one. Run it again without `--new`.
+
+The check fails when the site is in any other state than the one you name (`judges`, `everyone` or `made-up`). For `judges` it first proves that nobody without the link gets in: every file answers 404 and a new room is made up. Then it opens the files with the link, and reads the maps of a new room the way a phone does. It prints status codes, sizes and whether the shape is right, never what is in a file. It opens two empty rooms, which are gone after a day.
+
+**Who sees what.** The link sets one cookie that scripts cannot read. It ends with judging. "Go back to made-up rounds" on the page for judges takes it away.
+
+| Who | Sees |
+| --- | --- |
+| Anybody without the link | Made-up rounds, and the same answers as when the switch is off |
+| Somebody with the link | Match files on every page. Match rounds in the rooms they open, if the upload had `--rooms`. "Finished round" and "Try to peek" stay made up |
+| A phone or screen they let into such a room | That room's rounds and the maps. No habits, no other rounds |
+| Somebody they give a saved session to | That session and the maps |
+
+A room and a saved session keep the maps of the upload they were played on, also after a newer upload.
+
+`pnpm data:switch everyone` takes the lock away. Do not use it unless Cloud9 staff said that the open site may show match files.
 
 ## 3. Switch off
 
@@ -36,15 +52,15 @@ The check prints status codes, sizes and whether the shape is right, never what 
 pnpm data:switch made-up
 ```
 
-- **At the next request:** solo files answer 404, pages load the made-up season, new rooms are made up, saved match sessions are closed, and an open match room shows nothing more. Phones get their rounds only from the room, so they stop too.
+- **At the next request:** the judge link opens nothing, solo files answer 404, pages load the made-up season, new rooms are made up, saved match sessions are closed, and an open match room shows nothing more. Phones get their rounds only from the room, so they stop too.
 - **Within about 30 seconds:** open match rooms where nobody does anything close by themselves.
 - **If the switch does not answer**, new rooms are made up and match files are refused. An open match room pauses: it sends nothing, and every screen says that it is trying again. It goes on when the switch answers. After 2 minutes without an answer it closes. Uploads and this command can cause such a pause, so do not run them in the middle of a live round.
-- **Which phones:** the apps need version 0.1.1 or newer. Version 0.1.0 looks for the season inside our page, where it no longer is, so it cannot load the map of a match round. Made-up rounds work in both.
-- **What it cannot reach:** a page that is already open keeps what it shows until it is reloaded. A phone with no connection keeps the player's own arrow for up to a day.
+- **Which phones:** the apps need version 0.1.2 or newer to join a match room. That version is not out yet (December 29, 2026). Older ones do not say which room they are in, so they cannot load its map. Made-up rounds work in all of them.
+- **What it cannot reach:** before the end, the switch cannot reach an open page or a phone that has no connection. At the end each device clears its match rounds by its own clock, or as soon as it wakes up.
 - **If the command fails:** in the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings;`. A missing setting means off.
 - It goes off by itself on **February 3, 2027 at 6:00 PM ET**. After that no setting turns it on.
 
-**Rolling back.** The oldest safe build is the first one that contains commit `6d9480ec837d`. Builds from `7c29402c` (the merge of pull request 81) until that one know the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link. `/api/health` gives the build of the live site. Check a build before you go back to it:
+**Rolling back.** Builds from before the judge link do not know the word `judges`, so for them the switch is off and the link opens nothing. That is safe, but judges then see made-up rounds. With `everyone`, the oldest safe build is the first one that contains commit `6d9480ec837d`. Builds from `7c29402c` (the merge of pull request 81) until that one know the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link. `/api/health` gives the build of the live site. Check a build before you go back to it:
 
 ```sh
 git merge-base --is-ancestor 6d9480ec837d BUILD && echo safe || echo NOT SAFE

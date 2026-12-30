@@ -7,7 +7,7 @@ import { runFacts, SKIPPED, type RunSource } from '../local/recorded.ts'
 import type { CoachReading, LocalShown } from '../local/room.ts'
 import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
-import { dates, mixedPatches, nice, share } from '../ui/words.ts'
+import { dates, goalsUsed, mixedPatches, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
 export const arrowCount = (n: number) => `${n} ${n === 1 ? 'arrow' : 'arrows'}`
@@ -270,7 +270,7 @@ export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, r
     return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading), group].join('\n')
   }
   const visitor = recording.comparison === null ? SKIPPED : recording.comparison ? `You\n${recording.comparison}` : ''
-  return [call, `${runFacts(recording)} "${recording.wording}"`, feelLine(round), visitor].filter(Boolean).join('\n')
+  return [call, `${runFacts(recording)} "${recording.wording}"`, round.goals && goalsUsed(round.goals), feelLine(round), visitor].filter(Boolean).join('\n')
 }
 
 export function lineSource({ habit, scene, answers }: CardRound, alone: boolean, card: Card): Source {

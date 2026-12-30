@@ -1,7 +1,9 @@
 package com.stephensookra.isaidduck.room.live
 
 /** An exact origin and the two base64url values from /play#room.code. */
-class Invite internal constructor(val origin: String, val socket: String, val code: String, val local: Boolean)
+class Invite internal constructor(val origin: String, val room: String, val code: String, val local: Boolean) {
+    val socket get() = origin.replaceFirst("http", "ws") + "/api/rooms/$room/socket"
+}
 
 private val link = Regex("""(https?://([a-zA-Z0-9.-]+)(?::([0-9]{1,5}))?)/play#([a-zA-Z0-9_-]{22})\.([a-zA-Z0-9_-]{22})""")
 
@@ -10,7 +12,7 @@ fun invite(text: String, site: String, debug: Boolean): Invite? {
     if (port.isNotEmpty() && port.toInt() !in 1..65535) return null
     val local = debug && localHost(host)
     if (!local && !(origin.startsWith("https://") && origin == site.removeSuffix("/"))) return null
-    return Invite(origin, origin.replaceFirst("http", "ws") + "/api/rooms/$room/socket", code, local)
+    return Invite(origin, room, code, local)
 }
 
 // Do not resolve arbitrary names or accept abbreviated, octal or hex addresses.

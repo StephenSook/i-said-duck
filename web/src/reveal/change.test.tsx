@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { sample } from '../content.ts'
 import { apply, compared, newRoom, readRound, SEATS, type CoachReading } from '../local/room.ts'
 import { after, before, world } from '../story/example.ts'
-import { Compare } from './Compare.tsx'
+import { Compare, comparison } from './Compare.tsx'
+import { drawComparison } from './save.ts'
 import { closeCall } from './closeCall.ts'
 import { Picture } from './Picture.tsx'
 import * as playback from './PlayBack.tsx'
@@ -56,8 +57,53 @@ it('starts with all paths and one stopped clock through the longest displayed ro
   const html = render(<Compare world={world} before={first} now={after} control={null} alone />)
   expect(html.match(/type="range"/g)).toHaveLength(1)
   expect(html).toContain('max="31"')
+  expect(html).toContain('class="toggle">Save as picture</button>')
   expect(html).toContain('>Step 1 s<')
   expect(html.match(/data-arrow=/g)).toHaveLength(first.answers.length + after.answers.length)
+})
+
+it('saves the displayed attempts in order, with dates and only group confidence', async () => {
+  const lines: string[] = []
+  const maps: number[][] = []
+  const g = new Proxy({
+    rotate: vi.fn(),
+    measureText: (text: string) => ({ width: text.length * 16 }),
+    fillText: (text: string) => lines.push(text),
+    translate: (x: number, y: number) => { if (y > world.size.h) maps.push([x, y]) },
+  }, { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
+  vi.stubGlobal('document', { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
+  const retry = play(['clear'], play(['away']))
+  const third = play(['empty', 'clear'], retry, 'Try again.')
+  const view = compared(third.shown)
+  const source = { people: 5, recordedOn: '2030-01-02', sawRoundBefore: false }
+  const recordings = { [view.now.id]: { ...source, rounds: [{ ...source, shown: { ...after, feelCount: { sure: 4, guessing: 1 } } }] } }
+  const result = comparison({ world, ...view, before: view.before!, alone: true, recordings })
+  const wide = await drawComparison(result, false)
+  const text = lines.join(' ')
+  const arrows = result.panels.flatMap(p => p.shown.answers).filter(a => !a.hold && a.path.length > 1)
+  expect(arrows.length).toBeGreaterThan(0)
+  expect(g.rotate).toHaveBeenCalledTimes(arrows.length)
+  expect(text).toContain(result.change)
+  expect(text).toContain('1 person alone.')
+  expect(text).toContain(after.wording)
+  expect(text).not.toContain('Try again.')
+  expect(text).toContain('Same words again')
+  expect(text).toContain('5 arrows, 5 plans.')
+  expect(text).toContain('1 of 5 was guessing.')
+  expect(text).not.toMatch(/Seat \d was (sure|guessing)/)
+  expect(text).toContain('Recorded run, 5 people, Jan 2, 2030.')
+  expect(text).toContain('Counted in made-up rounds')
+  expect(text).toContain('We cannot tell if the new words helped.')
+  expect(maps).toHaveLength(3)
+  expect(new Set(maps.map(([x]) => x)).size).toBe(3)
+  expect(new Set(maps.map(([, y]) => y)).size).toBe(1)
+  maps.length = lines.length = 0
+  const narrow = await drawComparison(comparison({ ...compared(retry.shown), world, before: retry.shown[0]!, alone: true }), true)
+  expect(narrow.width).toBeLessThan(wide.width)
+  expect(maps).toHaveLength(2)
+  expect(maps[1]![1]).toBeGreaterThan(maps[0]![1]!)
+  expect(lines.join(' ')).toContain('The words did not change.')
+  expect(lines.join(' ')).not.toContain('new words helped')
 })
 
 it('draws each scene at the shared second until its own clock stops', () => {

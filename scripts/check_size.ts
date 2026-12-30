@@ -44,7 +44,7 @@ export function add(dir: string, paths: Iterable<string>) {
 }
 
 /** The files the page at "/" cannot start without: everything imported at once, and the page's own file. */
-function pageFiles(file: ts.SourceFile, code: string): string[] {
+function pageFiles(file: ts.SourceFile, code: string, drawing: boolean): string[] {
   const found: string[] = []
   const list = /m\.f=\[([^\]]*)\]/.exec(code)?.[1]
   const preloads = list ? (JSON.parse('[' + list + ']') as string[]) : []
@@ -59,13 +59,19 @@ function pageFiles(file: ts.SourceFile, code: string): string[] {
   }
   const look = (node: ts.Node): void => {
     if (ts.isPropertyAssignment(node) && ts.isStringLiteralLike(node.name) && node.name.text === '/') inside(node.initializer)
+    // Vite lists the scripts and styles for each dynamic import, starting with the requested script.
+    if (drawing && ts.isCallExpression(node) && node.expression.getText(file) === '__vite__mapDeps') {
+      const indices = node.arguments[0]
+      const first = indices && ts.isArrayLiteralExpression(indices) && indices.elements[0]
+      if (first && /\/Steps-.*\.js$/.test(preloads[Number(first.getText(file))] ?? '')) inside(node)
+    }
     ts.forEachChild(node, look)
   }
   look(file)
   return found
 }
 
-export function measure(dir: string) {
+export function measure(dir: string, drawing = false) {
   const seen = new Set<string>()
   const faults: string[] = []
   let pages = 0
@@ -84,7 +90,7 @@ export function measure(dir: string) {
       for (const item of file.statements)
         if ((ts.isExportDeclaration(item) || ts.isImportDeclaration(item)) && item.moduleSpecifier && ts.isStringLiteralLike(item.moduleSpecifier))
           follow(item.moduleSpecifier.text)
-      const own = pageFiles(file, source)
+      const own = pageFiles(file, source, drawing)
       pages += own.length
       own.forEach(follow)
     }
@@ -120,5 +126,13 @@ if (resolve(process.argv[1] ?? '') === import.meta.filename) {
   if (!fonts) errors.push('no font was found')
   console.log(`Before the first button: ${critical} of ${budgets.critical} bytes, in ${files.filter(isText).length} files`)
   console.log(`Fonts, which the button does not wait for: ${fonts} of ${budgets.fonts} bytes, in ${files.filter(isFont).length} files`)
+  const draw = measure('web/dist', true).files.filter(path => !files.includes(path))
+  const bytes = add('web/dist', draw).total
+  console.log(`Drawing after the first button: ${bytes} gzip bytes in ${draw.length} files`)
+  if (!draw.some(path => /\/Steps-.*\.js$/.test(path))) errors.push('Missing drawing step')
+  if (bytes > 19_800) errors.push('Drawing exceeds 19800 bytes')
+  for (const path of draw)
+    if (/\/(After|Reveal|PlayBack|CoachForms|rooftops|courtyard|Sentences|recorded-answers|pack|replay|history|model)-/.test(path))
+      errors.push('Drawing imports ' + path)
   if (errors.length) throw Error(errors.join('\n'))
 }

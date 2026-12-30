@@ -140,7 +140,7 @@ test.describe('double press', () => {
     test('Try to peek asks once and offers solo practice by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       let rooms = 0
-      await page.route('**/api/rooms', route => {
+      await page.route('**/api/rooms?made-up', route => {
         rooms++
         return route.fulfill({ status: 503 })
       })
@@ -180,7 +180,7 @@ test.describe('double press', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       const { twice } = walk()
       await page.goto('/together')
-      for (const mode of ['Show all screens side by side', 'Pass the laptop']) {
+      for (const mode of ['Show coach and player side by side', 'Pass the laptop']) {
         await twice(page, mode, how)
         await expect(button(page, mode)).toHaveAttribute('aria-pressed', 'true')
       }
@@ -297,6 +297,10 @@ test.describe('double press', () => {
         await page.emulateMedia({ reducedMotion: 'reduce' })
         for (const name of ['Play the example', 'Try it yourself']) await twice(page, name)
         await expect(page.locator('.main-button')).toBeFocused()
+        for (const expanded of ['true', 'false']) {
+          await twice(page, 'Change the round')
+          await expect(button(page, 'Change the round')).toHaveAttribute('aria-expanded', expanded)
+        }
         await twice(page, 'Use my words')
         await page.getByLabel('Your sentence').fill('Watch the corner.')
         await twice(page, 'Draw what you would do')

@@ -1,0 +1,6 @@
+{"madeUp":true,
+"secondHabit":"swans-pondside-alarm",
+"choices":[
+{"id":"teapots-courtyard-defence-turret","team":"Teapots","map":"courtyard","side":"defence","ability":"turret"},
+{"id":"kettles-rooftops-defence-alarmbot","team":"Kettles","map":"rooftops","side":"defence","ability":"alarmbot"}
+]}

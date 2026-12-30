@@ -1,68 +1,113 @@
 import { attack, ourTurret, perspective } from '../us.ts'
 import type { Draft, Seat, View } from '@duck/contracts'
-import { Five, Head } from '../art/Figures.tsx'
+import { lazy, Suspense, useEffect } from 'react'
 import { Why } from '../draw/Why.tsx'
-import { anotherHabit } from '../local/courtyard.ts'
-import { shareable } from '../local/share.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
-import { MAX_ROUNDS, recordOf, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
-import { matchingRecordings, recordingFor, recordingsForScene, runLabel } from '../local/recorded.ts'
-import { countLine } from '../local/replay.ts'
-import { Sentences } from '../local/Sentences.tsx'
-import type { Side } from '../local/useSteps.ts'
-import { FINISH, lastAction, LastLine } from '../ui/CoachForms.tsx'
+import { SEATS, viewFor, apply, type Room } from '../local/room.ts'
+import { sealHash, secret } from '../local/fingerprint.ts'
+import { afterLock, matchingRecordings, recordingFor, runLabel } from '../local/recorded.ts'
+import type { Side, Step, StepLink, useSteps } from '../local/useSteps.ts'
 import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { later } from '../ui/later.tsx'
-import { day, GOALS, habitLine, readable } from '../ui/words.ts'
+import { day, readable } from '../ui/words.ts'
 
-export { recordedRoom, sharedStep } from '../local/replay.ts'
-export { restore } from '../local/pack.ts'
-export { sealHash, secret } from '../local/seal.ts'
-export { apply, readRound, viewFor } from '../local/room.ts'
-export { afterLock, recordingFor } from '../local/recorded.ts'
-import { rememberSentence } from '../local/library.ts'
-export { reviseSentence } from '../local/library.ts'
-export { needsOpen } from '../local/lines.ts'
-
-export function rememberResult(room: Room) {
-  const shown = room.shown.at(-1)!
-  const original = room.recordings?.[shown.id]?.rounds?.[0]?.shown
-  rememberSentence(room.id, original ? { ...shown, reading: original.reading, goals: original.goals } : shown)
+const replay = () => import('../local/replay.ts')
+async function sharedStep(room: Room, link: StepLink): Promise<Step> {
+  if (link.step === 'draw' && !link.prior) return { room, side: '' }
+  return (await replay()).sharedStep(room, link)
 }
 
-// Seat 1 needs none of these, and a slow phone should not wait for them. They come while the first seat draws.
-const after = () => import('./After.tsx')
-const parts = {
-  CardView: later(() => after().then(m => m.CardView)),
-  Compare: later(() => after().then(m => m.Compare)),
-  CopyRound: later(() => after().then(m => m.CopyRound)),
-  RecordedResult: later(() => after().then(m => m.RecordedResult)),
-  Reveal: later(() => after().then(m => m.Reveal)),
-  Reword: later(() => after().then(m => m.Reword)),
+export { viewFor, recordingFor }
+
+// Only a fresh result goes into the sentence list. Back and reload must not restore a deleted one.
+const fresh = new WeakSet<Room>()
+const rememberResult = (room: Room) => fresh.add(room)
+export const takeResult = (room: Room) => fresh.delete(room)
+
+// Applying a move is needed only once the drawing pad is here.
+export async function advance(role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2], session: {
+  step: Step; link: StepLink | null; go: ReturnType<typeof useSteps>['go']; entry: () => string
+  setWaiting: (waiting: boolean) => void; setFault: (message: string) => void; failed: string
+}) {
+  const { step, link, go, entry, setWaiting, setFault, failed } = session
+  const { room } = step
+  const recording = recordingFor(room)
+  if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
+    // The visitor's arrow never enters this room, but it must be one that the room would take.
+    const tried = msg.type === 'lock' ? apply(room, role, msg, { now: Date.now() }) : null
+    if (tried && 'refused' in tried) {
+      return setFault(`${tried.refused.why} ${tried.refused.fix}`)
+    }
+    const from = entry()
+    setWaiting(true)
+    try {
+      const { recordedRoom } = await replay()
+      const result = await recordedRoom(room, recording)
+      if (entry() === from) {
+        rememberResult(result)
+        go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
+      }
+    } catch {
+      if (entry() === from) setFault('The recording did not load. Try again.')
+    } finally {
+      setWaiting(false)
+    }
+    return
+  }
+  const from = entry()
+  const salt = msg.type === 'seal' ? secret() : ''
+  const hash = msg.type === 'seal' ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
+  const next = apply(room, role, msg, { now: Date.now(), salt, hash })
+  if (msg.type === 'seal' && link && 'room' in next) {
+    const shared = await sharedStep(next.room, link).catch(() => null)
+    if (entry() !== from) return
+    if (!shared) return setFault(failed)
+    go(shared, 'replace')
+    return
+  }
+  if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
+  // Replace the question with the reveal so Back still returns to the last pad.
+  const result = msg.type === 'reason' ? afterLock(next.room) : next.room
+  if (result.phase === 'revealed') rememberResult(result)
+  const replace = msg.type === 'lock'
+    ? result.passing || result.now.answers.length < SEATS.length
+    : !room.passing && room.phase === 'drawing' && room.now.answers.length === SEATS.length
+  go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, replace ? 'replace' : 'push')
 }
-/** Ends when every later screen is here. When one does not come, that screen asks again itself. */
-export const rest = Promise.allSettled(Object.values(parts).map(part => part.first()))
-const [CardView, Compare, CopyRound, RecordedResult, Reveal, Reword] =
-  [parts.CardView.Page, parts.Compare.Page, parts.CopyRound.Page, parts.RecordedResult.Page, parts.Reveal.Page, parts.Reword.Page]
+
+const After = later(() => import('./After.tsx').then(m => m.After), props => props.saved)
+export const rest = After.first
+
+// The drawings share one large file. Reserve their space without holding up the pad.
+const figures = () => import('../art/Figures.tsx')
+const Head = lazy(() => figures().then(m => ({ default: m.Head }), () => ({ default: () => <span className="head" /> })))
+const Five = lazy(() => figures().then(m => ({ default: m.Five }), () => ({ default: () => <></> })))
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
 
-/** Every step after the first page, for one person who plays the coach and all five seats. */
-export function Steps({ together = false, room, mine, waiting, side, seat, coach, fault, saved, tell, show, restart, onRead, chooseRecording }: {
+export type StepProps = {
   together?: boolean
-  onRead: ReadRound
+  onRead: (room: Room) => void
   chooseRecording: (id: string) => void
   room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string) => void
-}) {
+}
+
+export function Steps(props: StepProps) {
+  const { together, room, waiting, seat, coach, fault, saved, tell, restart, chooseRecording } = props
   const roundId = room.now.id
-  const shown = room.shown.at(-1)
   const { world, places } = room.content
   const matches = matchingRecordings(room)
   const run = recordingFor(room, matches)
+  const recorded = !!run
+  useEffect(() => {
+    if (coach.phase !== 'coach-waiting') return
+    if (!After.here()) void rest().catch(() => { /* The result page retries. */ })
+    if (recorded) void replay().catch(() => { /* Lock tries again. */ })
+  }, [coach.phase, recorded])
   const source = room.recordings?.[roundId]
   const madeUpRound = world.madeUp && (!!run || !!room.recordings)
   const alone = !room.passing && !source && !run
@@ -70,11 +115,6 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
   const reveal = () => tell('coach', { type: 'reveal', roundId })
   const startOver = together && <button type="button" className="toggle mt-4 self-start print:hidden" onClick={() => restart()}>Start over</button>
 
-  if (coach.phase === 'writing' && shown) return (
-    <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Change the words" loops>
-      <Reword runs={room.passing ? [] : recordingsForScene(room.content, room.now.sceneId)} world={world} slot={`duck-words-${room.id}-${shown.sealHash}`} old={shown} rounds={room.shown} fault={fault} busy={false} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
-    </Shell>
-  )
   if (coach.phase === 'coach-waiting') {
     if (alone && !seat) {
       const last = room.now.answers.at(-1)!.seat
@@ -87,11 +127,11 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
         </div>
       </Shell>
     }
-    const me = seat ? viewFor(seat, room) as Of<'drawing'> : null
+    const round = seat ? (viewFor(seat, room) as Of<'drawing'>).round : null
     return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : me ? `Seat ${seat}` : 'Ready'} loops={!me}>
+      <Shell madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : round ? `Seat ${seat}` : 'Ready'} loops={!round}>
         {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. If this page closes, your arrows are gone.</p>}
-        {me ? (
+        {round ? (
           <div className={together ? 'grid items-start gap-4 lg:grid-cols-2' : 'contents'}>
             {together && <section className="card grid gap-3" aria-label="Coach screen" data-viewer="coach">
               <h2 className="m-0 text-2xl font-black">Coach</h2>
@@ -100,17 +140,17 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
             </section>}
             <section className="card" aria-label={together ? 'Phone' : undefined} data-viewer={together ? 'phone' : undefined}>
               {together && <b>Phone</b>}
-              <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-alone-${me.round.sealHash}-${seat}`} world={world} round={me.round} seat={seat!} places={places[me.round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
-                roundEndsAt={me.round.roundEndsAt} abilities={ABILITIES} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
-                <div className="seat-head"><Head seat={seat!} /><Title lines={[run ? 'Your arrow' : `Seat ${seat} of 5`]} size="md" /></div>
+              <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-${world.madeUp ? 'alone' : 'match'}-${round.sealHash}-${seat}`} world={world} round={round} seat={seat!} places={places[round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
+                roundEndsAt={round.roundEndsAt} abilities={ABILITIES} button={waiting ? 'One moment' : undefined} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
+                <div className="seat-head"><Suspense fallback={<span className="head" />}><Head seat={seat!} /></Suspense><Title lines={[run ? 'Your arrow' : `Seat ${seat} of 5`]} size="md" /></div>
                 {run ? <b>{runLabel(run)}</b> : <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />}
                 {run && matches.length > 1 && <label className="grid min-w-0 gap-1">Recording
                   <select aria-label="Choose a recording" className="pick min-w-0" disabled={waiting} value={run.id} onChange={e => chooseRecording(e.target.value)}>
                     {matches.map((r, i) => <option key={r.id} value={r.id}>{i + 1}. {r.group} {day(r.recordedOn)}</option>)}
                   </select>
                 </label>}
-                <p className="typed m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
-                <p className="m-0 text-base">{readable(me.round.notes.text)} {!together && !context && alone && <b>All five are you.</b>}</p>
+                <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
+                <p className="m-0 text-base">{readable(round.notes.text)} {!together && !context && alone && <b>All five are you.</b>}</p>
               </DrawPad>
               {run && <button type="button" className="toggle mt-3" disabled={waiting} onClick={reveal}>Skip drawing, show the five</button>}
               {alone && room.now.answers.length > 0 && <button type="button" className="toggle mt-3" onClick={reveal}>Show it with {room.now.answers.length} of 5</button>}
@@ -122,62 +162,14 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
             <Seats locked={SEATS} you={null} />
             <p className="m-0 text-xl">Same sentence, five seats. Now see them together.</p>
             <button type="button" className="button justify-self-start" onClick={reveal}>Show all five</button>
-            <Five doing="draws" />
+            <Suspense fallback={null}><Five doing="draws" /></Suspense>
           </div>
         )}
         {startOver}
       </Shell>
     )
   }
-  if (coach.phase === 'revealed') {
-    const { now, before, control } = coach
-    const full = room.shown.length >= MAX_ROUNDS || recordOf(room).similarId === now.scene.id
-    const next = () => tell('coach', { type: 'next', roundId })
-    const last = lastAction(now, !!source)
-    if (side === 'last') return <Shell madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
-    if (side === 'compare' && before) return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Side by side" loops>
-        <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>
-          {full && <p className="m-0 self-center">That was the last round.</p>}
-          <button type="button" className="button" onClick={() => show('last')}>{last}</button>
-          {!full && <button type="button" className="toggle" onClick={next}>Change the words again</button>}
-        </Compare>
-      </Shell>
-    )
-    const action = <>
-      {fault && <p className="fault m-0" role="alert">{fault}</p>}
-      {before
-        ? <button type="button" className="button main-button" onClick={() => show('compare')}>Put both side by side</button>
-        : !full && <button type="button" className="button main-button" onClick={next}>Change the words</button>}
-    </>
-    const more = <>
-      {!saved && <p role="status" className="fault m-0">Not saved. Keep this page open.</p>}
-      {before && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
-      <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>
-      <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>{FINISH}</button>
-      <Sentences habit={now.habit} />
-    </>
-    return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="night" title="The arrows" loops>
-        {source
-          ? <RecordedResult together={together} world={world} shown={now} source={source} mine={mine} action={action}>{more}</RecordedResult>
-          : <Reveal onRead={onRead} key={now.sealHash} world={world} shown={now} alone={alone} sawBefore={room.shown.slice(0, -1).some((s) => s.scene.id === now.scene.id)} action={action}>{more}</Reveal>}
-        {startOver}
-      </Shell>
-    )
-  }
-  if (coach.phase === 'finished' && shown) {
-    const other = anotherHabit(room.habitId)
-    return (
-      <Shell madeUpRound={madeUpRound} tone="night" title="The answer" loops>
-        <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
-          recording={source && { ...source, wording: shown.wording, comparison: mine && countLine(shown, mine) }}>
-          {!together && shareable(room) && <CopyRound room={room} />}
-          {together ? <button type="button" className="toggle" onClick={() => restart()}>Start over</button>
-            : other && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
-        </CardView>
-      </Shell>
-    )
-  }
-  return null
+  return <Suspense fallback={<p className="card" role="status">One moment</p>}>
+    <After.Page {...props} context={context} startOver={startOver} />
+  </Suspense>
 }

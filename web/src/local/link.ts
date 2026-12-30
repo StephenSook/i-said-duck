@@ -4,6 +4,7 @@ import { roomSeason } from './roomKind.ts'
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
+import { rememberSeal } from './seal.ts'
 import { feelCounted } from './feel.ts'
 import { checkWording } from './room.ts'
 import { rememberSentence, reviseSentence } from './library.ts'
@@ -11,7 +12,7 @@ import { needsOpen, planFault } from './lines.ts'
 import { ourTurret } from '../us.ts'
 
 export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void }
-export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room', clear?: boolean) => void }
+export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room', clear?: boolean, matchEnded?: boolean) => void }
 export type Dial = (roomId: string, heard: Heard) => Wire
 export const LATE_LOCK = 'Your answer came too late. It is not in this round.'
 export const OTHER_LOCK = 'The room kept a different arrow for this seat.'
@@ -19,6 +20,7 @@ export const UNSURE_LOCK = 'We could not confirm your arrow. Ask the coach if it
 const CHANGED = 'The reading changed. Check it again.'
 
 export type LinkState = {
+  matchEnded?: boolean
   mismatch: string | null
   at: 'joining' | 'open' | 'left' | 'no-room' | 'refused'
   role: Role | null
@@ -89,6 +91,8 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const page = msg.view
+        if (page.phase === 'drawing' || page.phase === 'guessing' || page.phase === 'coach-waiting')
+          rememberSeal(roomId, page.round)
         let view = page.phase === 'revealed' ? { ...page, now: feelCounted(page.now),
           before: page.before && feelCounted(page.before), control: page.control && feelCounted(page.control) }
           : page.phase === 'writing' && page.before ? { ...page, before: feelCounted(page.before) } : page
@@ -163,15 +167,21 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ held: outbox.length > 0 })
       }
     },
-    lost(why, clear) {
+    lost(why, clear, matchEnded) {
       welcomed = false
+      if (matchEnded) {
+        outbox = []
+        retry = reading = null
+        basis = ''
+        return set({ ...JOINING, at: 'no-room', matchEnded: true })
+      }
       set({ at: why, view: clear ? null : state.view, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null })
     },
   })
 
   /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */
   function send(msg: ClientMsg) {
-    if (reading || (state.role === 'coach' && outbox.length)) return
+    if (state.matchEnded || reading || (state.role === 'coach' && outbox.length)) return
     if (state.role === 'coach') basis = decisionFor(state.view)
     if (msg.type === 'coach-reading') {
       if (state.role !== 'coach' || state.view?.phase !== 'revealed' || state.view.now.id !== msg.roundId || state.waiting) return

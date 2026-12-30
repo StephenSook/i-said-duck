@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck
 
 import com.stephensookra.isaidduck.nearby.DeskPhase
+import com.stephensookra.isaidduck.nearby.NearbyCard
 import com.stephensookra.isaidduck.room.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -12,13 +13,15 @@ class PhoneExtrasTest {
         val notes = Notes("Hidden habit", "29 of 31", "private dates", emptyList())
         val round = Round("private", scene, notes, Sentences.FIRST, 10.0)
         val view = View.CoachWaiting(round, 3, listOf(Goal.OneClears))
-        val expected = BigPage.Waiting(Sentences.FIRST, Locks(3, 5))
+        val expected = BigPage.Waiting(Sentences.FIRST)
+        assertEquals("Getting the five answers. Waiting for the others.", expected.status)
         assertEquals(expected, waitingPage(view))
+        assertEquals(expected, waitingPage(view.copy(lockedCount = 0)))
         assertEquals(expected, waitingPage(view.copy(goals = Goal.entries, round = round.copy(notes = notes.copy(early = "other")))))
         val fields = expected.javaClass.declaredFields.filterNot { it.isSynthetic || java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }
-        assertEquals(setOf("sentence", "locks"), fields.toSet())
+        assertEquals(setOf("sentence"), fields.toSet())
         for (phase in DeskPhase.entries) {
-            val page = waitingPage(phase, round.wording, 3, 5)
+            val page = waitingPage(phase, round.wording)
             if (phase == DeskPhase.DRAWING || phase == DeskPhase.OPENING) assertEquals(expected, page)
             else assertNull(page)
         }
@@ -46,6 +49,31 @@ class PhoneExtrasTest {
         assertNull(dictated("Hold", "Hold", "  "))
         assertNull(dictated("Hold", "Hold", null))
         assertEquals("Wait here", dictated("Hold", "Hold", " Wait\nhere "))
+    }
+
+    @Test fun onlyUnseenDrawingsAlertOnceAcrossReconnects() {
+        val notices = RoomNotices()
+        val first = RoomProgress(drawing = "made-up-first")
+        assertFalse(notices.changed(first, true))
+        notices.enabled = true
+        notices.changed(first, false)
+        notices.changed(first, true)
+        assertNull(notices.body)
+        val second = RoomProgress(drawing = "made-up-second")
+        assertTrue(notices.changed(second, true))
+        assertEquals("A new round is ready", notices.text)
+        assertEquals("Draw your arrow.", notices.body)
+        assertFalse(notices.changed(second, true))
+        assertTrue(notices.changed(RoomProgress(drawing = "made-up-third"), true))
+        assertTrue(notices.changed(second, false))
+        assertNull(notices.text)
+        notices.changed(second, true)
+        assertNull(notices.body)
+        notices.changed(RoomProgress(drawing = "made-up-last"), true)
+        assertNotNull(notices.body)
+        assertTrue(notices.changed(null, true))
+        assertNull(notices.body)
+        assertNull(notices.text)
     }
 
     @Test fun noticesAreQuietUntilOptInAndOnlyAnnounceOneOpeningPerRound() {
@@ -109,10 +137,9 @@ class PhoneExtrasTest {
         val habit = Habit("made-up", "private", "private", count, count, count, Habit.State.Alive)
         val line = LastLine("Seat 2", "a drone", "on entry", "they move")
         assertEquals(line.text, finishedLine(View.Finished(line, habit, GoalResult.Met)))
-        for (phase in DeskPhase.entries) {
-            if (phase != DeskPhase.CLOSED) assertNull(nearbyLine(phase, "Wait"))
-        }
-        assertEquals("Wait", nearbyLine(DeskPhase.CLOSED, "Wait"))
-        assertNull(nearbyLine(DeskPhase.CLOSED, "isaidduck-nearby:1:abc"))
+        assertNull(nearbyLine(null))
+        val card = NearbyCard("Wait", List(5) { "Stay where you start." })
+        assertEquals("Wait", nearbyLine(card))
+        assertNull(nearbyLine(card.copy(text = "isaidduck-nearby:1:abc")))
     }
 }

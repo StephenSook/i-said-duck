@@ -61,6 +61,8 @@ struct NearbyCoach: View {
     @State private var visibleRound: String?
     @State private var goals: [Goal]?
     @State private var refusal: Refusal?
+    @State private var finishing = false
+    @State private var line = LastLine()
     @State private var allowSkip = false
     private var state: DeskState { desk.state }
     private var example: NearbyExample? { game.nearbyExample(for: game.room.scene) }
@@ -77,12 +79,13 @@ struct NearbyCoach: View {
         let display = state.page == .mismatch || state.radio == .closed && state.page != .finished
             ? nil : example?.bigScreen(desk, visibleRound: visibleRound).hidingEdits(edited)
         screen
-            .modifier(RoomExtras(screen: display))
+            .modifier(RoomExtras(screen: display, locked: Int(state.lockedCount), total: Int(state.phonesIn)))
             .onChange(of: display?.finishedLine) { _, line in
                 if let line { LastCardFile.save(line) }
             }
             .environment(\.nearbyBar, NearbyBar(desk: desk))
             .preference(key: RoomActivity.self, value: refusal == nil ? state.wake : .outside)
+            .onChange(of: finishing) { AccessibilityNotification.ScreenChanged().post() }
             .onChange(of: state.page) { AccessibilityNotification.ScreenChanged().post() }
     }
 
@@ -139,20 +142,30 @@ struct NearbyCoach: View {
                 allowSkip = desk.state.canGoOn(at: .now)
             }
         case .reveal:
-            if let current = state.round, let example {
+            if finishing, let example {
+                WriteLastLine(shown: example.read(state), line: $line,
+                              nearbyFinish: { try desk.finish(example, plan: $0) },
+                              nearbyBack: { finishing = false },
+                              emptyTitle: state.answers.isEmpty ? state.emptyTitle : Sentences.leftOpen)
+            } else if let current = state.round, let example {
+                let shown = example.read(state)
+                let finish = {
+                    line = shown?.suggestedLine ?? LastLine()
+                    finishing = true
+                }
                 let exhausted = example.choices(state).isEmpty
                 NearbyArrows(round: current.round, answers: state.answers, emptyTitle: state.emptyTitle,
                              rows: state.rows(in: game.map(for: current.round.scene).world),
-                             shown: example.read(state), reasons: state.reasons, countdown: state.countdown,
+                             shown: shown, reasons: state.reasons, countdown: state.countdown,
                              visibleRound: $visibleRound) {
                     if exhausted {
                         Text("You have played every round. Finish here.").font(.strong)
                     } else {
-                        Button("Finish") { desk.finish(example) }.buttonStyle(.quiet)
+                        Button("Finish", action: finish).buttonStyle(.quiet)
                     }
                 } footer: {
                     if exhausted {
-                        Button("Finish") { desk.finish(example) }.buttonStyle(.main)
+                        Button("Finish", action: finish).buttonStyle(.main)
                     } else {
                         Button("Change the words") {
                             guard let next = example.choices(state).first else { return }

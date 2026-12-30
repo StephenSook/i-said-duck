@@ -1,5 +1,6 @@
 import ActivityKit
 import DuckKit
+import NearbyKit
 import SwiftUI
 import WidgetKit
 
@@ -25,22 +26,28 @@ extension LastCardFile {
     private var update: Task<Void, Never>?
     var notice: LockNotice?
     var failed = false
+    var nearbyFile: String?
     var running: Bool { activityID != nil }
-    /// The room cannot reach a phone that is locked, so the last update says that it is old.
+    private var ready = false
     var old = false {
-        didSet { if old != oldValue, let notice { publish(notice) } }
+        didSet { if old != oldValue, !ready, let notice { publish(notice) } }
     }
 
-    static func clearPreviousSession() {
-        for id in Activity<RoomAttributes>.activities.map(\.id) {
+    static func clearPreviousSession() -> RoomAttributes? {
+        let rooms = Activity<RoomAttributes>.activities
+        let ready = rooms.first { $0.content.state == .ready && $0.activityState == .active }
+        for id in rooms.map(\.id) {
             Task { await publish(nil, to: id) }
         }
+        return ready?.attributes
     }
 
-    @concurrent private static func publish(_ notice: LockNotice?, old: Bool = false, to id: String) async {
+    @concurrent private static func publish(_ notice: LockNotice?, stale: Date? = nil, to id: String) async {
         guard let activity = Activity<RoomAttributes>.activities.first(where: { $0.id == id }) else { return }
         if let notice {
-            await activity.update(ActivityContent(state: notice, staleDate: old ? .now : nil))
+            let alert = notice == .ready ? AlertConfiguration(title: "\(LockNotice.roundTitle)",
+                                                             body: "\(LockNotice.roundBody)", sound: .default) : nil
+            await activity.update(ActivityContent(state: notice, staleDate: stale), alertConfiguration: alert)
         } else {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
@@ -49,7 +56,7 @@ extension LastCardFile {
     func start() {
         guard let notice, notice != .opened, !running else { return }
         do {
-            activityID = try Activity.request(attributes: RoomAttributes(),
+            activityID = try Activity.request(attributes: RoomAttributes(nearbyFile: nearbyFile),
                                               content: ActivityContent(state: notice, staleDate: nil), pushType: nil).id
             failed = false
         } catch { failed = true }
@@ -57,18 +64,26 @@ extension LastCardFile {
 
     func show(_ next: LockNotice?) {
         notice = next
-        publish(next)
+        if !ready || next == nil { publish(next) }
+    }
+
+    func round(_ available: Bool, expires: Date?) {
+        ready = available
+        // The room may have moved on while the alert was showing.
+        publish(available ? .ready : notice ?? .room, expires: expires)
     }
 
     func stop() { publish(nil) }
 
-    private func publish(_ next: LockNotice?) {
+    private func publish(_ next: LockNotice?, expires: Date? = nil) {
         guard let id = activityID else { return }
         if next == nil { activityID = nil }
         let previous = update
-        update = Task { [old] in
+        let stale = next == .ready ? expires : (old ? Date.now : nil)
+        update = Task {
             await previous?.value
-            await Self.publish(next, old: old, to: id)
+            if next == .ready && (!ready || activityID != id || UIApplication.shared.applicationState != .background) { return }
+            await Self.publish(next, stale: stale, to: id)
         }
     }
 }
@@ -76,6 +91,11 @@ extension LastCardFile {
 struct RoomExtras: ViewModifier {
     var screen: BigScreen?
     var player: LockNotice?
+    var live: RoomLine?
+    var nearby: PlayerRoom?
+    private var rounds: RoundAlerts? { live?.roundAlerts ?? nearby?.roundAlerts }
+    var locked = 0
+    var total = Seat.allCases.count
     var firstPage = false
     @State private var board = CoachBoard()
     @Environment(\.scenePhase) private var phase
@@ -89,13 +109,30 @@ struct RoomExtras: ViewModifier {
                 board.show(screen ?? .ready)
                 if screen == nil || firstPage { board.stop() }
             }
-            .onChange(of: firstPage ? nil : screen?.notice ?? player, initial: true) { _, next in
+            .onChange(of: firstPage ? nil : screen?.coachNotice(locked: locked, total: total) ?? player, initial: true) { _, next in
                 control.show(next)
             }
-            .onChange(of: phase) { _, next in
+            .onChange(of: phase, initial: true) { [control, live] _, next in
                 control.old = next != .active
+                guard let rounds, next != .inactive else { return }
+                control.nearbyFile = nearby?.savedID
+                rounds.show = { [weak control, weak live] ready in
+                    control?.round(ready, expires: live?.player.hasMatch == true ? LiveSeat.matchEnd : nil)
+                }
+                rounds.away = next == .background
+                if next == .active {
+                    live?.handle(.start)
+                    // The line may have died while the phone slept.
+                    live?.handle(.tick)
+                    nearby?.setActive(true)
+                } else if !control.running {
+                    live?.handle(.pause)
+                    nearby?.setActive(false)
+                }
             }
             .onDisappear {
+                rounds?.away = false
+                rounds?.show = nil
                 control.stop()
                 board.stop()
             }

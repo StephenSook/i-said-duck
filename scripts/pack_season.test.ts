@@ -3,11 +3,13 @@ import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { readSeason } from '../web/src/source/read.ts'
+import { names as stems, readSeason } from '../web/src/source/read.ts'
+import { soloFiles } from '../web/src/habits/testing.ts'
 import type { Documents } from '../web/src/source/fields.ts'
 import type { RoundsFile } from '../contracts/src/parse.ts'
 import { DELETE } from './delete_everything.ts'
 import { quote, type Database } from './match_db.ts'
+import { checkedSeason } from './pack_season.ts'
 import { partsOf, pushSeason } from './push_season.ts'
 
 const names = ['world.json', 'places.json', 'scenes.json', 'habits.json', 'season/habits.json',
@@ -21,8 +23,7 @@ beforeEach(() => {
   from = join(root, 'input')
   to = join(root, 'v1')
   mkdirSync(join(from, 'season'), { recursive: true })
-  for (const name of names) copyFileSync(join('content/made-up', name), join(from, name))
-  change('places.json', places => ({ madeUp: true, places }))
+  rounds([undefined, undefined, 'go-around', 'go-around'])
 })
 
 afterEach(() => {
@@ -39,6 +40,86 @@ function pack() {
   return spawnSync(process.execPath, ['--import', 'tsx', 'scripts/pack_season.ts', '--from', from, '--to', to],
     { encoding: 'utf8' })
 }
+
+function rounds(goals: Documents['scenes'][number]['goal'][]) {
+  const files = soloFiles(goals.length > 4)
+  files.scenes.splice(goals.length)
+  for (const [i, round] of files.scenes.entries()) round.goal = goals[i]
+  for (const key of Object.keys(files.places.places))
+    if (!files.scenes.some(r => r.scene.id === key)) delete files.places.places[key]
+  if (goals.length < 4) delete files.season.secondHabit
+  if (!goals.length) files.season.permissions = { roundPairs: false, singleRounds: true, dates: true, opponents: true }
+  for (const [key, stem] of Object.entries(stems))
+    writeFileSync(join(from, stem + '.json'), JSON.stringify(files[key as keyof typeof files]))
+}
+
+test('pack and every push mode stop before writing when all four old rounds default to clearing', () => {
+  rounds(Array(4).fill(undefined))
+  const result = pack()
+  expect.soft(result.status).toBe(1)
+  expect.soft(result.stderr.trim()).toBe('Always clearing wins 4 of 4 rounds.')
+  expect.soft(readdirSync(root)).toEqual(['input'])
+  for (const mode of ['--dry-run', '--send', '--local']) {
+    const { db } = fakeDb()
+    const say = vi.fn()
+    expect.soft(pushSeason(['--from', from, mode], { db, say })).toBe(1)
+    expect.soft(db).not.toHaveBeenCalled()
+    expect.soft(say.mock.calls.at(-1)).toEqual(['Always clearing wins 4 of 4 rounds.'])
+  }
+})
+
+test.each([0, 2])('with %i solo rounds both commands warn and continue', n => {
+  rounds(Array(n).fill(undefined))
+  const result = pack()
+  expect(result.status, result.stderr).toBe(0)
+  const warning = 'Warning: Fewer than 3 solo rounds. Too few to check the mix.'
+  expect.soft(result.stdout).toContain(warning)
+  const say = vi.fn()
+  const { db } = fakeDb()
+  expect(pushSeason(['--from', to, '--dry-run'], { db, say })).toBe(0)
+  expect(say).toHaveBeenCalledWith(warning)
+  expect(say).toHaveBeenCalledWith(`Always clearing misses 0 of ${n} rounds.`)
+  expect(db).not.toHaveBeenCalled()
+})
+
+test('exactly four wins in six across two maps passes, five fails', () => {
+  rounds([undefined, undefined, 'clear-with-ability', 'clear-with-ability', 'ignore', 'go-around'])
+  const result = pack()
+  expect(result.status, result.stderr).toBe(0)
+  const say = vi.fn()
+  const { db } = fakeDb()
+  expect(pushSeason(['--from', to, '--dry-run'], { db, say })).toBe(0)
+  expect(say).toHaveBeenCalledWith('Always clearing misses 2 of 6 rounds.')
+  expect(say).toHaveBeenCalledWith('Always going around misses 4 of 6 rounds.')
+  rounds([undefined, undefined, undefined, undefined, undefined, 'ignore'])
+  expect(() => checkedSeason(from, 'v1')).toThrow('Always clearing wins 5 of 6 rounds.')
+})
+
+test('going around also wins ignore rounds even when no goal label dominates', () => {
+  rounds(['go-around', 'ignore', 'ignore', undefined])
+  const say = vi.fn()
+  const { db } = fakeDb()
+  expect(pushSeason(['--from', from, '--dry-run'], { db, say })).toBe(1)
+  expect(say).toHaveBeenCalledWith(expect.stringContaining('Always going around wins 3 of 4 rounds.'))
+  expect(say).toHaveBeenCalledWith(expect.stringContaining('Always ignoring wins 3 of 4 rounds.'))
+  expect(say).toHaveBeenCalledWith('Always going around misses 1 of 4 rounds.')
+  expect(db).not.toHaveBeenCalled()
+})
+
+test('a missing detour cannot count as a miss or block a small pair', () => {
+  for (const n of [4, 2]) {
+    rounds(Array(n).fill('go-around'))
+    change('scenes.json', data => {
+      for (const round of Object.values(data)) Object.assign(round as object, { entryAt: 0.01 })
+      return data
+    })
+    const say = vi.fn()
+    const { db } = fakeDb()
+    expect(pushSeason(['--from', from, '--dry-run'], { db, say })).toBe(n === 2 ? 0 : 1)
+    expect(say).toHaveBeenCalledWith(`Always going around misses 0 of 0 scored rounds. Could not score ${n}.`)
+    expect(db).not.toHaveBeenCalled()
+  }
+})
 
 test('packs the sample and serves its exact bytes to the site reader', async () => {
   const result = pack()
@@ -122,7 +203,7 @@ function fakeDb() {
 }
 const small = (name: string) => JSON.stringify(JSON.parse(readFileSync(join(from, name), 'utf8')))
 
-test('data:push lists the nine files and their byte sizes only, without sending', () => {
+test('data:push lists the nine files, byte sizes and three miss counts without sending', () => {
   change('maps.json', d => ({ ...d, note: 'Made up: "café"' }))
   const command = JSON.parse(readFileSync('package.json', 'utf8')).scripts['data:push']
   expect(command).toBe('node --import tsx scripts/push_season.ts')
@@ -130,6 +211,9 @@ test('data:push lists the nine files and their byte sizes only, without sending'
   expect(result.status).toBe(0)
   expect(result.stderr).toBe('')
   expect(result.stdout.trim().split('\n').sort()).toEqual([
+    'Always clearing misses 2 of 4 rounds.',
+    'Always going around misses 2 of 4 rounds.',
+    'Always ignoring misses 2 of 4 rounds.',
     ...names.map(name => 'input solo/' + name.replace('.json', '') + ' ' + Buffer.byteLength(small(name)) + ' bytes'),
     'No rooms file. Live rooms will use made-up rounds with this version.',
     'Dry run complete. Nothing was sent.',
@@ -243,6 +327,20 @@ test('match files need the list of names, and never go into the database on this
   expect(pushSeason(['--from', from, '--names', list, '--local'], { db, say })).toBe(1)
   expect(db).not.toHaveBeenCalled()
   expect(pushSeason(['--from', from, '--names', list, '--send'], { db, say })).toBe(0)
+})
+
+test('a match result from the future is refused here, before a judge could meet it', () => {
+  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  const samePerson = { agreements: 3, pairs: 4, people: 2, rounds: 8, from: '2020-02-01', to: '2020-02-03', countedBy: 'Made-up count' }
+  const dated = (to: string) => change('season/habits.json', data => ({ ...data, tests: { madeUp: false, samePerson: { ...samePerson, to } } }))
+  dated('2020-02-03')
+  expect(checkedSeason(from, 'v1').madeUp).toBe(false)
+  dated('2999-02-03')
+  expect(() => checkedSeason(from, 'v1')).toThrow('A test result has a date after today.')
+})
+
+test.each(['judge', 'room-one', 'saved-one'])('a version folder called %s is refused, because the server uses that address itself', version => {
+  expect(() => checkedSeason('content/made-up', version)).toThrow('The site uses this one itself')
 })
 
 test.each(['Paper_Boats-v2', 'paper-boats', 'v_Paper_Boats', 'series_' + String(2_700_001)])('a version folder called %s is refused, because its name becomes the public address', version => {

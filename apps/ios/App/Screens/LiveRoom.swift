@@ -4,7 +4,7 @@ import SwiftUI
 struct LiveRoom: View {
     let line: RoomLine
     @Environment(\.dynamicTypeSize) private var textSize
-    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
     private var player: LiveSeat { line.player }
 
     var body: some View {
@@ -12,7 +12,13 @@ struct LiveRoom: View {
             if !textSize.isAccessibilitySize {
                 LiveBar(line: line).frame(maxWidth: pageWidth).padding(.horizontal, 16)
             }
-            if player.status == .stopped {
+            if player.matchEnded || !LiveSeat.mayShow(madeUp: !player.hasMatch, at: .now) {
+                Page(tone: Look.sun) {
+                    Text("These match rounds are over.").font(.quote)
+                } footer: {
+                    Button("Try the made-up rounds") { line.leave(); dismiss() }.buttonStyle(.main)
+                }
+            } else if player.status == .stopped {
                 Page(tone: Look.sun) {
                     if player.canRejoin {
                         Text("Could not read the room.").font(.strong)
@@ -41,13 +47,12 @@ struct LiveRoom: View {
                 } footer: { EmptyView() }
             }
         }
-        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice))
+        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice, live: line))
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
-        .onChange(of: phase, initial: true) { _, next in
-            if next == .background { line.handle(.pause) }
-            if next == .active { line.handle(.start) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            if player.hasMatch { line.handle(.tick) }
         }
         .onDisappear { line.handle(.pause) }
     }

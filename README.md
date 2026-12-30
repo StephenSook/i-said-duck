@@ -61,7 +61,7 @@ See `/story` for the round in pictures.
 | `spec` | Room rules in TLA+ |
 | `apps` | Phone and tablet apps |
 
-The shared run configurations are Site, All checks, Browser tests and Habit count.
+The shared run configurations are Site, All checks, Browser tests, Live rooms, Habit count and WebStorm rule.
 
     pnpm check
 

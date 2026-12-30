@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.View
+import com.stephensookra.isaidduck.room.live.invite
 import com.stephensookra.isaidduck.screens.About
 import com.stephensookra.isaidduck.screens.AllLocked
 import com.stephensookra.isaidduck.screens.CardPage
@@ -82,6 +83,11 @@ class MainActivity : ComponentActivity() {
         InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
     }
 
+    override fun onResume() {
+        super.onResume()
+        ViewModelProvider(this)[LiveRoom::class.java].session?.player?.checkTime()
+    }
+
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         receive()
@@ -89,13 +95,34 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val tap = roundTap(this, intent)
         clearRoomAlerts(this)
         receive()
         enableEdgeToEdge()
         val content = bundled()
+        if (tap != null) restoreRoom(tap, content)
         setContent { Look { App(content) } }
     }
+
+    // A warm tap returns to the single room already displayed by this activity.
+    private fun restoreRoom(tap: RoundTap, content: Content) {
+        val room = ViewModelProvider(this)[LiveRoom::class.java]
+        val nearby = nearbyModel()
+        if (room.session != null || nearby.session != null) return
+        when (tap) {
+            RoundTap.Nearby -> if (nearby.saved) nearby.join()
+            RoundTap.Live -> {
+                val store = room.store(this)
+                val link = store.read()?.link ?: return
+                val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) ?: return
+                room.connect(content, store, LiveRoom.Incoming(link, ticket))
+            }
+        }
+    }
 }
+
+private fun ComponentActivity.nearbyModel() =
+    ViewModelProvider(this, viewModelFactory { initializer { NearbyModel(application) } })[NearbyModel::class.java]
 
 /** The text of one file the build copied in. */
 fun Context.shared(name: String) = assets.open(name).bufferedReader().use { it.readText() }
@@ -123,12 +150,12 @@ fun App(content: Content) {
     }
     var joining by rememberSaveable { mutableStateOf(false) }
     val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
-    val nearby = remember(activity) { ViewModelProvider(activity, viewModelFactory { initializer { NearbyModel(activity.application) } })[NearbyModel::class.java] }
+    val nearby = remember(activity) { activity.nearbyModel() }
     var remind by rememberSaveable { mutableStateOf(true) }
     val session = nearby.session
     val screen = rememberBigScreen(when {
         session != null -> session.takeIf { it.coach }
-        joining -> null
+        joining || room.session != null -> null
         else -> game
     })
     if (game.busy) {
@@ -176,7 +203,7 @@ fun App(content: Content) {
             dismissButton = { QuietButton("Leave it") { remind = false; nearby.discard() } },
         )
     }
-    if (joining) return LivePages(content, { code ->
+    if (joining || room.session != null) return LivePages(content, { code ->
         joining = false
         remind = true
         nearby.join(code)

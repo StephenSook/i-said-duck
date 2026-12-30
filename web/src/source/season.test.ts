@@ -1,6 +1,10 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { madeUp } from '../content.ts'
-import { files } from '../habits/testing.ts'
+import { files, soloFiles } from '../habits/testing.ts'
+import { openingFor } from '../local/opening.ts'
+import { readLink } from '../local/useSteps.ts'
+import * as source from './index.ts'
+import { testResults } from './fields.ts'
 import { seasonOf } from './season.ts'
 
 function sample() {
@@ -8,8 +12,57 @@ function sample() {
   return structuredClone({ ...rest, world: pond.world, places: { madeUp: true, places: madeUp.places }, scenes: madeUp.scenes, habits: { madeUp: true, habits: pond.habits } })
 }
 
+const repeatedResults = () => {
+  const span = { people: 2, rounds: 8, from: '2030-02-01', to: '2030-02-03', countedBy: 'Made-up count' }
+  return {
+    madeUp: true,
+    samePerson: { ...span, agreements: 3, pairs: 4 },
+    otherPeople: { ...span, agreements: 15, pairs: 20 },
+    coachTime: { ...span, withPageSeconds: 30, withoutPageSeconds: 45 },
+  }
+}
+
+test('a complete breakdown must add up to the number tested', () => {
+  const doc = sample()
+  const habits = { total: 8, held: 3, faded: 2, unclear: 3, from: '2030-02-01', to: '2030-02-03', countedBy: 'Made-up count' }
+  const tests = { madeUp: true, habits }
+  Object.assign(doc.season, { tests })
+  expect(seasonOf(doc).tests).toEqual(tests)
+  for (const change of [{ faded: 1 }, { unclear: 4 }, { held: 2 }, { unclear: undefined }, { faded: -1, unclear: 6 }]) {
+    Object.assign(doc.season, { tests: { ...tests, habits: { ...habits, ...change } } })
+    expect(() => seasonOf(doc)).toThrow()
+  }
+})
+
 test('the shipped documents pass every check together', () => {
   expect(seasonOf(sample()).content).toEqual({ ...madeUp, recorded: [] })
+})
+
+test('uploaded goals apply on both maps, old rounds stay clear and links can override', () => {
+  const doc = soloFiles(true)
+  doc.scenes[0]!.goal = 'ignore'
+  doc.scenes[1]!.goal = 'clear-with-ability'
+  doc.scenes[4]!.goal = 'go-around'
+  const selected = vi.spyOn(source, 'selected', 'get').mockReturnValue(seasonOf(doc))
+  try {
+    expect(openingFor('pond-1').goal.how).toBe('ignore')
+    expect(openingFor('pond-3').goal.how).toBe('clear-with-ability')
+    expect(readLink('#round=roof-1&words=Go')!.goals.map(g => g.how)).toEqual(['go-around'])
+    expect(readLink('#round=pond-1&words=Go&goals=clear-with-ability')!.goals.map(g => g.how)).toEqual(['clear-with-ability'])
+  } finally { selected.mockRestore() }
+})
+
+test('only the three solo goal strings pass the exact field check', () => {
+  const doc = sample()
+  const first = doc.scenes[0]!
+  first.goal = 'go-around'
+  expect(seasonOf(doc).content.scenes[0]!.goal).toBe('go-around')
+  for (const goal of ['clear', '', 'ignore ', null, false, 0, ['ignore'], { how: 'ignore' }]) {
+    Object.assign(first, { goal })
+    expect(() => seasonOf(doc)).toThrow()
+  }
+  Object.assign(first, { goal: 'ignore', extra: true })
+  expect(() => seasonOf(doc)).toThrow()
 })
 
 test('old seasons still open, new ones keep the reviewer and check missing movement', () => {
@@ -61,6 +114,29 @@ test('bad fields anywhere in a set refuse the whole season', () => {
     const set = sample()
     change(set)
     expect(() => seasonOf(set), String(change)).toThrow()
+  }
+})
+
+test('repeated-answer and coach-time results need complete, dated measurements', () => {
+  expect(testResults(repeatedResults())).toBe(true)
+
+  const changes: ((tests: ReturnType<typeof repeatedResults>) => void)[] = [
+    tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).pairs },
+    tests => { tests.otherPeople.agreements = tests.otherPeople.pairs + 1 },
+    tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).from },
+    tests => { tests.otherPeople.to = '2030-01-31' },
+    tests => { delete (tests.coachTime as Partial<typeof tests.coachTime>).people },
+    tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).rounds },
+    tests => { tests.otherPeople.people = 1 },
+    tests => { tests.coachTime.withPageSeconds = 0 },
+    tests => { tests.coachTime.withoutPageSeconds = -1 },
+    tests => { delete (tests.coachTime as Partial<typeof tests.coachTime>).withoutPageSeconds },
+    tests => { delete (tests.coachTime as Partial<typeof tests.coachTime>).withPageSeconds },
+  ]
+  for (const change of changes) {
+    const tests = repeatedResults()
+    change(tests)
+    expect(testResults(tests)).toBe(false)
   }
 })
 

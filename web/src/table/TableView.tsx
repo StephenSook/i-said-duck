@@ -138,7 +138,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   }, [model, angle, at, seat, flat])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).matches?.('select, textarea, input:not([type=range])')) return
       const n = shown.answers.find(a => String(a.seat) === e.key)?.seat
       if (n) follow(n)
       if (!flat && !(e.target instanceof HTMLInputElement) && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {

@@ -30,7 +30,7 @@ test('the sixth comparison lets the coach finish', async ({ page }) => {
 test('a broken pad affects only that seat', async ({ page }) => {
   const errors = watch(page)
   await page.goto('/together')
-  await press(page, 'Show all screens side by side')
+  await press(page, 'Show coach and player side by side')
   await page.getByLabel('One sentence for tomorrow').fill('Go')
   await press(page, /Lock the words/)
   await press(page, 'Seat 3')

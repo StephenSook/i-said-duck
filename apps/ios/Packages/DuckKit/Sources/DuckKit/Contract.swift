@@ -74,6 +74,13 @@ public struct Count: Codable, Hashable, Sendable {
 }
 
 public struct Habit: Codable, Hashable, Sendable {
+    struct Example: Codable, Hashable, Sendable {
+        let hit: Bool
+        let match: String
+        let date, opponent: String?
+        let roundNumber: Int?
+    }
+    let boxes: [Example]?
     public enum State: String, Codable, Sendable { case alive, unclear, dead }
     public let id: String
     let map: String?

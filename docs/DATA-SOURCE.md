@@ -35,9 +35,9 @@ Each path below is relative to that base. Objects have exactly the fields in the
 | --- | --- |
 | `world.json` | One World for practice |
 | `places.json` | Object with madeUp and places. The latter is the scene id to Place array dictionary from the built sample. Wrap that dictionary at publication time so the walks carry their own flag. |
-| `scenes.json` | Array of SceneRecord, each with scene.madeUp and use set to solo |
+| `scenes.json` | Array of solo records with `scene.madeUp`, `use` set to `solo` and an optional `goal` beside `use`. |
 | `habits.json` | Object with madeUp and habits, an array of Habit for the practice map |
-| `season/habits.json` | Object with madeUp and habits, the additional Habit array. Optional `ownTeam` string and `permissions` object. |
+| `season/habits.json` | Object with madeUp and habits, the additional Habit array. Optional `ownTeam`, `secondHabit`, `ownHabits` and `permissions`. |
 | `maps.json` | Object with madeUp and maps, the additional World array. Optional note string. |
 | `answers.json` | Object with madeUp and answers, an array of HabitAnswer. These are aggregate uses of abilities. There are no player drawings. |
 | `weapons.json` | Object with madeUp, weapons (WeaponView array) and mainPlayer. Key each MainPlayer by team/map/side/lowercase weapon. |
@@ -46,6 +46,19 @@ Each path below is relative to that base. Objects have exactly the fields in the
 Set `ownTeam` to an exact team name from tried or weapons. The built sample uses `"ownTeam":"Teapots"`. Omit it to let the coach choose under **Us**. A coach's choice overrides the file and travels in the link, for example `/habits?view=us&own=The+Swans`. An unknown name in the link asks for a new choice. The opponent filter and habit id never pick our team.
 
 The attacking practice button needs a defence habit with enough rounds and a matching pair in `scenes.json`. Only the built sample has the extra Courtyard pair.
+
+Set each solo round's `goal` to `clear-with-ability`, `ignore` or `go-around`. Omit it to keep the old clearing goal. The goal sets the first sentence and checked answer. A coach can change them. Leave this field out of live room files.
+
+### Choose examples
+
+Set either field in the settings for `season_page.py` or in `season/habits.json`. Use exact habit ids from either habit file. Use each id only once across both settings.
+
+- `secondHabit` names the next habit after the first one when you press **Another team**. It needs a playable pair and must differ from the first habit. Omit it to keep the usual order.
+- `ownHabits` lists one to three habits of `ownTeam` in display order. A small sample still appears with "Too few rounds to say." Omit the list to keep the usual ranking.
+
+The made-up season (`madeUp: true`) uses `"secondHabit":"swans-pondside-alarm"`. Its first pick for **Us** is `teapots-courtyard-defence-turret`.
+
+The builder stops on a bad choice. The browser ignores the bad setting and keeps the usual rule for it. When either setting applies, the counting page says the examples were chosen after seeing the results.
 
 A World can also include starts with attack and defence points. Map dimensions are integers from 1 to 1000 metres. Every point is in bounds. Place names are unique on a map. Include every scene's walks, one from each of the five seats to each named place. Scenes form distinct reciprocal pairs for one habit on the opposite side. Use the same spot and level. Entry is after the freeze and before the end, within 300 seconds. Known positions are at most two seconds old.
 
@@ -62,7 +75,9 @@ Use a new output folder named for the version, such as `v1`, under an existing p
 The site reader checks all nine files before the command puts the folder in place.
 Only a made-up season can go inside this repo. The command writes files locally.
 
-Then run `pnpm --silent data:push --dry-run --from FOLDER` on the packed folder. It checks every file, prints names and sizes, and sends nothing. Only `--send` sends. Match files also need `--names` with a private list outside this repo. [MATCH-FILES.md](MATCH-FILES.md) has every step, the rounds for live rooms and the switch.
+Packing and pushing both try three fixed plans across all solo maps. Each plan must miss at least one round in three. Going around can also meet an ignore goal. A path the check cannot score does not count as a miss. With fewer than three solo rounds, both commands warn and continue.
+
+Then run `pnpm --silent data:push --dry-run --from FOLDER` on the packed folder. It prints the three miss counts and file sizes without sending anything. Only `--send` sends. Match files also need `--names` with a private list outside this repo. [MATCH-FILES.md](MATCH-FILES.md) has every step, the rounds for live rooms and the switch.
 
 ## Transport and failure
 
@@ -76,7 +91,7 @@ X-Season-Version: v1
 
 Plain `application/json` is also accepted. For a separate origin allow the site origin in `Access-Control-Allow-Origin`, send `Vary: Origin`, expose `X-Season-Version` in `Access-Control-Expose-Headers` and allow the origin in the site's connect policy. Content-Length is optional. Neither it nor the decoded body may exceed 2,000,000 bytes per file. Use UTF-8. The entire set has eight seconds.
 
-Return 404 for disabled, missing, retired or unlisted paths, 405 with `Allow: GET` for other methods and 503 for temporary storage failure. Use no-store and an empty body. Do not redirect or return the site HTML. Any non-200 response, wrong version, timeout, malformed response, inconsistent flag or invalid field rejects the entire set and cancels outstanding requests. The screen offers retry and an explicit made-up season for this document. Nothing silently substitutes a file.
+Return 404 for disabled, missing, retired or unlisted paths, 405 with `Allow: GET` for other methods and 503 for temporary storage failure. Use no-store and an empty body. Do not redirect or return the site HTML. Apart from the two optional example settings, any non-200 response, wrong version, timeout, malformed response, inconsistent flag or invalid field rejects the entire set and cancels outstanding requests. The screen offers retry and an explicit made-up season for this document. Nothing silently substitutes a file.
 
 ## Check without match files
 

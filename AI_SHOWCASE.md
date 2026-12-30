@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **23 tasks**, all since Dec 27, 2026.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **33 tasks**, all since Dec 27, 2026.
 
 ## Could a phone reconnect and keep its seat?
 
@@ -35,7 +35,7 @@ We planted 30 ways to leak an arrow or a key in copies of the code. Our checks c
 Claude Code opened it in three editors and pressed Run. PyCharm passed 47 tests and RustRover 185. WebStorm stopped three times. [We fixed each stop](docs/agent-tasks/2026-12-29-editors.md):
 
 - A web test could not start. It now has [its own settings](web/vitest.config.ts).
-- [Our attack requests](server/http/attack.http) had no address. All 12 now run from one click.
+- [Our attack requests](server/http/attack.http) had no address. All 12 now run from one click and on every pull request.
 - An old Node failed in a strange place. It now stops with a plain message.
 
 **We never show a rate without its count.** [Our WebStorm rule](.idea/inspectionProfiles/Project_Default.xml) marks one. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. [Raw reports](docs/inspections/README.md). JetBrains [Qodana](.github/workflows/qodana.yml) reads our counting code and Android app on every pull request.
@@ -78,6 +78,16 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | A link by hand when copying fails | Junie [`1a4362196f4a`](https://github.com/StephenSook/i-said-duck/commit/1a4362196f4a) | `web/src/local/CopyRound.tsx` | `web/e2e/round-link.spec.ts` |
 | Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | [`data-build/tests/test_depth.py`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
 | Notes from Qodana in our Android app | Junie [`0a09e2be5758`](https://github.com/StephenSook/i-said-duck/commit/0a09e2be5758) | `apps/android/room/src/main/kotlin/com/stephensookra/isaidduck/room/live/Invite.kt` | [`apps/android/room/src/test/kotlin/com/stephensookra/isaidduck/room/live/InviteTest.kt`](https://github.com/StephenSook/i-said-duck/commit/536ec4433328) |
+| A robot finger with a shaky hand | Junie [`4dbeb9c44bd6`](https://github.com/StephenSook/i-said-duck/commit/4dbeb9c44bd6) | `scripts/shaky_finger.ts` | `scripts/shaky_finger.test.ts` |
+| The robot finger from every attacker | Junie [`0e9a1161e392`](https://github.com/StephenSook/i-said-duck/commit/0e9a1161e392) | `scripts/shaky_finger.ts` | `scripts/shaky_finger.test.ts` |
+| Attack requests on every pull request | Junie [`114c87ba7aa1`](https://github.com/StephenSook/i-said-duck/commit/114c87ba7aa1) | `scripts/attack_report.ts` | `scripts/attack_report.test.ts` |
+| Planted leaks on the page for judges | Junie [`7218988904d5`](https://github.com/StephenSook/i-said-duck/commit/7218988904d5) | `web/src/judges/leaks.ts` | `web/src/judges/leaks.test.ts` |
+| Our WebStorm rule without WebStorm | Junie [`bef4ee1adf55`](https://github.com/StephenSook/i-said-duck/commit/bef4ee1adf55) | `scripts/ide_rule_plain.ts` | [`scripts/ide_rule_plain.test.ts`](https://github.com/StephenSook/i-said-duck/commit/592a5a791d3c) |
+| 20 rooms at once without a crossed arrow | Junie [`adbdac2a0460`](https://github.com/StephenSook/i-said-duck/commit/adbdac2a0460) | `web/e2e/many-rooms.spec.ts` | [`web/e2e/many-rooms.spec.ts`](https://github.com/StephenSook/i-said-duck/commit/3f4a55791c44) |
+| Results of people testing it, once measured | Junie [`c25e444f0a45`](https://github.com/StephenSook/i-said-duck/commit/c25e444f0a45) | `scripts/test_table.ts` | `scripts/test_table.test.ts` |
+| Tests that no runner reads | Junie [`75ce81c6f5e7`](https://github.com/StephenSook/i-said-duck/commit/75ce81c6f5e7) | `scripts/check_test_routes.ts` | `scripts/check_test_routes.test.ts` |
+| JetBrains Mono in the counting tables | Junie [`e2f8b290ee0b`](https://github.com/StephenSook/i-said-duck/commit/e2f8b290ee0b) | `web/src/habits/habits.css` | `web/e2e/habit-font.spec.ts` |
+| Weak habits never sound sure | Junie [`7b1cfbd9581f`](https://github.com/StephenSook/i-said-duck/commit/7b1cfbd9581f) | `web/src/habits/say.ts` | `web/src/habits/weak-words.test.tsx` |
 
 </details>
 

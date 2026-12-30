@@ -84,6 +84,24 @@ import Testing
     }
 }
 
+@Test @MainActor func roundAlertComesFromTheLineAndEndsOnLock() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    try t.start()
+    let player = t.players[0]
+    var changes: [Bool] = []
+    player.roundAlerts.show = { changes.append($0) }
+    player.roundAlerts.away = true
+    try t.lockAll()
+    #expect(changes.isEmpty)
+    t.desk.changeWords(t.example)
+    try t.example.start(t.desk, sentence: "Wait here.", goals: [.goAround])
+    t.air.run()
+    #expect(changes == [true])
+    try t.lockAll()
+    #expect(changes == [true, false])
+}
+
 @Test @MainActor func nearbySendsTheWordWithoutFeel() throws {
     let t = try Practice(3)
     defer { t.finish() }
@@ -199,8 +217,9 @@ import Testing
     #expect(t.players.allSatisfy { $0.state.page == .draw && $0.state.drawing == nil })
     try t.lockAll()
     #expect(t.example.read(t.desk.state)?.result == .missed)
-    t.desk.finish(t.example)
-    #expect(t.desk.state.page == .finished && t.desk.state.card?.text == "Wait here.")
+    #expect(throws: Refusal.self) { try t.desk.finish(t.example, plan: LastLine()) }
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
+    #expect(t.desk.state.page == .finished && t.desk.state.card?.text.contains("Still open: nobody has this job.") == true)
 }
 
 @Test @MainActor func fewerThanThreeNeedPermissionAndEmptySeatsStayEmpty() throws {
@@ -299,6 +318,10 @@ import Testing
     #expect(t.desk.state.answers.isEmpty && t.desk.state.seats == Array(repeating: .noAnswer, count: 5))
     #expect(t.example.read(t.desk.state) == nil)
     #expect(t.players.allSatisfy { $0.state.page == .reveal && $0.state.answers.isEmpty })
+    #expect(throws: Refusal.self) { try t.desk.finish(t.example, plan: LastLine(who: "Seat 1")) }
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
+    t.air.run()
+    #expect(t.players.allSatisfy { $0.state.card?.text == "Still open: nobody has this job." })
 }
 
 @Test @MainActor func changingRadioStateKeepsTheDigitsPage() throws {
@@ -342,7 +365,7 @@ import Testing
     #expect(t.desk.state.checkedDigits == digits)
     try t.lockAll()
     #expect(t.desk.state.checkedDigits == digits)
-    t.desk.finish(t.example)
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
     #expect(t.desk.state.checkedDigits == nil)
 }
 
@@ -419,8 +442,8 @@ private final class Changed: @unchecked Sendable { var yes = false }
     }
 }
 
-@Test @MainActor func pickSecondHabitAndKeepOnlyTheCard() throws {
-    let t = try Practice(3)
+@Test @MainActor func allFiveGetTheSecondHabitsTeamPlan() throws {
+    let t = try Practice(5)
     defer { t.finish() }
     t.desk.match()
     let choices = t.example.choices(t.desk.state)
@@ -436,9 +459,14 @@ private final class Changed: @unchecked Sendable { var yes = false }
     #expect(t.example.choices(t.desk.state).first?.scene.id == selected.similarId)
     let digits = try #require(t.desk.state.digits)
     let invite = try SeatInvite.parse(NearbyWire.read(t.desk.codes[0]))
-    t.desk.finish(t.example)
+    let shown = try #require(t.example.read(t.desk.state))
+    try #require(shown.team == .ignore)
+    try t.desk.finish(t.example, plan: shown.suggestedLine.cardJob(shown.team, pick: false))
+    t.air.run()
     let card = try #require(t.desk.state.card)
-    #expect(card.text == "Keep watch.")
+    #expect(card.text == "Nobody uses an ability here when we go in unless they move it.")
+    #expect(t.players.allSatisfy { $0.state.card?.text == card.text })
+    #expect(t.desk.state.radio == .ready)
     #expect(card.habit == other)
     #expect(card.shareText.contains("Room with no internet"))
     #expect(card.shareText.contains(Sentences.madeUp))
@@ -472,8 +500,20 @@ private final class Changed: @unchecked Sendable { var yes = false }
     }
     #expect(t.desk.state.countdown == nil)
     #expect(t.example.read(t.desk.state).map(t.example.clock)?.ribbons.count == 2)
-    t.desk.finish(t.example)
-    #expect(t.desk.state.page == .finished && t.desk.state.card?.text == Sentences.first)
+    var plan = LastLine(who: "Seat 3", withWhat: "a drone", when: "now", skipIf: "they move it")
+    #expect(throws: Refusal.self) { try t.desk.finish(t.example, plan: plan) }
+    plan.who = "Seat 1"
+    t.lines[1].drop()
+    try t.desk.finish(t.example, plan: plan)
+    t.air.run()
+    let card = try #require(t.desk.state.card)
+    #expect(t.players[0].state.card?.text == card.text)
+    #expect(t.players[0].state.card?.personal[0].hasPrefix("This is your job.") == true)
+    #expect(t.players[1].state.card == nil)
+    t.lines[1].connect(t.host)
+    t.air.run()
+    #expect(t.players[1].state.card?.text == card.text)
+    #expect(t.players[1].state.card?.personal[1].contains("as you chose") == true)
 }
 
 @Test @MainActor func countdownBelongsToTheFirstCompleteReveal() throws {
@@ -563,7 +603,7 @@ private final class Changed: @unchecked Sendable { var yes = false }
     let invite = try SeatInvite.parse(NearbyWire.read(t.desk.codes[0]))
     let words = "Stay here. \(digits) \(invite.seatCode)"
     try t.example.start(t.desk, sentence: words, goals: [.ignore])
-    #expect(t.example.bigScreen(t.desk) == .waiting(nil, locked: 0, total: 3))
+    #expect(t.example.bigScreen(t.desk) == .waiting(nil))
     t.air.run()
     t.players.forEach { $0.sameDigits() }
     try t.lockAll()
@@ -571,10 +611,12 @@ private final class Changed: @unchecked Sendable { var yes = false }
     guard case .open(let map) = t.example.bigScreen(t.desk, visibleRound: id) else { Issue.record("Missing map"); return }
     #expect(map.arrows.count == 3)
     #expect(!map.words.contains(digits) && !map.words.contains(invite.seatCode))
-    t.desk.finish(t.example)
+    let plan = LastLine(who: "Seat 1", withWhat: digits, when: invite.seatCode, skipIf: "they move it")
+    #expect(throws: Refusal.self) { try t.desk.finish(t.example, plan: plan) }
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
     let card = try #require(t.desk.state.card)
     let safe = [card.text, card.shareText].allSatisfy { line in
-        line.contains("Stay here.") && !line.contains(digits) && !line.contains(invite.seatCode)
+        line.contains("Still open:") && !line.contains(digits) && !line.contains(invite.seatCode)
     }
     #expect(safe)
 }
@@ -585,19 +627,24 @@ private final class Changed: @unchecked Sendable { var yes = false }
     #expect(t.example.bigScreen(t.desk) == .ready)
     try t.start()
     let screen = t.example.bigScreen(t.desk)
-    #expect(screen.notice?.text == "Room open. 0 of 3 locked.")
+    func notice(_ page: BigScreen) -> LockNotice? {
+        page.coachNotice(locked: Int(t.desk.state.lockedCount), total: Int(t.desk.state.phonesIn))
+    }
+    #expect(notice(screen)?.text == "Room open. 0 of 3 locked.")
     #expect(screen.finishedLine == nil)
     #expect(t.players.first?.state.notice(visibleRound: nil)?.text == "Room open.")
     try t.lockAll()
     let id = try #require(t.desk.state.round?.round.id)
     #expect(t.players.first?.state.notice(visibleRound: nil) == .room)
     #expect(t.players.first?.state.notice(visibleRound: id) == .opened)
-    #expect(t.example.bigScreen(t.desk, visibleRound: "previous").notice == .locked(3, 3))
-    #expect(t.example.bigScreen(t.desk, visibleRound: id).notice == .opened)
-    t.desk.finish(t.example)
+    let waiting = t.example.bigScreen(t.desk, visibleRound: "previous")
+    #expect(waiting == screen)
+    #expect(notice(waiting) == .locked(3, 3))
+    #expect(notice(t.example.bigScreen(t.desk, visibleRound: id)) == .opened)
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
     let card = t.example.bigScreen(t.desk)
-    #expect(card.notice == nil)
-    #expect(card.finishedLine?.text == Sentences.first)
+    #expect(notice(card) == nil)
+    #expect(card.finishedLine?.text == t.desk.state.card?.text)
 }
 
 private func practiceMap() throws -> Content {
@@ -644,4 +691,68 @@ func nearbyEmptyHeading(_ first: SeatState) throws {
     #expect(player.emptyTitle == expected)
     #expect(screen.count == expected)
     #expect(screen.arrows.isEmpty)
+}
+
+@Test @MainActor func oldPhoneKeepsTheSentenceAndGetsNoCardFrames() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    t.lines[1].legacy = true
+    try t.start()
+    try t.lockAll()
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
+    t.air.run()
+    #expect(t.lines.map(\.cardMessages) == [1, 0, 1])
+    #expect(t.players[1].state.round?.round.wording == Sentences.first)
+    #expect(t.players[1].state.page == .reveal)
+}
+
+@Test @MainActor func olderCoachGetsNoRequestAndNewPhoneKeepsSentence() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    t.desk.match()
+    var round = try roundFields()
+    round["id"] = UUID().uuidString
+    round["wording"] = "Wait here."
+    t.desk.startRound(try json(round), goals: #"[{"who":"any","how":"ignore","grade":"best"}]"#)
+    t.air.run()
+    t.players.forEach { $0.sameDigits() }
+    try t.lockAll()
+    #expect(t.host.cardMessages == 0)
+    #expect(t.players.allSatisfy {
+        $0.state.page == .reveal && $0.state.card == nil && $0.state.round?.round.wording == "Wait here."
+    })
+}
+
+@Test @MainActor func savedPhoneRequestsCardAfterCheckingDigits() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    try t.start()
+    try t.lockAll()
+    let keys = t.players[0].tools
+    let id = try #require(t.players[0].savedID)
+    t.players[0].setActive(false)
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
+    let phone = PlayerRoom(line: t.lines[0], folder: t.folder)
+    t.players[0] = phone
+    phone.tools = keys
+    phone.comeBack(id)
+    t.lines[0].connect(t.host)
+    t.air.run()
+    #expect(phone.state.page == .digits && phone.state.card == nil)
+    phone.sameDigits()
+    t.air.run()
+    let card = try #require(phone.state.card)
+    #expect(card.text == t.desk.state.card?.text)
+}
+
+@Test func cardsAreBoundToOneRoundAndVersion() throws {
+    let key = CardKey()
+    let card = NearbyCard(text: "Wait.", personal: Array(repeating: "Stay where you start.", count: 5))
+    let packet = try key.sign(card)
+    #expect(CardKey.request(UUID().uuidString) == nil)
+    #expect(CardKey.request(key.id) != nil)
+    #expect(CardKey.read(packet, round: key.id) == card)
+    #expect(CardKey.read(packet, round: CardKey().id) == nil)
+    #expect(CardKey.read(packet.replacingOccurrences(of: "card:1:", with: "card:2:"), round: key.id) == nil)
+    #expect(CardKey.read(packet + "AA", round: key.id) == nil)
 }

@@ -9,7 +9,9 @@ import { cardText } from '../reveal/say.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
 import type { Draft, Seat, Shown } from '@duck/contracts'
 import { expect, it, vi } from 'vitest'
-import { headers, madeUp, type RecordedSession, type Recording } from '../content.ts'
+import { headers, listings, madeUp, type RecordedSession, type Recording } from '../content.ts'
+import { linkOf, readLink } from './useSteps.ts'
+import { sealHolds } from './seal.ts'
 import sample from '../../../content/made-up/recorded-session.json' with { type: 'json' }
 import { ABILITIES } from '../ground.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
@@ -42,6 +44,165 @@ function lock(room: Room, seat: Seat) {
   if ('refused' in step) throw Error(step.refused.why)
   return afterLock(step.room)
 }
+
+const when = 'Somebody clear the alarm box in the first five seconds.'
+function again(room: Room, wording?: string) {
+  const roundId = room.now.id
+  const next = apply(room, 'coach', wording === undefined ? { type: 'next', roundId }
+    : { type: 'seal', roundId, wording, goals: [GOALS[2]!.goal] }, { now: 2 })
+  if ('refused' in next) throw Error(next.refused.why)
+  return next.room
+}
+
+function indexed() {
+  const session = structuredClone(sample) as unknown as RecordedSession
+  const [first, last] = session.rounds
+  const answers = madeUp.scenes[1]!.scene.players.flatMap(({ seat, x, y, level }) => seat
+    ? [{ seat, path: [{ x, y }], hold: true as const, endLevel: level, stamp: null, leaveAt: 0 }] : [])
+  session.rounds.splice(1, 0, { ...last!, scene: 1, wording: when, sawRoundBefore: false, answers,
+    reasons: [{ seat: 1, reason: { word: 'five', basis: 'chose-it', feel: 'sure' } }] })
+  const [opening, ...later] = session.rounds.map(({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }) =>
+    ({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }))
+  const { group, consent, people } = session
+  const room = drawing()
+  const header = { ...opening!, group, consent, people, later }
+  room.content.recorded = listings(madeUp.scenes, [header])
+  const load = vi.fn(() => ({ default: [session] }))
+  vi.doMock('../source/recorded-answers.json', load)
+  return { room, load, session, first: first!, last: last! }
+}
+
+it('offers only exact retries of this group on this scene, with no answer in the next pad', async () => {
+  const { room, load, session } = indexed()
+  try {
+    const other = when.replace('five', 'six')
+    room.content.recorded.push({ ...room.content.recorded[0]!, id: 'another', index: 1, group: 'Group 2',
+      later: [{ madeUp: true, scene: 1, wording: other, kind: 'new-words', recordedOn: date, sawRoundBefore: false }] })
+    const start = recordingFor(room)!
+    expect(load).not.toHaveBeenCalled()
+    const first = await recordedRoom(room, start)
+    expect(page(first)).toContain('They tried again')
+    const writing = again(first)
+    const pad = again(writing, when)
+    const html = page(writing)
+    expect.soft(html.includes('Say when. They tried this.')).toBe(true)
+    expect.soft(html.includes(other)).toBe(false)
+    expect.soft(recordingFor(again(writing, other))).toBeUndefined()
+    expect.soft(recordingFor(again(writing, when.replace('five', 'four')))).toBeUndefined()
+    expect.soft(recordingFor(again(writing, session.rounds[2]!.wording))).toBeUndefined()
+    expect.soft(recordingFor({ ...pad, now: { ...pad.now, kind: 'same-words' } })).toBeUndefined()
+    expect.soft(JSON.stringify(packRoom(pad)).includes('"word":"five"')).toBe(false)
+    expect.soft(page(pad).includes('data-arrow=')).toBe(false)
+    expect(recordingFor(pad)).toMatchObject({ wording: when, group: session.group })
+    expect(page(pad)).toContain('Skip drawing')
+    session.rounds[1]!.wording = other
+    await expect(recordedRoom(pad, recordingFor(pad)!)).rejects.toThrow(/match/)
+  } finally { vi.doUnmock('../source/recorded-answers.json') }
+})
+
+it('uses the actual scene when the original made-up session tried the same map again', async () => {
+  const session = sample as unknown as RecordedSession
+  const room = drawing()
+  const second = session.rounds[1]!
+  room.content.recorded = [{ ...run, ...session, madeUp: true }]
+  const writing = again(await recordedRoom(room, recordingFor(room)!))
+  expect(page(writing).includes(second.wording)).toBe(true)
+  const pad = again(writing, second.wording)
+  expect(pad.now.sceneId).toBe(scene.id)
+  expect(again(writing, 'Other words.').now.sceneId).toBe(madeUp.scenes[0]!.similarId)
+  const result = await recordedRoom(pad, recordingFor(pad)!)
+  expect(result.shown[1]?.reasons).toEqual(second.reasons)
+  const link = readLink(linkOf({ room: result, side: 'compare' }))!
+  const shared = await sharedStep(again(newRoom(room.content), link.words), link)
+  expect(shared.side).toBe('compare')
+  expect(shared.room.shown[1]?.reasons).toEqual(second.reasons)
+})
+
+it('keeps the same words separate and names the retry on its drawing link', async () => {
+  const { room, session } = indexed()
+  try {
+    const retry = session.rounds[1]!
+    retry.wording = FIRST_WORDS
+    retry.kind = 'same-words'
+    retry.reasons = []
+    const listing = room.content.recorded[0]!
+    if (!('index' in listing)) throw Error('Expected an index')
+    delete listing.later // old index with only first words
+    const first = await recordedRoom(room, listing)
+    const writing = again(first)
+    expect(page(writing).includes('Same words again. They tried this.')).toBe(true)
+    const pad = again(writing, FIRST_WORDS)
+    expect(recordingFor(pad)?.kind).toBe('same-words')
+    expect(readLink(linkOf({ room: pad, side: '' }))?.run).toBe('0.2')
+    const second = await recordedRoom(pad, recordingFor(pad)!)
+    expect(second.now.answers.every(a => a.hold)).toBe(true)
+  } finally { vi.doUnmock('../source/recorded-answers.json') }
+})
+
+it('a shared retry pad waits for a lock or skip before loading either set of arrows', async () => {
+  const { room, load } = indexed()
+  try {
+    const link = { round: madeUp.scenes[1]!.scene.id, step: 'draw', words: when, goals: [GOALS[2]!.goal], prior: ['0'], run: '0.2' }
+    const fresh = newRoom(room.content, { sceneId: link.round })
+    fresh.now.recordingId = link.run
+    const { room: pad } = await sharedStep(again(fresh, when), link)
+    expect(load).not.toHaveBeenCalled()
+    expect(pad.shown).toEqual([])
+    expect(recordingFor(pad)).toMatchObject({ wording: when })
+    const back = unpackRoom(packRoom(pad), room.content)
+    expect(readLink(linkOf({ room: back, side: '' }))).toEqual(link)
+    const result = await recordedRoom(back, recordingFor(back)!)
+    expect(result.shown.map(s => s.wording)).toEqual([FIRST_WORDS, when])
+  } finally { vi.doUnmock('../source/recorded-answers.json') }
+})
+
+it('scores the chosen retry through comparison, sharing, finish and reload, then finds round three', async () => {
+  const { room, first, last } = indexed()
+  try {
+    const opening = await recordedRoom(room, recordingFor(room)!)
+    const pad = again(again(opening), when)
+    const run = recordingFor(pad)
+    expect(run).toBeDefined()
+    const result = await recordedRoom(pad, run!)
+    const shown = viewFor('coach', result)
+    expect(shown).toMatchObject({ phase: 'revealed', before: { wording: first.wording, goals: first.goals },
+      now: { wording: when, goals: last.goals, reading: { goalsMet: [false] }, feelCount: { sure: 1, guessing: 0 } } })
+    expect(result.now.goals).toEqual([GOALS[2]!.goal])
+    expect(JSON.stringify(packRoom(result))).not.toContain('"feel":')
+    expect(page(result)).not.toContain('They tried again')
+    expect(page(result)).toContain('Put both side by side')
+    for (const side of ['', 'compare', 'last'] as const) {
+      const link = readLink(linkOf({ room: result, side }))!
+      const fresh = newRoom(room.content, { sceneId: link.round })
+      fresh.now.recordingId = link.run
+      const shared = await sharedStep(again(fresh, link.words), link)
+      expect(shared.side).toBe(side)
+      expect(viewFor('coach', shared.room)).toMatchObject({ phase: 'revealed', before: { wording: first.wording },
+        now: { wording: when, goals: last.goals, reading: { goalsMet: [false] } } })
+    }
+    const finished = apply(result, 'coach', { type: 'finish', roundId: result.now.id, leftOpen: true,
+      who: '', withWhat: '', when: '', skipIf: '' }, { now: 3 })
+    if ('refused' in finished) throw Error(finished.refused.why)
+    const back = unpackRoom(packRoom(finished.room), room.content)
+    expect(back.card?.leftOpen).toBe(true)
+    expect(page(back)).toContain(GOALS[0]!.say)
+    expect(page(back)).toContain('Still open: nobody has this job.')
+    expect(viewFor('coach', { ...back, phase: 'revealed' })).toMatchObject({
+      now: { goals: last.goals, reading: { goalsMet: [false] } },
+    })
+    const cardLink = readLink(linkOf({ room: back, side: '' }))!
+    const fresh = newRoom(room.content, { sceneId: cardLink.round })
+    const opened = await sharedStep(again(fresh, cardLink.words), cardLink)
+    expect(opened.room.phase).toBe('revealed')
+    expect(opened.room.card).toBeNull()
+    expect(await sealHolds(opened.room.id, opened.room.shown.at(-1)!)).toBe(true)
+    const third = again(again(result), last.wording)
+    expect(recordingFor(third)).toMatchObject({ wording: last.wording, sawRoundBefore: true })
+    const final = await recordedRoom(third, recordingFor(third)!)
+    expect(viewFor('coach', final)).toMatchObject({ phase: 'revealed', before: { wording: when },
+      now: { wording: last.wording, reasons: last.reasons } })
+  } finally { vi.doUnmock('../source/recorded-answers.json') }
+})
 
 it('reveals on lock five only when alone and keeps the first lock', () => {
   const four = SEATS.slice(0, 4).reduce(lock, drawing())

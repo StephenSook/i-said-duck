@@ -17,6 +17,20 @@ const salt = 'salt-for-test'
 const goals = [GOALS[0]!.goal]
 const group = 'Group 1'
 const retry = 'Seat 3, clear the alarm box now.'
+it('indexes tries two and three without the answers, including when adding to an old index', async () => {
+  const session = await convert(await sample(FIRST_WORDS, [retry, retry], 'sure'), consent, 5, { group, approved: [retry] })
+  const { index, rows } = append([], [], session)
+  const later = session.rounds.slice(1).map(({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }) =>
+    ({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }))
+  expect(index[0]).toMatchObject({ later })
+  expect(JSON.stringify(index)).not.toMatch(/answers|reasons|goals|feel|path/)
+  const old = index.map(({ later: _, ...header }) => header)
+  const more = append(old, rows, { ...session, group: 'Group 2' })
+  expect(more.index[0]).toEqual(index[0])
+  expect(more.index[1]?.later).toEqual(later)
+  expect(() => append(more.index, more.rows, session)).toThrow(/already/)
+})
+
 async function sample(wording = FIRST_WORDS, more: string[] = [], feel?: 'sure' | 'guessing') {
   let room: Room = newRoom(madeUp, { id })
   let hash = ''

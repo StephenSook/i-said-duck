@@ -38,6 +38,11 @@ private let orchard: World = {
                 let fingers, expected: [Point]
                 let metresPerPixel: Double
             }
+            struct Lift: Decodable {
+                let end, finger: Point
+                let full, expected: Bool
+            }
+            let lifts: [Lift]
             let madeUp: Bool
             let cases: [Case]
         }
@@ -47,6 +52,11 @@ private let orchard: World = {
         let sample = try JSONDecoder().decode(Sample.self, from: data)
         try #require(sample.madeUp && sample.cases.count >= 8)
         let content = try madeUp()
+        try #require(!sample.lifts.isEmpty)
+        for lift in sample.lifts {
+            let line = Stroke(start: lift.end, world: content.world, most: lift.full ? 1 : content.constants.maxPoints)
+            #expect(line.stoppedShort(at: lift.finger) == lift.expected)
+        }
         for row in sample.cases {
             let world = try #require([content.world, orchard].first { $0.name == row.map })
             var stroke = Stroke(start: row.start, world: world, most: content.constants.maxPoints)

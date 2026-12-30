@@ -208,13 +208,16 @@ internal fun CoachScreen(
     var words by rememberSaveable { mutableStateOf(rounds.firstWords) }
     var chosen by rememberSaveable { mutableStateOf(goalText(listOf(rounds.content.opening(rounds.first.scene.id).goal))) }
     val goals = remember(chosen) { openedGoals(chosen) }
-    var last by rememberSaveable { mutableStateOf<String?>(null) }
+    var finishing by rememberSaveable { mutableStateOf(false) }
     var scene by rememberSaveable { mutableStateOf(rounds.first.scene.id) }
     val signed = view.roundJson
     val round = remember(signed) { rounds.read(signed) }
     val record = rounds.content.scenes.first { it.scene.id == scene }
     val context = LocalContext.current.applicationContext
-    last?.let { return NearbyCard(CardCopy(it, rounds.habit(record)), rounds.content.world, exit) }
+    view.card?.let { card ->
+        LaunchedEffect(card) { saveWidgetLine(context, nearbyLine(card)) }
+        return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, exit)
+    }
     val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
     val opening = rounds.content.opening(scene)
@@ -230,7 +233,7 @@ internal fun CoachScreen(
     var noPhone by remember(view.lines) { mutableStateOf(false) }
     var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
-    if (room != null) waitingPage(phase, round?.wording, room.lockedCount, room.phonesIn)?.let { Project(it) }
+    if (room != null) waitingPage(phase, round?.wording)?.let { Project(it) }
     LaunchedEffect(phase) {
         if (phase == DeskPhase.DRAWING) writing = false
         if (phase == DeskPhase.SHOWN) showDigits = false
@@ -247,6 +250,11 @@ internal fun CoachScreen(
     val missing = room?.missing.orEmpty()
     if (phase == DeskPhase.SHOWN && !writing && room != null && round != null) {
         val current = rounds.content.scenes.first { it.scene.id == round.scene.id }
+        if (finishing) {
+            fun back() { finishing = false }
+            BackHandler(onBack = ::back)
+            return NearbyLastLine(rounds, view, round, goals, act, ::back)
+        }
         val next = rounds.remaining(view.played + current.scene.id, current).firstOrNull()
         return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,
             goals, null, room.phonesIn, counted, notice = { Notice(true, view.link, view.fault) }) {
@@ -262,11 +270,7 @@ internal fun CoachScreen(
             }
             QuietButton("Finish") {
                 scene = current.scene.id
-                last = round.wording
-                act {
-                    close()
-                    saveWidgetLine(context, nearbyLine(state.phase, round.wording))
-                }
+                finishing = true
             }
             QuietButton("Show the six digits") { showDigits = true }
             QuietButton("End room", onClick = requestExit)
@@ -360,6 +364,51 @@ internal fun CoachScreen(
 }
 
 @Composable
+private fun NearbyLastLine(
+    rounds: NearbyRounds, view: DeskView, round: LiveRound, goals: List<Goal>,
+    act: (CoachDesk.() -> Unit) -> Unit, back: () -> Unit,
+) {
+    val room = requireNotNull(view.room)
+    val seats = room.seats.orEmpty()
+    val moves = remember(room.answersJson, seats, round.id) { openedMoves(round.id, room.answersJson, seats) }
+    val shown = remember(view.roundJson, goals, moves) { rounds.verdict(view.roundJson, round, goals, moves) }
+    var draft by rememberSaveable(round.id, moves) { mutableStateOf<String?>(null) }
+    var refusal by remember(shown) { mutableStateOf<Step.Refused?>(null) }
+    val line = draft?.let { Json.decodeFromString<LastLine>(it) } ?: shown?.suggestedLine ?: LastLine()
+    val empty = when {
+        moves.isNotEmpty() -> Sentences.LEFT_OPEN
+        seats.any { it != SeatState.NO_ANSWER } -> "No arrows opened."
+        else -> "Nobody answered."
+    }
+    LastLineForm(shown, line, refusal, seats = moves.map { it.seat }, emptyTitle = empty, back = back,
+        put = { draft = Json.encodeToString(it); refusal = null }) { plan ->
+        refusal = if (shown == null && !plan.leftOpen) leaveOpenFault else shown?.finishFault(plan, nearby = true)
+        if (refusal != null) return@LastLineForm false
+        val refused = Seat.all.filter { seats.getOrNull(it.number - 1) == SeatState.REFUSED }.toSet()
+        val decision = shown?.card(plan)
+        val card = if (decision != null) {
+            NearbyCard(decision.text, decision.personalLines(rounds.content.world, refused))
+        } else {
+            NearbyCard(LastLine(leftOpen = true).text, Seat.all.map { seat ->
+                when {
+                    seat in refused -> "Your arrow was refused."
+                    moves.any { it.seat == seat } -> ""
+                    else -> "No arrow from you in this one."
+                }
+            })
+        }
+        if (!card.safeToShare(round.id, room.digits, view.codes)) {
+            refusal = Step.Refused("phase", "Keep the room code off the card.", "Take it out of your sentence.")
+            return@LastLineForm false
+        }
+        act {
+            if (state.roundJson == view.roundJson && state.room?.answersJson == room.answersJson) finish(card)
+        }
+        true
+    }
+}
+
+@Composable
 internal fun PlayerScreen(
     rounds: NearbyRounds, view: PlayerView, act: (PlayerRoom.() -> Unit) -> Unit, leave: () -> Unit,
     back: () -> Unit = {},
@@ -430,6 +479,21 @@ internal fun PlayerScreen(
         }
     }
     if (!view.stopped && view.digitsConfirmed && room?.digits != null && round != null && room.seats != null && view.shown) {
+        view.card?.let { card ->
+            val mine = card.personal[seat.number - 1]
+            val record = rounds.content.scenes.find { it.scene.id == round.scene.id }
+            if (record != null) {
+                return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine)
+            }
+            return Page(ROOM, Paint.night, null, footer = {}) {
+                JobCard(null) {
+                    Text(mine, style = Type.quote)
+                    Text(card.text)
+                    Text(Sentences.MADE_UP, style = Type.small)
+                    QuietButton("Leave it") { leaving = true }
+                }
+            }
+        }
         val result = room.goals
         val goals = if (result is CoachGoals.Opened) openedGoals(result.goalsJson) else emptyList()
         return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,

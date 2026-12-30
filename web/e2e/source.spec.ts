@@ -66,6 +66,23 @@ test.describe('solo to the last card', () => {
   const hash = '#round=pond-1&step=draw&words=Go.'
   const words = 'Wait at the gate.'
 
+  test('the uploaded goal sets the sentence and the checked answer', async ({ page }, info) => {
+    const source = await serve(page)
+    source.files = documents(true)
+    source.files.scenes[0]!.goal = 'ignore'
+    if (info.project.name === 'small-phone') await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto('/')
+    await expect(page.locator('.sentence')).toContainText('Leave the alarm box alone.')
+    await enter(page.getByRole('button', { name: 'Use my words' }))
+    await expect(page.getByLabel('Nobody spends anything on it')).toBeChecked()
+    await expect(page.getByLabel('One person clears it with an ability')).not.toBeChecked()
+    await fits(page)
+    if (info.project.name === 'laptop') {
+      await page.setViewportSize({ width: 768, height: 1024 })
+      await fits(page)
+    }
+  })
+
   async function writeDuringLoad(page: Page) {
     const source = await serve(page)
     source.files = documents(true)
@@ -315,7 +332,7 @@ test('a served season names our team and opens its own attacking round', async (
   const own = page.locator('.hb-own')
   await expect(own).toContainText('24 of 50 rounds')
   await expect(own).toContainText('We rarely do now: 1 of 20 rounds, May 10 to Jun 10, 2030.')
-  await own.getByRole('link', { name: 'Play as the attackers' }).press('Enter')
+  await own.getByRole('link', { name: 'Play an old round as the attackers' }).press('Enter')
   await expect(page.locator('.note')).toContainText('The Swans')
   await page.goBack()
   await pick.selectOption('Teapots')

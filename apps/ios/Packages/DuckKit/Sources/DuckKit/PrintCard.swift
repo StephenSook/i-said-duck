@@ -30,7 +30,7 @@ public struct CardSheet: Sendable {
         caption = []
         playerLines = []
         lockLine = nil
-        shareText = ([title, text, Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp])
+        shareText = ([title, text, Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp] + habit.watchLines)
             .joined(separator: "\n")
     }
 }

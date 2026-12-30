@@ -63,3 +63,34 @@ test.each(Object.keys(plant))('one bad %s refuses the whole season', key => {
   plant[key]!(doc)
   expect(() => seasonOf(doc)).toThrow()
 })
+
+test('named examples take priority, even on another map', async () => {
+  const { anotherHabit } = await import('../local/courtyard.ts')
+  const doc = soloFiles(true)
+  const second = doc.scenes.at(-1)!.habitId
+  const first = doc.scenes[0]!.habitId
+  Object.assign(doc.season, { secondHabit: second })
+  const { examples, data } = seasonOf(doc)
+  expect(data.secondHabit).toBe(second)
+  expect(anotherHabit(first, examples, data.secondHabit)).toBe(second)
+  expect(anotherHabit(second, examples, data.secondHabit)).toBe(doc.scenes[2]!.habitId)
+})
+
+test.each([
+  ['secondHabit', 'missing', /missing.*unknown/i],
+  ['secondHabit', 'geese-pondside-turret', /geese-pondside-turret.*play/i],
+  ['secondHabit', 'geese-pondside-alarm', /geese-pondside-alarm.*first/i],
+  ['ownHabits', ['absent'], /absent.*unknown/i],
+  ['ownHabits', ['swans-pondside-alarm'], /swans-pondside-alarm.*twice/i],
+  ['ownHabits', ['geese-pondside-alarm'], /geese-pondside-alarm.*team/i],
+  ['ownHabits', Array(2).fill('teapots-courtyard-defence-turret'), /turret.*twice/i],
+  ['ownHabits', ['a', 'b', 'c', 'd'], /three/i],
+  ['ownHabits', null, /list/i],
+] as const)('build refuses %s %j but the browser keeps the season', (key, value, why) => {
+  const doc = soloFiles(true)
+  Object.assign(doc.season, { [key]: value })
+  expect(() => seasonOf(doc, true)).toThrow(why)
+  const season = seasonOf(doc)
+  expect(season.examples).toHaveLength(2)
+  expect(season.data[key]).toBeUndefined()
+})

@@ -47,6 +47,7 @@ extension Content {
     var line: RoomLine?
     var hosting = false
     var nearby: PlayerRoom?
+    var lastAlert: RoomAttributes?
     @ObservationIgnored private lazy var nearbyMaps: [String: NearbyExample] = {
         guard let folder = Bundle.main.resourceURL else { return [:] }
         var maps: [String: NearbyExample] = [:]
@@ -80,7 +81,7 @@ extension Content {
     #endif
 
     init(content: Content) {
-        RoomActivityControl.clearPreviousSession()
+        lastAlert = RoomActivityControl.clearPreviousSession()
         if let line = LastCardFile.current, !line.visible(at: Date()) { LastCardFile.save(nil) }
         self.content = content
         var folder = URL.applicationSupportDirectory.appending(path: "Play")
@@ -203,7 +204,7 @@ struct Loop: View {
         GeometryReader { window in
             ZStack { page.id(key).transition(.opacity) }
                 .modifier(RoomExtras(screen: game.joining ? nil : game.room.bigScreen.hidingEdits(game.editedSentence),
-                                     firstPage: firstPage))
+                                     locked: locked, firstPage: firstPage))
                 .alert("Start over and replace this practice?", isPresented: $replacePractice) {
                     Button("Keep playing", role: .cancel) {}
                     Button("Start again", role: .destructive) { game.startAgain() }
@@ -279,6 +280,21 @@ struct Loop: View {
     #endif
 
     private func receive(_ url: URL) {
+        if url.scheme == "isaidduck", url.host == "round" {
+            // A running room already shows the latest view. Restore only our own last activity.
+            guard game.line == nil, game.nearby == nil, !game.hosting, let alert = game.lastAlert,
+                  alert.roundURL == url else { return }
+            game.lastAlert = nil
+            if let file = alert.nearbyFile {
+                let player = PlayerRoom()
+                player.comeBack(file)
+                if player.savedID != nil { game.nearby = player }
+            } else if let link = LastRoom.link(site: game.site, saved: game.saved) {
+                game.line = try? RoomLine(link, site: game.site, saved: game.saved, content: game.content)
+            }
+            game.joining = true
+            return
+        }
         let incoming: LinkPrompt
         do {
             let invite = try game.site.universalLink(url)

@@ -4,6 +4,7 @@ import type { Place, Seat } from '@duck/contracts'
 import { hitsWall, insideWall, inWorld, route } from '../web/src/map/route.ts'
 import { brokenFiles, type Documents } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
+import { ExampleError } from '../web/src/source/examples.ts'
 import { seasonOf } from '../web/src/source/season.ts'
 
 function prepare(d: Documents) {
@@ -38,7 +39,7 @@ function prepare(d: Documents) {
     }
     d.places.places[scene.id] = walks
   }
-  seasonOf(d)
+  seasonOf(d, true)
   const files: Record<string, string> = {}
   for (const key of Object.keys(names) as (keyof Documents)[]) {
     const text = JSON.stringify(d[key]) + '\n'
@@ -50,6 +51,6 @@ function prepare(d: Documents) {
 
 try {
   process.stdout.write(JSON.stringify(prepare(JSON.parse(readFileSync(0, 'utf8')) as Documents)))
-} catch {
-  process.stdout.write(JSON.stringify('The season files disagree on counts, map points or pairs.'))
+} catch (error) {
+  process.stdout.write(JSON.stringify(error instanceof ExampleError ? error.message : 'The season files disagree on counts, map points or pairs.'))
 }

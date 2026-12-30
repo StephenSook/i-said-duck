@@ -13,7 +13,7 @@ import type { Room } from './room.ts'
 
 export type Side = '' | 'compare' | 'last'
 export type Step = { room: Room; side: Side; mine?: Draft | null; restarted?: boolean; saved?: boolean }
-export type StepLink = { round: string; words: string; step: string; goals: Goal[]; run?: string }
+export type StepLink = { round: string; words: string; step: string; goals: Goal[]; run?: string; prior?: string[] }
 const MOST = 30
 const slot = (id: string) => `duck-step-${id}`
 type StoredStep = { room: PackedRoom; side: Side; mine?: Draft | null }
@@ -118,6 +118,8 @@ export function linkOf(step: Step): string {
   const params = new URLSearchParams({ round: now.sceneId, step: name, words: round.wording })
   const run = now.recordingId ?? step.room.recordings?.[round.id]?.id
   if (run) params.set('run', run)
+  const prior = now.prior ?? shown.filter(s => s.id !== round.id).map(s => step.room.recordings?.[s.id]?.key)
+  if (prior.every(Boolean)) for (const key of prior) params.append('prior', key!)
   const goals = round.goals.map(g => g.how).join(',')
   if (goals && goals !== openingFor(now.sceneId).goal.how) params.set('goals', goals)
   return '#' + params
@@ -129,7 +131,8 @@ export function readLink(hash: string): StepLink | null {
   const marked = p.get('goals')?.split(',')
   const goals = GOALS.flatMap(({ goal }) => marked?.includes(goal.how) ? [goal] : [])
   const run = p.get('run')
-  return { round, words, ...(run ? { run } : {}), step: p.get('step') ?? 'draw', goals: goals.length ? goals : [openingFor(round).goal] }
+  const prior = p.getAll('prior')
+  return { round, words, ...(run ? { run } : {}), ...(prior.length && { prior }), step: p.get('step') ?? 'draw', goals: goals.length ? goals : [openingFor(round).goal] }
 }
 
 declare global {

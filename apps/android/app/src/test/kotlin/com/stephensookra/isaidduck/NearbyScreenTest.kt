@@ -32,6 +32,29 @@ import org.robolectric.annotation.Config
 class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private fun rounds() = NearbyRounds(page.activity.bundled(), page.activity.shared("scenes.json"))
 
+    @Test fun roomCodesStayOutOfTheDecision() {
+        val invite = writeCode("""{"madeUp":true,"room":"example-room","seatCode":"made-up-code","roomKey":"example-key"}""")
+        val card = NearbyCard("Wait.", List(5) { "Stay where you start." })
+        fun safe(value: NearbyCard) = value.safeToShare("made-up-round", "123456", listOf(invite))
+        assertTrue(safe(card))
+        for (value in listOf("123 456", invite, "made-up-code", "example-room", "example-key", "made-up-round")) {
+            assertFalse(safe(card.copy(text = "Wait for $value.")))
+            assertFalse(safe(card.copy(personal = List(5) { "Wait for $value." })))
+        }
+    }
+
+    @Test fun onlyConfirmedOpenNearbyRoundsAskForAnArrow() {
+        val rounds = rounds()
+        val signed = rounds.make(rounds.first, rounds.firstWords)
+        val room = PhoneState(2, "023456", signed, null, false, null, null, "[]",
+            emptyList(), OwnArrow.FINE, CoachGoals.NotOpened, false, null, emptyList(), emptyList())
+        fun progress(confirmed: Boolean, closed: Boolean = false) =
+            PlayerView(1, room, LinkState.READY, null, false, confirmed, closed = closed).progress()
+        assertNull(progress(false)?.drawing)
+        assertEquals(requireNotNull(nearbyRound(signed)).id, progress(true)?.drawing)
+        assertNull(progress(true, closed = true)?.drawing)
+    }
+
     @Test fun nearbyTimeLimits() {
         val rounds = rounds()
         val round = Json.parseToJsonElement(rounds.make(rounds.first, rounds.firstWords)).jsonObject
@@ -224,14 +247,14 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         doesNotSee("One question, then it locks")
         doesNotSee("Lock my arrow")
         sees("Waiting for the others.")
-        sees("Get a quiet update on your lock screen.")
+        sees("See updates on your lock screen. A new round can make a sound.")
         page.runOnIdle { closed = false }
         page.runOnIdle { room = room.copy(locked = true, missing = listOf(2)) }
         doesNotSee("One question, then it locks")
         doesNotSee("Missing seats")
         doesNotSee("Waiting for the others.")
-        doesNotSee("Get a quiet update on your lock screen.")
-        doesNotSee("Tell me when the arrows open")
+        doesNotSee("See updates on your lock screen. A new round can make a sound.")
+        doesNotSee("Tell me when something happens")
         press("Open mine now")
         sees("Open your arrow before three phones sign?")
         press("Wait")
@@ -306,7 +329,7 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         var seconds by mutableIntStateOf(1)
         var room by mutableStateOf(CoachState(2, emptyList(), "023456", 1, null, "[]", emptyList(), emptyList(), null, emptyList()))
         val screen = BigScreen()
-        val waiting = waitingPage(phase, words, 1, 2)
+        val waiting = waitingPage(phase, words)
         page.setContent {
             CompositionLocalProvider(LocalBigScreen provides screen) {
                 Look { CoachScreen(rounds, DeskView(emptyList(), 5, LinkState.READY, phase, room, signed, seconds, null), {}, {}) }
@@ -364,11 +387,17 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
             "[]", emptyList(), emptyList(), null, emptyList())
         val desk = DeskView(emptyList(), 2, LinkState.READY, DeskPhase.SHOWN, room,
             rounds.make(record, rounds.firstWords), 0, null, seen)
-        page.setContent { Look { CoachScreen(rounds, desk, {}, {}) } }
+        var sent = 0
+        page.setContent { Look { CoachScreen(rounds, desk, { sent++ }, {}) } }
         sees("You have played every round. Finish here.")
         doesNotSee("Change the words")
         press("Finish")
-        sees("The Swans")
+        sees("Nobody answered.")
+        press("Make the card")
+        sees("This plan does not match an answer you marked.")
+        press("Leave this open on purpose.")
+        press("Make the card")
+        assertEquals(1, sent)
         doesNotSee("0 2 3 4 5 6")
     }
 

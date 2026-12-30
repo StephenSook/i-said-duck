@@ -4,7 +4,9 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { brokenFiles } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
+import { ExampleError } from '../web/src/source/examples.ts'
 import { seasonOf } from '../web/src/source/season.ts'
+import { practiceBalance } from './practice_balance.ts'
 
 export class Refusal extends Error {}
 
@@ -31,8 +33,27 @@ function why(input: Record<string, unknown>) {
 // Each field has one colon outside a string. JSON.parse silently drops earlier copies of a key.
 const fieldsIn = (json: string) => json.replace(/"(?:[^"\\]|\\.)*"/g, '').split(':').length - 1
 
-export function checkedSeason(from: string, version: string) {
+function checkBalance({ total, counts }: ReturnType<typeof practiceBalance>, dry: boolean) {
+  const labels = { 'clear-with-ability': 'clearing', 'go-around': 'going around', ignore: 'ignoring' }
+  const lines: string[] = []
+  const faults: string[] = []
+  for (const { how, misses, wins } of counts) {
+    const plan = 'Always ' + labels[how]
+    const scored = wins + misses
+    if (dry) lines.push(scored === total ? `${plan} misses ${misses} of ${total} rounds.`
+      : `${plan} misses ${misses} of ${scored} scored rounds. Could not score ${total - scored}.`)
+    if (wins * 3 > total * 2) faults.push(`${plan} wins ${wins} of ${total} rounds.`)
+    else if (misses * 3 < total) faults.push(`${plan} could only be scored in ${scored} of ${total} rounds. Check the paths and timing.`)
+  }
+  if (total < 3) lines.push('Warning: Fewer than 3 solo rounds. Too few to check the mix.')
+  else if (faults.length) throw new Refusal([...lines, faults.join(' ')].join('\n'))
+  return lines
+}
+
+export function checkedSeason(from: string, version: string, dry = false) {
   if (!/^[\w-]{1,64}$/.test(version)) throw new Refusal('Use a valid version folder for world.json.')
+  // These begin an address of the server that is not a season.
+  if (/^(judge$|room-|saved-)/.test(version)) throw new Refusal('Use another name for the version folder. The site uses this one itself.')
   const files = new Map<string, Buffer>()
   const input: Record<string, unknown> = {}
   for (const [key, stem] of Object.entries(names)) {
@@ -58,8 +79,15 @@ export function checkedSeason(from: string, version: string) {
     files.set(name, bytes)
   }
   try {
-    return { files, madeUp: seasonOf(input).data.madeUp }
-  } catch { throw new Refusal(why(input)) }
+    const { data, tests, examples } = seasonOf(input, true)
+    // Only here, not on the page: a visitor's clock can be a day behind, and that must not close the season for them.
+    const today = new Date().toLocaleDateString('sv')
+    if (!data.madeUp && Object.values(tests ?? {}).some(row => typeof row === 'object' && String((row as { to?: string }).to) > today))
+      throw new Refusal('A test result has a date after today.')
+    // With no public pairs, the page offers the bundled sample. It is not part of the upload.
+    const balance = practiceBalance(data.permissions?.roundPairs === false ? [] : examples)
+    return { files, madeUp: data.madeUp, lines: checkBalance(balance, dry) }
+  } catch (error) { throw error instanceof Refusal ? error : new Refusal(error instanceof ExampleError ? error.message : why(input)) }
 }
 
 function pack() {
@@ -69,7 +97,7 @@ function pack() {
   if (!from || !to) throw new Refusal('Use --from FOLDER and --to FOLDER to pack the season files.')
 
   const version = basename(resolve(to))
-  const { files, madeUp } = checkedSeason(from, version)
+  const { files, madeUp, lines } = checkedSeason(from, version)
 
   const parent = realpathSync(dirname(resolve(to)))
   if (!madeUp && insideRepo(parent)) {
@@ -88,6 +116,7 @@ function pack() {
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }
+  for (const line of lines) console.log(line)
   console.log('Packed ' + files.size + ' files.')
 }
 

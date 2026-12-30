@@ -6,6 +6,8 @@ import DuckKit
 
 struct RoomAttributes: ActivityAttributes {
     typealias ContentState = LockNotice
+    var nearbyFile: String?
+    var roundURL = URL(string: "isaidduck://round/\(UUID())")
 }
 
 enum LastCardFile {

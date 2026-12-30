@@ -3,6 +3,7 @@ import type { Count, Habit, HabitAnswer, WeaponView } from '@duck/contracts'
 import type { PracticeRecord } from '../content.ts'
 import type { World } from '../map/route.ts'
 import type { Depth, Permissions } from './depth.ts'
+import { examplesFor, type Picks } from '../source/examples.ts'
 import { countOf } from './count.ts'
 
 export type Kind = 'device' | 'recon' | 'smoke' | 'stall' | 'flash'
@@ -18,7 +19,7 @@ export type OldNote = { keptBy: string; habitId: string }
 type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number }> & { lateSecond: number | null; otherLast?: string | null }
 type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }
 
-export type HabitData = {
+export type HabitData = Picks & {
   depth?: Depth
   permissions?: Permissions
   recounts?: { madeUp: boolean; earlier: Record<string, string>; leftOut?: Record<string, Exclusions>; answerGroups?: AnswerGroup[] }
@@ -33,7 +34,7 @@ export type HabitData = {
 
 export type Files = {
   pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'approvedBy' | 'pickedBecause'>>)[] }
-  season: { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions }
+  season: Picks & { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
   tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]; depth?: Depth }
@@ -58,7 +59,9 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
     const held = w.held.hits
     if (w.bought + w.kept !== held || w.agents.reduce((s, a) => s + a.rounds, 0) !== held) throw new Error(`The ${w.weapon} counts of ${w.team} do not match.`)
   }
+  const ready = [...new Set(pond.scenes.map(s => s.habitId))]
   return {
+    ...examplesFor(season, habits, ready, false),
     depth: tried.depth, permissions: season.permissions,
     madeUp, ownTeam: season.ownTeam, recounts: madeUp && recounts?.madeUp ? recounts : undefined,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
@@ -67,7 +70,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
     worlds: Object.fromEntries([pond.world, ...maps.maps].map((w) => [w.name, w])),
     abilities: tried.abilities, tried: tried.tried, oldNotes: tried.oldNotes,
     practice: pond.scenes,
-    ready: [...new Set(pond.scenes.map((s) => s.habitId))],
+    ready,
     // Scenes have no estimate flag. The builder marks the reason on each estimated round.
     estimated: pond.scenes.filter(s => s.pickedBecause?.endsWith('Entry time estimated.')).map(s => s.habitId),
   }

@@ -156,7 +156,7 @@ test('the fifth handoff still needs the coach to show all five', async ({ page }
 
 test('an early reveal keeps the only answered seat on reload', async ({ page }) => {
   await page.goto('/together')
-  await press(page, 'Show all screens side by side')
+  await press(page, 'Show coach and player side by side')
   await press(page, /Lock the words/)
   await press(page, 'Seat 3')
   await press(page, 'Stay here')

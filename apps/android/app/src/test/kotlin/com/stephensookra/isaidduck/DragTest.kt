@@ -23,6 +23,32 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DragTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    @Test fun aShortLineGetsOneHintOnlyOnLiftAndCanLock() {
+        val game = Game(page.activity.bundled())
+        assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, Sentences.FIRST, listOf(Goal.OneClears)) })
+        val (seat, view) = checkNotNull(game.player)
+        var locked = false
+        page.setContent { Look { Draw(game, seat, view, 0) { locked = true } } }
+        val map = page.onNodeWithTag("map").performScrollTo()
+        val hint = page.onNodeWithText(Sentences.behindAWall.toList().joinToString(" "))
+        map.performTouchInput {
+            fun at(x: Int, y: Int) = Offset(width * x / 76f, height * y / 52f)
+            down(at(6, 6))
+            moveTo(at(24, 2))
+            moveTo(at(33, 2))
+        }
+        hint.assertDoesNotExist()
+        val path = checkNotNull(game.desk.sketch.stroke).path
+        assertTrue(path.size > 1 && path.last().x < 25)
+        val top = map.fetchSemanticsNode().positionInRoot.y
+        map.performTouchInput { up() }
+        hint.assertExists()
+        assertEquals(top, map.fetchSemanticsNode().positionInRoot.y, 0.5f)
+        assertEquals(path, game.desk.sketch.stroke?.path)
+        press("Lock my arrow")
+        assertTrue(locked)
+    }
+
     @Test fun pickingAPlaceSendsItsLevelAndDrawingAgainClearsIt() {
         val game = Game(page.activity.bundled())
         assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, Sentences.FIRST, listOf(Goal.OneClears)) })

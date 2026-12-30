@@ -7,17 +7,18 @@ import { Reveal } from '../reveal/Reveal.tsx'
 import { KIND } from '../reveal/say.ts'
 import { PickedBecause } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
+import { goalsUsed } from '../ui/words.ts'
 import { runFacts, type RunSource } from './recorded.ts'
 import { countLine } from './replay.ts'
 
-export function RecordedResult({ world, shown: practice, source, mine, together, action, children }: {
+export function RecordedResult({ world, shown, source, mine, together, action, children }: {
   world: World; shown: Shown; source: RunSource; mine: Draft | null | undefined; together?: boolean; action: ReactNode; children: ReactNode
 }) {
   const rounds = source.rounds && source.rounds.length > 1 ? source.rounds : null
-  const shown = source.rounds?.[0]?.shown ?? practice
   const group = <>
     <b className="typed">"{shown.wording}"</b>
     <span>{runFacts(source)}</span>
+    <span>{goalsUsed(shown.goals)}</span>
   </>
   const next = <>
     {mine !== undefined && <p className="m-0 text-xl font-black">{countLine(shown, mine)}</p>}
@@ -34,6 +35,7 @@ export function RecordedResult({ world, shown: practice, source, mine, together,
               <section key={round.shown.id} className="card grid content-start gap-3">
                 <h3 className="m-0 text-2xl font-black">{KIND[round.shown.kind]}</h3>
                 <p className="compare-words m-0">"{round.shown.wording}"</p>
+                <p className="m-0 text-base">{goalsUsed(round.shown.goals)}</p>
                 <FeelLine shown={round.shown} />
                 <Picture world={world} shown={round.shown} />
                 <PickedBecause sceneId={round.shown.scene.id} />

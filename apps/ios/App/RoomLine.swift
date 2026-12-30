@@ -145,6 +145,7 @@ private struct Locked {
 }
 
 @MainActor @Observable final class RoomLine: NSObject, URLSessionWebSocketDelegate {
+    let roundAlerts = RoundAlerts()
     let maps: LiveMaps
     private(set) var player: LiveSeat
     private let saved: SavedPlay
@@ -207,6 +208,7 @@ private struct Locked {
     }
 
     func handle(_ event: LiveSeat.Event) {
+        defer { roundAlerts.update(left ? nil : player.drawingID) }
         timer?.cancel()
         #if DEBUG
         if case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
@@ -215,6 +217,7 @@ private struct Locked {
             _ = player.step(.message(.welcome(.one, "made-up")), at: now)
             _ = player.step(.message(.view(view)), at: now)
             sync()
+            schedule()
             return
         }
         #endif
@@ -256,8 +259,16 @@ private struct Locked {
                 if let data = try? JSONEncoder().encode(message) { send(String(decoding: data, as: UTF8.self)) }
             }
         }
-        if let wake = player.wakeAt {
-            let delay = max(0, wake - now)
+        schedule()
+    }
+
+    private func schedule() {
+        var delay = player.wakeAt.map { $0 - now }
+        if player.hasMatch && !player.matchEnded && !left {
+            delay = min(delay ?? 60, LiveSeat.matchEnd.timeIntervalSinceNow)
+        }
+        if let delay {
+            let delay = max(0, delay)
             timer = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(delay))
                 if !Task.isCancelled { self?.handle(.tick) }

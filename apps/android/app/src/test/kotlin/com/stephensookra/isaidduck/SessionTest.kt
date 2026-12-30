@@ -40,6 +40,7 @@ import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The shared samples play on a map that no app packs. These tests are about a round on a packed one. */
@@ -59,13 +60,64 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     private fun start(address: String = link, load: LoadFloor = { _, _ -> error("Unexpected season request") }) = Session(
-        page.activity.bundled(), SeatStore(page.activity), address, requireNotNull(invite(address, "", debug = true)), load,
+        page.activity.bundled(), SeatStore(page.activity), address, requireNotNull(invite(address, "", debug = true)), load, now = { wall },
     ) {
         events = it
         object : Line {
             override fun send(text: String) = sent.add(text)
             override fun close() = Unit
         }
+    }
+
+    private var wall = java.time.LocalDate.of(2027, 1, 1).toEpochDay() * 86_400_000L
+
+    @Test @Config(sdk = [36])
+    fun roundAlertReplacesWaitingAndClearsOnReturn() {
+        page.runOnIdle {
+            shadowOf(page.activity.application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            val session = start()
+            val manager = requireNotNull(page.activity.getSystemService(android.app.NotificationManager::class.java))
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-waiting-for-coach").toString())
+            session.alerts.enable(page.activity, true)
+            session.alerts.background(true)
+            events.message(message("view-drawing").toString())
+            val note = manager.activeNotifications.single().notification
+            assertEquals("A new round is ready", note.extras.getCharSequence(android.app.Notification.EXTRA_TITLE))
+            assertEquals("Draw your arrow.", note.extras.getCharSequence(android.app.Notification.EXTRA_TEXT))
+            val tap = shadowOf(requireNotNull(note.contentIntent)).savedIntent
+            assertEquals(RoundTap.Live, roundTap(page.activity, tap))
+            assertNull(tap.data)
+            session.alerts.background(false)
+            assertTrue(manager.activeNotifications.isEmpty())
+            assertNull(roundTap(page.activity, tap))
+            session.close()
+        }
+    }
+
+    @Test fun wakingAfterTheEndClearsTheSeatAndCancelsTheFloor() {
+        var cancelled = false
+        val session = page.runOnIdle {
+            val joined = start(load = { _, _ ->
+                val cancel: Cancel = { cancelled = true }
+                cancel
+            })
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString().replace("\"madeUp\":true", "\"madeUp\":false"))
+            assertEquals(MapStatus.Loading, joined.mapStatus)
+            wall = java.time.LocalDate.of(2027, 3, 1).toEpochDay() * 86_400_000L
+            joined.player.checkTime()
+            joined
+        }
+        page.setContent { Look { LiveView(session) {} } }
+        sees("These match rounds are over.")
+        sees("Try the made-up rounds")
+        assertTrue(cancelled)
+        assertNull(session.maps.floor)
+        assertNull(session.state.view)
+        assertNull(SeatStore(page.activity).read(link))
     }
 
     private fun guessing(kept: Move? = null) = page.runOnIdle {
@@ -82,7 +134,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val session = guessing()
         page.setContent { Look { WithAlerts(session.alerts) { LiveView(session) } } }
         page.onNodeWithText("Drag where they go").assertExists()
-        doesNotSee("Get a quiet update on your lock screen.")
+        doesNotSee("See updates on your lock screen. A new round can make a sound.")
         sees("Someone clear the kettle first.")
         sees("Where will seat 2 go? Only you see this guess.")
         sees("Guess for seat 2")
@@ -112,7 +164,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertNull(SeatStore(page.activity).read()!!.pending)
         page.runOnIdle { events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = guess.draft)))) }
         sees("Your guess is kept on this page. Waiting for the others.")
-        sees("Get a quiet update on your lock screen.")
+        sees("See updates on your lock screen. A new round can make a sound.")
         doesNotSee("Seat 2 leaves")
         doesNotSee("The dashed line")
         doesNotSee("The coach asked for")
@@ -817,8 +869,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             events.message(JsonObject(locked + ("view" to JsonObject(view + ("myReason" to JsonNull)))).toString())
         }
         sees("Which word")
-        val offer = "Tell me when the arrows open"
-        val hint = "Get a quiet update on your lock screen."
+        val offer = "Tell me when something happens"
+        val hint = "See updates on your lock screen. A new round can make a sound."
         doesNotSee(hint)
         doesNotSee(offer)
         val sentence = (second.state.view as View.Drawing).round.wording

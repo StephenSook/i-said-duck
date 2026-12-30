@@ -79,7 +79,7 @@ test('play both sides of the wording change and take one change home', async ({ 
   expect(picture).toMatch(/made-up/i)
   await press(page, 'Another team')
   await expect(page.getByLabel('Opponent')).toBeVisible()
-  await expect(page.getByRole('option', { name: /Teapots/ })).toHaveCount(0)
+  await expect(page.getByLabel('Opponent').locator('option:checked')).toHaveText('The Geese')
 })
 
 test('five players pass one device without seeing the previous answer', async ({ page }) => {
@@ -133,10 +133,10 @@ test('five players pass one device without seeing the previous answer', async ({
   }
 })
 
-test('the ordinary opening does not load our practice data or list us', async ({ page }) => {
+test('the ordinary opening lists us without loading our practice data', async ({ page }) => {
   const bundle = page.waitForResponse('**/assets/Solo-*.js')
   await page.goto('/')
   await expect(page.getByLabel('Opponent')).toBeVisible()
-  await expect(page.getByRole('option', { name: /Teapots/ })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: 'Teapots' })).toHaveCount(1)
   expect((await (await bundle).text()).includes('Approved by an AI agent, no human review.')).toBe(false)
 })

@@ -99,7 +99,7 @@ test('handoff hides marks and completed arrows', async ({ page }) => {
   expect.soft(await page.getByText(/One person clears/).count()).toBe(0)
   const first = page.getByRole('button', { name: 'Seat 1' })
   await expect(first).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Show all screens side by side' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show coach and player side by side' })).toHaveCount(0)
   await expect(page.getByLabel('Your own arrow')).toHaveCount(0)
 })
 
@@ -199,7 +199,7 @@ test('lifting another finger leaves the drawing finger in control', async ({ pag
 
 test('the side by side demonstration is an explicit choice', async ({ page }) => {
   await page.goto('/together')
-  await press(page, 'Show all screens side by side')
+  await press(page, 'Show coach and player side by side')
   await press(page, /Lock the words/)
   await expect(page.getByText(/^Demonstration\./)).toContainText('All five are you.')
   await expect(page.locator('.sealed')).toContainText('One person clears')

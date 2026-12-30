@@ -60,6 +60,27 @@ import Testing
         return room
     }
 
+    @Test func nearbyUsesOnlyOpenedSeats() throws {
+        let room = try revealed("Wait here.")
+        guard case .revealed(let now, _) = room.view else { Issue.record("Expected reveal"); return }
+        var plan = now.suggestedLine
+        plan.who = "Seat 2"
+        #expect(throws: Refusal.self) { try now.nearbyCard(plan) }
+        plan.who = "Seat 1"
+        let card = try now.nearbyCard(plan)
+        #expect(card.text.contains("The coach chose Seat 1."))
+        let lines = card.personalLines(in: room.content.world)
+        #expect(lines.count == 5 && lines[0].hasPrefix("This is your job."))
+        #expect(lines[1].contains("No arrow from you in this one."))
+        let refused = card.personalLines(in: room.content.world, refused: [.two])
+        #expect(refused[1].contains("Your arrow was refused."))
+        #expect(refused[2].contains("No arrow from you in this one."))
+        plan.skipIf = "now"
+        #expect(throws: Refusal.self) { try now.nearbyCard(plan) }
+        let left = try now.nearbyCard(LastLine(leftOpen: true))
+        #expect(left.text.contains("Still open: nobody has this job."))
+    }
+
     @Test func websiteCases() throws {
         let url = repo.appending(path: "apps/android/room/src/test/resources/last-line.json")
         let table = try JSONDecoder().decode(Table.self, from: Data(contentsOf: url))

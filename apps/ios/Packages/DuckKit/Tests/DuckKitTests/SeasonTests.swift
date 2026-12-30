@@ -80,7 +80,8 @@ private let madeUpWorld = madeUpFloor.replacing("Orchard", with: "Garden")
 private let madeUpPlaces = #"{"madeUp":true,"places":{}}"#
 private let answer = #"{"address":"/solo/v1_A-/"}"#
 private let base = "https://example.org:8443"
-private let link = base + "/play#" + String(repeating: "a", count: 22) + "." + String(repeating: "b", count: 22)
+private let room = String(repeating: "a", count: 22)
+private let link = base + "/play#" + room + "." + String(repeating: "b", count: 22)
 
 private func invite() throws -> Invite { try Invite(link, site: base, local: false) }
 
@@ -161,7 +162,8 @@ private func view(_ text: String) throws -> ServerMsg.View {
         #expect(TableModel(content: floor, live: shown).world == floor.world)
         let requests = await site.requests
         #expect(requests.count == 4)
-        #expect(Set(requests.compactMap { $0.url?.absoluteString }) == Set([base + "/solo/now"] +
+        // The room's id, and never the seat code beside it.
+        #expect(Set(requests.compactMap { $0.url?.absoluteString }) == Set([base + "/solo/now?room=" + room] +
             ["world","maps","places"].map { base + "/solo/v1_A-/\($0).json" }))
         #expect(requests.allSatisfy { $0.httpMethod == "GET" && !$0.httpShouldHandleCookies && $0.cachePolicy == .reloadIgnoringLocalCacheData })
     }
@@ -264,10 +266,10 @@ extension SeasonTests {
         let saved = SavedPlay(store: NoWrites())
         let maps = LiveMaps(content: content, invite: try invite(), http: site)
         var player = LiveSeat(code: "made-up")
-        _ = player.step(.start, at: 0)
-        _ = player.step(.message(.welcome(.one, "made-up")), at: 1)
+        _ = player.step(.start, at: 0, wall: .distantPast)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1, wall: .distantPast)
         let raw = flag ? madeUpRound : flipped(madeUpRound)
-        _ = player.step(.message(.view(try view(drawing(raw)))), at: 2)
+        _ = player.step(.message(.view(try view(drawing(raw)))), at: 2, wall: .distantPast)
         let start = maps.sync(&player, saved: saved)
         #expect(start == nil)
         await maps.task?.value
@@ -277,12 +279,12 @@ extension SeasonTests {
         let id = try #require(player.drawingID(in: invite()))
         maps.save(Draft(path: path), for: id, player: player, saved: saved)
         let lock = ClientMsg.lock("first", Draft(path: path))
-        #expect(player.step(.submit(lock), at: 3) == [.send(lock)])
+        #expect(player.step(.submit(lock), at: 3, wall: .distantPast) == [.send(lock)])
         _ = maps.sync(&player, saved: saved)
         let reveal = try view(#"{"type":"view","view":{"phase":"revealed","now":\#(raw),"before":null,"control":null}}"#)
-        _ = player.step(.message(.view(reveal)), at: 4)
+        _ = player.step(.message(.view(reveal)), at: 4, wall: .distantPast)
         _ = maps.sync(&player, saved: saved)
-        _ = player.step(.message(.view(try finished())), at: 5)
+        _ = player.step(.message(.view(try finished())), at: 5, wall: .distantPast)
         let widget = maps.sync(&player, saved: saved)
         guard case .finished(_, _, let mine) = player.view else { Issue.record("No card"); return }
         #expect(mine?.contains("Apple tree") == true)
@@ -570,5 +572,51 @@ extension SeasonTests {
         #expect(card.feelLine == (connected ? summary : nil))
         #expect(!team.contains(summary))
         #expect(widget?.text == team)
+    }
+}
+
+extension SeasonTests {
+    @Test func serverCloseDropsMatch() throws {
+        var player = LiveSeat(code: "made-up")
+        _ = player.step(.start, at: 0, wall: .distantPast)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1, wall: .distantPast)
+        _ = player.step(.message(.view(try view(drawing(flipped(madeUpRound))))), at: 2, wall: .distantPast)
+        #expect(player.view != nil)
+        _ = player.step(.lost(4004), at: 3, wall: .distantPast)
+        #expect(player.view == nil)
+        #expect(!player.matchEnded && player.status == .stopped)
+        #expect(player.step(.start, at: 4, wall: .distantPast).isEmpty)
+    }
+}
+
+extension SeasonTests {
+    @Test(arguments: [true, false])
+    func offlineCutoff(madeUp flag: Bool) async throws {
+        let end = LiveSeat.matchEnd
+        let march = end.addingTimeInterval(28 * 86_400)
+        let site = Site()
+        if !flag { await site.flip() }
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let saved = SavedPlay(store: NoWrites())
+        var player = LiveSeat(code: "made-up")
+        let next = try view(drawing(flag ? madeUpRound : flipped(madeUpRound)))
+        _ = player.step(.start, at: 0, wall: .distantPast)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1, wall: .distantPast)
+        _ = player.step(.message(.view(next)), at: 2, wall: end.addingTimeInterval(-0.001))
+        _ = maps.sync(&player, saved: saved)
+        await maps.task?.value
+        #expect(maps.current != nil && player.view != nil)
+        _ = player.step(.pause, at: 3, wall: end.addingTimeInterval(-0.001))
+        _ = player.step(.start, at: 4, wall: end)
+        _ = maps.sync(&player, saved: saved)
+        #expect((player.view != nil) == flag)
+        #expect((maps.current != nil) == flag)
+        _ = player.step(.tick, at: 5, wall: march)
+        #expect((player.view != nil) == flag)
+        var late = LiveSeat(code: "made-up")
+        _ = late.step(.start, at: 0, wall: march)
+        _ = late.step(.message(.welcome(.one, "made-up")), at: 1, wall: march)
+        _ = late.step(.message(.view(next)), at: 2, wall: march)
+        #expect((late.view != nil) == flag)
     }
 }

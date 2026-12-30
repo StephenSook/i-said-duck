@@ -11,10 +11,11 @@ import { throughWall } from '@duck/contracts/walls'
 import type {
   Answer, Card, ClientMsg, Draft, Fault, Goal, Reason, Role, Seat, Shown, View,
 } from '@duck/contracts'
-import type { Content, Recording } from '../content.ts'
+import type { Content, Recording, RoundHeader } from '../content.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
-import { explainLine, finalLine, goalResult, lastLine, planFault, playerLine } from './lines.ts'
-import { reasonParts, sameWords } from './words.ts'
+import { goalResult, lastLine, planFault, playerLine } from './lines.ts'
+import { reasonParts } from './words.ts'
+import { kindOf, rewrites } from './recordings.ts'
 export { newRoom, recordOf, REVEAL_AFTER, SEATS } from './setup.ts'
 
 export const MAX_ROUNDS = 6
@@ -23,6 +24,7 @@ type Live = {
   /** Back opened a pad whose choices were wiped at a reveal, so a count would be too small. Show none. */
   feelGone?: boolean
   recordingId?: string
+  prior?: string[] // A shared drawing pad loads the previous results only after a lock or skip.
   id: string; sceneId: string; kind: Shown['kind']; wording: string; goals: Goal[]
   sealHash: string; salt: string; sealedAt: number; revealFrom: number; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[]
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
@@ -34,10 +36,19 @@ export type LocalShown = Shown & { coachReading?: CoachReading }
 export type Room = {
   coachReads?: number
   redo?: Card
-  recordings?: Record<string, RecordedSource & { rounds?: (RecordedSource & { shown: Shown })[] }>
+  recordings?: Record<string, RecordedSource & {
+    key?: string; count?: number; later?: RoundHeader[]; rounds?: (RecordedSource & { shown: Shown })[]
+  }>
   passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: LocalShown[]; card: Card | null; revealAfter: number
 }
+
+// Keep the visitor's sealed choices intact. Score the five with the goals saved with their paths.
+export function scored(shown: LocalShown, source?: NonNullable<Room['recordings']>[string]): LocalShown {
+  const first = source?.rounds?.[0]?.shown
+  return first ? { ...shown, goals: first.goals, reading: first.reading } : shown
+}
+
 export function validReading(s: Pick<Shown, 'answers'>, choice: CoachReading) {
   return s.answers.length > 0 && (choice === 'unsure' || Array.isArray(choice) &&
     new Set(choice).size === choice.length && choice.every(n => s.answers.some(a => a.seat === n)))
@@ -69,10 +80,6 @@ export function checkWording(text: string) {
   return null
 }
 
-const kindOf = (shown: Shown[], wording: string): Shown['kind'] => {
-  const base = baseline(shown)
-  return !base ? 'first' : sameWords(base.wording, wording) ? 'same-words' : 'new-words'
-}
 /** The newest round, the one it is compared with, and the round that got those older words a second time. */
 export function compared(shown: Shown[]): { now: Shown; before: Shown | null; control: Shown | null } {
   const now = shown.at(-1)!
@@ -112,8 +119,10 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       const problem = checkWording(wording)
       if (problem) return problem
       if (!msg.goals.length) return refuse('goals', 'Mark at least one answer you would be happy with.', 'Tick one below the sentence.')
+      const retry = rewrites(room).find(r => r.wording === wording)
       return update({
-        wording, goals: msg.goals, kind: kindOf(room.shown, wording), sealHash: tools.hash ?? '', salt: tools.salt ?? '',
+        ...(retry && { sceneId: retry.sceneId, recordingId: retry.id }),
+        wording, goals: msg.goals, kind: kindOf(baseline(room.shown)?.wording, wording), sealHash: tools.hash ?? '', salt: tools.salt ?? '',
         sealedAt: tools.now, revealFrom: tools.now + room.revealAfter,
       }, { phase: 'drawing' })
     }
@@ -160,14 +169,18 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       return update({ guesses: [], feelGone: undefined, reasons: shown.reasons }, { phase: 'revealed', shown: [...room.shown, shown] })
     }
 
-    case 'next':
+    case 'next': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then change the words.')
       if (room.shown.length >= MAX_ROUNDS) return refuse('phase', 'This room has used all its rounds.', 'Write the last line, or open a new room.')
-      return { room: { ...room, phase: 'writing', redo: undefined, now: fresh(room.shown.length + 1, recordOf(room).similarId) } }
+      // The gallery belongs to the first result only. Carry just the opened try into the next pad.
+      const source = room.recordings?.[now.id]
+      const recordings = source?.rounds ? { ...room.recordings, [now.id]: { ...source, rounds: source.rounds.slice(0, 1) } } : room.recordings
+      return { room: { ...room, recordings, phase: 'writing', redo: undefined, now: fresh(room.shown.length + 1, recordOf(room).similarId) } }
+    }
 
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
-      const last = room.shown.at(-1)!
+      const last = scored(room.shown.at(-1)!, room.recordings?.[now.id])
       // An adjustment to our defence is independent of the attacking coach's goals.
       if (room.habitId === ourTurret) {
         const change = msg.withWhat.trim()
@@ -214,17 +227,16 @@ export function viewFor(role: Role, room: Room): View {
     }
   }
   if (phase === 'finished') {
-    const shown = room.shown.at(-1)!
+    const shown = scored(room.shown.at(-1)!, room.recordings?.[now.id])
     if (room.habitId === ourTurret) {
       const line = room.card!.withWhat
       return { phase, line, card: room.card!, mine: typeof role === 'number' ? line : null }
     }
     const mine = typeof role === 'number' ? playerLine(role, room.card!, shown, room.content.world.places) : null
-    const line = room.recordings?.[shown.id] && room.card!.leftOpen
-      ? explainLine(finalLine(room.card!), room.card!, shown) : lastLine(room.card!, shown.habit, shown)
+    const line = lastLine(room.card!, shown.habit, shown, !!room.recordings?.[shown.id])
     return { phase, line, card: room.card!, mine }
   }
-  if (phase === 'revealed') return { phase, ...compared(room.shown) }
+  if (phase === 'revealed') return { phase, ...compared(room.shown.map(s => scored(s, room.recordings?.[s.id]))) }
   if (phase === 'writing') {
     if (!coach) return { phase: 'waiting-for-coach' }
     return writingView(room)

@@ -55,7 +55,7 @@ const second = [
 ]
 
 const solo = [begin, ...first]
-const together = 'Show all screens side by side'
+const together = 'Show coach and player side by side'
 const phone = (page: Page) => page.getByRole('region', { name: /Phone, seat 1/i })
 const example = (page: Page) => page.locator('dialog[open][data-made-up="true"]')
 const habit = (page: Page) => page.getByRole('region', { name: 'The habit', exact: true })

@@ -33,7 +33,7 @@ function PracticeRound({ content, record }: { content: Content; record: Practice
   const habit = content.habits.find(h => h.id === record.habitId)!
   const places = content.places[record.scene.id]!
   const [shown, setShown] = useState<Shown>()
-  const slot = 'duck-table-' + record.scene.id
+  const slot = (world.madeUp ? 'duck-table-' : 'duck-table-match-') + record.scene.id
   const times = Array.from({ length: record.entryAt + 1 }, (_, i) => String(i))
   const [{ choices, warning }, setChoices] = useState(() => {
     const old = kept<Record<string, string> | false>(slot, false) ?? {}

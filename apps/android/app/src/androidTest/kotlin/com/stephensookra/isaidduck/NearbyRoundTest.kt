@@ -145,11 +145,16 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
             if (size == 2) sees("Seat 3: did not lock")
             press("Back to arrows")
             press("Finish")
+            press("Leave this open on purpose.")
+            press("Make the card")
             sees("Read this out loud.")
             sees("Copy for team chat")
             sees("Share this card")
             sees("Share as picture")
             doesNotSee("Show the six digits")
+            show(1)
+            sees("Still open: nobody has this job.")
+            doesNotSee("Lock my arrow")
         } finally {
             page.runOnIdle {
                 phones.values.forEach { it.leave() }

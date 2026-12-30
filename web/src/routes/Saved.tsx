@@ -1,11 +1,12 @@
 import type { Draft, SavedSession, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
 import { approval, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
+import { borrowFloors, giveBackFloors, needsFloors } from '../local/borrow.ts'
 import { useFloors } from '../local/inLiveRoom.ts'
 import type { World } from '../map/route.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
@@ -34,6 +35,8 @@ import { findSaved, MissingDelete, savedHere, SaveSession } from '../ui/SaveSess
 import { Poster } from '../ui/Poster.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
+import { MatchOver } from '../ui/MatchOver.tsx'
+import { clearRoom, mayShow, watchMatchEnd } from '../source/matchEnd.ts'
 import { Words } from './Play.tsx'
 
 const missing = new SessionError('missing').message
@@ -47,11 +50,13 @@ export function Saved() {
   const url = useLocation()
   const id = url.hash.slice(1)
   const [seen, setSeen] = useState('')
+  const [ended, setEnded] = useState('')
   if (isRoundLink(url)) return <Shell title="Shared practice" tone="sky" bare>
     <SharedRound key={url.hash} link={location.href} />
   </Shell>
+  if (id && ended === id) return <MatchOver />
   return <Shell title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
-    {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
+    {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} onEnd={setEnded} /> : <Notice>{missing}</Notice>}
     <Mine key={'mine-' + id} id={id} />
   </Shell>
 }
@@ -125,7 +130,9 @@ function Notice({ children, again }: { children: string; again?: () => void }) {
   </Poster>
 }
 
-function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
+const scenesOf = (reply: SessionClosed | SessionOpened) => 'round' in reply ? [reply.round.scene] : reply.session.rounds.map(r => r.scene)
+
+function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void; onEnd: (id: string) => void }) {
   const slot = 'duck-visit-' + id
   const [reply, setReply] = useState<SessionClosed | SessionOpened | null>(null)
   const [problem, setProblem] = useState('')
@@ -134,16 +141,45 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   const [busy, setBusy] = useState(false)
   const [fault, setFault] = useState<string | null>(null)
   const active = useRef(false)
+  const here = useRef(false)
+  const stop = useRef<() => void>(undefined)
+  const end = useCallback(() => {
+    here.current = false
+    stop.current?.()
+    giveBackFloors('saved', id)
+    clearRoom(id)
+    onEnd(id)
+  }, [id, onEnd])
+  const ready = useCallback(async (result: SessionClosed | SessionOpened) => {
+    const scenes = scenesOf(result)
+    if (scenes.every(s => s.madeUp)) return here.current
+    stop.current ??= watchMatchEnd(end)
+    const allowed = () => here.current && mayShow(false, Date.now())
+    if (allowed() && needsFloors('saved', id, scenes)) await borrowFloors('saved', id)
+    if (here.current && !allowed()) end()
+    return allowed()
+  }, [end, id])
   useEffect(() => {
-    let here = true
+    let cancelled = false
+    here.current = true
     const key = kept<unknown>(slot)
-    void open(id, sessionId(key) ? key : undefined).then(result => {
-      if (!here) return
+    void open(id, sessionId(key) ? key : undefined).then(async result => {
+      if (cancelled) return
+      if (!await ready(result) || cancelled) return
       if (key !== null && 'round' in result) setProblem(savedWithoutKey)
       else setReply(result)
-    }, e => { if (here) setProblem(safeMessage(e)) })
-    return () => { here = false }
-  }, [id, slot, attempt])
+    }, e => {
+      if (cancelled) return
+      setProblem(safeMessage(e))
+    })
+    return () => {
+      cancelled = true
+      here.current = false
+      stop.current?.()
+      stop.current = undefined
+      giveBackFloors('saved', id)
+    }
+  }, [id, slot, attempt, ready, end])
 
   const floors = useFloors(reply && 'round' in reply ? [reply.round.scene] : [])
   const loading = !reply || floors === 'loading'
@@ -165,7 +201,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
       const result = await lock(id, draft)
       if (!keep(slot, result.visitorToken)) setFault('Storage is off. Keep this tab open to see these arrows.')
       if (seat) keep(slot + '-draft-' + seat, null)
-      setReply(result)
+      if (here.current && await ready(result)) setReply(result)
     } catch (e) {
       // Only a request we never sent or a rejected drawing is safe to repeat.
       if (e instanceof SessionError && (e.kind === 'offline' || e.kind === 'drawing')) {
@@ -180,6 +216,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     }
   }
 
+  if (reply && 'round' in reply && !mayShow(reply.round.scene.madeUp, Date.now())) return <MatchOver />
   if (problem === missing) return <Notice>{savedHere(id) ? 'This link no longer works.' : missing}</Notice>
   if (problem && (reply || problem === savedWithoutKey)) return <Notice>{problem}</Notice>
   if (problem) return <Notice again={() => { setProblem(''); setAttempt(n => n + 1) }}>{problem}</Notice>
@@ -219,6 +256,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
   const [retry, setRetry] = useState<PracticeRecord | null>(null)
   const [progress, setProgress] = useState<Room | null>(null)
   const worlds = useFloors(session.rounds.map(r => r.scene))
+  if (!mayShow(session.rounds.every(r => r.scene.madeUp), Date.now())) return <MatchOver />
   if (!worlds || !session.rounds.every(hasSeats)) return <Notice>{unsupported}</Notice>
   if (worlds === 'loading') return <div className="card quiet-wait" role="status">Opening the session.</div>
   const world = worlds.at(-1)!
