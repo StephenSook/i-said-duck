@@ -334,15 +334,16 @@ private extension RoomLine {
 private struct OnlineCoach: View {
     let line: RoomLine
     let page: CoachPage
-    @State private var selected: Seat?
+    @State private var selected: String?
 
-    private func share(_ link: URL, _ number: Int) -> some View {
-        ShareLink(item: link, preview: SharePreview("Join the room")) { Text("Share seat \(number)") }
+    private func share(_ link: URL, _ title: String, _ label: String) -> some View {
+        ShareLink(item: link, preview: SharePreview("Join the room")) { Text(title) }
+            .accessibilityLabel(label)
     }
 
-    private func show(_ seat: Seat, _ number: Int) -> some View {
-        Button(selected == seat ? "Hide code" : "Show code") { selected = selected == seat ? nil : seat }
-            .accessibilityLabel(selected == seat ? "Hide code" : "Show code for seat \(number)")
+    private func show(_ key: String, _ name: String) -> some View {
+        Button(selected == key ? "Hide code" : "Show code") { selected = selected == key ? nil : key }
+            .accessibilityLabel(selected == key ? "Hide code" : "Show code for \(name)")
     }
 
     @ViewBuilder var body: some View {
@@ -354,15 +355,38 @@ private struct OnlineCoach: View {
                 ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
                     if !line.busy, let link = line.ticket?.link(place) {
                         let n = place.seat.rawValue
+                        let key = "seat-\(n)"
                         VStack(alignment: .leading, spacing: 8) {
                             // Side by side, all five seats fit on one phone screen. Large text puts them under each other.
                             ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 24) { share(link, n); show(place.seat, n) }
-                                VStack(alignment: .leading, spacing: 8) { share(link, n); show(place.seat, n) }
+                                HStack(spacing: 24) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
+                                VStack(alignment: .leading, spacing: 8) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                             }.buttonStyle(.quiet)
-                            if selected == place.seat { SeatCode(text: link.absoluteString, number: n) }
+                            if selected == key { SeatCode(text: link.absoluteString, number: n) }
                         }.card()
                     }
+                }
+                if !line.busy, let link = line.ticket?.screenLink {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Big screen").font(.strong)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 24) {
+                                share(link, "Share big screen link", "Share the big screen link")
+                                show("screen", "the big screen")
+                            }
+                            VStack(alignment: .leading, spacing: 8) {
+                                share(link, "Share big screen link", "Share the big screen link")
+                                show("screen", "the big screen")
+                            }
+                        }.buttonStyle(.quiet)
+                        if selected == "screen" {
+                            SeatCode(text: link.absoluteString, number: 0)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("Big screen QR code")
+                        }
+                        Text("Open this on a TV or a laptop. Everybody can look at it.")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.card()
                 }
                 if seats.contains(where: { !$0.joined }) { Text("Share seats before you pick a round.") }
                 Text("Pick a round").font(.quote).accessibilityAddTraits(.isHeader)

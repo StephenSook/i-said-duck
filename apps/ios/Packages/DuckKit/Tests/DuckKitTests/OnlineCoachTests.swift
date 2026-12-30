@@ -154,6 +154,9 @@ private struct Desk {
     let place = ServerMsg.Place(seat: .one, joined: false, code: values[3])
     let url = try #require(ticket.link(place))
     let player = try site.universalLink(url)
+    #expect(ticket.saved.count == 10)
+    #expect(ticket.saved.last == values[2])
+    #expect(ticket.screenLink == URL(string: "https://example.org/screen#\(values[0]).\(values[2])"))
     #expect(player.socket == ticket.invite.socket)
     #expect(player.code == values[3])
     #expect(ticket.link(.init(seat: .one, joined: true, code: values[3])) == nil)
@@ -161,6 +164,27 @@ private struct Desk {
     #expect(ticket.invite.socket.fragment == nil)
     #expect(try CoachTicket(saved: ticket.saved, site: site).invite.socket == player.socket)
     #expect(throws: (any Error).self) { try CoachTicket(saved: ticket.saved, site: RoomSite("https://example.net", debug: false)) }
+
+    let old = try CoachTicket(saved: Array(ticket.saved.dropLast()), site: site)
+    #expect(old.saved.count == 9)
+    #expect(old.screenLink == nil)
+}
+
+@Test func onlineCoachTicketRefusesBadScreenCodesAndKeepsThemOutOfDescription() throws {
+    let site = RoomSite("https://example.org/", debug: false)
+    let values = (0...7).map { String(repeating: String($0), count: 22) }
+    let saved = [site.origin, values[0], values[1], "new"] + Array(values.suffix(5)) + [values[2]]
+
+    var broken = saved
+    broken[9] = "broken"
+    #expect(throws: (any Error).self) { try CoachTicket(saved: broken, site: site) }
+
+    var repeated = saved
+    repeated[9] = saved[4]
+    #expect(throws: (any Error).self) { try CoachTicket(saved: repeated, site: site) }
+
+    let ticket = try CoachTicket(saved: saved, site: site)
+    #expect(!ticket.description.contains(values[2]))
 }
 
 @Test func onlineCoachClosedRoomClearsLobby() throws {
