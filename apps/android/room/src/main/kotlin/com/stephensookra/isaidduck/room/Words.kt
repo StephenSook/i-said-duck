@@ -177,6 +177,15 @@ data class RevealDetails(
     private val feelCount: FeelCount? = null,
 ) {
     val stayedPut = arrows.isNotEmpty() && arrows.all { it.draft.hold }
+    val finishReason get() = reason
+    val canAssign get() = arrows.isNotEmpty() && result != GoalResult.Missed && coachReading?.unsure != true && true in goalsMet
+    val team: TeamPlan? get() {
+        if (!canAssign || result != GoalResult.Met) return null
+        val matches = goals.filterIndexed { index, _ -> goalsMet.getOrNull(index) == true }
+        if (Goal.OneClears in matches) return null
+        val first = matches.firstOrNull { it != Goal.GoAround || !stayedPut }
+        return TeamPlan.entries.find { it.goal == first }
+    }
     val calledNotClearing = if (result == GoalResult.Met && clears.isNotEmpty() &&
         goals.indices.any { goals[it] == Goal.OneClears && goalsMet.getOrNull(it) == true }
     ) calledSeat(wording)?.takeUnless { it in clears } else null

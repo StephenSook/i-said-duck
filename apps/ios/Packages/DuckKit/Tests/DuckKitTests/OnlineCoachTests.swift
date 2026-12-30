@@ -1,0 +1,222 @@
+import Foundation
+import Testing
+@testable import DuckKit
+
+private func sample(_ name: String, _ side: String = "server") throws -> String {
+    let url = repo.appending(path: "contracts/fixtures/\(side)/\(name).json")
+    let data = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+    try #require(data?["madeUp"] as? Bool == true)
+    return String(decoding: try JSONSerialization.data(withJSONObject: data?["msg"] as Any), as: UTF8.self)
+}
+
+private struct Desk {
+    var room = LiveSeat(coachToken: "made-up-token-3", packedMaps: ["Teapot"])
+    var time = 0.0
+    var wall = LiveSeat.matchEnd.addingTimeInterval(-1)
+
+    @discardableResult mutating func give(_ event: LiveSeat.Event) -> [LiveSeat.Effect] {
+        room.step(event, at: time, wall: wall)
+    }
+
+    @discardableResult mutating func receive(_ text: String) throws -> [LiveSeat.Effect] {
+        let event = try #require(room.event(text))
+        return give(event)
+    }
+
+    mutating func join() throws {
+        give(.start)
+        let hello = give(.opened)
+        #expect(hello == [.send(.key("made-up-token-3"))])
+        let welcome = try sample("welcome").replacingOccurrences(of: #""role":3"#, with: #""role":"coach""#)
+        let receipt = try receive(welcome)
+        #expect(receipt.isEmpty)
+    }
+}
+
+@Test func liveCountdownCoachWaitsOnlyOnTheLiveTransition() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-coach-waiting"))
+    try desk.receive(sample("view-revealed"))
+    #expect(desk.room.wakeAt == 0.6)
+    #expect(desk.room.countdown == 3)
+    desk.give(.pause)
+    try desk.join()
+    try desk.receive(sample("view-revealed"))
+    #expect(desk.room.wakeAt == 15)
+}
+
+@Test func liveCountdownDoesNotCoverACoachRefusal() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-coach-waiting"))
+    try desk.receive(sample("refused"))
+    try desk.receive(sample("view-revealed"))
+    #expect(desk.room.fault?.field == "roundId")
+    #expect(desk.room.countdown == nil)
+}
+
+@Test func onlineCoachRefusalSurvivesView() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-writing"))
+    try desk.receive(sample("refused"))
+    try desk.receive(sample("view-writing"))
+    #expect(desk.room.fault?.why == "The words changed after you drew this.")
+    #expect(desk.room.fault?.fix == "Read the new words and draw again.")
+}
+
+@Test func onlineCoachReconnectAndExpiry() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-lobby-coach"))
+    #expect(desk.room.status == .online)
+    #expect(!desk.room.hasMatch)
+    desk.give(.lost(4010))
+    desk.time = 1
+    #expect(desk.give(.tick) == [.connect])
+    try desk.join()
+    try desk.receive(sample("view-writing").replacingOccurrences(of: #""madeUp":true"#, with: #""madeUp":false"#))
+    #expect(desk.room.hasMatch)
+    desk.give(.pause)
+    desk.wall = LiveSeat.matchEnd
+    #expect(desk.give(.tick).contains(.forget))
+    #expect(desk.room.matchEnded)
+}
+
+@Test func onlineCoachOnlyGetsCounts() throws {
+    var desk = Desk()
+    try desk.join()
+    let old = try sample("view-revealed-compare").replacingOccurrences(of: #""basis":"#, with: #""feel":"sure","basis":"#)
+    try desk.receive(old)
+    guard case .revealed(let now, let before?, let control) = desk.room.view else {
+        Issue.record("Missing coach comparison")
+        return
+    }
+    for round in [now, before, control].compactMap({ $0 }) {
+        #expect(round.reasons.allSatisfy { $0.reason.feel == nil })
+    }
+    #expect(now.feelCount?.sure == 1)
+}
+
+@Test func onlineCoachButtons() throws {
+    let id = "made-up-round-1"
+    let plan = LastLine(who: "Seat 1", withWhat: "drone", when: "before the entry", skipIf: "the kettle is already clear")
+    let cases: [(String, String, CoachAction)] = [
+        ("lobby-coach", "pick", .pick("made-up-habit-1")),
+        ("writing", "seal", .seal(id, "Someone clear the kettle first.", [.oneClears, .goAround])),
+        ("coach-waiting", "reveal", .reveal(id)),
+        ("revealed", "next", .next(id)),
+        ("revealed", "finish", .finish(id, plan))
+    ]
+    for (page, name, action) in cases {
+        var desk = Desk()
+        try desk.join()
+        try desk.receive(sample("view-" + page))
+        let effects = desk.give(.command(action))
+        guard case .post(let message) = effects.first else {
+            Issue.record("No message for \(name)")
+            continue
+        }
+        // The sample includes a fine grade. The website's three checkboxes all mark best.
+        let expected = try sample(name, "client").replacingOccurrences(of: #""fine""#, with: #""best""#)
+        let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(message)) as? NSDictionary
+        #expect(sent == (try JSONSerialization.jsonObject(with: Data(expected.utf8)) as? NSDictionary))
+        #expect(desk.give(.command(action)).isEmpty)
+    }
+}
+
+@Test func onlineCoachNeverReplaysOldWords() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-writing"))
+    let seal = CoachAction.seal("made-up-round-1", "Go around.", [.goAround])
+    #expect(desk.give(.command(seal)) == [.post(seal)])
+    desk.give(.pause)
+    try desk.join()
+    let effects = try desk.receive(sample("view-writing-again"))
+    #expect(effects.isEmpty)
+    #expect(desk.give(.command(seal)).isEmpty)
+    guard case .writing(let round, let before) = desk.room.coachPage else {
+        Issue.record("Missing similar round")
+        return
+    }
+    #expect(round.id == "made-up-round-2")
+    #expect(before?.round.id == "made-up-round-1")
+}
+
+@Test func onlineCoachTicket() throws {
+    let site = RoomSite("https://example.org/", debug: false)
+    let values = (0...7).map { String(repeating: String($0), count: 22) }
+    let body: [String: Any] = ["madeUp": true, "roomId": values[0], "coachToken": values[1],
+                               "screenCode": values[2], "seatCodes": Array(values.suffix(5))]
+    let ticket = try CoachTicket.created(JSONSerialization.data(withJSONObject: body), site: site)
+    let place = ServerMsg.Place(seat: .one, joined: false, code: values[3])
+    let url = try #require(ticket.link(place))
+    let player = try site.universalLink(url)
+    #expect(player.socket == ticket.invite.socket)
+    #expect(player.code == values[3])
+    #expect(ticket.link(.init(seat: .one, joined: true, code: values[3])) == nil)
+    #expect(ticket.link(.init(seat: .one, joined: false, code: values[1])) == nil)
+    #expect(ticket.invite.socket.fragment == nil)
+    #expect(try CoachTicket(saved: ticket.saved, site: site).invite.socket == player.socket)
+    #expect(throws: (any Error).self) { try CoachTicket(saved: ticket.saved, site: RoomSite("https://example.net", debug: false)) }
+}
+
+@Test func onlineCoachClosedRoomClearsLobby() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-lobby-coach"))
+    guard case .lobby = desk.room.coachPage else { Issue.record("Expected open seats"); return }
+    let effects = desk.give(.lost(4004))
+    #expect(effects.contains(.forget))
+    if desk.room.coachPage != nil { Issue.record("Closed room kept the seat codes") }
+    #expect(desk.room.status == .stopped)
+}
+
+@Test func onlineCoachWaitsForRevealAndStopsAtCard() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-coach-waiting"))
+    guard case .waiting(let round, _, _, let from) = desk.room.coachPage else {
+        Issue.record("Expected the lock count")
+        return
+    }
+    let reveal = CoachAction.reveal(round.id)
+    desk.wall = from.addingTimeInterval(-1)
+    #expect(desk.give(.command(reveal)).isEmpty)
+    desk.wall = from
+    #expect(desk.give(.command(reveal)) == [.post(reveal)])
+    try desk.receive(sample("view-revealed"))
+    let end = try desk.receive(sample("view-finished"))
+    #expect(end.contains(.forget))
+    #expect(desk.room.status == .finished)
+    #expect(desk.give(.command(.next(round.id))).isEmpty)
+}
+
+@Test func onlineCoachOldWritingHidesConfidence() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-writing-again").replacingOccurrences(of: #""basis":"#, with: #""feel":"sure","basis":"#))
+    guard case .writing(_, let before?) = desk.room.coachPage else { Issue.record("Expected the last round"); return }
+    #expect(before.feelCount?.sure == 1)
+    #expect(before.reasons.allSatisfy { $0.reason.feel == nil })
+}
+
+@Test func aSlowPhoneClockWaitsThirtySecondsAtMost() throws {
+    var desk = Desk()
+    let page = try sample("view-coach-waiting")
+    guard case .coachView(.waiting(let round, _, _, let from)) = desk.room.event(page) else {
+        Issue.record("Missing waiting page")
+        return
+    }
+    desk.wall = from.addingTimeInterval(-3600)
+    try desk.join()
+    try desk.receive(page)
+    desk.wall += 20
+    // Each lock sends the page again. That may not start the wait again.
+    try desk.receive(page)
+    #expect(desk.give(.command(.reveal(round.id))).isEmpty)
+    desk.wall += 10
+    #expect(desk.give(.command(.reveal(round.id))) == [.post(.reveal(round.id))])
+}

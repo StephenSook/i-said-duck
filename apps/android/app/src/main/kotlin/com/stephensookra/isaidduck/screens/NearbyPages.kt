@@ -38,6 +38,7 @@ import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.LiveRound
 import com.stephensookra.isaidduck.room.live.Reason
 import com.stephensookra.isaidduck.room.live.ReasonRoom
+import com.stephensookra.isaidduck.room.live.countNumber
 import kotlinx.serialization.json.Json
 
 private const val ROOM = NEARBY_ROOM
@@ -183,9 +184,9 @@ private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
 }
 
 @Composable
-private fun ShareSeat(code: String) {
+internal fun ShareSeat(code: String, label: String = "Send this code") {
     val context = LocalContext.current
-    QuietButton("Send this code") {
+    QuietButton(label) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code)
         // Keep Copy in the system chooser sensitive too.
         val sensitive = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE
@@ -653,17 +654,28 @@ internal fun CountIn(id: String, coach: Boolean, done: () -> Unit) {
         while (number > 0) number = withFrameMillis { countNumber(it - start) }
         done()
     }
-    val prompt = "Pick up your phones"
     Box(
         Modifier.fillMaxSize().background(Paint.paleSky).clickable(onClickLabel = "Show arrows", onClick = done)
-            .semantics { contentDescription = prompt; liveRegion = LiveRegionMode.Polite }
+            .semantics { contentDescription = PICK_UP; liveRegion = LiveRegionMode.Polite }
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (coach) ROOM else ROOM_NOTICE, style = Type.small)
-            Text(prompt, style = Type.quote)
-            Text(number.toString(), style = Type.title.copy(fontSize = 80.sp))
+        CountPrompt(number, if (coach) ROOM else ROOM_NOTICE)
+    }
+}
+
+private const val PICK_UP = "Pick up your phones"
+
+@Composable
+internal fun CountPrompt(number: Int, nearbyNotice: String? = null) {
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics {
+        if (nearbyNotice == null) {
+            contentDescription = "$PICK_UP. 3, 2, 1."
+            liveRegion = LiveRegionMode.Polite
         }
+    }, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (nearbyNotice != null) Text(nearbyNotice, style = Type.small)
+        Text(PICK_UP, style = Type.quote)
+        Text(number.toString(), style = Type.title.copy(fontSize = 80.sp))
     }
 }

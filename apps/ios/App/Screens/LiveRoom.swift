@@ -23,7 +23,8 @@ struct LiveRoom: View {
                     if player.canRejoin {
                         Text("Could not read the room.").font(.strong)
                     } else if let fault = player.fault {
-                        Fault(why: readable(fault.why), fix: readable(fault.fix))
+                        Fault(why: player.coaching ? fault.why : readable(fault.why),
+                              fix: player.coaching ? fault.fix : readable(fault.fix))
                     }
                     Drawn("loose_plug").aspectRatio(950 / 410, contentMode: .fit).frame(maxWidth: 320)
                 } footer: {
@@ -37,36 +38,47 @@ struct LiveRoom: View {
                 Page(tone: Look.sun) {
                     Text("This app cannot show this map.").font(.quote)
                     Button("Try again") { line.maps.retry() }.buttonStyle(.main)
-                    Text("If it fails again, ask the coach to open a new room.")
+                    Text(player.coaching ? "If it fails again, open a new room." : "If it fails again, ask the coach to open a new room.")
                 } footer: { EmptyView() }
-            } else if let seat = player.seat, let view = player.view {
-                screen(view, seat: seat)
+            } else if let number = player.countdown {
+                Page(tone: Look.paleSky) {
+                    PickUpPrompt(number: number).frame(maxWidth: .infinity)
+                } footer: { EmptyView() }
+            } else if let page = player.coachPage {
+                OnlineCoach(line: line, page: page)
             } else {
-                Page(tone: Look.sun) {
-                    ProgressView().frame(maxWidth: .infinity)
-                } footer: { EmptyView() }
+                screen
             }
         }
-        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice, live: line))
+        .modifier(RoomExtras(player: player.coaching || player.status == .stopped ? nil : player.view?.notice, live: line))
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             if player.hasMatch { line.handle(.tick) }
         }
+        .onChange(of: player.countdown) { _, number in
+            guard number == 3 else { return }
+            var message = AttributedString(PickUpPrompt.title + ". 3, 2, 1.")
+            message.accessibilitySpeechAnnouncementPriority = .low
+            AccessibilityNotification.Announcement(message).post()
+        }
+        .onChange(of: player.fault) { _, fault in
+            if let fault, player.coaching { AccessibilityNotification.Announcement(fault.why + " " + fault.fix).post() }
+        }
         .onDisappear { line.handle(.pause) }
     }
 
     // Keep the drawing's identity until the round changes or the server confirms the lock.
-    @ViewBuilder private func screen(_ view: ServerMsg.View, seat: Seat) -> some View {
-        switch view {
-        case .waiting, .lobby:
+    @ViewBuilder private var screen: some View {
+        switch (player.view, player.seat) {
+        case (.waiting, let seat?), (.lobby, let seat?):
             Page(tone: Look.sun, waitingForRoom: true) {
                 Head(seat: seat)
                 Title(text: "You are seat \(seat.rawValue)")
                 Text("Waiting for the coach's words.").font(.quote)
             } footer: { EmptyView() }
-        case .drawing(let current, let mine, let reason):
+        case (.drawing(let current, let mine, let reason), let seat?):
             if let mine {
                 if reason == nil {
                     OneWord(round: current.round, busy: line.player.held || line.player.waiting) {
@@ -79,19 +91,24 @@ struct LiveRoom: View {
                 Draw(round: current.round, seat: seat, locked: [], endsAt: current.roundEndsAt, live: line)
                     .id(current.round.id)
             }
-        case .guessing(let current, let about, let guess):
+        case (.guessing(let current, let about, let guess), let seat?):
             if guess != nil { LockedArrow(round: current.round, seat: seat, draft: nil) }
             else {
                 Draw(round: current.round, seat: about, locked: [], endsAt: current.roundEndsAt, live: line, guessing: true)
                     .id(current.round.id)
             }
-        case .revealed(let now, let before, let control):
+        case (.revealed(let now, let before, let control), _):
             if let floor = line.maps.current {
-                LiveReveal(now: now, before: before, control: control, seat: seat, floor: floor, guess: player.revealGuess).id(now.round.id)
+                LiveReveal(now: now, before: before, control: control, floor: floor).id(now.round.id)
             }
-        case .finished(let all, let card, let mine):
+        case (.finished(let all, let card, _), nil):
+            RoomCard(title: "Your last line", words: all, feelLine: card.feelLine,
+                     share: [all, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"))
+        case (.finished(let all, let card, let mine), let seat?):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
                      detail: mine != nil ? "For everyone: \(all)" : nil, feelLine: card.feelLine, seat: seat)
+        default:
+            Page(tone: Look.sun) { ProgressView("Joining") } footer: { EmptyView() }
         }
     }
 }
@@ -106,7 +123,7 @@ struct MapSource: View {
 
 struct RoomCard: View {
     let title, words: String
-    var detail, feelLine: String?
+    var detail, feelLine, share: String?
     var seat: Seat?
 
     var body: some View {
@@ -117,6 +134,7 @@ struct RoomCard: View {
                 if let detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
                 if let feelLine { Text(feelLine) }
                 Text(Sentences.cardGuide).font(.small)
+                if let share { ShareLink("Share this card", item: share).buttonStyle(.quiet) }
             }.card().lookedOver(by: seat)
         } footer: { EmptyView() }
     }
@@ -167,8 +185,10 @@ struct LiveBar: View {
                     dismiss()
                 }.buttonStyle(.quiet)
             }
-            if let fault = line.player.fault, line.player.status != .stopped {
-                Fault(why: readable(fault.why), fix: readable(fault.fix))
+            // The last line shows a refusal beside its own field, so it does not say it here too.
+            if let fault = line.player.fault, line.player.status != .stopped, !(line.player.coaching && ["who", "withWhat", "when", "skipIf", "leftOpen"].contains(fault.field)) {
+                Fault(why: line.player.coaching ? fault.why : readable(fault.why),
+                      fix: line.player.coaching ? fault.fix : readable(fault.fix))
             }
         }
     }
@@ -177,11 +197,12 @@ struct LiveBar: View {
 private struct LiveReveal: View {
     let now: LiveShown
     let before, control: LiveShown?
-    let seat: Seat
     let floor: LiveMap
-    let guess: LiveSeat.Guess?
+    private var seat: Seat? { line.player.seat }
     @Environment(RoomLine.self) private var line
     @State private var table = false
+    @State private var finishing = false
+    @State private var plan = LastLine()
     @State private var position: Double?
 
     private func earlierFacts(_ shown: LiveShown) -> RevealFacts? {
@@ -195,11 +216,18 @@ private struct LiveReveal: View {
         let same = control.flatMap(earlierFacts)
         let change = first.map { jobChange($0, facts, control: same) }
         Group {
-            if table {
+            if finishing {
+                WriteLastLine(shown: nil, line: $plan, nearbyFinish: { job in
+                    if let seat = job.assignedSeat, now.missing.contains(seat) {
+                        throw Refusal(field: "who", why: "Choose only seats that answered.", fix: "Choose one seat.")
+                    }
+                    line.handle(.command(.finish(now.round.id, job)))
+                }, nearbyBack: { finishing = false }, fault: line.player.fault, online: facts, busy: line.busy)
+            } else if table {
                 TableScreen(table: clock, solo: false) { table = false }
             } else {
                 Page(tone: Look.paleSky) {
-                    RevealBoard(now: facts, me: seat, guess: guess, clock: clock, position: $position) {
+                    RevealBoard(now: facts, me: seat, onlineCoach: line.player.coaching, guess: line.player.revealGuess, clock: clock, position: $position) {
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }
@@ -207,6 +235,13 @@ private struct LiveReveal: View {
                         Text(change).font(.quote)
                         earlier("Before", first)
                         if let same { earlier("Same words again", same) }
+                    }
+                    if line.player.coaching {
+                        if now.round.id != "round-6" {
+                            Button("Change the words") { line.handle(.command(.next(now.round.id))) }
+                                .buttonStyle(.main).disabled(line.busy)
+                        }
+                        Button("Finish") { finishing = true }.buttonStyle(.quiet)
                     }
                 } footer: { EmptyView() }
             }
@@ -289,5 +324,133 @@ struct OneWord: View {
 
     private func say(_ basis: Reason.Basis) {
         if let word, !busy { submit(Reason(word: word, basis: basis, feel: allowsFeel ? feel : nil)) }
+    }
+}
+
+private extension RoomLine {
+    var busy: Bool { player.status != .online || player.waiting }
+}
+
+private struct OnlineCoach: View {
+    let line: RoomLine
+    let page: CoachPage
+    @State private var selected: Seat?
+
+    private func share(_ link: URL, _ number: Int) -> some View {
+        ShareLink(item: link, preview: SharePreview("Join the room")) { Text("Share seat \(number)") }
+    }
+
+    private func show(_ seat: Seat, _ number: Int) -> some View {
+        Button(selected == seat ? "Hide code" : "Show code") { selected = selected == seat ? nil : seat }
+            .accessibilityLabel(selected == seat ? "Hide code" : "Show code for seat \(number)")
+    }
+
+    @ViewBuilder var body: some View {
+        switch page {
+        case .lobby(let seats, let habits):
+            Page(tone: Look.paleSky, maxWidth: 760) {
+                Title(text: seats.allSatisfy(\.joined) ? "All five are in" : "Open the five seats")
+                Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
+                ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
+                    if !line.busy, let link = line.ticket?.link(place) {
+                        let n = place.seat.rawValue
+                        VStack(alignment: .leading, spacing: 8) {
+                            // Side by side, all five seats fit on one phone screen. Large text puts them under each other.
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 24) { share(link, n); show(place.seat, n) }
+                                VStack(alignment: .leading, spacing: 8) { share(link, n); show(place.seat, n) }
+                            }.buttonStyle(.quiet)
+                            if selected == place.seat { SeatCode(text: link.absoluteString, number: n) }
+                        }.card()
+                    }
+                }
+                if seats.contains(where: { !$0.joined }) { Text("Share seats before you pick a round.") }
+                Text("Pick a round").font(.quote).accessibilityAddTraits(.isHeader)
+                ForEach(habits) { choice in
+                    Button {
+                        line.handle(.command(.pick(choice.id)))
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text("\(choice.team), \(choice.map), \(choice.side), \(choice.ability)")
+                            Text("\(choice.early.share), \(choice.early.dates)").font(.small)
+                        }
+                    }.buttonStyle(.main).disabled(line.busy)
+                }
+                if habits.isEmpty { Text("No round is ready.") }
+            } footer: { EmptyView() }
+        case .writing(let round, let before):
+            OnlineWords(line: line, round: round, before: before).id(round.id)
+        case .waiting(let round, let locked, let said, let from):
+            Page(tone: Look.paleSky, maxWidth: 760, waitingForRoom: true) {
+                Title(text: "\(locked) of 5 locked")
+                Text(round.wording).font(.quote)
+                Text("\(said) of \(locked) said why.")
+                Once(from) { ready in
+                    if locked < 5 && !ready { Text("You can show it when all five lock, or after 30 seconds.") }
+                }
+            } footer: {
+                Once(from) { ready in
+                    Button("Show the arrows") { line.handle(.command(.reveal(round.id))) }
+                        .buttonStyle(.main).disabled(line.busy || (locked < 5 && !ready))
+                }
+            }
+            .onChange(of: locked) { AccessibilityNotification.Announcement("\(locked) of 5 locked").post() }
+        }
+    }
+}
+
+/// Its content learns when a moment has passed. A TimelineView missed that moment on a real iPhone, and the button stayed off.
+private struct Once<Content: View>: View {
+    let moment: Date
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var passed: Date?
+
+    init(_ moment: Date, @ViewBuilder content: @escaping (Bool) -> Content) {
+        self.moment = moment
+        self.content = content
+    }
+
+    var body: some View {
+        content(passed == moment || Date.now >= moment)
+            .task(id: moment) {
+                while Date.now < moment {
+                    do { try await Task.sleep(for: .seconds(max(0.05, moment.timeIntervalSinceNow))) } catch { return }
+                }
+                passed = moment
+            }
+    }
+}
+
+private struct OnlineWords: View {
+    let line: RoomLine
+    let round: Round
+    let before: LiveShown?
+    @State private var sentence: String?
+    @State private var goals: [Goal]?
+
+    var body: some View {
+        let words = sentence ?? before?.round.wording ?? ""
+        let marks = goals ?? before?.goals ?? [.oneClears]
+        Page(tone: Look.paleSky) {
+            SideBySide {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let world = line.maps.current?.world {
+                        MapPicture(world: world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here")
+                            .accessibilityElement().accessibilityLabel("They set up at \(world.nearestPlace(to: round.notes.middle)).")
+                    }
+                    MapSource(madeUp: round.scene.madeUp)
+                    Text(readable(round.notes.text))
+                }.card()
+            } right: {
+                VStack(alignment: .leading, spacing: 12) {
+                    SentenceField(name: before == nil ? "Your sentence" : "Change the words",
+                                  text: Binding(get: { words }, set: { sentence = $0 }))
+                    GoalChoices(goals: Binding(get: { marks }, set: { goals = $0 }), sentence: words, practice: false)
+                }.card()
+            }
+        } footer: {
+            Button("Start the round") { line.handle(.command(.seal(round.id, words, marks))) }
+                .buttonStyle(.main).disabled(line.busy || words.isEmpty || marks.isEmpty)
+        }
     }
 }

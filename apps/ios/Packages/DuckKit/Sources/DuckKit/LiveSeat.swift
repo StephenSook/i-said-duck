@@ -17,14 +17,17 @@ public struct LiveSeat: Sendable {
     public enum Event: Sendable {
         case start, opened, tick, pong, pause, unreadable, rejoin
         case lost(Int), message(ServerMsg), submit(ClientMsg)
+        case command(CoachAction), coachWelcome(String), coachView(CoachPage)
     }
     public enum Effect: Equatable, Sendable {
-        case connect, disconnect, ping, save(String), forget, send(ClientMsg)
+        case connect, disconnect, ping, save(String), forget, send(ClientMsg), post(CoachAction)
     }
 
     public private(set) var status = Status.paused
     public private(set) var seat: Seat?
     public private(set) var view: ServerMsg.View?
+    public private(set) var coachPage: CoachPage?
+    public private(set) var coaching = false
     private var finishedRound: LiveShown?
     public struct Guess: Sendable, Equatable {
         let round: String
@@ -44,9 +47,31 @@ public struct LiveSeat: Sendable {
         return guess
     }
     public private(set) var fault: Refusal?
-    public var waiting: Bool { pending != nil && status == .online }
+    private var sending = false
+    private var packedMaps: Set<String> = []
+    public var waiting: Bool { (pending != nil || sending) && status == .online }
     public var held: Bool { pending != nil && status != .online }
-    public var wakeAt: Double? { [deadline, pingAt, retryAt].compactMap { $0 }.min() }
+    public var wakeAt: Double? { [deadline, pingAt, retryAt, beats.first].compactMap { $0 }.min() }
+
+    // Only count a transition seen on this line. A first view is a snapshot, even with a saved drawing.
+    private var seenReveals: Set<String> = []
+    private var beats: [Double] = []
+    public var countdown: Int? { beats.isEmpty ? nil : beats.count }
+
+    private mutating func prepareView(_ next: ServerMsg.View, at now: Double) {
+        let previous: String?
+        if case .waiting(let round, _, _, _) = coachPage { previous = round.id }
+        else { previous = view?.roundID }
+        let sameRound = status == .online && previous == next.roundID
+        if !sameRound { fault = nil }
+        if case .revealed(let shown, _, _) = next {
+            let first = seenReveals.insert(shown.round.id).inserted
+            if sameRound && !first { return } // Keep the original beats through a correction.
+            beats = sameRound ? [now + 0.6, now + 1.2, now + 1.8] : []
+        } else {
+            beats = []
+        }
+    }
 
     private let code: String
     private var token: String?
@@ -68,6 +93,22 @@ public struct LiveSeat: Sendable {
     public init(code: String, token: String? = nil) {
         self.code = code
         self.token = token
+    }
+
+    public init(coachToken: String, hasMatch: Bool = false, packedMaps: Set<String> = []) {
+        self.init(code: "", token: coachToken)
+        coaching = true
+        self.packedMaps = packedMaps
+        self.hasMatch = hasMatch
+    }
+
+    public func event(_ text: String) -> Event? {
+        guard coaching, text != "pong" else { return Self.frame(text) }
+        guard text.utf8.count <= 2_000_000 else { return .unreadable }
+        let decoder = JSONDecoder()
+        decoder.userInfo[.liveSocket] = true
+        do { return try decoder.decode(CoachReply.self, from: Data(text.utf8)).event }
+        catch { return .unreadable }
     }
 
     mutating func restoreLock(seat: Seat, round: String, draft: Draft, reason: Reason?) {
@@ -126,8 +167,13 @@ public struct LiveSeat: Sendable {
     public mutating func step(_ event: Event, at now: Double, wall: Date = .now) -> [Effect] {
         if matchEnded { return [] }
         if case .message(.view(let page)) = event, welcomed, page.includesMatch { hasMatch = true }
+        if case .coachView(let page) = event, coaching, welcomed, page.includesMatch(packed: packedMaps) { hasMatch = true }
         if !Self.mayShow(madeUp: !hasMatch, at: wall) { return endMatch() }
-        defer { if pending == nil { reasonDraft = nil } }
+        defer {
+            if pending == nil { reasonDraft = nil }
+            if fault != nil || status != .online || view == nil { beats = [] }
+            else { beats.removeAll { $0 <= now } }
+        }
         if case .rejoin = event, canRejoin {
             missed = false
             canRejoin = false
@@ -136,6 +182,27 @@ public struct LiveSeat: Sendable {
         }
         guard status != .stopped && status != .finished else { return [] }
         switch event {
+        case .coachWelcome(let key):
+            guard coaching, status == .joining, !welcomed, token == key else { return [] }
+            welcomed = true
+            tries = 0
+            deadline = now + 5
+            pingAt = now + 15
+        case .coachView(let page):
+            guard coaching, welcomed else { return [] }
+            if status == .joining { fault = nil }
+            missed = false
+            status = .online
+            view = nil
+            coachPage = page.opening(after: coachPage, at: wall)
+            deadline = nil
+            sending = false
+        case .command(let action):
+            guard coaching, status == .online, !sending, action.fits(coachPage, view, at: wall) else { return [] }
+            sending = true
+            fault = nil
+            deadline = now + 5
+            return [.post(action)]
         case .rejoin: return []
         case .unreadable:
             guard status == .joining || status == .online else { return [] }
@@ -193,7 +260,7 @@ public struct LiveSeat: Sendable {
             case .otherRole:
                 return stop(Refusal(field: "seatCode", why: "That code is not for a player.", fix: "Ask for a player link."))
             case .welcome(let role, let key):
-                guard !welcomed, seat == nil || seat == role, !key.isEmpty else { return [] }
+                guard !coaching, !welcomed, seat == nil || seat == role, !key.isEmpty else { return [] }
                 // A saved arrow can predate the current seat key for this room.
                 if let restoredSeat, restoredSeat != role { pending = nil }
                 restoredSeat = nil
@@ -207,7 +274,8 @@ public struct LiveSeat: Sendable {
                 return [.save(key), .send(.key(key))]
             case .refused(let reply):
                 missed = false
-                let echoed = [reply.field, reply.why, reply.fix].contains { $0.contains(code) }
+                sending = false
+                let echoed = !coaching && [reply.field, reply.why, reply.fix].contains { $0.contains(code) }
                 let refusal = echoed ? Refusal(field: "seatCode", why: "This invite did not work.", fix: "Ask for a new link.") : reply
                 if !welcomed { return stop(refusal, forget: refusal.field == "token") }
                 fault = refusal
@@ -217,9 +285,11 @@ public struct LiveSeat: Sendable {
                 guard welcomed else { return [] }
                 if case .drawing(let round, let mine?, _) = next,
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
+                prepareView(next, at: now)
+                coachPage = nil
+                sending = false
                 missed = false
                 let greeting = status == .joining
-                if greeting || view?.roundID != next.roundID { fault = nil }
                 // The finish has no round ID. A reconnect could have missed a new round.
                 if !greeting, case .finished = next, case .revealed(let shown, _, _) = view {
                     finishedRound = shown
@@ -304,20 +374,23 @@ public struct LiveSeat: Sendable {
         pingAt = nil
         retryAt = nil
         welcomed = false
+        sending = false
     }
 
     private mutating func lost(_ code: Int, _ now: Double) -> [Effect] {
         if code == 4004 {
             // Closed early is only closed. The rounds are over when their time is up.
             if hasMatch { dropRound() }
-            return stop(Refusal(field: "room", why: "This room has closed.", fix: "Ask for a new link."), forget: true)
+            let fix = coaching ? "Open a new room." : "Ask for a new link."
+            return stop(Refusal(field: "room", why: "This room has closed.", fix: fix), forget: true)
         }
         if code == 4009 && welcomed {
+            if coaching { return stop(Refusal(field: "room", why: "This room is open on another device.", fix: "Coach there.")) }
             return stop(Refusal(field: "room", why: "This seat is open on another device.", fix: "Play there."))
         }
         clearLine()
         tries += 1
-        if seat == nil && restoredSeat == nil && tries >= 6 {
+        if !coaching && seat == nil && restoredSeat == nil && tries >= 6 {
             return stop(Refusal(field: "room", why: "The room did not answer.", fix: "Check your connection and try again."))
         }
         status = .retrying
@@ -326,7 +399,10 @@ public struct LiveSeat: Sendable {
     }
 
     private mutating func dropRound() {
+        beats = []
+        seenReveals.removeAll()
         canRejoin = false
+        coachPage = nil
         view = nil
         guess = nil
         finishedRound = nil
@@ -342,6 +418,7 @@ public struct LiveSeat: Sendable {
 
     private mutating func stop(_ reason: Refusal, forget: Bool = false) -> [Effect] {
         clearLine()
+        if coaching { dropRound() }
         status = .stopped
         pending = nil
         fault = reason

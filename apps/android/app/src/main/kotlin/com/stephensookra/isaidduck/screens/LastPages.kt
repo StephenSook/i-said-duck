@@ -69,6 +69,7 @@ import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.caption
 import com.stephensookra.isaidduck.room.counts
 import com.stephensookra.isaidduck.room.LastLine
+import com.stephensookra.isaidduck.room.RevealDetails
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Shown
@@ -111,14 +112,20 @@ fun WriteLastLine(game: Game) {
 @Composable
 internal fun LastLineForm(
     now: Shown?, line: LastLine, fault: Step.Refused?, redo: Boolean = false,
+    online: RevealDetails? = null, busy: Boolean = false,
     seats: List<Seat> = Seat.all, emptyTitle: String = "Nobody answered.",
     onAbout: (() -> Unit)? = null, back: () -> Unit, put: (LastLine) -> Unit, submit: (LastLine) -> Boolean,
 ) {
-    val result = now?.result ?: GoalResult.Missed
-    val reason = if (now == null) emptyTitle else now.reading.reason
-    val canAssign = now?.reading?.canAssign == true
-    val together = now?.team != null && !line.pickOne
-    val plan = line.cardJob(now?.team, line.pickOne)
+    val result = online?.result ?: now?.result ?: GoalResult.Missed
+    val reason = when {
+        online != null -> if (online.arrows.isEmpty()) emptyTitle else online.finishReason
+        now == null -> emptyTitle
+        else -> now.reading.reason
+    }
+    val canAssign = online?.canAssign ?: (now?.reading?.canAssign == true)
+    val team = online?.team ?: now?.team
+    val together = team != null && !line.pickOne
+    val plan = line.cardJob(team, line.pickOne)
     val target = if (fault?.field == "who") plan.missingField ?: "who" else fault?.field
     var attempt by remember { mutableIntStateOf(0) }
     @Composable
@@ -131,7 +138,7 @@ internal fun LastLineForm(
         val sight = remember { BringIntoViewRequester() }
         Column(Modifier.focusRequester(focus).bringIntoViewRequester(sight), Arrangement.spacedBy(12.dp)) {
             input()
-            if (target == key && fault != null) {
+            if (online == null && target == key && fault != null) {
                 Fault(fault.why, fault.fix)
                 LaunchedEffect(attempt) {
                     focus.requestFocus()
@@ -142,7 +149,7 @@ internal fun LastLineForm(
     }
     Page(
         now?.lastAction ?: Sentences.FINISH, Paint.paleSky, onAbout = onAbout,
-        footer = { MainButton("Make the card") {
+        footer = { MainButton("Make the card", enabled = !busy) {
             if (!submit(plan)) attempt++
         } },
     ) {
@@ -154,8 +161,8 @@ internal fun LastLineForm(
             } else if (result == GoalResult.Uncertain) {
                 Text("${reason ?: TableWords.UNSURE} ${Sentences.CHOOSE_JOB}", style = Type.strong)
             }
-            now?.team?.let { team ->
-                if (together) Text(team.line + ".", style = Type.strong)
+            team?.let {
+                if (together) Text(it.line + ".", style = Type.strong)
                 Toggle("Give one player the job instead", line.pickOne) { put(line.copy(pickOne = it)) }
             }
             if (canAssign && !together) Field("who") {
@@ -184,7 +191,7 @@ internal fun LastLineForm(
                     )
                 }
             }
-            if (target == "phase" || target == "roundId" || target == "role") Fault(fault)
+            if (online != null || target == "phase" || target == "roundId" || target == "role") Fault(fault)
         }
         QuietButton("Back to the arrows", onClick = back)
     }
@@ -342,6 +349,7 @@ fun About(onClose: () -> Unit) {
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
         Text("The room makes your key. This phone sends it back each time you rejoin.")
         Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.")
+        Text("This phone keeps the key for the last room you coach for up to 24 hours. Finishing the room or opening another one removes it.")
         Text("This phone keeps links and keys for up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
         Text("For those maps, this phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
         Section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")

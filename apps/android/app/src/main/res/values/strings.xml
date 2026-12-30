@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">I Said Duck</string>
     <string name="widget_label">Made-up round</string>
+    <string name="widget_practice">Start a practice round</string>
 </resources>

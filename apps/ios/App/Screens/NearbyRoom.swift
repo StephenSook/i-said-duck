@@ -324,6 +324,19 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
     }
 }
 
+struct PickUpPrompt: View {
+    static let title = "Pick up your phones"
+    let number: Int
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Title(text: Self.title)
+            Text(String(number)).font(.title(96)).monospacedDigit().accessibilityHidden(true)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
 private struct PickUp: View {
     let countdown: RevealCountdown
     let skip: () -> Void
@@ -331,18 +344,14 @@ private struct PickUp: View {
 
     var body: some View {
         Button(action: skip) {
-            VStack(spacing: 16) {
-                Title(text: "Pick up your phones")
-                Text(String(number)).font(.title(96)).monospacedDigit().accessibilityHidden(true)
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .padding()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(.rect)
-            .background(Look.paleSky.ignoresSafeArea())
+            PickUpPrompt(number: number)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
+                .background(Look.paleSky.ignoresSafeArea())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Pick up your phones")
+        .accessibilityLabel(PickUpPrompt.title)
         .keyboardShortcut(.defaultAction)
         .task {
             for beat in 1...3 {

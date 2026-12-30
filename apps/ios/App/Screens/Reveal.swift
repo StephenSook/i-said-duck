@@ -100,7 +100,7 @@ private struct CoachRead: View {
                         }
                     }
                     Button("Use my reading") { save(choice == .unsure ? .unsure : .seats(seats.sorted())) }
-                        .buttonStyle(.main).disabled(!ready).opacity(ready ? 1 : 0.5)
+                        .buttonStyle(.main).disabled(!ready)
                     Button("Cancel", action: close).buttonStyle(.quiet).keyboardShortcut(.cancelAction)
                 }
                 .toggleStyle(CheckStyle())
@@ -126,6 +126,8 @@ struct ResultHeading: View {
 struct RevealBoard<Actions: View>: View {
     let now: RevealFacts
     var me: Seat?
+    var onlineCoach = false
+    private var alone: Bool { me == nil && !onlineCoach }
     var guess: LiveSeat.Guess?
     let clock: TableModel
     let position: Binding<Double?>
@@ -150,10 +152,10 @@ struct RevealBoard<Actions: View>: View {
             .lookedOverByAll()
         } right: {
             VStack(alignment: .leading, spacing: 8) {
-                if me == nil && now.missing.isEmpty { Tag(TableWords.all) }
-                else { Text(now.groupLine(alone: me == nil)).font(.small) }
+                if alone && now.missing.isEmpty { Tag(TableWords.all) }
+                else { Text(now.groupLine(alone: alone)).font(.small) }
                 if !now.arrows.isEmpty {
-                    let headline = now.headline(alone: me == nil)
+                    let headline = now.headline(alone: alone)
                     if (now.callLine == nil || now.coachReading != nil) && !headline.isEmpty { Text(headline).font(.quote) }
                     PlanTable(now: now, me: me)
                     if now.closeCall == nil && now.countLine == nil && now.spotLine != headline { Text(now.spotLine).font(.strong) }

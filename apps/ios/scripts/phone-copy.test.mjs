@@ -122,6 +122,19 @@ test('a new line on iPhone starts on the level of the player', () => {
   assert.ok(read('../App/Screens/Draw.swift').includes('endLevel = scene.players.first { $0.seat == seat }?.level ?? 0'))
 })
 
+test('both last-card widgets offer the same practice action', () => {
+  const title = 'Start a practice round'
+  const intent = read('../Shared/PracticeIntent.swift')
+  const ios = read('../Widgets/DuckWidgets.swift')
+  const android = read(app + 'LastCardWidget.kt')
+  const strings = read('../../android/app/src/main/res/values/strings.xml')
+  const layout = read('../../android/app/src/main/res/layout/last_card.xml')
+  assert.ok(intent.includes(`static let title: LocalizedStringResource = "${title}"`))
+  assert.ok(ios.includes('Button(intent: StartPractice())') && ios.includes('Text(StartPractice.title)'))
+  assert.ok(strings.includes(`<string name="widget_practice">${title}</string>`))
+  assert.ok(android.includes('R.id.practice_round') && layout.includes('@string/widget_practice'))
+})
+
 test('starting again forgets the words, another opening keeps them', () => {
   assert.ok(read('../App/DuckApp.swift').includes('if next == nil { saved.clearSolo() }'))
 })

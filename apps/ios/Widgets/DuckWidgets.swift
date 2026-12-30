@@ -76,14 +76,25 @@ private struct LastCardProvider: TimelineProvider {
 }
 
 private struct LastCardWidget: Widget {
+    @ViewBuilder private func card(_ entry: Entry, withAction: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Made-up round").font(.caption.bold())
+            Text(entry.line ?? "Finish a card to see the last line here.")
+                .font(.headline).minimumScaleFactor(0.75).privacySensitive()
+            if withAction {
+                Button(intent: StartPractice()) { Text(StartPractice.title) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: LastCardFile.kind, provider: LastCardProvider()) { entry in
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Made-up round").font(.caption.bold())
-                Text(entry.line ?? "Finish a card to see the last line here.")
-                    .font(.headline).minimumScaleFactor(0.75).privacySensitive()
+            ViewThatFits(in: .vertical) {
+                card(entry, withAction: true)
+                card(entry, withAction: false)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .containerBackground(for: .widget) { Color(red: 0.83, green: 0.95, blue: 1) }
             .foregroundStyle(Color(red: 0.04, green: 0.10, blue: 0.20))
         }

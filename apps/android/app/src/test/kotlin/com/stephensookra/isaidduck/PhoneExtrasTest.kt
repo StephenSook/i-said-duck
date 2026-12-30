@@ -142,4 +142,19 @@ class PhoneExtrasTest {
         assertEquals("Wait", nearbyLine(card))
         assertNull(nearbyLine(card.copy(text = "isaidduck-nearby:1:abc")))
     }
+
+    @Test fun widgetPracticeTapNeedsTheCurrentWidgetAction() {
+        val current = "made-up-widget-token"
+        assertTrue(widgetPracticeTap("com.stephensookra.isaidduck.action.PRACTICE.$current", current))
+        assertFalse(widgetPracticeTap("com.stephensookra.isaidduck.action.PRACTICE.other", current))
+        assertFalse(widgetPracticeTap(null, current))
+        assertFalse(widgetPracticeTap("com.stephensookra.isaidduck.action.PRACTICE.$current", null))
+    }
+
+    @Test fun widgetPracticeDoesNotSkipAnOpenDrawingOrRoom() {
+        assertEquals(PracticeStart.Room, practiceStart(roomOpen = true, finished = false, fresh = false))
+        assertEquals(PracticeStart.Confirm, practiceStart(roomOpen = false, finished = false, fresh = false))
+        assertEquals(PracticeStart.Start, practiceStart(roomOpen = false, finished = true, fresh = false))
+        assertEquals(PracticeStart.Start, practiceStart(roomOpen = false, finished = false, fresh = true))
+    }
 }

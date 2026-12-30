@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import tailwind from '@tailwindcss/vite'
@@ -34,6 +34,10 @@ export default defineConfig(({ command, isPreview }) => {
   const status = isPreview ? null : spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8' })
   const id = buildId(command === 'build' ? process.env.BUILD_ID : undefined, status?.status === 0 ? status.stdout : null)
   const { text, guesses } = readerReport()
+  // Keep only the round index in the page. The walks are a separate, optional download.
+  const clips = resolve(import.meta.dirname, '../content/made-up/season/clips.json')
+  const index = existsSync(clips) ? JSON.parse(readFileSync(clips, 'utf8'), (key, value) =>
+    key === 'players' ? undefined : value) : null
   const leaks = leakCounts(readFileSync(resolve(import.meta.dirname, '../server/plants/README.md'), 'utf8'))
   const checkReader: Plugin = {
     name: 'check-reader-count',
@@ -60,6 +64,7 @@ export default defineConfig(({ command, isPreview }) => {
     }],
     define: {
       __BUILD_ID__: JSON.stringify(id),
+      __CLIP_INDEX__: JSON.stringify(index),
       __MADE_UP_HABIT_RESULT__: JSON.stringify(madeUpHabitResult()),
       __MARKED_READER_RESULT__: JSON.stringify(text),
       __READER_GUESSES__: JSON.stringify(guesses),

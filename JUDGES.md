@@ -4,11 +4,11 @@
 
 **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)** shows where teams set traps. All rounds are made up (`madeUp: true`).
 
-**[Open the practice round](https://i-said-duck.stephensookra.workers.dev)** and press **Play the example**. About 14 seconds, no drawing. Five plans each time. [Run locally](README.md#run-it).
+**[Open the practice round](https://i-said-duck.stephensookra.workers.dev)** and press **Play the example**. About 14 seconds, no drawing. Five plans each time. Site down? Use [the copy](https://i-said-duck-backup.vercel.app) without rooms, or [run it](README.md#run-it).
 
 1. **Try it yourself**, then **Draw what you would do**. Draw or pick a place. Lock each seat's arrow.
 2. **Change the words**. Name a seat. **Try it on a similar round**. Answer again. **Put both side by side**.
-3. **Write the last line** or **Finish with these words**. Check the job or leave it open if asked. **Make the card**, then **Copy for team chat**.
+3. **Write the last line** or **Finish with these words**. Check the job if asked. **Make the card**, then **Copy for team chat**.
 
 Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and share a seat code. **Save for someone new** lets a substitute try it.
 
@@ -16,7 +16,7 @@ Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and s
 
 [Rules](https://cloud9.devpost.com/rules) | Screen | Test
 ---|---|---
-"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 35 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
+"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 36 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
 "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | One person plays the whole loop alone at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
 "solving a real problem for a real audience" | A coach gives five players one sentence at `/coach` | [live.spec.ts](web/e2e/live.spec.ts), seven devices in one round
 "How creative and novel is the concept and does the project differ from existing concepts?" | Five people draw the same sentence alone. All arrows open at once. New words go side by side | [secrecy.test.ts](server/test/secrecy.test.ts), [reveal.spec.ts](web/e2e/reveal.spec.ts)

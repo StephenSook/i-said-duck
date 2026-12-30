@@ -2,6 +2,7 @@ import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { MapView } from '../map/MapView.tsx'
+import { WatchClip } from './Clip.tsx'
 import { ourTurret } from '../us.ts'
 import { useMore } from './useMore.ts'
 import { countOf, type Box, type Part } from './count.ts'
@@ -38,7 +39,8 @@ export function RoundMap({ box, map, data }: { box: Box; map: string; data: Habi
   )
 }
 
-function Watch({ title, boxes, map, data }: { title: string; boxes: Box[]; map: string; data: HabitData }) {
+function Watch({ title, boxes, habit, data }: { title: string; boxes: Box[]; habit: Habit; data: HabitData }) {
+  const { map } = habit
   const [open, setOpen] = useState<number | null>(null)
   return (
     <div role="group" aria-label={title} className="grid content-start gap-2 wrap-anywhere">
@@ -51,7 +53,9 @@ function Watch({ title, boxes, map, data }: { title: string; boxes: Box[]; map: 
             {exampleLine(box, map)}
           </button>
           <RoundDetails line={open === i ? boxLine(box, map, data) : null} />
-          {open === i && <RoundMap box={box} map={map} data={data} />}
+          {open === i && <WatchClip habit={habit} box={box} data={data}>
+            <RoundMap box={box} map={map} data={data} />
+          </WatchClip>}
         </div>
       ))}
     </div>
@@ -76,8 +80,8 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
       <h2 id="hb-examples" className="hb-title">See it yourself</h2>
       {change && <div>{change.map(line => <p className="m-0" key={line}>{line}</p>)}</div>}
       <div className="hb-watch">
-        {examples.length > 0 && <Watch title="With it" boxes={examples} map={map} data={data} />}
-        {miss && <Watch title={miss.there ? 'At another time' : 'Without it'} boxes={[miss]} map={map} data={data} />}
+        {examples.length > 0 && <Watch title="With it" boxes={examples} habit={habit} data={data} />}
+        {miss && <Watch title={miss.there ? 'At another time' : 'Without it'} boxes={[miss]} habit={habit} data={data} />}
       </div>
       {picks.length ? <details className="hb-fold">
         <summary>Watch these rounds first</summary>

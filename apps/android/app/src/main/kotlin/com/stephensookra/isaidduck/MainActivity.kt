@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,6 +54,7 @@ import com.stephensookra.isaidduck.screens.Compare
 import com.stephensookra.isaidduck.screens.Draw
 import com.stephensookra.isaidduck.screens.LivePages
 import com.stephensookra.isaidduck.screens.NearbyPages
+import com.stephensookra.isaidduck.screens.OnlineCoachPages
 import com.stephensookra.isaidduck.screens.Reveal
 import com.stephensookra.isaidduck.screens.Start
 import com.stephensookra.isaidduck.screens.WriteLastLine
@@ -78,7 +80,10 @@ class InviteActivity : Activity() {
 }
 
 class MainActivity : ComponentActivity() {
-    private fun receive() {
+    private val practiceRequest = mutableStateOf(false)
+
+    private fun receive(from: Intent) {
+        if (takeWidgetPractice(this, from)) practiceRequest.value = true
         val room = ViewModelProvider(this)[LiveRoom::class.java]
         InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
     }
@@ -90,25 +95,25 @@ class MainActivity : ComponentActivity() {
 
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        receive()
+        receive(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val tap = roundTap(this, intent)
         clearRoomAlerts(this)
-        receive()
+        receive(intent)
         enableEdgeToEdge()
         val content = bundled()
         if (tap != null) restoreRoom(tap, content)
-        setContent { Look { App(content) } }
+        setContent { Look { App(content, practiceRequest) } }
     }
 
     // A warm tap returns to the single room already displayed by this activity.
     private fun restoreRoom(tap: RoundTap, content: Content) {
         val room = ViewModelProvider(this)[LiveRoom::class.java]
         val nearby = nearbyModel()
-        if (room.session != null || nearby.session != null) return
+        if (room.coach != null || room.session != null || nearby.session != null) return
         when (tap) {
             RoundTap.Nearby -> if (nearby.saved) nearby.join()
             RoundTap.Live -> {
@@ -131,7 +136,10 @@ fun Context.shared(name: String) = assets.open(name).bufferedReader().use { it.r
 fun Context.bundled() = Content.read(::shared)
 
 @Composable
-fun App(content: Content) {
+fun App(content: Content) = App(content, remember { mutableStateOf(false) })
+
+@Composable
+fun App(content: Content, practiceRequest: MutableState<Boolean>) {
     val activity = LocalActivity.current as ComponentActivity
     val words = remember(activity) { WordStore(activity.applicationContext) }
     val game = rememberSaveable(saver = Game.saver(content, words)) { Game(content, words) }
@@ -153,9 +161,55 @@ fun App(content: Content) {
     val nearby = remember(activity) { activity.nearbyModel() }
     var remind by rememberSaveable { mutableStateOf(true) }
     val session = nearby.session
+    var pendingPractice by rememberSaveable { mutableStateOf(false) }
+    var replacePractice by rememberSaveable { mutableStateOf(false) }
+    var roomPracticePrompt by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(practiceRequest.value) {
+        if (practiceRequest.value) {
+            practiceRequest.value = false
+            pendingPractice = true
+        }
+    }
+    LaunchedEffect(pendingPractice, game.busy, game.coach, game.desk, game.open, room.coach, room.session, session, joining,
+        room.incoming, room.invalid, nearby.saved, remind) {
+        if (!pendingPractice || game.busy) return@LaunchedEffect
+        if (room.incoming != null || room.invalid != null) return@LaunchedEffect
+        if (room.coach != null || room.session != null || session?.discarding == false || joining) {
+            pendingPractice = false
+            roomPracticePrompt = true
+        } else if (session?.discarding == true) {
+            return@LaunchedEffect
+        } else if (nearby.saved) {
+            if (!remind) {
+                pendingPractice = false
+                roomPracticePrompt = true
+            }
+        } else {
+            pendingPractice = false
+            val coach = game.coach
+            val fresh = coach is View.Writing && coach.before == null && game.open.isEmpty() &&
+                game.desk == Desk(goals = listOf(coach.opening.goal))
+            when (practiceStart(roomOpen = false, finished = coach is View.Finished, fresh = fresh)) {
+                PracticeStart.Start -> if (coach is View.Finished) game.startAgain()
+                PracticeStart.Confirm -> replacePractice = true
+                PracticeStart.Room -> roomPracticePrompt = true
+            }
+        }
+    }
+    if (replacePractice) AlertDialog(
+        onDismissRequest = { replacePractice = false },
+        title = { Text("Start over and replace this practice?") },
+        confirmButton = { QuietButton("Start again") { replacePractice = false; game.startAgain() } },
+        dismissButton = { QuietButton("Keep playing") { replacePractice = false } },
+    )
+    if (roomPracticePrompt) AlertDialog(
+        onDismissRequest = { roomPracticePrompt = false },
+        title = { Text("Leave this room first.") },
+        confirmButton = { QuietButton("OK") { roomPracticePrompt = false } },
+    )
     val screen = rememberBigScreen(when {
         session != null -> session.takeIf { it.coach }
-        joining || room.session != null -> null
+        joining || room.session != null || room.coach != null -> null
         else -> game
     })
     if (game.busy) {
@@ -184,7 +238,7 @@ fun App(content: Content) {
             joining = true
         }
         val coach = game.coach
-        if (room.session != null || coach !is View.Writing || coach.before != null || game.desk.sentence != null) {
+        if (room.session != null || room.coach != null || coach !is View.Writing || coach.before != null || game.desk.sentence != null) {
             AlertDialog(
                 onDismissRequest = { room.incoming = null },
                 title = { Text("Open this invite?") },
@@ -194,6 +248,7 @@ fun App(content: Content) {
             )
         } else LaunchedEffect(next) { join() }
     }
+    room.coach?.let { return OnlineCoachPages(it, room::leave) }
     if (nearby.saved && remind && next == null && problem == null && room.session == null) {
         AlertDialog(
             onDismissRequest = { remind = false },
@@ -240,7 +295,7 @@ fun App(content: Content) {
                 },
             ) {
                 CompositionLocalProvider(LocalBigScreen provides screen) {
-                    Screen(game, game.open, nearby::host) {
+                    Screen(game, game.open, nearby::host, { room.hostOnline(activity, content) }) {
                         remind = true
                         joining = true
                     }
@@ -266,7 +321,7 @@ internal fun SaveNotice(notices: Notices) {
 
 /** One page at a time, in the order of the loop. */
 @Composable
-private fun Screen(game: Game, open: List<Extra>, host: () -> Unit = {}, join: () -> Unit) {
+private fun Screen(game: Game, open: List<Extra>, host: () -> Unit = {}, online: () -> Unit = {}, join: () -> Unit) {
     val coach = game.coach
     val player = game.player
     if (coach is View.CoachWaiting) Project(waitingPage(coach))
@@ -277,7 +332,7 @@ private fun Screen(game: Game, open: List<Extra>, host: () -> Unit = {}, join: (
         null -> Unit
     }
     when (coach) {
-        is View.Writing -> key(coach.roundId) { coach.before.let { if (it == null) Start(game, coach, host, join) else ChangeWords(game, it) } }
+        is View.Writing -> key(coach.roundId) { coach.before.let { if (it == null) Start(game, coach, host, join, online) else ChangeWords(game, it) } }
         is View.CoachWaiting -> if (player == null) AllLocked(game) else key(coach.round.id, player.first) { Draw(game, player.first, player.second, coach.lockedCount) }
         is View.Revealed -> key(coach.now.id) { Reveal(game, coach.now, first = coach.before == null) }
         is View.Finished -> CardPage(game, coach)
