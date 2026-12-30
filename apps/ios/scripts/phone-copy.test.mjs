@@ -30,11 +30,30 @@ test('both phones use the same lost-save retry words', () => {
   }
 })
 
+for (const [phone, screen, logic, count] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift', kit + 'CoachSession.swift', '\\(count)'],
+  ['Android', app + 'screens/OnlineCoachPages.kt', room + 'live/CoachSession.kt', '$count'],
+]) {
+  test(phone + ' explains how many rooms can retry', () => {
+    assert.ok(read(screen).includes(count + ' rooms may be saved. Try again.'))
+    assert.ok(read(screen).includes('Trying again.'))
+    assert.ok(read(logic).includes('Four rooms still wait for an answer. Try those again first.'))
+  })
+  test(phone + ' distinguishes first and later storage failures', () => {
+    for (const line of [
+      'This phone could not keep the delete key, so we did not save it. Try again.',
+      'This phone could not keep the delete key. An earlier try may still have saved this room. Try again.',
+    ]) assert.ok(read(logic).includes(line), line)
+  })
+}
+
 test('both phones store the waiting ticket before the save request starts', () => {
   const ios = read(kit + 'CoachSession.swift')
   const android = read(app + 'OnlineCoach.kt')
-  assert.ok(ios.indexOf('!beforeSave()') < ios.indexOf('session.bytes(for: next'))
-  assert.ok(android.indexOf('sessions.storeWaiting(this)') < android.indexOf('send(request)'))
+  const guard = ios.indexOf('!beforeSave()')
+  assert.ok(guard >= 0 && guard < ios.indexOf('session.bytes(for: next'))
+  const store = android.indexOf('sessions.storeWaiting(this)')
+  assert.ok(store >= 0 && store < android.indexOf('send(request, done)'))
   assert.ok(read('../App/RoomLine.swift').includes('waiting session '))
   assert.ok(read(app + 'LiveRoom.kt').includes('waiting-session:$site'))
 })

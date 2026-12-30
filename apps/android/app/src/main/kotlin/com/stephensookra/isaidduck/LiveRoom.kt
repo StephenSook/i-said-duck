@@ -89,13 +89,14 @@ internal data class Instructions(val seat: Seat, val line: String, val mine: Str
 
 private const val DAY = 86_400_000L
 
-internal class SeatStore(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
+internal class SeatStore(private val context: Context, val now: () -> Long = System::currentTimeMillis) {
     private data class Backup(val text: String, val savedAt: Long)
 
     // A new activity can arrive before a failed save has reached disk.
     private class Memory {
         var loaded = false
         var seats = emptyList<SavedSeat>()
+        val sessions = mutableMapOf<String, SavedSessions>()
         var last: Instructions? = null
         val backups = mutableMapOf<String, Backup>()
         var latest: CompletableFuture<Boolean>? = null
@@ -212,8 +213,7 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
         runCatching { prefs.edit().putString("coach", ticket?.let { Json.encodeToString(it) }).commit() }.getOrDefault(false)
     }, seatWrites).join()
 
-    private val sessions = mutableMapOf<String, SavedSessions>()
-    fun sessions(site: String) = sessions.getOrPut(site) { SavedSessions(site, this) }
+    fun sessions(site: String) = memory.sessions.getOrPut(site) { SavedSessions(site, this) }
 
     fun readSessions(site: String): List<SessionReceipt> {
         val text = prefs.getString("sessions:$site", null) ?: return emptyList()
@@ -224,25 +224,41 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
     fun saveSessions(site: String, receipts: List<SessionReceipt>): Boolean = CompletableFuture.supplyAsync({
         runCatching {
             val text = receipts.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) }
-            prefs.edit().putString("sessions:$site", text).commit()
+            val edit = prefs.edit()
+            edit.putString("sessions:$site", text)
+            edit.commit()
         }.getOrDefault(false)
     }, seatWrites).join()
 
-    fun readWaitingSession(site: String): WaitingSession? {
-        val key = "waiting-session:$site"
-        val text = prefs.getString(key, null) ?: return null
-        val waiting = Json.decodeFromString<WaitingSession>(text)
-        if (waiting.isFresh(now())) return waiting
-        check(saveWaitingSession(site, null)) { "Could not remove an expired waiting session." }
-        return null
+    @SuppressLint("UseKtx")
+    fun forgetWaiting(source: SavedSessions) {
+        val removed = CompletableFuture.supplyAsync({
+            runCatching {
+                val edit = prefs.edit()
+                for (key in prefs.all.keys) if (key.startsWith("waiting-session:")) edit.remove(key)
+                edit.commit()
+            }.getOrDefault(false)
+        }, seatWrites).join()
+        for (sessions in memory.sessions.values.toSet() + source) sessions.clearWaiting(removed)
+    }
+
+    fun readWaitingSession(site: String): List<WaitingSession> {
+        val text = prefs.getString("waiting-session:$site", null) ?: return emptyList()
+        val records = if (text.trimStart().startsWith("{")) listOf(Json.decodeFromString<WaitingSession>(text))
+            else Json.decodeFromString<List<WaitingSession>>(text)
+        val time = now()
+        val fresh = records.filter { it.isFresh(time) }
+        if (fresh.size != records.size) check(saveWaitingSession(site, fresh))
+        return fresh
     }
 
     @SuppressLint("UseKtx")
-    fun saveWaitingSession(site: String, waiting: WaitingSession?): Boolean = CompletableFuture.supplyAsync({
+    fun saveWaitingSession(site: String, waiting: List<WaitingSession>): Boolean = CompletableFuture.supplyAsync({
         runCatching {
+            require(waiting.size <= 4)
             val key = "waiting-session:$site"
             val edit = prefs.edit()
-            if (waiting == null) edit.remove(key) else edit.putString(key, Json.encodeToString(waiting))
+            if (waiting.isEmpty()) edit.remove(key) else edit.putString(key, Json.encodeToString(waiting))
             edit.commit()
         }.getOrDefault(false)
     }, seatWrites).join()

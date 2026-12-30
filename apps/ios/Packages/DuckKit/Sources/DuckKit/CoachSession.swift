@@ -32,6 +32,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
     nonisolated public var description: String { "Coach session" }
     private let origin: URL
     private var ticket: CoachTicket?
+    private var triedBefore = false
     public private(set) var waiting: WaitingSession?
     public private(set) var shouldClearWaiting = false
     public private(set) var receipt: SessionReceipt?
@@ -57,6 +58,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         origin = ticket.invite.site!
         self.ticket = ticket
         self.waiting = waiting
+        triedBefore = true
     }
 
     public init?(_ receipt: SessionReceipt, site: RoomSite) {
@@ -102,15 +104,30 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         return request
     }
 
-    /// Without the ticket on this phone, a lost reply would leave a link nobody can delete. So nothing is sent.
-    func notSent() {
+    fileprivate static let retryStorageFailed = "This phone could not keep the delete key. An earlier try may still have saved this room. Try again."
+
+    func notSent(full: Bool = false, earlier: Bool = false) {
+        guard pending == .save else { return }
         pending = nil
-        note = "This phone could not keep the delete key, so we did not save it. Try again."
+        if !triedBefore { waiting = nil }
+        if full { note = "Four rooms still wait for an answer. Try those again first." }
+        else if triedBefore || earlier {
+            note = Self.retryStorageFailed
+        } else {
+            note = "This phone could not keep the delete key, so we did not save it. Try again."
+        }
+    }
+
+    fileprivate func forgetWaiting() {
+        if pending == .save { pending = nil }
+        ticket = nil
+        waiting = nil
     }
 
     func receive(_ status: Int, json: Bool, body: Data = Data()) {
         guard let action = pending else { return }
         pending = nil
+        if action == .save { triedBefore = true }
         if action == .remove {
             if status == 204 || (json && status == 404) {
                 receipt = nil
@@ -156,7 +173,10 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         case .remove: remove()
         }
         guard let next else { return }
-        if action == .save, let beforeSave, !beforeSave() { return notSent() }
+        if action == .save {
+            guard let beforeSave else { return notSent() }
+            if !beforeSave() { return notSent() }
+        }
         let config = SeasonConnection.configuration
         config.timeoutIntervalForResource = 5
         let session = URLSession(configuration: config)
@@ -183,4 +203,144 @@ func sessionTime(_ date: Date, in zone: TimeZone = .current) -> String {
     clock.timeZone = zone
     clock.dateFormat = "MMM d, h:mm a"
     return clock.string(from: date)
+}
+
+public protocol SessionItem {
+    func readData() throws -> Data?
+    func write(_ words: some Encodable) -> Bool
+    func remove() -> Bool
+}
+
+/// Keep receipts apart from the short-lived ticket, even when the next room opens.
+@MainActor @Observable public final class SavedSessions {
+    private let item: any SessionItem
+    private let waitingItem: any SessionItem
+    // Keep the original record even after the page gets a receipt, until the write succeeds.
+    private typealias Entry = (page: CoachSession, record: WaitingSession)
+    private var entries: [Entry] = []
+    private var receiptsUnreadable = false
+    private var waitingUnreadable = false
+    public private(set) var pages: [CoachSession] = []
+    public private(set) var reason = ""
+    private var retrying = false
+    public var waiting: [CoachSession] { entries.map(\.page) }
+    public var busy: Bool { retrying || waiting.contains { $0.busy } }
+    public var unreadable: Bool { receiptsUnreadable || waitingUnreadable }
+    public var hasSessions: Bool { !pages.isEmpty || !entries.isEmpty }
+
+    public init(site: RoomSite, item: any SessionItem, waitingItem: any SessionItem) {
+        self.item = item
+        self.waitingItem = waitingItem
+        let decoder = JSONDecoder()
+        do {
+            if let data = try item.readData() {
+                let receipts = try decoder.decode([SessionReceipt].self, from: data)
+                pages = receipts.compactMap { CoachSession($0, site: site) }
+                receiptsUnreadable = pages.count != receipts.count
+            }
+        } catch { receiptsUnreadable = true }
+        do {
+            guard let data = try waitingItem.readData() else { return }
+            let records = try (try? decoder.decode([WaitingSession].self, from: data))
+                ?? [decoder.decode(WaitingSession.self, from: data)]
+            let now = Date.now
+            for record in records where record.isFresh(at: now) {
+                guard let page = CoachSession(record, site: site, now: now) else {
+                    waitingUnreadable = true
+                    return
+                }
+                entries.append((page, record))
+            }
+            if records.count != entries.count { waitingUnreadable = !write(entries) }
+        } catch { waitingUnreadable = true }
+    }
+
+    private func write(_ next: [Entry]) -> Bool {
+        next.isEmpty ? waitingItem.remove() : waitingItem.write(next.map(\.record))
+    }
+
+    public func forgetWaiting() {
+        for page in waiting { page.forgetWaiting() }
+        entries = []
+        reason = ""
+        waitingUnreadable = !waitingItem.remove()
+    }
+
+    private func expire() {
+        let fresh = entries.filter { $0.record.isFresh() }
+        guard fresh.count != entries.count, !waitingUnreadable else { return }
+        entries = fresh
+        if !write(fresh) { waitingUnreadable = true }
+    }
+
+    func storeWaiting(_ page: CoachSession) -> Bool {
+        expire()
+        guard !waitingUnreadable, let record = page.waiting, record.isFresh() else { return false }
+        var next = entries
+        if let old = entries.first(where: { $0.record.ticket[1] == record.ticket[1] }) {
+            guard old.page === page else {
+                page.notSent(earlier: true)
+                return false
+            }
+        } else {
+            guard entries.count < 4 else {
+                page.notSent(full: true)
+                return false
+            }
+            next.append((page, record))
+        }
+        guard write(next) else { return false }
+        entries = next
+        return true
+    }
+
+    public func send(_ action: CoachSession.Action, on page: CoachSession) async {
+        await page.send(action, beforeSave: { self.storeWaiting(page) })
+        if page.gone || (action == .save && page.shouldClearWaiting) {
+            page.stored = update(page)
+        }
+    }
+
+    public func retryPending() async {
+        await retryPending { page in
+            await page.send(.save, beforeSave: { self.storeWaiting(page) })
+        }
+    }
+
+    func retryPending(_ attempt: (CoachSession) async -> Void) async {
+        guard !busy else { return }
+        expire()
+        retrying = true
+        defer { retrying = false }
+        reason = ""
+        var notes: [String] = []
+        for page in waiting {
+            guard entries.contains(where: { $0.page === page }) else { continue }
+            if !page.shouldClearWaiting { await attempt(page) }
+            guard entries.contains(where: { $0.page === page }) else { continue }
+            if page.shouldClearWaiting { page.stored = update(page) }
+            let note = page.stored || !page.note.isEmpty ? page.note : CoachSession.retryStorageFailed
+            if !note.isEmpty && !notes.contains(note) { notes.append(note) }
+            reason = notes.joined(separator: " ")
+        }
+    }
+
+    func update(_ page: CoachSession) -> Bool {
+        let writingReceipts = page.gone || page.receipt != nil
+        if writingReceipts {
+            pages.removeAll { $0 === page || $0.link == page.link }
+            if page.receipt != nil { pages.insert(page, at: 0) }
+            guard !receiptsUnreadable,
+                  pages.isEmpty ? item.remove() : item.write(pages.compactMap(\.receipt)) else { return false }
+            for saved in pages { saved.stored = true }
+        }
+        let next = entries.filter { entry in
+            if entry.page === page && page.shouldClearWaiting { return false }
+            return !writingReceipts || !pages.contains { $0 === entry.page }
+        }
+        guard next.count != entries.count else { return true }
+        guard !waitingUnreadable, write(next) else { return false }
+        entries = next
+        return true
+    }
 }
