@@ -31,6 +31,6 @@ Keep the screen code in a new coach ticket, make a link for the big screen, and 
 
 It drew the big screen's code as "seat 0" and hid that with a second label. The helper now takes the name itself.
 
-Tried on a real iPhone: the code opened a big screen that followed the round.
+Tried on a real iPhone: the code opened a big screen. On an iPhone simulator the big screen then followed two rounds to the card.
 
 Commits: 7e45faab8d1f, 73e2fdf053cd
