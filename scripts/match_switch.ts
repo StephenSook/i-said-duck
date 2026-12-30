@@ -136,7 +136,7 @@ function judgeLink(site: string, fresh: boolean, { db, say, secret }: Tools, pla
   // The Keychain first, because a link that nobody has cannot be copied again. So after a fault the same command without --new puts it right.
   const step = (what: string, job: () => void) => { try { job() } catch { say(what + ' Run the same command again, without --new.'); throw Error() } }
   step('The site did not take the link. Until it does, only an older one works.', () => { db(set('JUDGE_LINK', createHash('sha256').update(code).digest('hex')), place) })
-  step('The site has the link, but it did not reach your clipboard.', () => secret.copy(origin + '/solo/judge/' + code))
+  step('The site has the link, but it did not reach your clipboard.', () => secret.copy(origin + '/judges#' + code))
   say((code === old ? 'The same judge link' : 'A new judge link') + ' is on your clipboard. Paste it in the private testing notes and nowhere else.')
   if (code !== old) say('Every older judge link has stopped working.')
 }

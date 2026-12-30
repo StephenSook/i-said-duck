@@ -72,7 +72,7 @@ test('the judge link goes to the clipboard, its fingerprint to the database, and
     expect(await run(['judge-link', 'https://duck.test/some/page', ...more], { db, say, secret: place })).toBe(0)
     const code = place.kept.code!
     expect(code).toMatch(/^[\w-]{22}$/)
-    expect(place.kept.copied).toBe('https://duck.test/solo/judge/' + code)
+    expect(place.kept.copied).toBe('https://duck.test/judges#' + code)
     expect(db.mock.calls).toEqual([[expect.stringContaining(`SELECT 'JUDGE_LINK', '${createHash('sha256').update(code).digest('hex')}' WHERE true`), '--remote']])
     expect(db.mock.calls.join() + say.mock.calls.join()).not.toContain(code)
     return code

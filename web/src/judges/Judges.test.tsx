@@ -25,7 +25,19 @@ const leakCounts = {
 vi.stubGlobal('__BUILD_ID__', null)
 vi.stubGlobal('__JUDGE_GUIDE__', guide)
 vi.stubGlobal('__LEAK_COUNTS__', leakCounts)
-const { Judges } = await import('./Judges.tsx')
+const { Judges, openLink } = await import('./Judges.tsx')
+
+it('sends the code of the private link in the body, never in an address', async () => {
+  const code = 'abcdefghijklmnopqrstu_'
+  const ask = vi.fn<typeof fetch>()
+  for (const [status, said] of [[204, 'open'], [403, 'closed'], [503, 'lost'], [404, 'lost']] as const) {
+    ask.mockResolvedValueOnce(new Response(null, { status }))
+    expect(await openLink(code, ask)).toBe(said)
+  }
+  ask.mockRejectedValueOnce(new TypeError('no network'))
+  expect(await openLink(code, ask)).toBe('lost')
+  for (const [address, init] of ask.mock.calls) expect([address, init?.method, init?.body]).toEqual(['/solo/judge', 'POST', code])
+})
 
 it('puts the habit map first and keeps all judging points, records and limits visible', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)

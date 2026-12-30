@@ -4,7 +4,7 @@ For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), b
 
 ## Before the first time
 
-- The build with this page must be live. Its deploy makes the empty tables, in two steps: `0003_match_files.sql` and `0004_match_versions.sql`. Without the second one, match files stay off.
+- The build with this page must be live. Its deploy makes the empty tables with `0003_match_files.sql` and `0004_match_versions.sql`. Without the second one, match files stay off. `0006_session_key.sql` lets a new judge link shut old saved sessions.
 - Sign in with `pnpm --filter server exec wrangler login`, or make the narrowest key that works: a Cloudflare API token with one permission, **Account, D1, Edit**, for our account only, ending February 4, 2027. Put it in `CLOUDFLARE_API_TOKEN` and the account id in `CLOUDFLARE_ACCOUNT_ID`, in your terminal only. It cannot deploy or change code. It can read and change every database in the account, so also the saved sessions. We found no way in Cloudflare's docs to limit it to one database.
 
 ## 1. Upload
@@ -29,9 +29,11 @@ pnpm data:switch check judges https://ADDRESS-OF-THE-SITE
 pnpm data:switch status
 ```
 
-The first command puts the judge link on your clipboard. It never prints it. Paste it in the private testing notes for judges, and nowhere else: not in this repo, an issue, a message or a film. Its code stays in the Keychain of this Mac, and the database holds only a fingerprint of it. Run the command again to copy the same link. With `--new` it makes another one, and every older link stops working at the next request. If a step fails, the command says which one. Run it again without `--new`.
+The first command puts the judge link on your clipboard. It never prints it. Paste it in the private testing notes for judges, and nowhere else: not in this repo, an issue, a message or a film. Its code stays in the Keychain of this Mac, and the database holds only a fingerprint of it. Run the command again to copy the same link. With `--new` it makes another one. Every older link stops working at the next request, and so does every match room and saved match session that was made with it. If a step fails, the command says which one. Run it again without `--new`.
 
 The check fails when the site is in any other state than the one you name (`judges`, `everyone` or `made-up`). For `judges` it first proves that nobody without the link gets in: every file answers 404 and a new room is made up. Then it opens the files with the link, and reads the maps of a new room the way a phone does. It prints status codes, sizes and whether the shape is right, never what is in a file. It opens two empty rooms, which are gone after a day.
+
+**Where the code goes.** The link is `/judges#` and the code. A browser never sends what is behind the `#`. The page clears it from the address and sends it once in the body of a request, so our server logs do not get it. The browser's own history can still hold the link. If that is a problem, make a new one.
 
 **Who sees what.** The link sets one cookie that scripts cannot read. It ends with judging. "Go back to made-up rounds" on the page for judges takes it away.
 
@@ -42,7 +44,14 @@ The check fails when the site is in any other state than the one you name (`judg
 | A phone or screen they let into such a room | That room's rounds and the maps. No habits, no other rounds |
 | Somebody they give a saved session to | That session and the maps |
 
-A room and a saved session keep the maps of the upload they were played on, also after a newer upload.
+A room and a saved session keep the maps of the upload they were played on, also after a newer upload. They stay open only while the judge link they were made with is the one in use. One that somebody made while `everyone` was on closes when you go back to `judges`.
+
+**If the link leaks**, run `pnpm data:switch judge-link SITE --new` on the Mac that holds it. Without that Mac, do this from any computer:
+
+1. In the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings WHERE name = 'JUDGE_LINK';`. Now nobody gets in, and every match room and match session is shut.
+2. To let judges in again, make a new code in your own terminal. It prints the code and then its fingerprint: `node -e "const c=require('crypto'),k=c.randomBytes(16).toString('base64url');console.log(k,c.createHash('sha256').update(k).digest('hex'))"`
+3. In the same Console run `INSERT OR REPLACE INTO settings (name, value) VALUES ('JUDGE_LINK', 'THE-FINGERPRINT');`. Only the fingerprint goes there. The new link is the address of the site, `/judges#` and the code.
+4. Tell Stephen before the next `judge-link` command on the Mac. Without `--new` it would bring back the old code.
 
 `pnpm data:switch everyone` takes the lock away. Do not use it unless Cloud9 staff said that the open site may show match files.
 
