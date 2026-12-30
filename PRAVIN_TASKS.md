@@ -157,7 +157,7 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 - [x] Break `viewFor` in ten ways and count how many get caught. The web build may not import the room code.
 - [ ] Send 10,000 random orders of events to the real room under the same four rules. Check: the planted late answer is found.
 - [ ] Messages before the reveal are the same size no matter what others drew. Logs hold no paths or wording.
-- [ ] One phone sends 200 messages in 10 seconds and the others still finish.
+- [x] One phone sends 200 messages in 10 seconds and the others still finish.
 - [ ] An idle room with five phones really sleeps. Check: usage after the load test is under the free limit.
 - [x] Turn off the server, database and fonts one at a time. The judge's path still finishes.
 

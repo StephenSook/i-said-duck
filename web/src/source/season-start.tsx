@@ -2,6 +2,7 @@ import { bundled, isRoundLink, pin, roomAddress } from './pin.ts'
 import { clearMatchData, mayShow, releaseSeason, sawMatch, watchMatchEnd } from './matchEnd.ts'
 import { MatchOver } from '../ui/MatchOver.tsx'
 import { readSeason } from './read.ts'
+import { watchStillOpen } from './stillOpen.ts'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Duck } from '../art/Duck.tsx'
@@ -54,6 +55,10 @@ function Gate({ address, choose, wanted }: Props) {
   useEffect(() => {
     if (ready && !ready.data.madeUp) return watchMatchEnd(() => choose(ready))
   }, [choose, ready])
+  // Somebody can write here for a while after the files came. The words stay when the files go.
+  useEffect(() => {
+    if (ready && !ready.data.madeUp) return watchStillOpen(() => setResult('failed'))
+  }, [ready])
   const failed = result === 'failed' || result === 'slow'
   return <div className="page bg-sun">
     <div className="page-first">
@@ -116,6 +121,7 @@ async function start(configured: string) {
         if (e.persisted && window.duckSeason && mayShow(result.data.madeUp, Date.now())) location.reload()
       })
       if (!result.data.madeUp) {
+        watchStillOpen(() => location.reload())
         window.duckGuard = app => {
           watchMatchEnd(() => {
             app.unmount()

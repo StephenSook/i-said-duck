@@ -121,6 +121,17 @@ describe('match rounds', () => {
     await upload('v2', [WALL])
     expect((await visit(id, plain([{ x: 20, y: 48 }, { x: 14, y: 48 }]))).status).toBe(200)
   })
+  it('a visitor whose page shows another upload keeps an arrow that is clear there, until that upload is deleted', async () => {
+    await upload('v0', [])
+    await upload('v1', [WALL])
+    const t = await start()
+    await finish(t)
+    const { id } = await save(t)
+    const blocked = plain([{ x: 20, y: 48 }, { x: 14, y: 48 }])
+    expect((await visit(id, blocked)).status).toBe(200)
+    await env.DB.prepare("UPDATE match_versions SET ready = -1 WHERE version = 'v0'").run()
+    expect((await visit(id, blocked)).status).toBe(422)
+  })
   it('a room reads the walls of its own upload, and only once', async () => {
     await upload('v0', [])
     await upload('v1', [WALL])

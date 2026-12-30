@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { selected } from '../source/index.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -33,11 +33,34 @@ const points = [
   [5, 'Video demonstration', 'No film yet. The story shows the round in pictures.', '/story', 'See the story'],
 ] as const
 
+const codeIn = (hash: string) => hash.match(/^#([\w-]{22})$/)?.[1]
+/** What came behind the #. index.html has already taken a code out of the address. The address still has one when somebody opens a link in a page that is already here, and that one is the newer. */
+const given = (hash: string) => hash[9] ? hash : globalThis.window?.duckCode ?? ''
+/** The private link is /judges#<code>. The code leaves the address at once and goes to the server in the body, so no address with it is ever asked for. */
+export async function openLink(code: string, ask: typeof fetch = fetch): Promise<'open' | 'closed' | 'lost'> {
+  try {
+    const { status } = await ask('/solo/judge', { method: 'POST', body: code, cache: 'no-store', signal: AbortSignal.timeout(8000) })
+    return status === 204 ? 'open' : status === 403 ? 'closed' : 'lost'
+  } catch { return 'lost' }
+}
+
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
   const real = selected && !selected.data.madeUp
-  // The server sends a judge link that does not work here.
-  const closed = useLocation().search === '?closed' && !real
+  const { hash } = useLocation()
+  const navigate = useNavigate()
+  const [entry, setEntry] = useState<'none' | 'asking' | 'closed' | 'lost' | 'cut'>(() => !given(hash) ? 'none' : codeIn(given(hash)) ? 'asking' : 'cut')
+  useEffect(() => {
+    const link = given(hash)
+    if (!link) return
+    delete window.duckCode
+    if (hash) void navigate('/judges', { replace: true })
+    const code = codeIn(link)
+    setEntry(code ? 'asking' : 'cut')
+    if (!code) return
+    // The first page loads again, because a page picks its season when it opens.
+    void openLink(code).then(said => { if (said === 'open') location.replace('/'); else setEntry(said) })
+  }, [hash, navigate])
   // Only the server knows how this browser got in. Scripts cannot read the cookie.
   const [link, setLink] = useState(false)
   useEffect(() => { void window.duckNow?.then(now => setLink(!!now.judge)) }, [])
@@ -48,7 +71,10 @@ export function Judges() {
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
         I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round" and "Try to peek" are made up.' : 'These rounds are made up.'}
       </p>
-      {closed && <p className="card" role="alert">That private link does not work any more. Everything here still works with made-up rounds.</p>}
+      {entry === 'asking' && <p className="card" role="status">Opening the private link.</p>}
+      {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
+      {entry === 'cut' && <p className="card" role="alert">That private link is not whole. Copy all of it and open it again.</p>}
+      {entry === 'lost' && <p className="card" role="alert">We could not reach the site. Open the private link again.</p>}
       {real && link && <div className="card">
         <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
         <a className="toggle justify-self-start" href="/solo/judge/leave">Go back to made-up rounds</a>
