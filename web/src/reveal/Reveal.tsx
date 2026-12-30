@@ -164,7 +164,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
         <div className="card">
           <div {...after(said)}>
             <div className="grid gap-3">
-              {shown.coachReading && <p className="m-0 text-base">{ourLine(shown.reading, shown.answers)}</p>}
+              {shown.coachReading && <p className="m-0 text-base">{ourLine(shown)}</p>}
               {onRead && <CoachRead shown={shown} onRead={onRead} busy={busy}>{readNotice}</CoachRead>}
               {spot && spot !== headline && <p className="m-0">{spot}</p>}
               {verdict && verdict !== headline && <p className="m-0">{verdict}</p>}

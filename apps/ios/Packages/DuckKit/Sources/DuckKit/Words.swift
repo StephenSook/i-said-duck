@@ -305,7 +305,7 @@ extension LiveShown {
                            feelCount: feelCount, plans: content.plans(arrows, used: used, groups: reading.groups, corrected: coachReading != nil),
                            goalsMet: met, clearOne: clearOne,
                            states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }),
-                           coachReading: coachReading, original: coachReading != nil && reading.sure ? original : nil,
+                           coachReading: coachReading, original: coachReading != nil && reading.sure && steadyClears(content.constants) ? original : nil,
                            closeCall: explanation)
     }
 }

@@ -137,7 +137,7 @@ export function Compare(props: CompareProps) {
                 {s.answers.length > 0 && <SourceTag {...answerSource(alone && !source)} />}
                 {s.answers.length > 0 && <p className="m-0">{countPlans(s.reading)}</p>}
                 {call && <p className="m-0">{call}</p>}
-                {s.coachReading && <p className="m-0">{ourLine(s.reading, s.answers)}</p>}
+                {s.coachReading && <p className="m-0">{ourLine(s)}</p>}
                 {status === 'uncertain' && !reason && <p className="m-0">{closeCall(s)}</p>}
                 {spent && <p className="m-0">{spent}</p>}
                 {!example && <p className="m-0 text-base">{facts}</p>}

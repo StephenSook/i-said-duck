@@ -69,9 +69,18 @@ function toolReason({ reading, answers, habit }: Evidence) {
   return `${who} use a smoke or a flash. Neither finds the ${device}.`
 }
 
+/** Could a drone at the edge of its reach change a marked answer? Without the arrows and the spot, nobody can check. */
+function steady({ answers, goals, notes, entryAt }: Partial<Evidence>): boolean {
+  if (!answers?.length || !goals || !notes?.spot?.length || entryAt == null || !answers.every(a => a.path?.length)) return true
+  return steadyClears(answers, goals, notes, entryAt)
+}
+
+/** Was our own reading sure, before any correction? */
+export const weWereSure = (shown: Pick<Shown, 'reading'> & Partial<Evidence>) => shown.reading.sure && steady(shown)
+
 // A single clear can settle the round even when another marked answer needs all five.
 export function goalResult(shown: Evidence): Verdict {
-  const { reading, goals, answers, coachReading, notes, entryAt } = shown
+  const { reading, goals, answers, coachReading } = shown
   if (coachReading === 'unsure') return { status: 'uncertain', canAssign: false, reason: 'The coach cannot tell.' }
   const sure = !!coachReading || reading.sure
   const count = clearedSeats(shown).length
@@ -95,9 +104,7 @@ export function goalResult(shown: Evidence): Verdict {
   const stayed = n === 5 && answers?.every(a => a.hold)
   const first = goals.find((g, i) => met(i) && !(stayed && g.how === 'go-around'))?.how
   const canAssign = !!first
-  if (!coachReading && answers?.length && notes?.spot?.length && entryAt != null && answers.every(a => a.path?.length)) {
-    if (!steadyClears(answers, goals, notes, entryAt)) return { status: 'uncertain', canAssign }
-  }
+  if (!coachReading && !steady(shown)) return { status: 'uncertain', canAssign }
   if (!canAssign && stayed && goals.some(g => g.how === 'go-around')) {
     return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }
   }
@@ -111,11 +118,12 @@ export function goalResult(shown: Evidence): Verdict {
 
 const named = (seats: Seat[]) => `${seats.length === 1 ? 'Seat' : 'Seats'} ${seats.join(', ').replace(/, (\d)$/, ' and $1')}`
 /** Says that the coach changed our reading, and what our reading was. Empty when she did not. */
-export function coachNote({ reading, answers, coachReading }: Arrows): string {
+export function coachNote(shown: Arrows & Partial<Evidence>): string {
+  const { reading, answers, coachReading } = shown
   if (!coachReading) return ''
   const ours = clearedSeats({ reading, answers })
   const hers = coachReading === 'unsure' ? 'The coach cannot tell.' : `${coachReading.length ? named(coachReading) : 'Nobody'} cleared it.`
-  const first = reading.sure ? `Our reading was that ${ours.length ? named(ours) : 'nobody'} cleared it.` : 'Our reading was too close to call.'
+  const first = weWereSure(shown) ? `Our reading was that ${ours.length ? named(ours) : 'nobody'} cleared it.` : 'Our reading was too close to call.'
   return `The coach read it this way. ${hers} ${first}`
 }
 

@@ -27,7 +27,7 @@ it.each(sample.cases)('shares the phone result for $title with $count answers', 
   expect(coachCredit).toBe(sample.credit)
   expect(resultTitle(shown)).toBe(row.title)
   expect(spotResult(shown).word).toBe(row.spot)
-  expect(ourLine(shown.reading)).toBe(row.ours)
+  expect(ourLine({ reading: shown.reading })).toBe(row.ours)
   // The website spells out both seats. The phone example still names just the first.
   expect(goalLine(shown)).toBe(row.goal.replace('The call named Seat 1.', 'The words named seat 1. Seat 2 did it.'))
   expect(extraWalkers(shown)).toBe(row.walkers)

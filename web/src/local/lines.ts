@@ -1,11 +1,11 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
 import type { Card, ClientMsg, Habit, Seat, Shown } from '@duck/contracts'
-import { clearedSeats, coachNote, endLine, finalLine, goalResult, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
+import { clearedSeats, coachNote, endLine, finalLine, goalResult, newPlan, picked, teamGoal, teamPlans, weWereSure, type TeamGoal } from '@duck/contracts/lines'
 import { sameWords, words } from '@duck/contracts/words'
 import type { LocalShown } from './room.ts'
 import { landmark, nameAt, OPEN_GROUND, spotName, type Spot } from '../map/describe.ts'
 
-export { clearedSeats, finalLine, goalResult, newPlan, teamGoal, teamPlans }
+export { clearedSeats, finalLine, goalResult, newPlan, teamGoal, teamPlans, weWereSure }
 export { landmark, spotName }
 
 export function cardJob(team: TeamGoal | undefined, { who, withWhat }: Pick<Card, 'who' | 'withWhat'>, pick: boolean) {

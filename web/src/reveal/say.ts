@@ -6,7 +6,7 @@ import { inSpot } from '@duck/reader'
 import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runFacts, SKIPPED, type RunSource } from '../local/recorded.ts'
 import type { CoachReading, LocalShown } from '../local/room.ts'
-import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, type Evidence } from '../local/lines.ts'
+import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, weWereSure, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, goalsUsed, mixedPatches, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
@@ -41,8 +41,9 @@ function coachTitle(choice: CoachReading) {
   return choice.length ? seatsSay(choice) + ' cleared it.' : 'Nobody cleared it.'
 }
 
-export function ourLine(reading: Reading, answers?: Answer[]) {
-  if (!reading.sure) return 'Our reading was too close to call.'
+export function ourLine(shown: Pick<Shown, 'reading'> & Partial<Evidence>) {
+  const { reading, answers } = shown
+  if (!weWereSure(shown)) return 'Our reading was too close to call.'
   const seats = clearedSeats({ reading, answers })
   return 'Our reading was that ' + (seats.length ? seatsSay(seats) : 'nobody') + ' cleared it.'
 }
@@ -275,7 +276,7 @@ export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, r
   if (!recording) {
     const group = [call, feelLine(s), groupLine(s, alone, sawBefore)].filter(Boolean).join('\n')
     if (!s.coachReading || !s.reading || line.startsWith(coachCredit)) return group
-    return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading, s.answers), group].join('\n')
+    return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine({ ...s, reading: s.reading }), group].join('\n')
   }
   const visitor = recording.comparison === null ? SKIPPED : recording.comparison ? `You\n${recording.comparison}` : ''
   return [call, `${runFacts(recording)} "${recording.wording}"`, round.goals && goalsUsed(round.goals), feelLine(round), visitor].filter(Boolean).join('\n')
@@ -312,7 +313,7 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
 }
 
 export function summary(s: LocalShown) {
-  if (s.coachReading) return [coachCredit, coachTitle(s.coachReading), callLine(s), ourLine(s.reading, s.answers)].filter(Boolean).join(' ')
+  if (s.coachReading) return [coachCredit, coachTitle(s.coachReading), callLine(s), ourLine(s)].filter(Boolean).join(' ')
   const { title, call, count } = resultLines(s)
   return [title, call, count ?? goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }

@@ -64,7 +64,7 @@ export function Page({ data }: { data: HabitData }) {
         <Filters look={look} data={data} open={more} onOpen={() => setMore(!more)} go={go} />
         <div className="hb-main">
           <div className="hb-words" aria-live="polite">
-            {lost && <p className="m-0 font-bold">That link names a habit we do not have. Here is another one.</p>}
+            {lost && <p className="m-0 font-bold">That link names a habit we do not have.{seen.kind !== 'empty' && ' Here is another one.'}</p>}
             {seen.kind === 'habit' && <HabitWords key={now} look={look} seen={seen} data={data} go={go} />}
             {seen.kind === 'stand' && <StandWords look={look} stand={seen.stand} data={data} go={go} />}
             {seen.kind === 'weapon' && <WeaponWords view={seen.view} data={data} />}

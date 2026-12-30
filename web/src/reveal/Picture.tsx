@@ -17,7 +17,7 @@ export function ResultSummary({ shown, verdict = false }: { shown: LocalShown; v
   if (shown.coachReading) return <>
     <p className="m-0 text-base">{coachCredit}</p>
     <p className="m-0 text-xl leading-snug font-extrabold">{title}</p>
-    <p className="m-0 text-base">{ourLine(shown.reading, shown.answers)}</p>
+    <p className="m-0 text-base">{ourLine(shown)}</p>
     <p className="m-0">{count}</p>
     {shown.coachReading !== 'unsure' && <p className="m-0">{goalLine(shown)}</p>}
   </>

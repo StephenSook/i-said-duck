@@ -308,7 +308,7 @@ data class LiveShown(
             used = used, goalsMet = met, clearOne = clearOne,
             plans = content.plans(arrows, used, reading.groups, corrected = coachReading != null),
             states = seats.associate { it.seat to it.state }, feelCount = feelCount ?: reasons.countFeel(answered),
-            coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure },
+            coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure && steadyClears(content.constants) },
         )
     }
 }

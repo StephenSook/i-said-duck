@@ -685,6 +685,8 @@ test('a press on a habit does not leave a range behind for every word', async ({
 })
 
 test('a link to a habit we do not have says so, and a new choice clears the line', async ({ page }) => {
+  await page.goto('/habits?habit=missing&patch=missing')
+  await expect(page.getByText('That link names a habit we do not have.', { exact: true })).toBeVisible()
   const line = page.getByText('That link names a habit we do not have. Here is another one.', { exact: true })
   await page.goto('/habits?habit=not-a-real-one')
   await expect(line).toBeVisible()

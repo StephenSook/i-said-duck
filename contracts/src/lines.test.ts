@@ -1,7 +1,7 @@
 import type { Card, Reading, Seat, Shown } from './types.ts'
 import { readArrows } from '@duck/reader'
 import constants from '../constants.json' with { type: 'json' }
-import { cardCaption, spotLine } from '../../web/src/reveal/say.ts'
+import { cardCaption, ourLine, spotLine } from '../../web/src/reveal/say.ts'
 import { clearedSeats, goalResult, coachNote, endLine, finalLine } from './lines.ts'
 import { expect, it } from 'vitest'
 
@@ -107,6 +107,8 @@ it('two steady smokes cannot hide a drone at either side of the reach limit', ()
     expect(goalResult(s).status).toBe('uncertain')
     expect(spotLine(s)).toBe('Too close to call.')
     expect(goalResult({ ...s, coachReading: [1] }).status).toBe('met')
+    expect(coachNote({ ...s, coachReading: [] })).toContain('Our reading was too close to call.')
+    expect(ourLine({ ...s, coachReading: [] })).toBe('Our reading was too close to call.')
     expect(goalResult({ answers: s.answers, reading: s.reading, goals: s.goals }).status).toBe(x >= 7 ? 'met' : 'missed')
   }
   expect(goalResult(casts(6.9, ['Smoke'], 'any')).status).toBe('uncertain')

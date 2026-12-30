@@ -31,11 +31,16 @@ import Testing
             }
             let reading: [String: Any] = ["sure": tool == "Drone", "goalsMet": [false], "arrivals": arrivals, "seats": [],
                                           "groups": [], "uncoveredFor": 0, "usedAbility": answers.map(\.seat.rawValue)]
-            let live: [String: Any] = ["id": "made-up", "scene": try json(record.scene), "notes": notes,
+            var live: [String: Any] = ["id": "made-up", "scene": try json(record.scene), "notes": notes,
                 "roundEndsAt": record.roundEndsAt, "entryAt": record.entryAt, "wording": "Clear it.",
                 "answers": rows, "reading": reading, "reasons": [], "goals": [["how": "clear-with-ability", "who": "one"]]]
             let shown = try JSONDecoder().decode(LiveShown.self, from: JSONSerialization.data(withJSONObject: live))
             let offline = Shown(round: shown.round, kind: .first, answers: answers, goals: [.oneClears], content: content)
+            if expected == .uncertain && tool == "Drone" {
+                live["coachReading"] = [Int]()
+                let corrected = try JSONDecoder().decode(LiveShown.self, from: JSONSerialization.data(withJSONObject: live))
+                #expect(corrected.coachReading == .seats([]) && corrected.reveal(in: content).original == nil)
+            }
             for facts in [offline.reveal, shown.reveal(in: content)] {
                 #expect(facts.result == expected)
                 if tool == "Smoke" {

@@ -28,6 +28,10 @@ class LiveRoundTest {
                 entryAt = record.entryAt, answers = answers, goals = listOf(LiveShown.Mark("clear-with-ability")),
                 reading = LiveShown.Reading(emptyList(), arrivals,
                     sure = tool == "Drone", goalsMet = listOf(false), usedAbility = answers.map { it.seat }))
+            if (expected == GoalResult.Uncertain && tool == "Drone") {
+                val corrected = listOf(offline.copy(coachReading = CoachReading(emptyList())).details, live.copy(choice = JsonArray(emptyList())).details(madeUp))
+                for (facts in corrected) assertEquals("Our reading was too close to call.", facts.ourLine)
+            }
             for (facts in listOf(offline.details, live.details(madeUp))) {
                 assertEquals(expected, facts.result)
                 if (tool == "Smoke") assertTrue("A smoke does not find" in facts.reason.orEmpty())
