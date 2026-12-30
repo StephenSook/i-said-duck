@@ -59,7 +59,8 @@ Run each direction with an iPhone coach and then an Android coach. Use made-up r
 - "Share this card" works for the coach too.
 - The privacy page says that a phone keeps one coach key, and when it goes.
 - We ran two whole rounds from each app against the live site, on an iPhone simulator and an Android emulator. Five web players joined with the codes on the screen and seat 5 never answered. The arrows opened after the wait. We closed each app by force in the middle and came back to the same room.
+- Two faults came up in review. On Android a new invite did nothing while you coached. It now asks first, and a test failed on the old code. On iPhone a refused card did not point to its field. It does now, checked by a build only.
 
 Not done yet: a real iPhone and a real Android phone, VoiceOver, TalkBack, and a room that crosses the match cutoff.
 
-Commits: 378c9ac1aff3, 00a76599423e, 679283056a2a, 0704a0ed82c0, 049dd32dc22f
+Commits: 378c9ac1aff3, 00a76599423e, 679283056a2a, 0704a0ed82c0, 049dd32dc22f, d0ffb1092799
