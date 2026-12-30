@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck
 
 import com.stephensookra.isaidduck.nearby.DeskPhase
+import com.stephensookra.isaidduck.nearby.NearbyCard
 import com.stephensookra.isaidduck.room.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -111,10 +112,9 @@ class PhoneExtrasTest {
         val habit = Habit("made-up", "private", "private", count, count, count, Habit.State.Alive)
         val line = LastLine("Seat 2", "a drone", "on entry", "they move")
         assertEquals(line.text, finishedLine(View.Finished(line, habit, GoalResult.Met)))
-        for (phase in DeskPhase.entries) {
-            if (phase != DeskPhase.CLOSED) assertNull(nearbyLine(phase, "Wait"))
-        }
-        assertEquals("Wait", nearbyLine(DeskPhase.CLOSED, "Wait"))
-        assertNull(nearbyLine(DeskPhase.CLOSED, "isaidduck-nearby:1:abc"))
+        assertNull(nearbyLine(null))
+        val card = NearbyCard("Wait", List(5) { "Stay where you start." })
+        assertEquals("Wait", nearbyLine(card))
+        assertNull(nearbyLine(card.copy(text = "isaidduck-nearby:1:abc")))
     }
 }

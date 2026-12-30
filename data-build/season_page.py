@@ -376,7 +376,8 @@ def approved(folder, practice, sample, left):
             continue
         line = approvals[key]
         need(
-            set(line) == {"by", "at", "print"}
+            set(line) - {"goal"} == {"by", "at", "print"}
+            and line.get("goal", mark_known.GOALS[0]) in mark_known.GOALS
             and line["by"] in mark_known.WHO
             and one in known
             and two in known
@@ -399,6 +400,7 @@ def approved(folder, practice, sample, left):
                     "approvedBy": "person" if line["by"] == "us" else line["by"],
                     "approvedAt": datetime.fromisoformat(line["at"]).date().isoformat(),
                 }
+                | {k: line[k] for k in ("goal",) if k in line}
             )
     need(known.keys() <= ids and approvals.keys() <= keys, "Check unmatched marks or approvals.")
     return records

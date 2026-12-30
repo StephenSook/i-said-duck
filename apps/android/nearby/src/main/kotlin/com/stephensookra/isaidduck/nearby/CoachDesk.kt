@@ -18,6 +18,7 @@ class DeskView(
     val fault: String?,
     val played: Set<String> = emptySet(),
     val taken: Set<Int> = emptySet(),
+    val card: NearbyCard? = null,
 )
 
 class CoachDesk(
@@ -33,6 +34,11 @@ class CoachDesk(
     private var phase = DeskPhase.JOINING
     private var coach: CoachState? = null
     private var played = emptySet<String>()
+    private val ready = mutableSetOf<Long>()
+    private val subscribers = mutableSetOf<Long>()
+    private var key: CardKey? = null
+    private var card: NearbyCard? = null
+    private var packet: String? = null
     private var signedRound: String? = null
     private var fault: String? = null
     private var warned = false
@@ -57,13 +63,24 @@ class CoachDesk(
 
     private fun publish() {
         state = DeskView(codes, link.count, link.state, phase, coach, signedRound, secondsLeft,
-            fault ?: link.fault ?: coach?.fault, played, taken)
+            fault ?: link.fault ?: coach?.fault, played, taken, card)
         show(state)
     }
 
     fun active(foreground: Boolean) = link.active(foreground)
-    private fun received(id: Long, text: String) = step {
+    private fun received(id: Long, text: String) {
+        if (text.startsWith(CardKey.PREFIX)) {
+            if (id in ready && text == key?.let { CardKey.request(it.id) } && subscribers.add(id)) {
+                packet?.let { link.send(id, it) }
+            }
+            return
+        }
+        accept(id, text)
+    }
+
+    private fun accept(id: Long, text: String) = step {
         val next = got(id, text)
+        if (next.fault == null && keyReply(text)) ready.add(id)
         // A seat stays reserved if its phone drops. Only count joins the room accepted.
         if (phase == DeskPhase.JOINING && next.fault == null && next.phonesIn > (coach?.phonesIn ?: 0)) {
             val message = Json.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.content
@@ -75,7 +92,26 @@ class CoachDesk(
         }
         next
     }
-    private fun lost(id: Long) = step { this.lost(id) }
+    private fun lost(id: Long) {
+        ready.remove(id)
+        subscribers.remove(id)
+        step { this.lost(id) }
+    }
+
+    fun finish(decision: NearbyCard) {
+        if (phase != DeskPhase.SHOWN || card != null) return
+        val signer = key ?: return
+        val message = try {
+            signer.sign(decision)
+        } catch (_: java.security.GeneralSecurityException) {
+            fault = "This phone could not sign. Start a new room."
+            return publish()
+        }
+        packet = message
+        card = decision
+        for (id in subscribers) link.send(id, message)
+        publish()
+    }
 
     fun closeJoining() = step(DeskPhase.KEYS) { this.closeJoining() }
     fun startRound(round: String, goals: String) {
@@ -83,7 +119,23 @@ class CoachDesk(
             fault = NO_PHONE
             return publish()
         }
-        step(DeskPhase.DRAWING) { this.startRound(round, goals) }
+        if (card != null) return
+        val signer = try {
+            CardKey()
+        } catch (_: java.security.GeneralSecurityException) {
+            fault = "This phone could not sign. Start a new room."
+            return publish()
+        }
+        val fields = Json.parseToJsonElement(round).jsonObject
+        val marked = JsonObject(fields + ("id" to JsonPrimitive(signer.id)))
+        step(DeskPhase.DRAWING) {
+            val result = this.startRound(marked.toString(), goals)
+            if (result.fault == null) {
+                this@CoachDesk.key = signer
+                subscribers.clear()
+            }
+            result
+        }
     }
     fun nextRound(round: String, goals: String) = startRound(round, goals)
     fun closeRound() = step(DeskPhase.OPENING) { this.closeRound() }
@@ -152,6 +204,11 @@ class CoachDesk(
         clock?.cancel()
         core?.close()
         core = null
+        key = null
+        card = null
+        packet = null
+        ready.clear()
+        subscribers.clear()
         phase = DeskPhase.CLOSED
         codes = emptyList()
         seatCodes = emptyList()

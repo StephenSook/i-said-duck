@@ -38,7 +38,7 @@ export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fau
       {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(example); document.getElementById(id)?.focus() }}>Use an example</button>}
       {!!runs?.length && !!text.trim() && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={id} busy={busy} />}
       <PickGoals picked={picked} onChange={setPicked} />
-      {pair && picked.length === 1 && picked[0] === index && <p className="m-0">{pair.why}</p>}
+      {pair?.why && picked.length === 1 && picked[0] === index && <p className="m-0">{pair.why}</p>}
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
     </form>

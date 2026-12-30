@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck
 
 import com.stephensookra.isaidduck.nearby.DeskPhase
+import com.stephensookra.isaidduck.nearby.NearbyCard
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.appInvite
 
@@ -99,4 +100,4 @@ private fun cardLine(text: String) = text.takeUnless {
 }
 
 internal fun finishedLine(view: View) = (view as? View.Finished)?.text?.let(::cardLine)
-internal fun nearbyLine(phase: DeskPhase, words: String) = if (phase == DeskPhase.CLOSED) cardLine(words) else null
+internal fun nearbyLine(card: NearbyCard?) = card?.text?.let(::cardLine)

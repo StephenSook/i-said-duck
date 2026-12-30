@@ -35,7 +35,7 @@ Each path below is relative to that base. Objects have exactly the fields in the
 | --- | --- |
 | `world.json` | One World for practice |
 | `places.json` | Object with madeUp and places. The latter is the scene id to Place array dictionary from the built sample. Wrap that dictionary at publication time so the walks carry their own flag. |
-| `scenes.json` | Array of SceneRecord, each with scene.madeUp and use set to solo |
+| `scenes.json` | Array of solo records with `scene.madeUp`, `use` set to `solo` and an optional `goal` beside `use`. |
 | `habits.json` | Object with madeUp and habits, an array of Habit for the practice map |
 | `season/habits.json` | Object with madeUp and habits, the additional Habit array. Optional `ownTeam`, `secondHabit`, `ownHabits` and `permissions`. |
 | `maps.json` | Object with madeUp and maps, the additional World array. Optional note string. |
@@ -46,6 +46,8 @@ Each path below is relative to that base. Objects have exactly the fields in the
 Set `ownTeam` to an exact team name from tried or weapons. The built sample uses `"ownTeam":"Teapots"`. Omit it to let the coach choose under **Us**. A coach's choice overrides the file and travels in the link, for example `/habits?view=us&own=The+Swans`. An unknown name in the link asks for a new choice. The opponent filter and habit id never pick our team.
 
 The attacking practice button needs a defence habit with enough rounds and a matching pair in `scenes.json`. Only the built sample has the extra Courtyard pair.
+
+Set each solo round's `goal` to `clear-with-ability`, `ignore` or `go-around`. Omit it to keep the old clearing goal. The goal sets the first sentence and checked answer. A coach can change them. Leave this field out of live room files.
 
 ### Choose examples
 
@@ -73,7 +75,9 @@ Use a new output folder named for the version, such as `v1`, under an existing p
 The site reader checks all nine files before the command puts the folder in place.
 Only a made-up season can go inside this repo. The command writes files locally.
 
-Then run `pnpm --silent data:push --dry-run --from FOLDER` on the packed folder. It checks every file, prints names and sizes, and sends nothing. Only `--send` sends. Match files also need `--names` with a private list outside this repo. [MATCH-FILES.md](MATCH-FILES.md) has every step, the rounds for live rooms and the switch.
+Packing and pushing both try three fixed plans across all solo maps. Each plan must miss at least one round in three. Going around can also meet an ignore goal. A path the check cannot score does not count as a miss. With fewer than three solo rounds, both commands warn and continue.
+
+Then run `pnpm --silent data:push --dry-run --from FOLDER` on the packed folder. It prints the three miss counts and file sizes without sending anything. Only `--send` sends. Match files also need `--names` with a private list outside this repo. [MATCH-FILES.md](MATCH-FILES.md) has every step, the rounds for live rooms and the switch.
 
 ## Transport and failure
 

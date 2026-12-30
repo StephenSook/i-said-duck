@@ -431,15 +431,17 @@ internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: B
     }
 }
 
-fun View.Finished.playerLines(world: World): List<String> {
+fun View.Finished.playerLines(world: World): List<String> =
+    Seat.all.zip(personalLines(world)) { seat, action -> "Seat ${seat.number}. $action" }
+
+fun View.Finished.personalLines(world: World, refused: Set<Seat> = emptySet()): List<String> {
     val now = shown ?: return emptyList()
     fun place(name: String) = if (name.startsWith("The ")) "the " + name.drop(4) else name
     val spot = place(world.nearestPlace(now.notes.spot.middle))
     return Seat.all.map { seat ->
         val arrow = now.arrows.find { it.seat == seat }
-        val action = line.playerLine(seat, spot, arrow?.let { world.stop(it.draft.path.last()) }, arrow?.draft?.hold == true,
-            habit.state == Habit.State.Dead, now.details.calledNotClearing, seat in now.details.clears)
-        "Seat ${seat.number}. $action"
+        line.playerLine(seat, spot, arrow?.let { world.stop(it.draft.path.last()) }, arrow?.draft?.hold == true,
+            habit.state == Habit.State.Dead, now.details.calledNotClearing, seat in now.details.clears, seat in refused)
     }
 }
 

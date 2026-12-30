@@ -13,6 +13,9 @@ import Observation
     private let service: UUID
     private var nextNumber: Int64 = 0
     private var numbers: [UUID: Int64] = [:]
+    private var cardKey: CardKey?
+    private var cardLines: Set<UUID> = []
+    private var packet: String?
     private var readyLines: Set<UUID> = []
 
     public init(line: any NearbyLine = BluetoothLine()) throws {
@@ -44,6 +47,9 @@ import Observation
         line.close()
         numbers.removeAll()
         readyLines.removeAll()
+        cardLines.removeAll()
+        packet = nil
+        cardKey = nil
         room = nil
         state = DeskState()
     }
@@ -67,21 +73,29 @@ import Observation
         if state.page == .reveal, !example.choices(state).isEmpty { state.page = .writing }
     }
 
-    public func finish(_ example: NearbyExample) {
-        guard state.page == .reveal, let card = example.card(state, codes: codes) else { return }
-        end()
-        state.card = card
+    public func finish(_ example: NearbyExample, plan: LastLine) throws {
+        guard state.page == .reveal, let cardKey, cardKey.id == state.round?.round.id else { throw RoomFault.unreadable }
+        let (sheet, decision) = try example.card(state, codes: codes, plan: plan)
+        let message = try cardKey.sign(decision)
+        packet = message
+        state.card = sheet
         state.page = .finished
+        for id in cardLines { line.send(message, to: id) }
     }
 
-    /// Give each round a new ID, including the next round after a reveal.
     public func startRound(_ json: String, goals: String) {
-        guard room != nil else { return }
+        startRound(json, goals: goals, key: nil)
+    }
+
+    func startRound(_ json: String, goals: String, key: CardKey?) {
+        guard room != nil, state.page != .finished else { return }
         guard canStart() else { return }
         guard let round: LiveRound = try? decode(json) else { state.fault = RoomFault.unreadable.rawValue; return }
         apply { room in
             let result = try room.startRound(roundJson: json, goalsJson: goals)
             if result.fault == nil {
+                cardLines.removeAll()
+                cardKey = key
                 state.round = round
                 state.played.insert(round.round.scene.id)
                 state.goalsJSON = goals
@@ -116,6 +130,11 @@ import Observation
             numbers[id] = nextNumber
         case let .got(id, text):
             guard let number = numbers[id] else { return }
+            if text.hasPrefix(CardKey.prefix) {
+                if readyLines.contains(id), let cardKey, text == CardKey.request(cardKey.id),
+                   cardLines.insert(id).inserted, let packet { line.send(packet, to: id) }
+                return
+            }
             apply { room in
                 let step = try room.got(line: number, text: text)
                 // A seat stays reserved if its phone drops. Only count joins the room accepted.
@@ -131,6 +150,7 @@ import Observation
                 return step
             }
         case .gone(let id):
+            cardLines.remove(id)
             readyLines.remove(id)
             guard let number = numbers.removeValue(forKey: id) else { return }
             apply { try $0.lost(line: number) }

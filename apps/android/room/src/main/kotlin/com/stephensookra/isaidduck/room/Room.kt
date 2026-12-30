@@ -47,6 +47,9 @@ sealed interface Step {
     data class Refused(val field: String, val why: String, val fix: String) : Step
 }
 
+val leaveOpenFault = Step.Refused("leftOpen", "This plan does not match an answer you marked.",
+    "Change the words, or tick \"leave this open on purpose\".")
+
 /** What a player may read before drawing. It holds the early count only. The later one waits for the card. */
 data class Notes(val text: String, val early: String, val dates: String, val spot: List<Point>)
 
@@ -99,6 +102,23 @@ data class Shown(
         val first = matches.firstOrNull { it != Goal.GoAround || !stayed }
         if (result != GoalResult.Met || Goal.OneClears in matches) null else TeamPlan.entries.find { it.goal == first }
     }
+    internal fun finalPlan(line: LastLine) = line.copy(leftOpen = result != GoalResult.Met && line.leftOpen)
+
+    fun finishFault(line: LastLine, nearby: Boolean = false): Step.Refused? {
+        val card = finalPlan(line)
+        if (card.leftOpen) return null
+        if (coachReading?.unsure == true) return Step.Refused("leftOpen", Sentences.CANNOT_TELL, "Leave the job open.")
+        if (!reading.canAssign) return leaveOpenFault
+        card.planFault(this, habit)?.let { return it }
+        if (nearby && card.assignedSeat?.let { it in missing } == true) {
+            return Step.Refused("who", "Choose only seats that answered.", "Choose one seat.")
+        }
+        return null
+    }
+
+    fun card(line: LastLine, seenBefore: Boolean = false) =
+        View.Finished(finalPlan(line), habit, result, this, seenBefore, reading.reason)
+
     val suggestedLine: LastLine get() {
         if (team != null) return LastLine("", "a drone", "when we go in", "they move it")
         val who = if (result == GoalResult.Uncertain) "" else clears.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
@@ -336,15 +356,9 @@ class Room private constructor(private val content: Content, private val state: 
 
     private fun finish(line: LastLine): Step {
         if (state.phase != Phase.Revealed) return Step.Refused("phase", "Reveal this round first.", "Then write the last line.")
-        val result = shown.last().result
-        val card = line.copy(leftOpen = result != GoalResult.Met && line.leftOpen)
-        if (!card.leftOpen && now.coachReading?.unsure == true) {
-            return Step.Refused("leftOpen", Sentences.CANNOT_TELL, "Leave the job open.")
-        }
-        if (!card.leftOpen && !shown.last().reading.canAssign) {
-            return Step.Refused("leftOpen", "This plan does not match an answer you marked.", "Change the words, or tick \"leave this open on purpose\".")
-        }
-        if (!card.leftOpen) card.planFault(shown.last(), habit)?.let { return it }
+        val last = shown.last()
+        last.finishFault(line)?.let { return it }
+        val card = last.finalPlan(line)
         return with(Phase.Finished, line = card)
     }
 
@@ -380,7 +394,7 @@ class Room private constructor(private val content: Content, private val state: 
         Phase.Revealed -> View.Revealed(shown.last(), before)
         Phase.Finished -> shown.last().let { last ->
             val seenBefore = shown.dropLast(1).any { it.scene.id == last.scene.id }
-            View.Finished(state.line!!, habit, last.result, last, seenBefore, last.reading.reason)
+            last.card(state.line!!, seenBefore)
         }
     }
 

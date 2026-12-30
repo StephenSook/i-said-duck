@@ -1,6 +1,9 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { madeUp } from '../content.ts'
-import { files } from '../habits/testing.ts'
+import { files, soloFiles } from '../habits/testing.ts'
+import { openingFor } from '../local/opening.ts'
+import { readLink } from '../local/useSteps.ts'
+import * as source from './index.ts'
 import { testResults } from './fields.ts'
 import { seasonOf } from './season.ts'
 
@@ -21,6 +24,33 @@ const repeatedResults = () => {
 
 test('the shipped documents pass every check together', () => {
   expect(seasonOf(sample()).content).toEqual({ ...madeUp, recorded: [] })
+})
+
+test('uploaded goals apply on both maps, old rounds stay clear and links can override', () => {
+  const doc = soloFiles(true)
+  doc.scenes[0]!.goal = 'ignore'
+  doc.scenes[1]!.goal = 'clear-with-ability'
+  doc.scenes[4]!.goal = 'go-around'
+  const selected = vi.spyOn(source, 'selected', 'get').mockReturnValue(seasonOf(doc))
+  try {
+    expect(openingFor('pond-1').goal.how).toBe('ignore')
+    expect(openingFor('pond-3').goal.how).toBe('clear-with-ability')
+    expect(readLink('#round=roof-1&words=Go')!.goals.map(g => g.how)).toEqual(['go-around'])
+    expect(readLink('#round=pond-1&words=Go&goals=clear-with-ability')!.goals.map(g => g.how)).toEqual(['clear-with-ability'])
+  } finally { selected.mockRestore() }
+})
+
+test('only the three solo goal strings pass the exact field check', () => {
+  const doc = sample()
+  const first = doc.scenes[0]!
+  first.goal = 'go-around'
+  expect(seasonOf(doc).content.scenes[0]!.goal).toBe('go-around')
+  for (const goal of ['clear', '', 'ignore ', null, false, 0, ['ignore'], { how: 'ignore' }]) {
+    Object.assign(first, { goal })
+    expect(() => seasonOf(doc)).toThrow()
+  }
+  Object.assign(first, { goal: 'ignore', extra: true })
+  expect(() => seasonOf(doc)).toThrow()
 })
 
 test('old seasons still open, new ones keep the reviewer and check missing movement', () => {

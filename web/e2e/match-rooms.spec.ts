@@ -15,6 +15,7 @@ test.use({ reducedMotion: 'reduce' })
 
 function upload(from: string, rooms: string) {
   const files = soloFiles(false)
+  for (const round of files.scenes.slice(2)) round.goal = 'go-around'
   const roof = files.maps.maps.find(m => m.name === 'rooftops')!
   roof.places.find(p => p.name === 'Roof hatch')!.name = 'Sky door'
   mkdirSync(join(from, 'season'), { recursive: true })

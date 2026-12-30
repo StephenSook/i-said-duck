@@ -49,6 +49,9 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Seat 3. Did not lock."].waitForExistence(timeout: 3))
         press("Back to the arrows")
         press("Finish")
+        let open = app.switches["Leave this open on purpose."].firstMatch
+        if open.waitForExistence(timeout: 2) { tap(open) }
+        press("Make the card")
         press("Done")
     }
 
@@ -132,6 +135,9 @@ import XCTest
         XCTAssertTrue(app.buttons["Show the six digits"].exists)
         replay()
         press("Finish")
+        let open = app.switches["Leave this open on purpose."].firstMatch
+        if open.waitForExistence(timeout: 2) { tap(open) }
+        press("Make the card")
         XCTAssertTrue(app.staticTexts["Read this out loud."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Share this card"].exists)
         XCTAssertTrue(app.buttons["Share as picture"].exists)

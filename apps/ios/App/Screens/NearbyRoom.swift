@@ -151,6 +151,7 @@ struct NearbyPlayer: View {
             .modifier(RoomExtras(player: state.notice(visibleRound: visibleRound)))
             .environment(\.nearbyBar, NearbyBar(player: player))
             .preference(key: RoomActivity.self, value: state.wake)
+            .onChange(of: state.card) { AccessibilityNotification.ScreenChanged().post() }
             .onChange(of: state.page) { AccessibilityNotification.ScreenChanged().post() }
             .onChange(of: phase) { _, next in
                 if next != .inactive { player.setActive(next == .active) }
@@ -218,10 +219,27 @@ struct NearbyPlayer: View {
                     }
             }
         case .reveal:
-            NearbyArrows(round: current.round, me: seat, answers: state.answers, emptyTitle: state.emptyTitle,
-                         rows: state.rows(in: game.map(for: current.round.scene).world),
-                         shown: game.nearbyExample(for: current.round.scene)?.read(state), countdown: state.countdown,
-                         visibleRound: $visibleRound, unopened: state.goals == .notOpened) {} footer: { EmptyView() }
+            let map = game.map(for: current.round.scene)
+            if let card = state.card {
+                let mine = card.personal[seat.rawValue - 1]
+                if let record = map.scenes.first(where: { $0.scene.id == current.round.scene.id }),
+                   let habit = map.habits.first(where: { $0.id == record.habitId }) {
+                    CardPage(nearby: CardSheet(nearby: card.text, habit: habit, shown: nil), mine: mine)
+                } else {
+                    Page(tone: Look.night) {
+                        VStack(alignment: .leading) {
+                            Text(mine).font(.quote)
+                            Text(card.text)
+                            Text(Sentences.madeUp)
+                        }.card()
+                    } footer: { EmptyView() }
+                }
+            } else {
+                NearbyArrows(round: current.round, me: seat, answers: state.answers, emptyTitle: state.emptyTitle,
+                             rows: state.rows(in: map.world),
+                             shown: game.nearbyExample(for: current.round.scene)?.read(state), countdown: state.countdown,
+                             visibleRound: $visibleRound, unopened: state.goals == .notOpened) {} footer: { EmptyView() }
+            }
         default:
             LockedArrow(round: current.round, seat: seat, draft: state.locked ? state.drawing : nil, locked: state.locked)
         }

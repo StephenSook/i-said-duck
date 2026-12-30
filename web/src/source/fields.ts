@@ -60,14 +60,14 @@ const plain = fields<World>(world)
 const map: Check = v => plain(v) || floor(v)
 const path = list(point, 1, 512)
 const walks = fields<Place>({ ...place, routeFrom: fields({ 1: path, 2: path, 3: path, 4: path, 5: path }) })
-const scene = fields<PracticeRecord>({
+const round = {
   schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, 300), roundEndsAt: number(0, 300),
   pickedBecause: text, approvedBy: one('us', 'coach', 'agent', 'person'), approvedAt: nullable(day), use: one('solo'),
   scene: fields<PracticeRecord['scene']>({
     schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, 300), quality, floor: one('footsteps', 'hand'),
     players: list(fields({ ...xy, level, seat: nullable(integer(1, 5)), agent: text, ours: flag, ageSeconds: number(0, 2) }), 5, 10),
   }),
-})
+} satisfies Record<keyof Omit<PracticeRecord, 'goal'>, Check>
 const team = { team: text, map: text, side }
 const ability = { agent: text, ability: text }
 const habit = fields<Habit>({
@@ -120,6 +120,7 @@ const tests: Check = v => object(v) && v.madeUp === false && testResults(v)
 /** Every field of `need`, and any of `may`. */
 const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check => v => object(v) &&
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)
+const scene = withAny(round, { goal: one('clear-with-ability', 'ignore', 'go-around') })
 const change = fields<NonNullable<MainPlayer['change']>>({ changed: nullable(flag), hits: n, rounds: integer(1), from: countDay, to: countDay })
 const main = withAny(holders, { missingMovement: n, change: nullable(change) })
 const optional = (shape: Record<string, Check>): Check => v =>
