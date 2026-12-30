@@ -246,6 +246,16 @@ test('match files need the list of names, and never go into the database on this
   expect(pushSeason(['--from', from, '--names', list, '--send'], { db, say })).toBe(0)
 })
 
+test('a match result from the future is refused here, before a judge could meet it', () => {
+  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  const samePerson = { agreements: 3, pairs: 4, people: 2, rounds: 8, from: '2020-02-01', to: '2020-02-03', countedBy: 'Made-up count' }
+  const dated = (to: string) => change('season/habits.json', data => ({ ...data, tests: { madeUp: false, samePerson: { ...samePerson, to } } }))
+  dated('2020-02-03')
+  expect(checkedSeason(from, 'v1').madeUp).toBe(false)
+  dated('2999-02-03')
+  expect(() => checkedSeason(from, 'v1')).toThrow('A test result has a date after today.')
+})
+
 test.each(['judge', 'room-one', 'saved-one'])('a version folder called %s is refused, because the server uses that address itself', version => {
   expect(() => checkedSeason('content/made-up', version)).toThrow('The site uses this one itself')
 })

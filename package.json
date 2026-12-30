@@ -45,6 +45,7 @@
     "check:facts": "tsx scripts/check_facts.ts",
     "check:look": "pnpm look",
     "check:test": "pnpm test",
+    "check:test-routes": "node --import tsx scripts/check_test_routes.ts",
     "check:server": "pnpm --filter server test",
     "check:site": "pnpm build && pnpm leaks && pnpm size",
     "deploy": "node scripts/deploy.ts",

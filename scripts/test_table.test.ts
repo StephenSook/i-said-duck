@@ -12,6 +12,13 @@ const tests = {
   arrows: { ...span, agreed: 7, target: 6 },
   words: { ...span, sameWords: 3, newWords: 5 },
 }
+const people = { rounds: 8, from: span.from, to: span.to, countedBy: 'Made-up count' }
+const measured = {
+  madeUp: true,
+  samePerson: { ...people, agreements: 3, pairs: 4, people: 2 },
+  otherPeople: { ...people, agreements: 8, pairs: 12, people: 4 },
+  coachTime: { ...people, withPageSeconds: 30, withoutPageSeconds: 45, people: 3 },
+}
 
 test('a file with all six results gives the numbers and both dates for each', () => {
   const { rows } = testTable({ tests })
@@ -24,6 +31,29 @@ test('a file with all six results gives the numbers and both dates for each', ()
   for (const row of rows) {
     expect(row[1]).not.toContain('Not tested yet')
     expect(row[3]).toBe('Feb 1, 2030 to Feb 3, 2030')
+  }
+})
+
+test('agreement and the time of the coach appear once they are measured, with every count and date', () => {
+  const { rows } = testTable({ tests: measured })
+  expect(rows.slice(6).map(row => row.slice(1))).toEqual([
+    ['3 of 4 pairs matched', 'Same words twice, with other rounds between. 2 people, 8 rounds.', 'Feb 1, 2030 to Feb 3, 2030'],
+    ['8 of 12 pairs matched', 'Same words. 4 people, 8 rounds. Two arrows can differ and both be fair.', 'Feb 1, 2030 to Feb 3, 2030'],
+    ['30 seconds with this page, 45 without', 'The middle time. 3 people, 8 rounds of the same kind.', 'Feb 1, 2030 to Feb 3, 2030'],
+  ])
+  for (const key of ['samePerson', 'otherPeople', 'coachTime']) {
+    const one = testTable({ tests: { madeUp: true, [key]: measured[key as 'coachTime'] } }).rows
+    expect(one).toHaveLength(7)
+    expect(one[6]![1]).not.toContain('Not tested yet')
+  }
+})
+
+test('a result that is not complete never shows a number', () => {
+  for (const [key, broken] of [['samePerson', { pairs: undefined }], ['samePerson', { agreements: 5 }], ['otherPeople', { people: 1 }],
+    ['coachTime', { withoutPageSeconds: undefined }], ['coachTime', { withPageSeconds: 0 }], ['coachTime', { to: undefined }]] as const) {
+    const { rows } = testTable({ tests: { madeUp: true, [key]: { ...measured[key], ...broken } } })
+    expect(rows).toHaveLength(7)
+    expect(rows[6]!.slice(1)).toEqual(['Not tested yet', 'The result is not complete.', ''])
   }
 })
 
