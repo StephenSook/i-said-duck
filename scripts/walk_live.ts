@@ -114,7 +114,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       const request = route.request()
       const { origin, pathname } = new URL(request.url())
       // The robot is a normal visitor, so it never opens the judge link.
-      if (origin !== site || pathname.startsWith('/solo/judge/') ||
+      if (origin !== site || pathname.startsWith('/solo/judge') ||
           (request.method() === 'POST' && pathname === '/api/rooms' && ++rooms > 1) ||
           (request.method() === 'POST' && pathname === '/api/sessions' && ++sessions > 1)) {
         unexpected = true
