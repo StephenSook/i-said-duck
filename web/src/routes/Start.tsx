@@ -116,7 +116,6 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
     {canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
       onClick={() => setExample(true)}>Play the example</button>}
     <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
-    {!tour && !passing && <Link to="/#tour" className="button quiet text-base">Watch the whole round (1 minute)</Link>}
   </div>
   const { habit, notes } = view
   const rounds = content === selected?.content && selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
@@ -135,7 +134,10 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
     return () => { for (const event of events) removeEventListener(event, end, true) }
   }, [opens, tour])
   return (
-    <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
+    <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<>
+      <Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>
+      {!tour && !passing && <Link to="/#tour" className="inline-flex min-h-12 items-center text-lg font-black">Watch the whole round (1 minute)</Link>}
+    </>}>
       {canPlay && <Suspense fallback={null}><IdleDemo content={content} sceneId={view.scene.id} open={example} onClose={tryIt => {
         setExample(false)
         const target = tryIt ? main : trigger

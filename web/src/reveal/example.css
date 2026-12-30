@@ -26,6 +26,8 @@
   .example-card { padding: 12px; gap: 8px; }
   .example-play .sentence { font-size: 1.25rem; min-height: 3lh; }
   .example-play .map { max-height: max(128px, 100svh - 352px); }
+  /* Three buttons take two rows here. */
+  .example-dialog .example-play .map { max-height: max(128px, 100svh - 396px); }
   .example-play .big-words { font-size: 1.5rem; }
   .example-play .example-round > div { min-height: 100px; line-height: 1.25; }
   .example-pair { gap: 12px; }
