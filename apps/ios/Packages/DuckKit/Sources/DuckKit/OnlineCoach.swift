@@ -1,0 +1,151 @@
+import Foundation
+
+public extension Goal {
+    var fields: [String: String] {
+        let how = switch self {
+        case .oneClears: "clear-with-ability"
+        case .goAround: "go-around"
+        case .ignore: "ignore"
+        }
+        return ["how": how, "who": self == .oneClears ? "one" : "any", "grade": "best"]
+    }
+}
+
+public enum CoachAction: Encodable, Equatable, Sendable {
+    case pick(String), seal(String, String, [Goal]), reveal(String), next(String), finish(String, LastLine)
+
+    private enum Key: CodingKey { case type, habitId, roundId, wording, goals, who, withWhat, when, skipIf, leftOpen }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        func header(_ type: String, _ id: String) throws {
+            try c.encode(type, forKey: .type)
+            try c.encode(id, forKey: .roundId)
+        }
+        switch self {
+        case .pick(let habit):
+            try c.encode("pick", forKey: .type)
+            try c.encode(habit, forKey: .habitId)
+        case .seal(let id, let wording, let goals):
+            try header("seal", id)
+            try c.encode(wording, forKey: .wording)
+            try c.encode(goals.map(\.fields), forKey: .goals)
+        case .reveal(let id): try header("reveal", id)
+        case .next(let id): try header("next", id)
+        case .finish(let id, let line):
+            try header("finish", id)
+            try c.encode(line.who, forKey: .who)
+            try c.encode(line.withWhat, forKey: .withWhat)
+            try c.encode(line.when, forKey: .when)
+            try c.encode(line.skipIf, forKey: .skipIf)
+            try c.encode(line.leftOpen, forKey: .leftOpen)
+        }
+    }
+}
+
+public enum CoachPage: Sendable {
+    case lobby([ServerMsg.Place], [Choice])
+    case writing(Round, LiveShown?)
+    case waiting(Round, locked: Int, said: Int, revealFrom: Date)
+
+    public struct Choice: Decodable, Identifiable, Sendable {
+        public let id, team, map, side, ability: String
+        public let early: Count
+    }
+
+    /// The room keeps the real time. A slow phone clock must not hold the button longer than the 30 seconds.
+    func opening(after old: CoachPage?, at now: Date) -> CoachPage {
+        guard case .waiting(let round, let locked, let said, let from) = self else { return self }
+        var opens = min(from, now.addingTimeInterval(30))
+        if case .waiting(let same, _, _, let earlier) = old, same.id == round.id { opens = min(opens, earlier) }
+        return .waiting(round, locked: locked, said: said, revealFrom: opens)
+    }
+
+    func includesMatch(packed: Set<String>) -> Bool {
+        switch self {
+        case .lobby(_, let choices): choices.contains { !packed.contains($0.map) }
+        case .writing(let round, let before): !round.scene.madeUp || before?.round.scene.madeUp == false
+        case .waiting(let round, _, _, _): !round.scene.madeUp
+        }
+    }
+}
+
+extension CoachAction {
+    func fits(_ page: CoachPage?, _ view: ServerMsg.View?, at now: Date) -> Bool {
+        switch (self, page, view) {
+        case (.pick(let id), .lobby(_, let choices), _): choices.contains { $0.id == id }
+        case (.seal(let id, _, let goals), .writing(let round, _), _): id == round.id && !goals.isEmpty
+        case (.reveal(let id), .waiting(let round, let locked, _, let from), _):
+            id == round.id && (locked == Seat.allCases.count || now >= from)
+        case (.next(let id), _, .revealed(let shown, _, _)), (.finish(let id, _), _, .revealed(let shown, _, _)):
+            id == shown.round.id
+        default: false
+        }
+    }
+}
+
+// Only a coach connection can decode these pages. Shared results use the player decoder.
+struct CoachReply: Decodable {
+    let event: LiveSeat.Event
+    private enum Key: CodingKey {
+        case type, role, token, view, phase, seats, habits, roundId, scene, notes, before, round, lockedCount, reasonCount, revealFrom
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        let invalid = CocoaError(.fileReadCorruptFile)
+        switch try c.decode(String.self, forKey: .type) {
+        case "welcome":
+            guard try c.decode(String.self, forKey: .role) == "coach" else { throw invalid }
+            event = .coachWelcome(try c.decode(String.self, forKey: .token))
+        case "refused": event = .message(.refused(try Refusal(from: decoder)))
+        case "view":
+            let v = try c.nestedContainer(keyedBy: Key.self, forKey: .view)
+            switch try v.decode(String.self, forKey: .phase) {
+            case "lobby":
+                let seats = try v.decode([ServerMsg.Place].self, forKey: .seats)
+                let choices = try v.decode([CoachPage.Choice].self, forKey: .habits)
+                guard seats.map(\.seat).sorted() == Seat.allCases,
+                      seats.allSatisfy({ $0.joined == ($0.code == nil) }),
+                      Set(choices.map(\.id)).count == choices.count else { throw invalid }
+                event = .coachView(.lobby(seats, choices))
+            case "writing":
+                let scene = try v.decode(PublicScene.self, forKey: .scene)
+                let notes = try v.decode(Notes.self, forKey: .notes)
+                guard scene.players.compactMap(\.seat).sorted() == Seat.allCases, scene.players.count <= 10,
+                      scene.players.allSatisfy({ validPoint($0.at) && validLevel($0.level ?? 0) }),
+                      (3...512).contains(notes.spot.count), notes.spot.allSatisfy(validPoint) else { throw invalid }
+                let round = Round(id: try v.decode(String.self, forKey: .roundId), scene: scene, notes: notes, wording: "")
+                event = .coachView(.writing(round, try v.decode(LiveShown?.self, forKey: .before)))
+            case "coach-waiting":
+                let round = try v.decode(LiveRound.self, forKey: .round)
+                let locked = try v.decode(Int.self, forKey: .lockedCount)
+                let said = try v.decode(Int.self, forKey: .reasonCount)
+                let date = try v.decode(String.self, forKey: .revealFrom)
+                guard (0...5).contains(locked), (0...locked).contains(said) else { throw invalid }
+                let from = try Date(date, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon))
+                event = .coachView(.waiting(round.round, locked: locked, said: said, revealFrom: from))
+            case "revealed", "finished": event = .message(try ServerMsg(from: decoder))
+            default: throw invalid
+            }
+        default: throw invalid
+        }
+    }
+}
+
+extension RevealFacts {
+    public var finishReason: String? { reason }
+    public var canAssign: Bool {
+        !arrows.isEmpty && result != .missed && coachReading != .unsure && goalsMet.contains(true)
+    }
+    public var team: TeamPlan? {
+        let matches = zip(goals, goalsMet).compactMap { $1 ? $0 : nil }
+        guard canAssign, result == .met, !matches.contains(.oneClears) else { return nil }
+        let stayed = arrows.allSatisfy(\.hold)
+        switch matches.first(where: { $0 != .goAround || !stayed }) {
+        case .goAround: return .goAround
+        case .ignore: return .ignore
+        default: return nil
+        }
+    }
+}

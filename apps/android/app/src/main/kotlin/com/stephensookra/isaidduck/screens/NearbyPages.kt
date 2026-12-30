@@ -183,9 +183,9 @@ private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
 }
 
 @Composable
-private fun ShareSeat(code: String) {
+internal fun ShareSeat(code: String, label: String = "Send this code") {
     val context = LocalContext.current
-    QuietButton("Send this code") {
+    QuietButton(label) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code)
         // Keep Copy in the system chooser sensitive too.
         val sensitive = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE

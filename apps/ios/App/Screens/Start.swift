@@ -32,6 +32,14 @@ struct Start: View {
                     .card()
                 }
             }
+            VStack(alignment: .leading, spacing: 4) {
+                if game.sentence == nil { Button("Use my words") { game.edit(sentence) } }
+                Button("Play with no internet") {
+                    game.hosting = true
+                    game.joining = true
+                }
+                if !game.site.origin.isEmpty { OnlineHostButton() }
+            }.buttonStyle(.quiet)
             RecordingChoices(runs: recordings)
         } footer: {
             VStack(spacing: 0) {
@@ -41,7 +49,7 @@ struct Start: View {
                 }.buttonStyle(.main)
                     .focused($focus, equals: .draw)
                     .accessibilityFocused($spoken, equals: .draw)
-                // The example stands here, so somebody who opens the app sees it without scrolling.
+                // The example and the way into a room stand here, so nobody has to scroll to find them.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 24) { others }
                     VStack(spacing: 0) { others }
@@ -68,19 +76,12 @@ struct Start: View {
     }
 
     @ViewBuilder private var others: some View {
-        if game.sentence == nil {
-            if writing.scene.id == game.content.scenes.first?.scene.id {
-                Button("Play the example") { tryIt = false; playing = true }
-                    .focused($focus, equals: .play)
-                    .accessibilityFocused($spoken, equals: .play)
-            }
-            Button("Use my words") { game.edit(sentence) }
+        if game.sentence == nil && writing.scene.id == game.content.scenes.first?.scene.id {
+            Button("Play the example") { tryIt = false; playing = true }
+                .focused($focus, equals: .play)
+                .accessibilityFocused($spoken, equals: .play)
         }
         Button(game.site.canJoin ? "Join a room" : "Join with no internet") { game.joining = true }
-        Button("Play with no internet") {
-            game.hosting = true
-            game.joining = true
-        }
     }
 
     private var habit: some View {
@@ -240,5 +241,46 @@ struct SentenceField: View {
                 Text("Your voice stays on this phone.").font(.small)
             }
         }
+    }
+}
+
+private struct OnlineHostButton: View {
+    @Environment(Game.self) private var game
+    @State private var previous: CoachTicket?
+    @State private var choose = false
+    @State private var opening = false
+    @State private var fault: Refusal?
+
+    var body: some View {
+        Button(opening ? "Opening room" : "Coach a room online") {
+            fault = nil
+            do {
+                previous = try RoomLine.previousCoach(site: game.site)
+                if previous == nil { opening = true } else { choose = true }
+            } catch {
+                fault = Refusal(why: "Could not read your room.", fix: "Try again or use Forget rooms.")
+            }
+        }
+        .disabled(opening)
+        .confirmationDialog("You have an online room.", isPresented: $choose, titleVisibility: .visible) {
+            if let previous { Button("Return to room") { enter(previous) } }
+            Button("Replace with a new room", role: .destructive) { opening = true }
+        }
+        .task(id: opening) {
+            guard opening else { return }
+            defer { opening = false }
+            do {
+                let ticket = try await CoachTicket.open(at: game.site)
+                if !Task.isCancelled && !game.joining { enter(ticket) }
+            } catch let error as Refusal { fault = error }
+            catch { fault = Refusal(why: "Could not open the room.", fix: "Check your connection and try again.") }
+        }
+        if let fault { Fault(why: fault.why, fix: fault.fix) }
+    }
+
+    private func enter(_ ticket: CoachTicket) {
+        game.line = RoomLine(coach: ticket, saved: game.saved, content: game.content)
+        game.joining = true
+        previous = nil
     }
 }

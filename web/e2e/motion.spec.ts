@@ -1,10 +1,39 @@
 import { expect, test, type Page } from '@playwright/test'
-import { TAB } from './help.ts'
+import { frameLimit, frameShareLimit, longestFrameLimit } from '../../scripts/check_size.ts'
+import { pick, press, TAB } from './help.ts'
 
 const path = '/look/kit'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const pose = (page: Page, selector: string) => page.locator(selector).evaluateAll(nodes =>
   nodes.map(n => [getComputedStyle(n).transform, getComputedStyle(n).opacity]))
+type FrameWindow = Window & { frameTimes?: Promise<number[]> }
+/** Counts frames from just before the press, so a slow first picture counts too. */
+async function frameTimes(page: Page, act: () => Promise<void>) {
+  await page.evaluate(async () => {
+    const next = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
+    let before = await next()
+    const started = before
+    ;(window as FrameWindow).frameTimes = (async () => {
+      const frames: number[] = []
+      while (before - started < 2700) {
+        const now = await next()
+        frames.push(now - before)
+        before = now
+      }
+      return frames
+    })()
+  })
+  await act()
+  return page.evaluate(() => (window as FrameWindow).frameTimes!)
+}
+function smooth(name: string, frames: number[]) {
+  const slow = frames.filter(frame => frame > frameLimit).length
+  const worst = Math.max(...frames)
+  console.log(`${name}: ${frames.length} frames, ${slow} over ${frameLimit} ms, worst ${worst.toFixed(1)} ms`)
+  expect(frames.length, 'at least 60 frames were counted').toBeGreaterThanOrEqual(60)
+  expect(worst, 'no frame was over the maximum').toBeLessThanOrEqual(longestFrameLimit)
+  expect(slow / frames.length, 'no more than the allowed share of frames was slow').toBeLessThanOrEqual(frameShareLimit)
+}
 
 test('kit stays out of the first page', async ({ page }) => {
   await page.goto('/')
@@ -132,6 +161,29 @@ test('4x CPU frame intervals and layout shifts', async ({ page }, info) => {
   // Linux moves a letter by a part of a pixel now and then, which scores about 0.000004. Nobody can see that.
   // 0.001 is one hundredth of the 0.1 that counts as a good page.
   expect(stats.shifts.reduce((a, b) => a + b, 0)).toBeLessThan(0.001)
+})
+
+test('laptop frames stay smooth while arrows open and play back', async ({ page }, info) => {
+  // CI keeps the slow-phone LCP check. Frame smoothness is a laptop promise, so MOTION_CHECK=1 runs its exact table limits on a person's laptop instead of inventing easier numbers for CI's missing graphics card.
+  test.skip(!process.env.MOTION_CHECK, 'Run on a laptop with MOTION_CHECK=1')
+  test.skip(info.project.name !== 'laptop')
+  test.skip(info.project.use.browserName !== 'chromium')
+  test.setTimeout(120_000)
+  const places = ['Back yard', 'Back yard', 'Home wall', 'Home wall', 'Long gate']
+  for (let run = 1; run <= 3; run++) {
+    await page.goto('/')
+    await page.evaluate(() => sessionStorage.clear())
+    await page.reload()
+    await press(page, 'Draw what you would do')
+    for (const place of places) {
+      await pick(page, place)
+      await press(page, 'Lock my arrow')
+    }
+    smooth(`Reveal ${run}`, await frameTimes(page, () => press(page, 'Skip')))
+    await expect(page.getByRole('button', { name: 'Change the words' })).toBeVisible()
+    smooth(`Play it back ${run}`, await frameTimes(page, () => press(page, 'Play it back')))
+    await expect.poll(async () => Number(await page.getByRole('slider').inputValue())).toBeGreaterThan(0)
+  }
 })
 
 test('ten seeded interruptions per move', async ({ page }, info) => {

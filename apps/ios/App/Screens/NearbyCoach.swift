@@ -248,7 +248,7 @@ struct NearbyCoach: View {
     }
 }
 
-private struct SeatCode: View {
+struct SeatCode: View {
     let text: String
     let number: Int
     @Environment(\.scenePhase) private var phase

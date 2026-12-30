@@ -87,6 +87,15 @@ private struct MapKey: Hashable, Sendable {
     /// Keep season drawings, pending locks and both copies of the last line out of persistent storage.
     public func sync(_ player: inout LiveSeat, saved: SavedPlay) -> FinishedLine? {
         if player.status == .stopped { end(); return nil }
+        if player.coaching {
+            madeUp = !player.hasMatch
+            if case .writing(let round, _) = player.coachPage { show([MapKey(round)]) }
+            if let view = player.view {
+                if player.status == .finished { player.finishDisplay(on: current) }
+                show(view)
+            }
+            return nil
+        }
         if player.status == .finished {
             // A fresh connection can see the card without ever seeing the floor.
             let recovered = keys.isEmpty && packedSeat != nil && packedSeat == player.seat
@@ -127,6 +136,10 @@ private struct MapKey: Hashable, Sendable {
         case .lobby, .waiting: next = []
         case .finished: end(); return
         }
+        show(next)
+    }
+
+    private func show(_ next: [MapKey]) {
         guard next != keys else { return }
         task?.cancel()
         task = nil

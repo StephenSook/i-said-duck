@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stephensookra.isaidduck.BuildConfig
 import com.stephensookra.isaidduck.Card
 import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
@@ -73,7 +74,7 @@ fun Modifier.picture(words: String) = clearAndSetSemantics {
 }
 
 @Composable
-fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit) {
+fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit, online: () -> Unit = {}) {
     val context = LocalContext.current
     val original = writing.scene.id == game.first.scenes.first().scene.id
     val runs = remember(original, context) {
@@ -116,14 +117,14 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
     Page(
         "${writing.opening.team} on ${game.content.mapName}.", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
         footer = {
-            // The example stands here, so somebody who opens the app sees it without scrolling.
+            // The example and the way into a room stand here, so nobody has to scroll to find them.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.focusRequester(draw).focusProperties { canFocus = true }) {
                     MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
                     if (original && desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
-                    if (desk.sentence == null) QuietButton("Use my words", colour = Paint.ink) { game.editWords(wording) }
+                    QuietButton("Join a room", colour = Paint.ink, onClick = join)
                 }
             }
         },
@@ -151,8 +152,9 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
             Fault(game.refusal)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            QuietButton("Join a room", colour = Paint.ink, onClick = join)
+            if (desk.sentence == null) QuietButton("Use my words", colour = Paint.ink) { game.editWords(wording) }
             QuietButton("Play with no internet", colour = Paint.ink, onClick = host)
+            if (BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Coach a room online", colour = Paint.ink, onClick = online)
         }
         if (runs == null) Text(Recording.REFUSAL)
         else if (runs.isNotEmpty()) {

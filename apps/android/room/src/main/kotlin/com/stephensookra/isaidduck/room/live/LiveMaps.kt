@@ -39,6 +39,8 @@ class LiveMaps(private val packed: Content, private val load: LoadFloor, private
     fun earlier(round: LiveShown): Floor? = packedFor(round.scene) ?: previous[Turn(round.id, round.scene)]
         ?: floor?.takeIf { it.fits(round.scene) }
 
+    fun showWriting(page: CoachPage.Writing) = showTurn(Turn(page.roundId, page.scene))
+
     fun show(view: View?) {
         val next = when (view) {
             is View.Drawing -> Turn(view.round.id, view.round.scene)
@@ -46,6 +48,10 @@ class LiveMaps(private val packed: Content, private val load: LoadFloor, private
             is View.Revealed -> Turn(view.now.id, view.now.scene)
             else -> null
         }
+        showTurn(next)
+    }
+
+    private fun showTurn(next: Turn?) {
         if (next == turn) return
         val old = turn
         val last = floor

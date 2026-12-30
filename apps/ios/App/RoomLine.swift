@@ -102,7 +102,7 @@ private struct Locked {
         var ok = true
         for item in items {
             guard let name = item[kSecAttrAccount as String] as? String else { continue }
-            if ["last room", "damaged link", "damaged seat"].contains(name) ||
+            if ["last room", "damaged link", "damaged seat", "online coach"].contains(name) ||
                 name.wholeMatch(of: #/wss?://[^/]+/api/rooms/[a-zA-Z0-9_-]{22}/socket/#) != nil {
                 if !Locked(name: name).remove() { ok = false }
             }
@@ -157,7 +157,7 @@ private struct Locked {
         left = true
         maps.end()
         handle(.pause)
-        saved.leave(key.invite)
+        if !player.coaching { saved.leave(key.invite) }
     }
 
     private let link: String
@@ -193,6 +193,32 @@ private struct Locked {
         super.init()
     }
 
+    private static let coachKey = Locked(name: "online coach")
+    private(set) var ticket: CoachTicket?
+
+    static func previousCoach(site: RoomSite) throws -> CoachTicket? {
+        guard let record = try coachKey.read() else { return nil }
+        return try CoachTicket(saved: record, site: site)
+    }
+
+    init(coach: CoachTicket, saved: SavedPlay, content: Content) {
+        self.saved = saved
+        key = SeatKey(invite: coach.invite)
+        link = ""
+        ticket = coach
+        maps = LiveMaps(content: content, invite: coach.invite)
+        player = LiveSeat(coachToken: coach.token, hasMatch: coach.hasMatch,
+                          packedMaps: Set(content.examples.map { $0.world.name }))
+        super.init()
+        saveCoach()
+    }
+
+    private func saveCoach() {
+        if let ticket, !Self.coachKey.write(ticket.record(match: player.hasMatch)) {
+            saved.tell("Could not save this room. Keep the app open.")
+        }
+    }
+
     private var seatToken: String?
 
     private func saveSeat(_ token: String) {
@@ -211,7 +237,7 @@ private struct Locked {
         defer { roundAlerts.update(left ? nil : player.drawingID) }
         timer?.cancel()
         #if DEBUG
-        if case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
+        if !player.coaching, case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
            case .message(.view(let view)) = LiveSeat.frame(#"{"type":"view","view":\#(json)}"#) {
             _ = player.step(.start, at: now)
             _ = player.step(.message(.welcome(.one, "made-up")), at: now)
@@ -221,9 +247,11 @@ private struct Locked {
             return
         }
         #endif
+        let hadMatch = player.hasMatch
         let effects = player.step(event, at: now)
+        if player.hasMatch && !hadMatch && !player.matchEnded { saveCoach() }
         switch event {
-        case .submit(.lock), .submit(.reason), .message(.view), .message(.refused):
+        case .coachView, .submit(.lock), .submit(.reason), .message(.view), .message(.refused):
             sync()
         default: break
         }
@@ -246,6 +274,9 @@ private struct Locked {
             case .save(let token):
                 seatToken = token
                 saveSeat(token)
+            case .forget where player.coaching:
+                ticket = nil
+                if !Self.coachKey.remove() { saved.tell("Could not remove the saved room.") }
             case .forget:
                 seatToken = nil
                 LastRoom.writes.forget(invite.socket)
@@ -255,6 +286,8 @@ private struct Locked {
                 let removed = LastRoom.forget(link)
                 if !key.forget() || !removed { saved.tell(LastRoom.writeFailed) }
             case .ping: send("ping")
+            case .post(let action):
+                if let data = try? JSONEncoder().encode(action) { send(String(decoding: data, as: UTF8.self)) }
             case .send(let message):
                 if let data = try? JSONEncoder().encode(message) { send(String(decoding: data, as: UTF8.self)) }
             }
@@ -292,7 +325,7 @@ private struct Locked {
                 // The delegate gets the close code, even if receive failed first.
                 guard case .success(let frame) = result else { return }
                 if case .string(let text) = frame {
-                    if let event = LiveSeat.frame(text) { self.handle(event) }
+                    if let event = self.player.event(text) { self.handle(event) }
                 } else { self.handle(.unreadable) }
                 self.receive(task)
             }

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct RoomSite {
+public struct RoomSite: Sendable {
     public let origin: String
     public let local: Bool
     public var canJoin: Bool { local || !origin.isEmpty }
@@ -22,6 +22,8 @@ public struct RoomSite {
     The room makes a seat key for you. Your device sends it back each time you rejoin.
 
     Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.
+
+    Keychain keeps the last online room you coach until you finish it or open another one. Forget rooms removes it too.
 
     Keychain holds a code and key for each room and the last link you used. It marks your seat if the last map came with the app. Keys have no time limit. The app removes a seat when it sees the room end. Tap Forget rooms to remove them all.
 

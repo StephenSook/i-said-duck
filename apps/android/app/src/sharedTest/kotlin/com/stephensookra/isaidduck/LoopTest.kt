@@ -187,7 +187,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Same words. Five ways.")
         sees("30 of 50 rounds")
         sees("Alarm box, 30 of 50")
-        val actions = listOf("Draw what you would do", "Play the example", "Use my words")
+        val actions = listOf("Draw what you would do", "Play the example", "Join a room")
         val order = actions.map { everythingSaid.indexOf(it) }
         assertTrue(order.first() >= 0 && order.zipWithNext().all { (a, b) -> a < b })
         sees("For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?")

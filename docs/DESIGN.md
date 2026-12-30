@@ -53,7 +53,8 @@ The story page is the one exception. It goes through sun, coral, paper and mint 
 ## Letters
 
 - Big titles use Google Sans Flex in capitals, stretched 1.35 times tall. The web font fixes width at 25, weight at 1000 and roundness at 100. Check the gaps inside a, e, g, s, B, R, 8 and 6 at both first title sizes. Body text uses Nunito.
-- Both are self-hosted, with their licences beside them.
+- The counting tables on the habits page use JetBrains Mono for their numbers, so the digits line up. It is used for digits only. The big count stays in Nunito: the lighter digits made it weaker.
+- All three fonts are self-hosted, with their licences beside them.
 - A normal heading always holds the words. Titles sit left. Capitals are for giant titles only.
 - A title is rejected if a letter closes up, if it is cut off, or if it breaks at 200% zoom or on a 360 px phone.
 
@@ -148,6 +149,10 @@ Loading keeps its final size. Empty shows the button that fills it. An error say
 | Everything on first load | 900 KB |
 | First button, slow phone | 2.5 s |
 | First button, laptop | 1.0 s |
+| Largest picture or text, slow phone | 2.5 s |
+| Animation frame limit | 34 ms |
+| Frames above animation frame limit | 5 % |
+| Longest animation frame | 200 ms |
 | Tracking and cookie boxes | None |
 
 Sizes are compressed. Fonts have their own row because the button does not wait for them: the words show in a font of the device until ours arrive. A test holds the fonts back and presses the button.

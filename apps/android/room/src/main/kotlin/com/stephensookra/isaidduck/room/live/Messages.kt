@@ -156,7 +156,7 @@ data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, 
     }
 }
 
-private fun PublicScene.checkSeats() {
+internal fun PublicScene.checkSeats() {
     require(!map.isNullOrBlank() && map.length <= 256 && id.length <= 256)
     require(players.size <= 10 && players.all { it.at.inBounds && it.level in -9..9 })
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)

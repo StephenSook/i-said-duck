@@ -14,11 +14,11 @@ const sections = [
   },
   {
     title: 'Saved sessions', seat: 3, doing: 'sees', ground: 'bg-mint',
-    text: 'Revealed rounds, cards and the last 50 visitor answers stay until deleted. Link holders can lock to see answers.',
+    text: 'Revealed rounds, cards and the last 50 visitor answers stay until deleted.',
   },
   {
     title: 'Delete a session', seat: 4, doing: 'waits', ground: 'bg-sun',
-    text: 'In the same browser, press "Delete this session", then "Yes, delete it". Hosting history lasts 30 days.',
+    text: 'Press "Delete this session" in the same browser. Hosting history lasts 30 days.',
   },
 ] as const
 
@@ -42,14 +42,14 @@ export function Privacy() {
       <div className="mt-16 grid gap-4 pt-6">
         <h2 className="m-0 text-2xl leading-tight font-black">Phone apps</h2>
         <p className="m-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves when read.</p>
-        <p className="m-0">Android keeps links and seat keys for up to four live rooms. They expire 24 hours after their last save.</p>
-        <p className="m-0">On iPhone and iPad, seat keys have no time limit. "Forget rooms" clears live keys, codes and last link.</p>
-        <p className="m-0">Offline rooms use Bluetooth and camera. The microphone types words, never saves sound. On every phone, the room file and its key stay until you leave that room.</p>
+        <p className="m-0">Android keeps links and seat keys for up to four live rooms, and one coach key. They expire 24 hours after their last save.</p>
+        <p className="m-0">On iPhone and iPad, seat keys have no time limit. Coach keys go when you finish. "Forget rooms" clears live keys, codes and links.</p>
+        <p className="m-0">Offline rooms use Bluetooth. The camera reads codes and cards, never saves pictures. The microphone types words, never saves sound. On every phone, the room file and its key stay until you leave that room.</p>
         <h3 className="mt-4 mb-0 text-xl leading-tight font-black">What others may see</h3>
         <ul className="m-0 grid list-none gap-3 p-0">
-          <li><strong>Widget.</strong> Anyone who sees your widget can read your last finished line. The next card replaces it. On iPhone, "Clear the widget" removes it.</li>
-          <li><strong>Lock screen.</strong> Room updates are off by default. They show how many locked. They never show your words or arrows.</li>
-          <li><strong>NFC tag.</strong> Android coaches can write the player link to a tag. Anyone with that tag can use the link.</li>
+          <li><strong>Widget.</strong> Anyone who sees your widget can read your last finished line. The next replaces it. On iPhone, "Clear the widget" removes it.</li>
+          <li><strong>Lock screen.</strong> Room updates, off by default, show how many locked. They never show your words or arrows.</li>
+          <li><strong>NFC tag.</strong> Android coaches can write player links to tags. Anyone with that tag can use the link.</li>
           <li><strong>Backups.</strong> iPhone and iPad backups may include practice and live drafts. Android backups never do.</li>
         </ul>
         <p className="mt-4 mb-0">Questions? <a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>

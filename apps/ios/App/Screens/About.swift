@@ -33,7 +33,8 @@ struct About: View {
                         return .handled
                     })
                 if noBrowser { Text("No browser is available.") }
-                section("Room with no internet", "The camera scans the code. You can paste it instead. Bluetooth connects the phones. The coach keeps the room in memory. Your phone saves the room and your drawing outside backups until you tap Leave room or Leave it. A damaged file can leave a key in Keychain.")
+                section("Camera", "Scan a seat code or see the arrows on the printed card. You can paste the code or use the table instead. The app never saves or sends camera pictures.")
+                section("Room with no internet", "Bluetooth connects the phones. The coach keeps the room in memory. Your phone saves the room and your drawing outside backups until you tap Leave room or Leave it. A damaged file can leave a key in Keychain.")
                 if let privacy = game.site.privacy {
                     Link("Privacy policy", destination: privacy).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
                 }

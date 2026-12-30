@@ -11,7 +11,7 @@ function limit(label: string, unit: string) {
   const row = book.split('\n').find((line) => line.startsWith('| ' + label))
   const value = Number(row?.split('|')[2]?.trim().split(' ')[0])
   if (!value || !row?.includes(' ' + unit)) throw Error('Missing limit for ' + label)
-  return value * 1000
+  return unit === 'ms' ? value : unit === '%' ? value / 100 : value * 1000
 }
 export const budgets = {
   critical: limit('Sent before the first button works', 'KB'),
@@ -21,6 +21,10 @@ export const budgets = {
 }
 export const phoneLimit = limit('First button, slow phone', 's')
 export const laptopLimit = limit('First button, laptop', 's')
+export const lcpLimit = limit('Largest picture or text, slow phone', 's')
+export const frameLimit = limit('Animation frame limit', 'ms')
+export const frameShareLimit = limit('Frames above animation frame limit', '%')
+export const longestFrameLimit = limit('Longest animation frame', 'ms')
 
 const isScript = (path: string) => /\.m?js$/i.test(path)
 const isText = (path: string) => /\.(m?js|css|html)$/i.test(path)
