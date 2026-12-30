@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { check, menu, type Look, type Note } from './count.ts'
+import { check, menu, smallSample, type Look, type Note } from './count.ts'
 import type { HabitData } from './join.ts'
 import { AbilityOptions, Choose } from './Filters.tsx'
 import { near, nice, period, plain, rate } from './say.ts'
@@ -66,11 +66,12 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
   )
 }
 
-function Verdict({ note, data, onShow }: { note: Note | null; data: HabitData; onShow: Show }) {
+export function Verdict({ note, data, onShow }: { note: Note | null; data: HabitData; onShow: Show }) {
   if (!note) return <div className="hb-open" data-note="unmatched"><b>Could not match this line.</b></div>
   const { word, habit, elsewhere } = check(note, data)
+  const label = word === 'no-count' ? WORD[word] : !habit!.later.rounds ? 'Not tested yet.' : smallSample(habit!) ? 'Too few rounds.' : WORD[word]
   return <div className="hb-open" data-note={word}>
-    <b className="text-xl">{WORD[word]}</b>
+    <b className="text-xl">{label}</b>
     {word === 'gone' && <span>Your notes on {note.team} are out of date.</span>}
     {word === 'no-count'
       ? <span>{elsewhere ? `We count their ${plain(note.ability)} near ${near(middle(habit!.spot), note.map, data)}, not near ${note.place}.` : `We have no habit for the ${nice(note.ability)} of ${note.team} here, so we cannot say.`}</span>

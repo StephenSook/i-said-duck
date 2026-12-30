@@ -51,12 +51,12 @@ test('with extra filters, a count of one spot is not called a count of the whole
 
 test('alive, unclear and dead each have their own words', () => {
   const words = [
-    holds({ ...habit([[30, 50]], [[12, 20]]), state: 'alive' }), holds({ ...habit([[30, 50]], [[5, 20]]), state: 'unclear' }),
-    holds({ ...habit([[30, 50]], [[1, 20]]), state: 'dead' }),
+    holds({ ...habit([[15, 25], [15, 25]], [[12, 20]]), state: 'alive' }), holds({ ...habit([[15, 25], [15, 25]], [[5, 20]]), state: 'unclear' }),
+    holds({ ...habit([[15, 25], [15, 25]], [[1, 20]]), state: 'dead' }),
   ].map((w) => w.word)
   expect(words).toEqual(['Still there.', 'Not clear.', 'Mostly gone.'])
   // The people who did it may have left, so the page must not say that they still do it.
-  const left = holds({ ...habit([[30, 50]], [[12, 20]]), state: 'alive', roster: 'changed' })
+  const left = holds({ ...habit([[15, 25], [15, 25]], [[12, 20]]), state: 'alive', roster: 'changed' })
   expect(left).toEqual({ word: 'It was still there.', more: 'But the team name or the five players changed. Look again before you plan on it.' })
 })
 

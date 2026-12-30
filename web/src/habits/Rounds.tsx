@@ -62,7 +62,7 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
   const { id, map } = habit
   const change = later && turn(habit)
   const practice = data.ready.includes(id) || (!data.permissions && id === ourTurret)
-    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
+    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>{later && habit.state === 'dead' ? 'Try an old round on the 3D table' : 'Try this habit on the 3D table'}</Link>
     : <p className="m-0 text-base">No 3D round for this habit.</p>
   const examples = roundExamples(boxes, true, data.permissions)
   const miss = roundExamples(boxes, false, data.permissions)[0]
