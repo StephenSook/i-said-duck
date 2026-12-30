@@ -6,6 +6,33 @@ public enum PhoneHints {
     }
 }
 
+@MainActor public final class RoundAlerts {
+    private var seen = Set<String>()
+    private var showing: String?
+    public init() {}
+    public var show: ((Bool) -> Void)?
+    public var away = false {
+        didSet { if !away { update(nil) } }
+    }
+
+    public func update(_ drawing: String?) {
+        if let drawing, seen.insert(drawing).inserted, away {
+            showing = drawing
+            show?(true)
+        } else if let showing, showing != drawing {
+            self.showing = nil
+            show?(false)
+        }
+    }
+}
+
+extension LiveSeat {
+    public var drawingID: String? {
+        guard status != .stopped, case .drawing(let current, nil, _) = view, pending == nil else { return nil }
+        return current.round.id
+    }
+}
+
 extension LockNotice {
     public func showKeepOpen(waiting: Bool) -> Bool {
         waiting && self != .opened

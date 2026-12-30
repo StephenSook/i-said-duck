@@ -141,21 +141,17 @@ struct NearbyPlayer: View {
     let player: PlayerRoom
     @Environment(Game.self) private var game
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var phase
     @State private var asking = false
     @State private var visibleRound: String?
     private var state: PlayerState { player.state }
 
     var body: some View {
         page
-            .modifier(RoomExtras(player: state.notice(visibleRound: visibleRound)))
+            .modifier(RoomExtras(player: state.notice(visibleRound: visibleRound), nearby: player))
             .environment(\.nearbyBar, NearbyBar(player: player))
             .preference(key: RoomActivity.self, value: state.wake)
             .onChange(of: state.card) { AccessibilityNotification.ScreenChanged().post() }
             .onChange(of: state.page) { AccessibilityNotification.ScreenChanged().post() }
-            .onChange(of: phase) { _, next in
-                if next != .inactive { player.setActive(next == .active) }
-            }
     }
 
     @ViewBuilder private var page: some View {

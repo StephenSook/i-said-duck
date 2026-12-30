@@ -13,6 +13,8 @@ Both apps are free, with no account, no ads and no tracking. The rounds inside t
 
 A release build without the site address has no live rooms and says so. A key or a password never goes in this repo.
 
+Round alerts need a live connection and a running app. If iOS pauses or stops the app, no alert can arrive.
+
 SHA-256 of the Android signing certificate, so that anyone can check the file they got:
 `1E:9A:26:C4:63:9E:70:B8:E9:33:B9:F0:0D:78:4E:BB:5F:5B:53:8E:E2:0A:93:1B:DC:EA:02:95:BE:E7:00:FD`
 

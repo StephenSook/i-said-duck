@@ -40,6 +40,7 @@ import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The shared samples play on a map that no app packs. These tests are about a round on a packed one. */
@@ -69,6 +70,31 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     private var wall = java.time.LocalDate.of(2027, 1, 1).toEpochDay() * 86_400_000L
+
+    @Test @Config(sdk = [36])
+    fun roundAlertReplacesWaitingAndClearsOnReturn() {
+        page.runOnIdle {
+            shadowOf(page.activity.application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            val session = start()
+            val manager = requireNotNull(page.activity.getSystemService(android.app.NotificationManager::class.java))
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-waiting-for-coach").toString())
+            session.alerts.enable(page.activity, true)
+            session.alerts.background(true)
+            events.message(message("view-drawing").toString())
+            val note = manager.activeNotifications.single().notification
+            assertEquals("A new round is ready", note.extras.getCharSequence(android.app.Notification.EXTRA_TITLE))
+            assertEquals("Draw your arrow.", note.extras.getCharSequence(android.app.Notification.EXTRA_TEXT))
+            val tap = shadowOf(requireNotNull(note.contentIntent)).savedIntent
+            assertEquals(RoundTap.Live, roundTap(page.activity, tap))
+            assertNull(tap.data)
+            session.alerts.background(false)
+            assertTrue(manager.activeNotifications.isEmpty())
+            assertNull(roundTap(page.activity, tap))
+            session.close()
+        }
+    }
 
     @Test fun wakingAfterTheEndClearsTheSeatAndCancelsTheFloor() {
         var cancelled = false

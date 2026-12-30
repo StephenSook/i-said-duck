@@ -25,6 +25,17 @@ import androidx.lifecycle.LifecycleEventObserver
 private const val CHANNEL = "room"
 private const val WAITING = 1
 private const val OPEN = 2
+internal enum class RoundTap { Live, Nearby }
+
+// MainActivity is exported. Only a tap matching our current notification can restore a saved seat.
+internal fun roundTap(context: Context, intent: Intent): RoundTap? {
+    val action = intent.action ?: return null
+    val target = RoundTap.entries.firstOrNull { action.startsWith("round.$it.") } ?: return null
+    val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE) ?: return null
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return null
+    return target.takeIf { manager.activeNotifications.any { it.id == WAITING && it.notification.contentIntent == tap } }
+}
 
 internal fun clearRoomAlerts(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -33,7 +44,7 @@ internal fun clearRoomAlerts(context: Context) {
 }
 
 // Room callbacks still run when the activity's Compose clock is stopped.
-internal class RoomAlerts {
+internal class RoomAlerts(private val nearby: Boolean = false) {
     private val notices = RoomNotices()
     private var app: Context? = null
     private var progress: RoomProgress? = null
@@ -71,17 +82,23 @@ internal class RoomAlerts {
             enableVibration(false)
         }
         manager.createNotificationChannel(channel)
-        val back = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val intent = Intent(context, MainActivity::class.java)
+        if (notices.body != null) {
+            val target = if (nearby) RoundTap.Nearby else RoundTap.Live
+            intent.action = "round.$target.${java.util.UUID.randomUUID()}"
+        }
+        val back = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val note = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.icon_one_colour)
             .setContentTitle(text)
+            .setContentText(notices.body)
             .setContentIntent(back)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setLocalOnly(true)
-            .setAutoCancel(true)
-            .setTimeoutAfter(86_400_000L)
+            .setAutoCancel(notices.body == null)
+            .setTimeoutAfter(minOf(86_400_000L, room.timeLeft.coerceAtLeast(1L)))
             .build()
         manager.cancel(if (room.opened) WAITING else OPEN)
         try {

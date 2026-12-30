@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import com.stephensookra.isaidduck.nearby.DeskPhase
 import com.stephensookra.isaidduck.nearby.NearbyCard
+import com.stephensookra.isaidduck.nearby.PlayerView
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.appInvite
 
@@ -51,17 +52,36 @@ internal fun canDictate(sdk: Int, local: Boolean) = sdk >= 31 && local
 internal fun dictated(start: String, current: String, words: String?) =
     words?.trim()?.lines()?.joinToString(" ")?.takeIf { start == current && it.isNotBlank() }
 
-internal data class RoomProgress(val locks: Locks? = null, val opened: Boolean = false)
+internal data class RoomProgress(
+    val locks: Locks? = null, val opened: Boolean = false, val drawing: String? = null,
+    val timeLeft: Long = Long.MAX_VALUE,
+)
+
+internal fun PlayerView.progress(): RoomProgress? {
+    if (card != null || stopped || savedConflict) return null
+    val phone = room
+    val drawing = if (seat != null && digitsConfirmed && !closed && phone != null &&
+        !phone.locked && phone.seats == null && phone.missing == null
+    ) nearbyRound(phone.roundJson)?.id else null
+    return RoomProgress(opened = digitsConfirmed && shown && phone?.seats != null, drawing = drawing)
+}
 
 internal class RoomNotices {
     var enabled = false
     private var seen = false
+    private val rounds = mutableSetOf<String>()
+    private var showing: String? = null
+    val body get() = if (showing != null) "Draw your arrow." else null
     var text: String? = null
         private set
 
     fun changed(room: RoomProgress?, background: Boolean): Boolean {
+        val previous = showing
+        val drawing = room?.drawing
+        val fresh = drawing != null && rounds.add(drawing)
+        showing = drawing?.takeIf { enabled && background && (fresh || it == previous) }
         val next = message(room, background)
-        if (next == text) return false
+        if (next == text && previous == showing) return false
         text = next
         return true
     }
@@ -75,6 +95,7 @@ internal class RoomNotices {
             return null
         }
         if (room.opened) return if (seen) null else "The arrows are open."
+        if (room.drawing != null) return if (showing != null) "A new round is ready" else null
         return room.locks?.let { "Room open. $it." } ?: "Room open."
     }
 }

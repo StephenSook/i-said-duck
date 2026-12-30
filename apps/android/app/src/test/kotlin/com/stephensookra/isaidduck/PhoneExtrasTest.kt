@@ -51,6 +51,31 @@ class PhoneExtrasTest {
         assertEquals("Wait here", dictated("Hold", "Hold", " Wait\nhere "))
     }
 
+    @Test fun onlyUnseenDrawingsAlertOnceAcrossReconnects() {
+        val notices = RoomNotices()
+        val first = RoomProgress(drawing = "made-up-first")
+        assertFalse(notices.changed(first, true))
+        notices.enabled = true
+        notices.changed(first, false)
+        notices.changed(first, true)
+        assertNull(notices.body)
+        val second = RoomProgress(drawing = "made-up-second")
+        assertTrue(notices.changed(second, true))
+        assertEquals("A new round is ready", notices.text)
+        assertEquals("Draw your arrow.", notices.body)
+        assertFalse(notices.changed(second, true))
+        assertTrue(notices.changed(RoomProgress(drawing = "made-up-third"), true))
+        assertTrue(notices.changed(second, false))
+        assertNull(notices.text)
+        notices.changed(second, true)
+        assertNull(notices.body)
+        notices.changed(RoomProgress(drawing = "made-up-last"), true)
+        assertNotNull(notices.body)
+        assertTrue(notices.changed(null, true))
+        assertNull(notices.body)
+        assertNull(notices.text)
+    }
+
     @Test fun noticesAreQuietUntilOptInAndOnlyAnnounceOneOpeningPerRound() {
         val notices = RoomNotices()
         val waiting = RoomProgress(locks = Locks(3, 5))

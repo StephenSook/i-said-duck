@@ -4,6 +4,7 @@ import Foundation
 import Observation
 
 @Observable @MainActor public final class PlayerRoom {
+    public let roundAlerts = RoundAlerts()
     public private(set) var state = PlayerState()
     public private(set) var savedID: String?
     private static let owners = NSMapTable<NSString, PlayerRoom>.strongToWeakObjects()
@@ -122,6 +123,7 @@ import Observation
         apply { try $0.sameDigits() }
         if state.digits != nil && state.fault == nil {
             state.confirmed = true
+            updateAlert()
             requestCard()
         }
     }
@@ -269,8 +271,13 @@ import Observation
         String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
+    private func updateAlert() {
+        roundAlerts.update(service != nil && state.page == .draw ? state.round?.round.id : nil)
+    }
+
     private func apply(reason: Reason? = nil, quiet: Bool = false, _ action: (PhoneRoom) throws -> PhoneState) {
         guard let room, let store, service != nil else { return }
+        defer { updateAlert() }
         do {
             var step = try action(room)
             var messages = step.send

@@ -109,6 +109,7 @@ class LiveSeat(
     private var hasMatch = initial.view?.includesMatch() == true
     private var cutoff: Cancel? = null
     val matchEnded get() = hasMatch && !mayShow(false, now())
+    val matchTimeLeft get() = if (hasMatch) MATCH_ENDS - now() else Long.MAX_VALUE
 
     fun checkTime() {
         cutoff?.invoke()

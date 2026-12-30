@@ -84,6 +84,24 @@ import Testing
     }
 }
 
+@Test @MainActor func roundAlertComesFromTheLineAndEndsOnLock() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    try t.start()
+    let player = t.players[0]
+    var changes: [Bool] = []
+    player.roundAlerts.show = { changes.append($0) }
+    player.roundAlerts.away = true
+    try t.lockAll()
+    #expect(changes.isEmpty)
+    t.desk.changeWords(t.example)
+    try t.example.start(t.desk, sentence: "Wait here.", goals: [.goAround])
+    t.air.run()
+    #expect(changes == [true])
+    try t.lockAll()
+    #expect(changes == [true, false])
+}
+
 @Test @MainActor func nearbySendsTheWordWithoutFeel() throws {
     let t = try Practice(3)
     defer { t.finish() }

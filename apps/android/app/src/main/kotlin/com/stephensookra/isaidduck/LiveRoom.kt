@@ -314,7 +314,6 @@ internal class LiveRoom : ViewModel() {
 
     fun leave() {
         incoming = null
-        session?.alerts?.update(null)
         session?.close()
         session = null
         link = ""
@@ -372,6 +371,7 @@ internal class Session(
     }
 
     fun close() {
+        alerts.update(null)
         player.close()
         maps.clear()
     }
@@ -406,7 +406,13 @@ internal class Session(
         madeUp = maps.madeUp
         state = next
         alerts.update(when (next.status) {
-            Status.Online, Status.Joining, Status.Retrying -> RoomProgress(opened = next.view is View.Revealed)
+            Status.Online, Status.Joining, Status.Retrying -> RoomProgress(
+                opened = next.view is View.Revealed,
+                timeLeft = player.matchTimeLeft,
+                drawing = (next.view as? View.Drawing)?.takeIf {
+                    next.seat != null && it.mine == null && next.pending == null
+                }?.round?.id,
+            )
             else -> null
         })
         if (next.token != null) {

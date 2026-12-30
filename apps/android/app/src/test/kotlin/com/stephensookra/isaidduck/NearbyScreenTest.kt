@@ -43,6 +43,18 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         }
     }
 
+    @Test fun onlyConfirmedOpenNearbyRoundsAskForAnArrow() {
+        val rounds = rounds()
+        val signed = rounds.make(rounds.first, rounds.firstWords)
+        val room = PhoneState(2, "023456", signed, null, false, null, null, "[]",
+            emptyList(), OwnArrow.FINE, CoachGoals.NotOpened, false, null, emptyList(), emptyList())
+        fun progress(confirmed: Boolean, closed: Boolean = false) =
+            PlayerView(1, room, LinkState.READY, null, false, confirmed, closed = closed).progress()
+        assertNull(progress(false)?.drawing)
+        assertEquals(requireNotNull(nearbyRound(signed)).id, progress(true)?.drawing)
+        assertNull(progress(true, closed = true)?.drawing)
+    }
+
     @Test fun nearbyTimeLimits() {
         val rounds = rounds()
         val round = Json.parseToJsonElement(rounds.make(rounds.first, rounds.firstWords)).jsonObject
