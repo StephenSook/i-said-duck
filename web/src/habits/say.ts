@@ -154,17 +154,23 @@ export function boxLine(b: Box, map: string, data: HabitData | null): { title: s
 
 export const often = (quality: Habit['quality']) => (quality === '5hz' ? 'In the first matches, positions were read about five times a second.' : 'In some first rounds, positions were read about once a second.')
 
-export function sure(h: Habit, later = true): string[] {
-  const rounds = many(h.boxes.length, 'round')
+function video(h: Habit) {
   const { watched, confirmed } = h.byEye
-  const checked = `${watched.toLocaleString('en-US')} of ${rounds} watched by eye.${watched ? ` ${confirmed.toLocaleString('en-US')} agreed with our count.` : ''}`
+  if (!watched) return 'No video was checked.'
+  if (!h.early.from || !h.later.from) return `${many(watched, 'round')} checked on video. ${confirmed} agreed.`
+  const rounds = many(h.early.rounds + h.later.rounds, 'round')
+  const dates = h.boxes.length ? period(h) : span({ from: h.early.from, to: h.later.to })
+  return `${watched.toLocaleString('en-US')} of ${rounds} watched by eye. ${confirmed.toLocaleString('en-US')} agreed with our count. ${dates}.`
+}
+
+export function sure(h: Habit, later = true): string[] {
   const early = period(h, 'early')
   return [
     ...h.early.from ? [`We estimated they did this in ${percents(h)} of rounds in the first matches. We counted ${rate(h.early)}, ${early}.`] : [],
     h.thin ? 'It depends on one match. Without it, we would not call this a habit.' : 'It still counts as a habit if we leave out the early match with the most hits.',
     often(h.quality),
     ...(later ? [
-      ...h.boxes.length && h.early.from ? [`${checked} ${period(h)}.`] : [],
+      video(h),
       { 'same-five': 'The same five played the most rounds in both parts, and played the last match we have.', changed: 'The team name or the five players changed, in these matches or after them.', unknown: 'We cannot compare the five who played the most rounds.' }[h.roster],
     ] : []),
   ]

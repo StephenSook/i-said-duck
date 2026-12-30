@@ -18,6 +18,7 @@ import build_all
 import load
 import mark_known
 import scenes
+import stale
 
 ROOT = Path(__file__).resolve().parents[1]
 WEAPONS = {
@@ -163,18 +164,79 @@ def drawing(path, base, permitted):
     return {k: art[k] for k in ("name", "madeUp", "size", "walls", "starts")} | {"places": places}
 
 
+def outcomes(found):
+    states = Counter(h["state"] for h in found)
+    return {
+        "total": len(found),
+        "held": states["alive"],
+        "faded": states["dead"],
+        "unclear": states["unclear"],
+    }
+
+
+def one_team(h, tried):
+    return "proof" not in tried or tried["proof"][h["id"]]["oneTeam"] is True
+
+
 def our_counts(team, found, tried):
-    ours = [h for h in found if h["team"] == team]
-    states = Counter(h["state"] for h in ours)
+    ours = [h for h in found if h["team"] == team and one_team(h, tried)]
+    states = outcomes(ours)
     short = tried["short"].get(team, 0)
     return {
-        "pass": len(ours),
-        "alive": states["alive"],
+        "pass": states["total"],
+        "alive": states["held"],
         "unclear": states["unclear"],
-        "gone": states["dead"],
+        "gone": states["faded"],
         "short": short,
         "answered": sum(h["id"] in tried["answeredByOthers"] for h in ours),
     }
+
+
+def season_tests(kept, tried, sample, dates):
+    def span(*parts):
+        counts = [h[k] for h in kept for k in parts]
+        return {
+            "from": min(c["from"] for c in counts) if dates else "",
+            "to": max(c["to"] for c in counts) if dates else "",
+            "countedBy": "habits.py",
+        }
+
+    tests = {"madeUp": sample, "habits": outcomes(kept) | span("later")}
+    if dates and "proof" in tried:
+        proof = [tried["proof"][h["id"]] for h in kept]
+        checks = tried["depth"]["checks"]
+        tests["luck"] = {
+            **span("early", "others"),
+            "total": len(kept),
+            "round": sum(p["round"] for p in proof),
+            "team": sum(p["team"] for p in proof),
+            "match": sum(checks[h["id"]]["moreThanChance"] for h in kept),
+        }
+    return tests
+
+
+def video_checks(folder, found, sample):
+    path = folder / "video-checks.json"
+    if not path.exists():
+        return {}
+    doc = read(path, path.name)
+    need(
+        isinstance(doc, dict)
+        and set(doc) == {"madeUp", "checks"}
+        and doc["madeUp"] is sample
+        and isinstance(doc["checks"], list),
+        "Check the season and list in video-checks.json.",
+    )
+    ids = {h["id"] for h in found}
+    checks = {}
+    for row in doc["checks"]:
+        need(isinstance(row, dict) and set(row) == {"habitId", "verdict"}, "Give a habitId and verdict.")
+        key, verdict = row["habitId"], row["verdict"]
+        need(isinstance(key, str) and key in ids, "Video check for an unknown habit.")
+        need(verdict in ("confirmed", "disagreed"), "Use confirmed or disagreed for the video verdict.")
+        need(key not in checks, "A habit appears twice in the video checks.")
+        checks[key] = {"watched": 1, "confirmed": int(verdict == "confirmed")}
+    return checks
 
 
 def old_notes(kept, own, faced):
@@ -188,10 +250,13 @@ def approved_events(rows, rules, left):
         need(isinstance(row.get("events"), list) and row["events"], "Count the season again.")
         if row["team"] not in rules["teams"] or row["map"] not in rules["maps"]:
             continue
+        if row.get("oneTeam", True) is not True:
+            left["roster"] += 1
+            continue
         if not set(row["events"]) <= set(rules["events"]):
             left["events"] += 1
             continue
-        kept.append({k: v for k, v in row.items() if k != "events"})
+        kept.append({k: v for k, v in row.items() if k not in ("events", "oneTeam")})
     return kept
 
 
@@ -215,7 +280,9 @@ def select(data, rules, left):
     for h in sorted(found, key=lambda h: (-h["range"][0], -h["early"]["rounds"], h["id"])):
         if not allowed(h):
             continue
-        if any(b["event"] not in rules["events"] for b in h["boxes"]):
+        if not one_team(h, data["tried"]):
+            left["roster"] += 1
+        elif any(b["event"] not in rules["events"] for b in h["boxes"]):
             left["events"] += 1
         elif rules["singleRounds"] and len(h["boxes"]) > rules["boxesPerHabit"]:
             left["boxesPerHabit"] += 1
@@ -294,6 +361,7 @@ def select(data, rules, left):
     if depth:
         doc["depth"] = {
             **depth,
+            "stale": stale.follow(kept),
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
             "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},
@@ -412,6 +480,7 @@ def prepare(folder, drawn, rules, data, sample):
             (
                 "map",
                 "team",
+                "roster",
                 "events",
                 "dates",
                 "habitsPerTeam",
@@ -426,6 +495,10 @@ def prepare(folder, drawn, rules, data, sample):
         )
     )
     kept, tried, replies, weapons = select(data, rules, left)
+    videos = video_checks(folder, data["habits-defence"] + data["habits-attack"], sample)
+    for h in kept:
+        if h["id"] in videos:
+            h["byEye"] = videos[h["id"]]
     worlds = []
     for name, places in rules["maps"].items():
         base = template(folder, data["bounds"], name, sample)
@@ -448,6 +521,7 @@ def prepare(folder, drawn, rules, data, sample):
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
+    season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"])
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
     for key in ("secondHabit", "ownHabits"):

@@ -84,9 +84,16 @@ test('a box says what it knows, and is silent about what it does not', () => {
   expect(`${bare.title} ${bare.more.join(' ')}`).not.toMatch(/null|undefined|NaN|against|,\s*$/)
 })
 
-test('watched by eye is said even when nobody watched', () => {
+test('no video is different from a video that disagreed', () => {
   const lines = sure(habit([[30, 50]], [[1, 20]])).join(' ')
-  expect(lines).toMatch(/0 of 70 rounds watched by eye/)
+  expect(lines).toContain('No video was checked.')
+  expect(lines).not.toContain('0 of 70')
+  const h = habit([[30, 50]], [[1, 20]], { boxes: [], byEye: { confirmed: 0, watched: 1 } })
+  expect(sure(h).join(' ')).toMatch(/1 of 70 rounds watched by eye\. 0 agreed.*Mar 1 to Mar 2, 2031/)
+  expect(sure(h, false).join(' ')).not.toContain('watched')
+  h.early.from = h.later.from = ''
+  expect(sure(h).join(' ')).toContain('1 round checked on video. 0 agreed.')
+  expect(sure(h).join(' ')).not.toContain('1 of 70')
   expect(sure(habit([[30, 50]], [[1, 20]], { byEye: { confirmed: 18, watched: 20 } })).join(' ')).toMatch(/20 of 70 rounds watched by eye\. 18 agreed/)
 })
 
