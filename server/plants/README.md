@@ -50,7 +50,7 @@ What this does not say: the same AI agent read the tests, chose the leaks and ra
 
 ## Match files
 
-Thirty-three more faults, M1 to M24 and P1 to P9 in `list.ts`, are about match files and their switch. The P ones are about a switch that does not answer. They were added on December 28, 2026, after the tests for them, by the same agent. **33 of 33 were caught,** not all in one run. They are not part of the thirty above. Run them with `node server/plants/run.ts M1 M2` and so on.
+Thirty-three more faults, M1 to M24 and P1 to P9 in `list.ts`, are about match files and their switch. The P ones are about a switch that does not answer. They were added on December 28, 2026, after the tests for them, by the same agent. **33 of 33 were caught,** not all in one run. They are not part of the thirty above. Run them with `node server/plants/run.ts M1 M2` and so on. On December 30, 2026, ten faults, two of them from the thirty above, were refitted to the lock for judges, and all ten were caught again. `scripts/plants_fit.test.ts` now names a fault that no longer fits.
 
 ## Walls
 
