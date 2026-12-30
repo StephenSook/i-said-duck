@@ -1,6 +1,6 @@
 # Using a tool at the marked spot on both phones
 
-I worked outside Air because Stephen asked Codex to finish the changes in this copy.
+Agent: Codex, outside Air. Date: 2026-12-30.
 
 ## Match the website on both phones
 
@@ -21,3 +21,13 @@ Keep 5% picks separate from exact positions, including in nearby room files. Pic
 - Web build, types, lint and 35 phone copy checks passed. `pnpm check:test` passed 2,078 Vitest and 41 Node tests. One skipped.
 - Sandbox restrictions blocked Xcode after generation, Gradle before tests and lint, the `pnpm check` pipe, server tests and Playwright ports. Approval requests failed.
 - On real phones check speech, drone placement, redraws, restarts, routes and timing. No simulator or emulator ran.
+
+## After the agent
+- It could not run the Android tests or build an app. We did both.
+- On Android the list of places could show the marked spot alone for a moment, because the named places arrive later. Two tests failed on that. The list now waits for them.
+- A spot with corners could be in reach while the point nearest its middle was not. The website and both phones now find it, and share one more made-up path for it.
+- One Android test pressed a button while the list arrived and moved it. The test now waits for the list.
+
+**Not checked:** a real phone has not run this yet. No person has reviewed the code.
+
+Commits: 3efa711ca997, 8c55e88970cf

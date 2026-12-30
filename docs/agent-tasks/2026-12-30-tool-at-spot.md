@@ -27,6 +27,15 @@ Asked: play a live room on the public site from start to end as a judge would, a
 - Two lines still showed our estimate as exact, a screen reader did not hear the time, and a gap under a second was claimed against an estimate.
 - Saved answers compared how far along the path a tool was used, not where.
 
-**Not checked:** the two phone apps still use the end of the path. That is the next task. No test holds a walk back while somebody draws. No person has reviewed the code.
+**After a third reading.** Codex read the fixes. Three of the eight were only partly fixed, and it found more. All were fixed.
+- A spot with corners could be in reach while the point nearest its middle was not. Then the tool went to the end.
+- Choosing an ability while a walk was loading stopped the walk without a word.
+- A chosen place for a tool was lost when the ability was taken off and the page was loaded again.
+- The slider showed the nearest step, and not the place that is sent.
+- Two saved answers under half a metre apart counted as the same point.
 
-Commits: 40127fbcb834, 25fdda979107, 318659a73367
+One look test expected this walk to miss the spot. The drone reaches it now, so the test takes either button.
+
+**Not checked:** no test holds a walk back while somebody draws or picks an ability. No person has reviewed the code.
+
+Commits: 40127fbcb834, 25fdda979107, 318659a73367, 0d8c7b4c9e97
