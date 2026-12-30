@@ -44,7 +44,9 @@ Use `confirmed` or `disagreed`. The build rejects unknown or repeated ids, inval
 - We read the change and ran what it could not: `pnpm check`, 377 Python tests in place, and 370 page tests at three sizes. All passed.
 - Its browser check was a loose script that nothing ran. We moved it to `web/e2e/proof-table.spec.ts` and removed the script. It passed at 320, 390, 768 and 1366 pixels.
 - We looked at the table on a wide page.
+- With double-size text at 1024 pixels the longer sentence broke words in the next column. The full browser suite found it. Columns now keep whole words.
+- The table said that we wait for a yes from Cloud9. We have it for totals, so that line changed.
 
 Not checked: a season of real matches.
 
-Commits: b5d02a36c02a, 4f210039861d
+Commits: b5d02a36c02a, 4f210039861d, c9345c4944ef

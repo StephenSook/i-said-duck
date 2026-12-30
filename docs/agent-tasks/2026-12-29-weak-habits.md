@@ -38,5 +38,6 @@
 - We added a test that the page before the guess is the same whatever the later matches say. It failed on the agent's version and passes now.
 - The agent changed "No count." to "Not tested yet." when we have no habit at all. Two older browser tests failed for that. We put it back.
 - We kept its other findings: a habit with too few later rounds now says so, and an old note without a later test says "Not tested yet."
+- A reviewer saw "Too few rounds." beside "out of date" for the same note. The second line now needs enough rounds too.
 
-Commits: 7b1cfbd9581f, d5c7f09b4627
+Commits: 7b1cfbd9581f, d5c7f09b4627, c9345c4944ef
