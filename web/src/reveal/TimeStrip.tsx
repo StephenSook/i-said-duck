@@ -7,7 +7,7 @@ import { seatsSay } from './say.ts'
 import type { HabitEarly, Seat, Shown } from '@duck/contracts'
 import { inSpot } from '@duck/reader'
 import { ourTurret } from '../us.ts'
-import { dates, mixedPatches } from '../ui/words.ts'
+import { about, dates, mixedPatches } from '../ui/words.ts'
 
 export type Tick = { seat: Seat; at: number; there: boolean }
 /** One tick for each player who answered: when they reach the spot, or when they stop somewhere else. */
@@ -19,7 +19,7 @@ export const ticks = (s: Pick<Shown, 'answers' | 'reading'>): Tick[] =>
 
 const sec = (n: number) => `${Math.round(n)} s`
 /** Who reaches the spot first, and the gap to the next one or to the entry. */
-export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'> & Partial<Pick<Shown, 'notes'>>): string {
+export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'> & Partial<Pick<Shown, 'notes' | 'scene'>>): string {
   if (!s.answers.length) return 'Nobody answered.'
   const arrivals = ticks(s).filter((t) => t.there)
   const first = arrivals[0]
@@ -28,7 +28,8 @@ export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'> & Pa
   const next = arrivals[tied.length]
   const lead = s.entryAt - first.at
   const gapWords = (seconds: number) => seconds < 1 ? 'less than 1 s' : sec(seconds)
-  const entry = lead === 0 ? 'as the first attacker goes in' : `${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the first attacker goes in`
+  const near = s.scene ? about(s.scene) : ''
+  const entry = lead === 0 ? near + 'as the first attacker goes in' : `${Math.abs(lead) < 1 ? '' : near}${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the first attacker goes in`
   const passes = (t: Tick) => s.notes && !inSpot(s.answers.find(a => a.seat === t.seat)!.path.at(-1)!, s.notes.spot)
   const gap = next ? ` Seat ${next.seat} ${passes(next) ? 'passes the spot' : 'comes'} ${gapWords(next.at - first.at)} later.` : ''
   const through = tied.filter(passes).map(t => t.seat)
@@ -65,7 +66,7 @@ export function TimeStrip({ shown, at, alone = false }: { shown: LocalShown; at?
   return (
     <figure className="m-0 grid gap-2" data-strip="">
       <div className="strip" style={{ '--rows': Math.max(1, rows.length) } as React.CSSProperties} aria-hidden="true">
-        <span className="strip-entry" style={{ '--entry': `${entry}%` } as React.CSSProperties}><b>First attacker {Math.round(shown.entryAt)} s</b></span>
+        <span className="strip-entry" style={{ '--entry': `${entry}%` } as React.CSSProperties}><b>First attacker {about(shown.scene)}{Math.round(shown.entryAt)} s</b></span>
         {at !== undefined && <span className="strip-now" style={{ left: `${left(at)}%` }} />}
         {placed.map((t) => <span key={t.seat} className="strip-tick" data-there={t.there} style={{ left: `${t.x}%`, '--row': t.row } as React.CSSProperties}>{t.seat}</span>)}
       </div>
