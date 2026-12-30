@@ -31,5 +31,6 @@ The real hook and this computer's Git settings were not run or read. `pnpm check
 - Its tests made their repos inside this one. They now use the temporary folder of the computer.
 - One test spelled out a home folder, so the check stopped its own push. The test now builds that path in code.
 - We ran it with our real list on four branches. It took less than a second for each.
+- A security review found ways around it: an empty file with a name in its title, a file that git calls binary, a branch name, a tag message, and a commit that only a private server has. Each has a test that failed first. A name inside a compressed file is still not seen here.
 
-Commits: 138d615bbc25, 0ef6fbd2304e
+Commits: 138d615bbc25, 0ef6fbd2304e, ce0f9bbcdd26
