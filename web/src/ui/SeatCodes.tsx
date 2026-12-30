@@ -73,6 +73,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
       </ul>
       {asking && onNewCode && <dialog className="m-auto rounded-xl bg-white p-4" aria-labelledby={question}
         ref={node => {
+          if (!node) return
           if (!node.open) node.showModal()
           // A lost connection closes the question by itself, and then nothing would have the focus.
           return () => queueMicrotask(() => { if (document.activeElement === document.body) list.current?.focus() })
