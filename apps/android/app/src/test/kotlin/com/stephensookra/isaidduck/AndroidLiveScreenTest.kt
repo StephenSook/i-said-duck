@@ -79,7 +79,7 @@ class AndroidMapTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertEquals(JsonPrimitive(true), data["madeUp"])
         val sample = ((serverMsg(data.getValue("msg").toString()) as ServerMsg.Page).view as Revealed).now
         val stay = sample.answers.first().copy(path = listOf(sample.notes.spot.middle), leaveAt = 0.0,
-            stamp = null, hold = true, endLevel = sample.notes.spotLevel)
+            stamp = Stamp("Drone", 0.0), hold = true, endLevel = sample.notes.spotLevel)
         val shown = sample.copy(answers = listOf(stay))
         val table = Table(content, shown)
         val position = mutableDoubleStateOf(table.start - 1.0)

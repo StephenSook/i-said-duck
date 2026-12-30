@@ -283,9 +283,14 @@ it('agrees on sentence length, comparisons, the last round and leaving a job ope
 })
 
 for (const raw of [true, false]) it(`an uncertain goal (${raw}) needs a seat or a deliberate open line`, () => {
-  const room = reveal(allLocked(seal(newRoom(madeUp))))
+  const sealed = seal(newRoom(madeUp))
+  const path = madeUp.places[sealed.now.sceneId]!.find(p => p.name === 'The corner')!.routeFrom[4]
+  const draft = { path, leaveAt: 0, endLevel: 0, stamp: raw ? { ability: 'Drone', at: 1 } : null }
+  const locked = step(sealed, 4, { type: 'lock', roundId: sealed.now.id, draft })
+  const room = step(locked, 'coach', { type: 'reveal', roundId: locked.now.id }, locked.revealAfter)
   const shown = room.shown[0]!
-  shown.reading = { ...shown.reading, sure: false, goalsMet: [raw] }
+  expect(shown.reading.goalsMet).toEqual([raw])
+  shown.reading = { ...shown.reading, sure: false }
   const finish = { type: 'finish', roundId: shown.id, who: 'Seat 4', withWhat: 'a drone', when: 'first', skipIf: 'it is gone', leftOpen: false } as const
   if (!raw) {
     expect(refusal(room, 'coach', finish)).toBe('leftOpen')

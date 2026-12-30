@@ -283,7 +283,10 @@ public struct Shown: Sendable, Identifiable {
     var goalsMet: [Bool] { coachReading?.goalsMet(goals, original: reading.goalsMet) ?? reading.goalsMet }
     private var verdict: (GoalResult, String?) {
         if coachReading == .unsure { return (.uncertain, Sentences.cannotTell) }
-        return goalResult(goals, goalsMet, coachReading != nil || sure, answers.map(\.draft.hold))
+        let verdict = goalResult(goals, goalsMet, coachReading != nil || sure, answers.map(\.draft.hold))
+        guard coachReading == nil, verdict.1 == nil, goals.contains(.oneClears), clears.isEmpty else { return verdict }
+        let timely = zip(answers, reading.visits).compactMap { $1.timely ? $0.seat : nil }
+        return (verdict.0, toolReason(arrows, timely: timely, device: habit.ability))
     }
     public var result: GoalResult { verdict.0 }
     public var reason: String? { verdict.1 }

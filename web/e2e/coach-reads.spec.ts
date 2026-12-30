@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fits, lock, pick, press, tab, watch } from './help.ts'
+import { enter, fits, lock, pick, press, tab, watch } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 const edit = 'I read it differently'
@@ -83,6 +83,38 @@ for (const width of [320, 1366]) test('the coach uses the keyboard at ' + width,
   await page.emulateMedia({ media: 'print' })
   await expect(page.locator('.result-card')).toContainText('The coach cannot tell.')
   expect(errors).toEqual([])
+})
+
+test('a smoke leaves the job open until the coach corrects the reading', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/')
+  await enter(button('Draw what you would do'))
+  for (let seat = 1; seat <= 5; seat++) {
+    await expect(page.getByRole('heading', { name: 'Seat ' + seat + ' of 5' })).toBeVisible()
+    await pick(page, seat === 2 ? 'The corner' : 'Back yard')
+    if (seat === 2) await page.getByLabel(/Use an ability/).selectOption('Smoke')
+    await enter(lock(page))
+  }
+  await enter(button('Skip'))
+  const reason = 'Seat 2 uses a smoke. A smoke does not find the alarm box.'
+  await expect(page.locator('h1')).toContainText('5 arrows')
+  await expect(page.getByText(reason, { exact: true })).toBeVisible()
+  await expect(button('Write the last line')).toHaveCount(0)
+  await expect(button('Finish with these words')).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    await fits(page)
+  }
+  await enter(button(edit))
+  await page.getByRole('radio', { name: 'One seat' }).press('Space')
+  await page.getByRole('radio', { name: 'Seat 2' }).press('Space')
+  await enter(button(save))
+  await expect(page.locator('h1')).toHaveText('Seat 2 cleared it.')
+  await enter(button('Write the last line'))
+  await expect(page.getByLabel('Who checks it?')).toHaveValue('Seat 2')
+  await enter(button('Make the card'))
+  await expect(page.locator('.result-card')).toContainText('Our reading was that nobody cleared it.')
+  await expect(page.locator('.result-card')).not.toContainText(reason)
 })
 
 test('practice updates the other screen and the finished card', async ({ page }) => {

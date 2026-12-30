@@ -165,6 +165,22 @@ internal fun calledSeat(wording: String): Seat? {
     return oneSeat.findAll(wording).map { Seat(it.groupValues[1].toInt()) }.distinct().singleOrNull()
 }
 
+private fun names(seats: List<Seat>): String {
+    if (seats.size == 1) return "Seat ${seats.single().number}"
+    return "Seats ${seats.dropLast(1).joinToString { it.number.toString() }} and ${seats.last().number}"
+}
+
+internal fun toolReason(timely: List<Shown.Arrow>, device: String?): String? {
+    val uses = timely.filter { it.draft.stamp?.ability?.lowercase() in listOf("smoke", "flash") }
+    val tool = uses.firstOrNull()?.draft?.stamp?.ability?.lowercase() ?: return null
+    val who = names(uses.map { it.seat }.sortedBy { it.number })
+    val thing = device?.lowercase() ?: "device"
+    if (uses.all { it.draft.stamp?.ability?.lowercase() == tool }) {
+        return "$who ${if (uses.size == 1) "uses" else "use"} a $tool. A $tool does not find the $thing."
+    }
+    return "$who use a smoke or a flash. Neither finds the $thing."
+}
+
 /** The room supplies its reading. Solo works it out on the phone. Both show the same facts. */
 data class RevealDetails(
     private val wording: String, val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
@@ -313,12 +329,8 @@ data class RevealDetails(
         return "$seats 1 live round. We do not know how many people played or who saw it before."
     }
 
-    private fun names(seats: List<Seat>): String {
-        if (seats.size == 1) return "Seat ${seats.single().number}"
-        return "Seats ${seats.dropLast(1).joinToString { it.number.toString() }} and ${seats.last().number}"
-    }
-
     private val covered = (owners + clears).distinct().sortedBy { it.number }
+    private val spentWithoutClear = used.isNotEmpty() && (reason != null || Goal.OneClears !in goals)
     val spotWord = when {
         coachReading?.unsure == true -> "Not sure"
         coachReading != null && clears.isEmpty() -> "No clear"
@@ -328,6 +340,7 @@ data class RevealDetails(
         covered.size > owners.size -> "Covered"
         owners.size == 1 -> "Seat ${owners.single().number}"
         owners.size > 1 -> "${owners.size} reach it"
+        spentWithoutClear -> "No clear"
         late.isNotEmpty() || used.isNotEmpty() -> "Attackers go in first"
         result == GoalResult.Met -> "The spot"
         else -> "Nobody took this job."
@@ -350,6 +363,7 @@ data class RevealDetails(
         }
         owners.size == 1 -> "Only seat ${owners.single().number} gets there in time."
         owners.size > 1 -> "${names(owners)} reach the spot in time."
+        spentWithoutClear -> jobLine
         late.isNotEmpty() -> "${names(late)} ${if (late.size == 1) "reaches" else "reach"} the spot after the first attacker goes in."
         used.isNotEmpty() -> "${names(used)} ${if (used.size == 1) "uses an ability" else "use abilities"} after the first attacker goes in."
         else -> "Nobody goes to that spot."

@@ -1,4 +1,5 @@
 // Every sentence the reveal can say. Each one comes from the reading, never from a guess.
+import { openSeconds } from '../table/model.ts'
 import { countFeel } from '../local/feel.ts'
 import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
@@ -40,9 +41,9 @@ function coachTitle(choice: CoachReading) {
   return choice.length ? seatsSay(choice) + ' cleared it.' : 'Nobody cleared it.'
 }
 
-export function ourLine(reading: Reading) {
+export function ourLine(reading: Reading, answers?: Answer[]) {
   if (!reading.sure) return 'Our reading was too close to call.'
-  const seats = clearedSeats({ reading })
+  const seats = clearedSeats({ reading, answers })
   return 'Our reading was that ' + (seats.length ? seatsSay(seats) : 'nobody') + ' cleared it.'
 }
 
@@ -71,15 +72,17 @@ export function resultLines(s: Evidence & Pick<Shown, 'answers'>) {
 
 export const resultTitle = (s: Shown) => resultLines(s).title
 
-export function extraWalkers({ reading, coachReading }: Evidence) {
+export function extraWalkers(shown: Evidence) {
+  const { reading, coachReading } = shown
   if (coachReading === 'unsure') return ''
   if (coachReading) {
     const seats = reading.arrivals.filter(a => a.at !== null && !coachReading.includes(a.seat)).map(a => a.seat)
     return seats.length ? seatsSay(seats) + ' went there without clearing it.' : ''
   }
-  const others = reading.arrivals.filter(a => a.at !== null && !a.cleared).length
-  if (!others || !reading.arrivals.some(a => a.cleared)) return ''
-  return reading.arrivals.some(a => a.cleared && a.at !== null) ? `${number[others]} more went too.` : `${number[others]} went there.`
+  const clears = clearedSeats(shown)
+  const others = reading.arrivals.filter(a => a.at !== null && !clears.includes(a.seat)).length
+  if (!others || !clears.length) return ''
+  return reading.arrivals.some(a => clears.includes(a.seat) && a.at !== null) ? `${number[others]} more went too.` : `${number[others]} went there.`
 }
 /** Somebody goes to the right place, but only after the entry is there. */
 export const isLate = ({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt'>) => r.sure && r.owner === 'nobody' && r.arrivals.some((a) => a.at !== null && a.at > entryAt)
@@ -98,7 +101,7 @@ export function spotResult(shown: SpotReading): Result {
   if (!r.groups.length) return { word: 'Nobody answered.', line: '', lit: [] }
   const { status, reason } = goalResult(shown)
   if (status === 'uncertain') return { word: 'Too close to call', line: reason ?? 'Too close to call.', lit: [] }
-  const clears = r.arrivals.filter(a => a.cleared).map(a => a.seat)
+  const clears = clearedSeats(shown)
   const lit = [...new Set([...r.seats, ...clears])].sort()
   if (lit.length > r.seats.length) {
     const walkers = r.seats.filter(seat => !clears.includes(seat))
@@ -108,6 +111,9 @@ export function spotResult(shown: SpotReading): Result {
   }
   if (r.owner === 'many') return { word: `${lit.length} reach it`, line: `${seatsSay(lit)} reach the spot in time.`, lit }
   if (r.owner === 'one') return { word: `Seat ${lit[0]}`, line: `Only seat ${lit[0]} gets there in time.`, lit }
+  if (r.usedAbility.length && (reason || !shown.goals.some(g => g.how === 'clear-with-ability'))) {
+    return { word: 'No clear', line: reason ?? usedHere(r.usedAbility), lit }
+  }
   if (isLate({ reading: r, entryAt })) {
     const late = r.arrivals.filter(a => a.at !== null && a.at > entryAt).map(a => a.seat)
     return { word: 'Attackers go in first', line: `${seatsSay(late)} reach${late.length === 1 ? 'es' : ''} the spot after the first attacker goes in.`, lit }
@@ -174,19 +180,19 @@ const number = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five']
 export function requestLine(shown: Evidence, alone: boolean) {
   if (shown.coachReading) return coachTitle(shown.coachReading)
   const { reading: r, goals } = shown
-  const { status, reason } = goalResult(shown)
+  const { status, reason, team } = goalResult(shown)
   if (reason || status === 'uncertain' || !goals.length) return reason ?? ''
   const asked = alone ? 'You asked for' : 'The coach asked for'
-  const goal = goals.find((g, i) => r.goalsMet[i] && !(g.how === 'go-around' && shown.answers?.every(a => a.hold))) ?? goals[0]!
+  const clear = clearedSeats(shown).length
+  const goal = status === 'met' ? goals.find(g => g.how === (team ?? 'clear-with-ability') && (g.who === 'any' || clear === 1)) ?? goals[0]! : goals[0]!
   if (goal.how === 'ignore') return `${asked} no abilities here. ${number[r.usedAbility.length]} used one.`
   if (goal.how === 'go-around') {
     if (status === 'met') return `${asked} a way around. They kept clear.`
     return `${asked} a way around. ${r.usedAbility.length ? 'An ability was used here.' : 'Someone went in.'}`
   }
-  const clear = r.arrivals.filter(a => a.cleared).length
-  const others = r.arrivals.filter(a => a.at !== null && !a.cleared).length
   const want = goal.who === 'one' ? 'one' : 'a clear'
   if (!clear) {
+    const others = r.arrivals.filter(a => a.at !== null).length
     if (!others) return `${asked} ${want}. Nobody went there.`
     return `${asked} ${want}. ${number[others]} went. ${r.usedAbility.length ? 'Nobody cleared it in time.' : 'Nobody used an ability there.'}`
   }
@@ -199,16 +205,18 @@ export function goalLine(shown: Evidence, big = false): string {
   if (reason) return reason
   if (big || !shown.reading.groups.length) return ''
   if (result === 'uncertain') return 'A small wobble in one arrow would change this, so we do not score it.'
-  if (!shown.coachReading && result === 'met' && goals.some((g, i) => g.how === 'clear-with-ability' && g.who === 'one' && shown.reading.goalsMet[i])
-    && shown.reading.arrivals.some(a => !a.cleared && a.at !== null)) return requestLine(shown, false)
+  const clears = clearedSeats(shown)
+  if (!shown.coachReading && result === 'met' && clears.length === 1 && goals.some(g => g.how === 'clear-with-ability' && g.who === 'one')
+    && shown.reading.arrivals.some(a => !clears.includes(a.seat) && a.at !== null)) return requestLine(shown, false)
   if (result === 'met') return ['This matches an answer the coach marked.', callLine(shown)].filter(Boolean).join(' ')
   return `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
 }
 
-export function openLine(r: Reading) {
+export function openLine(r: Reading, shown?: Shown) {
   if (!r.sure || !r.groups.length) return ''
-  const time = r.uncoveredFor < 1 ? 'less than 1 s' : Math.round(r.uncoveredFor) + ' s'
-  return r.uncoveredFor > 0 ? `The spot stays open for ${time} after the first attacker goes in.` : 'The spot is covered when the first attacker goes in.'
+  const open = shown ? openSeconds(shown) : r.uncoveredFor
+  const time = open < 1 ? 'less than 1 s' : Math.round(open) + ' s'
+  return open > 0 ? `The spot stays open for ${time} after the first attacker goes in.` : 'The spot is covered when the first attacker goes in.'
 }
 
 export const KIND = { first: 'First words', 'new-words': 'New words', 'same-words': 'Same words again' } as const
@@ -240,7 +248,7 @@ export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pi
 
 /** The round where plans split the most comes first. After that, the one that left the spot open longest. */
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
-  rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
+  rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || openSeconds(b) - openSeconds(a))
 
 type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading' | 'goals' | 'wording' | 'reasons' | 'feelCount'>>
 
@@ -267,7 +275,7 @@ export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, r
   if (!recording) {
     const group = [call, feelLine(s), groupLine(s, alone, sawBefore)].filter(Boolean).join('\n')
     if (!s.coachReading || !s.reading || line.startsWith(coachCredit)) return group
-    return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading), group].join('\n')
+    return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading, s.answers), group].join('\n')
   }
   const visitor = recording.comparison === null ? SKIPPED : recording.comparison ? `You\n${recording.comparison}` : ''
   return [call, `${runFacts(recording)} "${recording.wording}"`, round.goals && goalsUsed(round.goals), feelLine(round), visitor].filter(Boolean).join('\n')
@@ -304,7 +312,7 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
 }
 
 export function summary(s: LocalShown) {
-  if (s.coachReading) return [coachCredit, coachTitle(s.coachReading), callLine(s), ourLine(s.reading)].filter(Boolean).join(' ')
+  if (s.coachReading) return [coachCredit, coachTitle(s.coachReading), callLine(s), ourLine(s.reading, s.answers)].filter(Boolean).join(' ')
   const { title, call, count } = resultLines(s)
   return [title, call, count ?? goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }

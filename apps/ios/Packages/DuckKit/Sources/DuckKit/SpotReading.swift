@@ -6,6 +6,7 @@ struct SpotReading: Sendable {
         let arrival: Double?
         let used: Double?
         let reaches: Bool
+        let timely: Bool
         let clears: Bool
 
         init(_ draft: Draft, record: SceneRecord, constants: Constants, grow: Double) {
@@ -21,7 +22,8 @@ struct SpotReading: Sendable {
             } else {
                 reaches = false
             }
-            clears = reaches && (used ?? .infinity) <= entry
+            timely = reaches && (used ?? .infinity) <= entry
+            clears = timely && draft.stamp?.ability.lowercased() == "drone"
         }
     }
 
@@ -29,6 +31,7 @@ struct SpotReading: Sendable {
     let owners: [Seat]
     let covered: Double
     let goalsMet: [Bool]
+    private let readerMarks: [Bool]
 
     init(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal], grow: Double = 0) {
         let visits = answers.map { Visit($0.draft, record: record, constants: constants, grow: grow) }
@@ -39,22 +42,30 @@ struct SpotReading: Sendable {
         let clears = visits.count(where: \.clears)
         let answered = answers.contains { $0.draft.hold || $0.draft.path.metres >= constants.minimumWalk }
         let unspent = answered && !visits.contains(where: \.reaches)
-        goalsMet = goals.map { goal in
+        // The reader checks confidence using all timely abilities.
+        let timely = visits.count(where: \.timely)
+        let marks = goals.map { goal in
             switch goal {
-            case .oneClears: clears == 1
+            case .oneClears: timely == 1
             case .ignore: unspent
             case .goAround: unspent && !visits.contains { $0.arrival != nil }
             }
         }
 
-        let entry = record.entryAt
-        var cover = clears > 0 ? entry : entry + constants.openWindow
-        for (answer, visit) in zip(answers, visits) {
-            guard let time = visit.arrival, let end = answer.draft.path.last else { continue }
+        readerMarks = marks
+        goalsMet = zip(goals, marks).map { $0 == .oneClears ? clears == 1 : $1 }
+        covered = clears > 0 ? record.entryAt : Self.walkCover(visits, paths: answers.map(\.draft.path),
+            spot: record.spot, entry: record.entryAt, window: constants.openWindow)
+    }
+
+    static func walkCover(_ visits: [Visit], paths: [[Point]], spot: [Point], entry: Double, window: Double) -> Double {
+        var cover = entry + window
+        for (path, visit) in zip(paths, visits) {
+            guard let time = visit.arrival, let end = path.last else { continue }
             // A pass before entry that ends outside leaves the spot open.
-            if time > entry || record.spot.containsSpotPoint(end) { cover = min(cover, max(time, entry)) }
+            if time > entry || spot.containsSpotPoint(end) { cover = min(cover, max(time, entry)) }
         }
-        covered = cover
+        return cover
     }
 
     func isSure(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal]) -> Bool {
@@ -62,7 +73,7 @@ struct SpotReading: Sendable {
         let plain = min(2, owners.count)
         for grow in [constants.spotSlack, -constants.spotSlack] {
             let other = SpotReading(record: record, constants: constants, answers: answers, goals: goals, grow: grow)
-            if min(2, other.owners.count) != plain || other.goalsMet != goalsMet { return false }
+            if min(2, other.owners.count) != plain || other.readerMarks != readerMarks { return false }
         }
         var random = Shake(seed: constants.seed)
         let changed = (0..<constants.shakes).count { _ in
