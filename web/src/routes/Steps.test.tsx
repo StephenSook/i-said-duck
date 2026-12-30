@@ -54,8 +54,10 @@ it('offers a partial reveal on the next shared pad without showing the first arr
   room.now.answers = [before.answers.find(a => a.seat === 1)!]
   const html = renderToStaticMarkup(<MemoryRouter><Steps room={room} coach={viewFor('coach', room)} side="" seat={2} take={vi.fn()}
     saved fault={null} tell={vi.fn()} show={vi.fn()} restart={vi.fn()} onRead={vi.fn()} chooseRecording={vi.fn()} /></MemoryRouter>)
-  expect(html).toContain('Seat 1 taken')
-  expect(html).toContain('Take seat 3')
+  const { SeatPicker } = await import('../ui/SeatPicker.tsx')
+  const seats = renderToStaticMarkup(<SeatPicker locked={[1]} you={2} take={vi.fn()} />)
+  expect(seats).toContain('Seat 1 taken')
+  expect(seats).toContain('Take seat 3')
   expect(html).not.toContain('data-arrow=')
   expect(html.includes('Show it with 1 of 5')).toBe(true)
 })

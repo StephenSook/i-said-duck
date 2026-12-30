@@ -86,6 +86,7 @@ export const rest = After.first
 // The drawings share one large file. Reserve their space without holding up the pad.
 const figures = () => import('../art/Figures.tsx')
 const Head = lazy(() => figures().then(m => ({ default: m.Head }), () => ({ default: () => <span className="head" /> })))
+const SeatPicker = lazy(() => import('../ui/SeatPicker.tsx').then(m => ({ default: m.SeatPicker }), () => ({ default: Seats })))
 const Five = lazy(() => figures().then(m => ({ default: m.Five }), () => ({ default: () => <></> })))
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
@@ -121,6 +122,7 @@ export function Steps(props: StepProps) {
 
   if (coach.phase === 'coach-waiting') {
     const locked = room.now.answers.map(a => a.seat)
+    const seats = <Seats locked={locked} you={seat} />
     if (alone && !seat) {
       const last = locked.at(-1)!
       return <Shell context={context} tone="sun" title="Your last arrow">
@@ -148,7 +150,7 @@ export function Steps(props: StepProps) {
               <DrawPad key={`${roundId}-${seat}`} slot={example || room.passing ? undefined : `duck-draft-${world.madeUp ? 'alone' : 'match'}-${round.sealHash}-${seat}`} world={world} round={round} seat={seat!} places={places[round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
                 roundEndsAt={round.roundEndsAt} abilities={ABILITIES} button={waiting ? 'One moment' : undefined} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
                 <div className="seat-head"><Suspense fallback={<span className="head" />}><Head seat={seat!} /></Suspense><Title lines={[run ? 'Your arrow' : `Seat ${seat} of 5`]} size="md" /></div>
-                {run ? <b>{runLabel(run)}</b> : <Seats locked={locked} you={seat} take={props.take} />}
+                {run ? <b>{runLabel(run)}</b> : props.take ? <Suspense fallback={seats}><SeatPicker locked={locked} you={seat} take={props.take} /></Suspense> : seats}
                 {run && matches.length > 1 && <label className="grid min-w-0 gap-1">Recording
                   <select aria-label="Choose a recording" className="pick min-w-0" disabled={waiting} value={run.id} onChange={e => chooseRecording(e.target.value)}>
                     {matches.map((r, i) => <option key={r.id} value={r.id}>{i + 1}. {r.group} {day(r.recordedOn)}</option>)}
