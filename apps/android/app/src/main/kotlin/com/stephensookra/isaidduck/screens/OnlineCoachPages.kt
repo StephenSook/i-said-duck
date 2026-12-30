@@ -62,7 +62,11 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
             if (view is View.Revealed && maps != null && floor != null && !state.canRejoin) {
                 key(view.now.id) { CoachResult(coach, maps, floor, view, fault) }
             } else key(page?.javaClass, view?.javaClass, state.canRejoin) {
-                Page("Live room", if (view is View.Finished) Paint.night else Paint.paleSky, null, footer = {}) {
+                Page("Live room", if (view is View.Finished) Paint.night else Paint.paleSky, null, footer = {
+                    // Below the keyboard and long pages the main button would be out of sight.
+                    if (page is CoachPage.Waiting) ShowButton(coach, page)
+                    else if (page is CoachPage.Writing && floor != null) StartButton(coach, page)
+                }) {
                     Fault(fault)
                     when {
                         coach.opening -> Text("Opening a room.")
@@ -81,7 +85,7 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
                         state.status == Status.Elsewhere -> Text("This room is open on another device.")
                         state.status == Status.Failed -> if (fault == null) Text("Could not open the room.")
                         page is CoachPage.Lobby -> Seats(coach, page)
-                        page is CoachPage.Waiting -> Waiting(coach, page)
+                        page is CoachPage.Waiting -> Waiting(page)
                         view is View.Finished -> JobCard(null) {
                             Title("Your last line")
                             Text(view.line, style = Type.quote)
@@ -142,25 +146,37 @@ private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
         CoachSentence(if (page.before == null) "Your sentence" else "Change the words", coach.words) { coach.words = it }
         Goals(coach.goals) { coach.goals = it }
     }
-    MainButton("Start the round", enabled = coach.ready && coach.words.isNotBlank() && coach.goals.isNotEmpty()) {
-        coach.send(CoachAction.Seal(page.roundId, coach.words, coach.goals))
-    }
 }
 
 @Composable
-private fun Waiting(coach: OnlineCoach, page: CoachPage.Waiting) {
+private fun StartButton(coach: OnlineCoach, page: CoachPage.Writing) =
+    MainButton("Start the round", enabled = coach.ready && coach.words.isNotBlank() && coach.goals.isNotEmpty()) {
+        coach.send(CoachAction.Seal(page.roundId, coach.words, coach.goals))
+    }
+
+@Composable
+private fun open(page: CoachPage.Waiting): Boolean {
     val ready by produceState(page.ready(System.currentTimeMillis()), page) {
+        value = page.ready(System.currentTimeMillis())
         delay((page.opensAt - System.currentTimeMillis()).coerceAtLeast(0L))
         value = true
     }
+    return ready || page.lockedCount == 5
+}
+
+@Composable
+private fun ShowButton(coach: OnlineCoach, page: CoachPage.Waiting) =
+    MainButton("Show the arrows", enabled = coach.ready && open(page)) {
+        coach.send(CoachAction.Reveal(page.round.id))
+    }
+
+@Composable
+private fun Waiting(page: CoachPage.Waiting) {
     val count = "${page.lockedCount} of 5 locked"
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Title(count) }
     Text(page.round.wording, style = Type.quote)
     Text("${page.reasonCount} of ${page.lockedCount} said why.")
-    if (!ready) Text("You can show it when all five lock, or after 30 seconds.")
-    MainButton("Show the arrows", enabled = coach.ready && (ready || page.lockedCount == 5)) {
-        coach.send(CoachAction.Reveal(page.round.id))
-    }
+    if (!open(page)) Text("You can show it when all five lock, or after 30 seconds.")
 }
 
 @Composable

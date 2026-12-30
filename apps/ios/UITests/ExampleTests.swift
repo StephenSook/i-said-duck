@@ -19,8 +19,10 @@ import XCTest
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         XCTAssertTrue(play.isHittable)
         XCTAssertLessThanOrEqual(app.buttons["Draw what you would do"].frame.maxY, play.frame.minY)
-        let use = app.buttons["Use my words"].frame
-        XCTAssert(play.frame.maxY <= use.minY || play.frame.maxX <= use.minX)
+        // Somebody with an invite finds the way in without scrolling.
+        let join = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Join '")).firstMatch
+        XCTAssertTrue(join.isHittable)
+        XCTAssert(play.frame.maxY <= join.frame.minY || play.frame.maxX <= join.frame.minX)
         XCTAssert(app.images.element(matching: NSPredicate(format: "label CONTAINS 'Alarm box, 30 of 50'")).exists)
         press("Play the example")
         press("Close")
