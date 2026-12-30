@@ -268,6 +268,38 @@ import Synchronization
         #expect(has(back, .two, second))
     }
 
+    @Test(arguments: [true, false])
+    func forgetErasesWhatItCannotRead(_ writable: Bool) throws {
+        final class Store: PlayStore {
+            let files = MemoryStore()
+            let fault = Mutex<(read: Bool, write: Bool)>((false, false))
+            func read(_ key: SaveFile) throws -> Data? {
+                if fault.withLock({ $0.read }) { throw CocoaError(.fileReadUnknown) }
+                return files[key]
+            }
+            func write(_ data: Data?, to key: SaveFile) throws {
+                if fault.withLock({ $0.write }) { throw CocoaError(.fileWriteUnknown) }
+                try files.write(data, to: key)
+            }
+        }
+        let room = Room(content: try madeUp())
+        let store = Store()
+        let link = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+        let id = DrawingID(round: room.roundID, seat: .one, invite: link)
+        let saved = SavedPlay(store: store)
+        saved.save(Draft.staying(at: room.scene.start(of: .one)), for: id)
+        #expect(store.files[.liveDrawing] != nil)
+        store.fault.withLock { $0 = (true, !writable) }
+        _ = saved.drawing(id, scene: room.scene, endsAt: 10, content: room.content)
+        saved.dismiss()
+        saved.clearRooms()
+        #expect((store.files[.liveDrawing] == nil) == writable)
+        #expect((saved.notice == nil) == writable)
+        store.fault.withLock { $0 = (false, false) }
+        #expect(saved.drawing(id, scene: room.scene, endsAt: 10, content: room.content) == nil)
+        #expect(store.files[.liveDrawing] == nil)
+    }
+
     @Test func aLostLiveDraftIsDifferentFromALock() throws {
         let files = MemoryStore()
         let saved = SavedPlay(store: files)

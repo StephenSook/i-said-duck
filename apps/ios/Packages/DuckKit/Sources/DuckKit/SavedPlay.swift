@@ -201,6 +201,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
     private static let roundLost = "Could not read your saved round."
     private static let drawingLost = "Could not restore your drawing."
     private static let saveFailed = "Could not save your changes."
+    private static let eraseFailed = "Could not remove it yet. Keep the app open and try again."
     private static let savingOff = "Saving is off. Keep the app open."
     private var notices: [String] = []
     private var failed: Set<SaveFile> = []
@@ -216,9 +217,23 @@ public struct DrawingID: Codable, Equatable, Sendable {
     public var notice: String? { notices.first }
 
     public func clearRooms() {
-        pendingRows.removeAll()
-        pendingBackups[.liveDrawing] = nil
-        for file in [SaveFile.liveDrawing, .damagedLiveDrawing, .damagedLiveDate, .locks] { write(nil, to: file) }
+        for file in [SaveFile.liveDrawing, .damagedLiveDrawing, .damagedLiveDate, .locks] { erase(file) }
+    }
+
+    // A person asked for this, so an unreadable file does not stop it. If it fails, the next read erases before it returns anything.
+    private var erasing: Set<SaveFile> = []
+    private func erase(_ file: SaveFile) {
+        pendingRows[file] = nil
+        pendingBackups[file] = nil
+        do {
+            try store.write(nil, to: file)
+            erasing.remove(file)
+            unreadable.remove(file)
+            failed.remove(file)
+        } catch {
+            erasing.insert(file)
+            tell(Self.eraseFailed)
+        }
     }
 
     public func resolve(_ line: String) { notices.removeAll { $0 == line } }
@@ -253,7 +268,8 @@ public struct DrawingID: Codable, Equatable, Sendable {
     }
 
     private func canReplace(_ file: SaveFile) -> Bool {
-        guard !unreadable.contains(file) else { return false }
+        // Several seats share these two files. A new save must not replace what we could not read.
+        guard !unreadable.contains(file) || (file != .liveDrawing && file != .locks) else { return false }
         guard let backup = pendingBackups[file] else { return true }
         do {
             if file == .liveDrawing, (try? JSONDecoder().decode(Drawing.self, from: backup.bytes)) == nil {
@@ -275,6 +291,10 @@ public struct DrawingID: Codable, Equatable, Sendable {
 
     private func read(_ file: SaveFile) -> Data? {
         do {
+            if erasing.contains(file) {
+                try store.write(nil, to: file)
+                erasing.remove(file)
+            }
             let bytes = try store.read(file)
             unreadable.remove(file)
             return bytes
@@ -289,6 +309,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
         do {
             try store.write(data(), to: file)
             failed.remove(file)
+            erasing.remove(file)
             return true
         } catch {
             if failed.insert(file).inserted { tell(Self.saveFailed) }
@@ -459,7 +480,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
         return line
     }
 
-    public func removeInstructions() { write(nil, to: .instructions) }
+    public func removeInstructions() { erase(.instructions) }
 
     private func locks() -> [Drawing] {
         let rows = readLocks()
