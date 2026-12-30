@@ -3,6 +3,8 @@ declare global {
     duckSource?: string
     duckOpen?: Promise<void>
     duckGuard?: (app: import('react-dom/client').Root) => boolean
+    /** What stood behind the # of a private judge link. index.html takes it out of the address before anything else loads. Names of parts of the page, such as #built, are shorter and stay. */
+    duckCode?: string
     /** The question which season to load. index.html asks it in its first lines, while the scripts are still on their way, so a slow phone does not wait for it.
      *  It gives up after 2.5 seconds: a server that never answers must not hold up the round. */
     duckNow?: Promise<{ address?: string | null; judge?: boolean }>

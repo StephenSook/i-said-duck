@@ -39,8 +39,8 @@ it('the command refuses private links without echoing them on either stream', ()
 })
 
 it('the hourly robot refuses a private link and a missing address too, without echoing them', () => {
-  for (const args of [['https://duck.example/saved#PRIVATE'], [''], []]) {
-    const run = spawnSync(process.execPath, ['scripts/walk_live.ts', '--solo', ...args], { encoding: 'utf8' })
+  for (const mode of ['--solo', '--robot']) for (const args of [['https://duck.example/saved#PRIVATE'], [''], []]) {
+    const run = spawnSync(process.execPath, ['scripts/walk_live.ts', mode, ...args], { encoding: 'utf8' })
     expect([args, run.status, run.stdout + run.stderr]).toEqual([args, 1, 'live walk failed: address\n'])
   }
 })

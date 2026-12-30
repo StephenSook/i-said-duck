@@ -26,8 +26,8 @@ export function stopped(runs: Run[], alarmWorked: (id: number) => boolean, now: 
 const words = {
   site: {
     title: 'Live robot: the site did not pass',
-    bad: 'The robot could not finish the solo path on the live site, two times in a row.',
-    good: 'The robot finished the solo path on the live site again.',
+    bad: 'The robot could not finish the solo path or the six-seat round on the live site, two times in a row.',
+    good: 'The robot finished its walk on the live site again.',
   },
   robot: {
     title: 'Live robot: the robot stopped',
