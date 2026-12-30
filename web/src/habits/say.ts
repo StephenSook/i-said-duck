@@ -2,7 +2,7 @@ import { nice, patchNames } from '../ui/words.ts'
 // Every sentence on the habit map. One place, so the tests can read them all.
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
-import { WINDOWS, countOf, type Box, type Look, type Part, type Why } from './count.ts'
+import { WINDOWS, countOf, smallSample, type Box, type Look, type Part, type Why } from './count.ts'
 import { same, type HabitData, type Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS, MOVED } from './rule.ts'
 
@@ -73,6 +73,10 @@ export function action(h: Habit, data: HabitData): string {
 }
 
 export function holds(h: Pick<Habit, 'state' | 'early' | 'later' | 'roster'>): { word: string; more: string } {
+  if (smallSample(h)) return {
+    word: 'Too few rounds.',
+    more: h.later.rounds ? 'There are too few rounds to check if it still holds.' : 'There are no later rounds to check.',
+  }
   if (h.state === 'alive') return h.roster === 'changed'
     ? { word: 'It was still there.', more: 'But the team name or the five players changed. Look again before you plan on it.' }
     : { word: 'Still there.', more: 'They still do it often, and more than other teams.' }
@@ -161,7 +165,7 @@ export function sure(h: Habit, later = true): string[] {
   const early = period(h, 'early')
   return [
     ...h.early.from ? [`We estimated they did this in ${percents(h)} of rounds in the first matches. We counted ${rate(h.early)}, ${early}.`] : [],
-    h.thin ? 'It depends on one match. Without it, we would not call this a habit.' : 'It still counts as a habit if we leave out the early match with the most hits.',
+    smallSample(h) ? h.thin ? 'It depends on one match, so there are too few rounds to say.' : 'Too few rounds to say.' : h.thin ? 'It depends on one match. Without it, we would not call this a habit.' : 'It still counts as a habit if we leave out the early match with the most hits.',
     often(h.quality),
     ...(later ? [
       ...h.boxes.length && h.early.from ? [`${checked} ${period(h)}.`] : [],
@@ -210,7 +214,7 @@ export function moves(w: WeaponView, data?: HabitData): string {
 export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, habitId }) => {
   const h = data.habits.find((x) => x.id === habitId)
   if (!h) return []
-  const tail = { dead: 'would be out of date', unclear: 'may be out of date', alive: 'would still hold' }[h.state]
+  const tail = smallSample(h) ? 'has too few rounds to say' : { dead: 'would be out of date', unclear: 'may be out of date', alive: 'would still hold' }[h.state]
   const counts = h.early.from && h.later.from
     ? `: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}` : ''
   return [{

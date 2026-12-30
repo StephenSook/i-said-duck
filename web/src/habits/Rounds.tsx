@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { MapView } from '../map/MapView.tsx'
 import { ourTurret } from '../us.ts'
 import { useMore } from './useMore.ts'
-import { countOf, type Box, type Part } from './count.ts'
+import { countOf, smallSample, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
 import { question, turn } from './film.ts'
 import { middle } from './cluster.ts'
@@ -62,7 +62,7 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
   const { id, map } = habit
   const change = later && turn(habit)
   const practice = data.ready.includes(id) || (!data.permissions && id === ourTurret)
-    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
+    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>{habit.state === 'alive' && !smallSample(habit) ? 'Try this habit on the 3D table' : 'Review this old habit on the 3D table'}</Link>
     : <p className="m-0 text-base">No 3D round for this habit.</p>
   const examples = roundExamples(boxes, true, data.permissions)
   const miss = roundExamples(boxes, false, data.permissions)[0]

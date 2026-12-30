@@ -285,7 +285,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const [guess, setGuess] = useState('')
   const [asking, setAsking] = useState(false)
   const ready = data.ready.includes(habit.id)
-  const practise = ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>Practise this</Link>
+  const practise = ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>{habit.state === 'alive' && !smallSample(habit) ? 'Practise this' : 'Review this old habit'}</Link>
   return (
     <>
       <div className="grid gap-1">
@@ -293,7 +293,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
           <b className="hb-small text-sm">{nice(habit.map)}, {habit.side}</b>
         </div>
-        <h2 className="hb-who">{sentence(habit, data)}</h2>
+        <h2 className="hb-who">{sentence(habit, data)}{smallSample(habit) && ' Too few rounds to say.'}</h2>
         {!narrowed && <CloseCounts habit={habit} data={data} />}
       </div>
       <div className="hb-counts">
@@ -542,6 +542,7 @@ function AllHabits({ data, now, later, visit }: { data: HabitData; now: string; 
               <b>{h.team}, {plain(h.ability)}</b>
               <span>{'at' in h && 'Standing spot, '}{nice(h.map)}, {h.side}</span>
               <span>{rate(h.early)}, {'at' in h ? when(h.early) : period(h, 'early')}</span>
+              {'range' in h && smallSample(h) && <span>Few rounds.</span>}
               {'range' in h && h.early.from && <span>Our estimate: {percents(h)} of rounds.</span>}
             </button></li>
           ))}
@@ -603,7 +604,7 @@ export function OwnPage({ data }: { data: HabitData }) {
         <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {period(h, 'early')}.</p>
         {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {totalPeriod(h.others, h.map, data)}.</p>}
         {!few && (canAttack
-          ? <Link className="button col-span-full justify-self-start" to={`/?habit=${h.id}`}>Play as the attackers</Link>
+          ? <Link className="button col-span-full justify-self-start" to={`/?habit=${h.id}`}>{h.state === 'alive' ? 'Play as the attackers' : 'Review this old habit'}</Link>
           : <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>)}
       </div>
       {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">
