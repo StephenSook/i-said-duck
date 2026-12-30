@@ -260,3 +260,101 @@ for (const [phone, screen, logic, walks] of [
     }
   })
 }
+
+test('coach can reach invitations after picking', () => {
+  assert.ok(read('../App/Screens/LiveRoom.swift').includes("Seats and big screen"), "Seats and big screen")
+  assert.ok(read('../App/Screens/LiveRoom.swift').includes("taken"), "taken")
+  assert.ok(read(app + 'screens/OnlineCoachPages.kt').includes("Seats and big screen"), "Seats and big screen")
+  assert.ok(read(app + 'screens/OnlineCoachPages.kt').includes("taken"), "taken")
+})
+
+test('nearby exits ask first', () => {
+  assert.ok(read('../App/Screens/NearbyRoom.swift').includes("Leave that room"), "Leave that room")
+  assert.ok(read('../App/Screens/NearbyRoom.swift').includes("Keep it"), "Keep it")
+  assert.ok(read('../App/Screens/NearbyRoom.swift').includes("Leave and end the room for everyone?"), "Leave and end the room for everyone?")
+  assert.ok(read('../App/Screens/NearbyRoom.swift').includes("Stay"), "Stay")
+  assert.ok(read('../App/Screens/NearbyRoom.swift').includes("player.back()"), "player.back()")
+})
+
+test('empty answers explain the missing step', () => {
+  assert.ok(read('../App/Screens/Start.swift').includes("Choose at least one answer."), "Choose at least one answer.")
+  assert.ok(read(app + 'screens/Start.kt').includes("Choose at least one answer."), "Choose at least one answer.")
+})
+
+test('return to arrows before starting', () => {
+  assert.ok(read('../App/Screens/ChangeWords.swift').includes("Back to the arrows"), "Back to the arrows")
+  assert.ok(read('../App/Screens/NearbyCoach.swift').includes("Back to the arrows"), "Back to the arrows")
+  assert.ok(read(app + 'screens/Reveal.kt').includes("game.cancelRewrite"), "game.cancelRewrite")
+  assert.ok(read(app + 'screens/NearbyPages.kt').includes("Back to the arrows"), "Back to the arrows")
+  assert.ok(read('../App/Screens/LiveRoom.swift').includes("Start a new round and leave these arrows?"), "Start a new round and leave these arrows?")
+  assert.ok(read(app + 'screens/OnlineCoachPages.kt').includes("Start a new round and leave these arrows?"), "Start a new round and leave these arrows?")
+})
+
+test('widget skips the saved room reminder', () => {
+  const screen = read(app + 'MainActivity.kt')
+  const request = screen.slice(screen.indexOf('LaunchedEffect(pendingPractice'), screen.indexOf('if (replacePractice)'))
+  assert.match(request, /session\?\.discarding == false/)
+  assert.doesNotMatch(request, /if \(nearby.saved\)/)
+  assert.match(request, /remind = false/)
+})
+
+test('key wait has a restart', () => {
+  assert.ok(read('../App/Screens/NearbyCoach.swift').includes("End this room and open a new one?"), "End this room and open a new one?")
+  assert.ok(read('../App/Screens/NearbyCoach.swift').includes("Open a new room"), "Open a new room")
+  assert.ok(read(app + 'screens/NearbyPages.kt').includes("End this room and open a new one?"), "End this room and open a new one?")
+  assert.ok(read(app + 'screens/NearbyPages.kt').includes("Open a new room"), "Open a new room")
+})
+
+test('lost save retries when the phone returns', () => {
+  assert.ok(read('../App/DuckApp.swift').includes("sessions.retryPending()"), "sessions.retryPending()")
+  assert.ok(read(app + 'MainActivity.kt').includes("retryPending()"), "retryPending()")
+  assert.ok(read('../App/Screens/LiveRoom.swift').includes("Try again before the room closes or you may lose the delete key."), "Try again before the room closes or you may lose the delete key.")
+  assert.ok(read(app + 'screens/OnlineCoachPages.kt').includes("Try again before the room closes or you may lose the delete key."), "Try again before the room closes or you may lose the delete key.")
+})
+
+test('iPhone checks a digit mismatch with the same question as Leave room', () => {
+  const page = read('../App/Screens/NearbyRoom.swift')
+  assert.ok(page.includes('RoomDigits(digits: digits, match: player.sameDigits) { leaving = true }'))
+  assert.equal(page.match(/\.confirmLeave\(player, seat: seat,/g)?.length, 2)
+})
+
+test('iPhone checks storage before opening either invitation', () => {
+  const page = read('../App/Screens/LiveRoom.swift')
+  assert.ok(page.includes('guard line.offer(place.seat) else { return }\n            sending = link'))
+  assert.ok(page.includes('if selected != key, let place, !line.offer(place.seat) { return }'))
+  assert.ok(page.includes('SaveNotice(saved: game.saved)'))
+})
+
+test('Android checks storage before opening either invitation', () => {
+  const page = read(app + 'screens/OnlineCoachPages.kt')
+  assert.ok(page.includes('ShareSeat(link, "Share seat $number") { coach.offer(number) }'))
+  assert.ok(page.includes('if (selected != number && !coach.offer(number)) return@QuietButton'))
+  assert.ok(read(app + 'screens/NearbyPages.kt').includes('if (!onShare()) return@QuietButton'))
+  assert.ok(page.includes('page == null && coach.saveFailed'))
+})
+
+test('Android starts a new dictation field for each round and scene', () => {
+  const page = read(app + 'screens/OnlineCoachPages.kt')
+  assert.ok(page.includes('key(page.roundId, page.scene.id) {\n            CoachSentence('))
+  assert.ok(read(app + 'screens/CoachSentence.kt').includes('if (mic !== recognizer) return'))
+})
+
+test('iPhone names both four-room limits', () => {
+  assert.ok(read(kit + 'RoomSite.swift').includes('drawings for up to four rooms and waiting arrows for up to four rooms'))
+})
+
+test('Android shows the nearby save fault on both final cards', () => {
+  const player = read(app + 'screens/NearbyPages.kt')
+  const card = player.slice(player.indexOf('view.card?.let { card ->', player.indexOf('internal fun PlayerScreen')))
+  assert.ok(card.includes('mine, fault = view.fault'))
+  assert.ok(card.includes('view.fault?.let { Text(it, style = Type.strong) }'))
+  assert.ok(read(app + 'screens/LastPages.kt').includes('fault?.let { Text(it, style = Type.strong) }'))
+})
+
+test('iPhone keeps the nearby fault above the card', () => {
+  const page = read('../App/Screens/NearbyRoom.swift')
+  assert.ok(page.includes('if let fault = player?.state.fault'))
+  assert.ok(page.includes('.environment(\\.nearbyBar, NearbyBar(player: player))'))
+  assert.ok(page.includes('CardPage(nearby:'))
+  assert.ok(read('../App/Look.swift').includes('nearbyBar.foregroundStyle'))
+})

@@ -180,6 +180,15 @@ public struct Room: Sendable {
         phase = .writing
     }
 
+    public mutating func cancelRewrite() {
+        guard case .writing = phase, let last = shown.last else { return }
+        record = content.record(last.round.scene.id)
+        wording = last.round.wording
+        goals = last.goals
+        answers = last.answers
+        phase = .revealed
+    }
+
     public mutating func finish(_ line: LastLine) throws(Refusal) {
         guard case .revealed = phase, let last = shown.last else {
             throw Refusal(field: "phase", why: "Reveal this round first.", fix: "Then write the last line.")

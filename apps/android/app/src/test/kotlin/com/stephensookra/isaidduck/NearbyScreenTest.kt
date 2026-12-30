@@ -30,6 +30,26 @@ import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    @Test fun widgetStartsPracticeWithASavedButClosedRoom() {
+        val file = nearbyFile(page.activity)
+        file.save("made-up", """{"madeUp":true}""")
+        val legacy = requireNotNull(file.read())
+        assertTrue(legacy.packet == null && legacy.text.contains("madeUp"))
+        try {
+            val request = mutableStateOf(false)
+            val content = page.activity.bundled()
+            page.setContent { Look { App(content, request) } }
+            sees("You have a saved room.")
+            page.runOnIdle { request.value = true }
+            doesNotSee("Leave this room first.")
+            doesNotSee("You have a saved room.")
+            sees("Draw what you would do")
+            assertTrue(file.exists())
+        } finally {
+            file.clear()
+        }
+    }
+
     private fun rounds() = NearbyRounds(page.activity.bundled(), page.activity.shared("scenes.json"))
 
     @Test fun roomCodesStayOutOfTheDecision() {
@@ -279,14 +299,25 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         val codes = listOf(writeCode("""{"madeUp":true,"seat":1}"""))
         var phase by mutableStateOf(DeskPhase.JOINING)
         var room by mutableStateOf(CoachState(2, listOf(2, 4), null, 0, null, "[]", emptyList(), emptyList(), null, emptyList()))
+        var seconds by mutableIntStateOf(1)
+        var restarted = false
         page.setContent {
-            Look { CoachScreen(rounds, DeskView(codes, 0, LinkState.READY, phase, room, null, 0, null), { fail() }, {}) }
+            Look { CoachScreen(rounds, DeskView(codes, 0, LinkState.READY, phase, room, null, seconds, null),
+                { fail() }, {}, { restarted = true }) }
         }
         sees("Seats 2 and 4 left.")
         page.runOnIdle { room = room.copy(missing = listOf(2)) }
         sees("Seat 2 left. Their phone can come back until everyone is in.")
         page.runOnIdle { phase = DeskPhase.KEYS }
         sees("Waiting for seat 2.")
+        doesNotSee("Open a new room")
+        page.runOnIdle { seconds = 0 }
+        press("Open a new room")
+        press("Stay")
+        assertFalse(restarted)
+        press("Open a new room")
+        press("End the room")
+        assertTrue(restarted)
         page.runOnIdle {
             room = room.copy(missing = emptyList(), digits = "023456")
             phase = DeskPhase.DIGITS
@@ -369,6 +400,9 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         press("Change the words")
         sees("Start the round")
         page.runOnIdle { assertNull(screen.picture) }
+        press("Back to the arrows")
+        sees("Seat 1: locked but not opened")
+        sees("Finish")
     }
 
     @Test fun changeTheWordsNeverReturnsToRoundOne() {

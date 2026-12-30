@@ -17,17 +17,19 @@ public struct RoomSite: Sendable {
     }
 
     public static let notice = """
+    With no internet, this phone keeps the final card with your saved room until you leave it.
+
     The room gets your seat number, arrow, times and the word you tap. Nobody types a name.
 
     The room makes a seat key for you. Your device sends it back each time you rejoin.
 
     Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it. The coach's device keeps the link and the delete key until then.
 
-    Keychain keeps the last online room you coach until you finish it or open another one. If a save gets no answer, Keychain keeps that room for up to 24 hours so you can try again. Up to four rooms can wait. Forget rooms removes both.
+    Keychain keeps your room key, seats taken, invites shown and unsent words and answers for up to 24 hours. A new room replaces an open one. Finished rooms stay until you save them, throw them away or the 24 hours end. If a save gets no answer, Keychain keeps that room for up to 24 hours and retries when you open the app. If the room closes first, you may lose the delete key. Up to four saves can wait. Forget rooms removes both.
 
-    Keychain holds a code and key for each room and the last link you used. It marks your seat if the last map came with the app. Keys have no time limit. The app removes a seat when it sees the room end. Tap Forget rooms to remove them all.
+    Keychain holds a code and key for each seat in each room and the last link you used. It marks your seat if the last map came with the app. Keys have no time limit. The app removes a seat when it sees the room end. Tap Forget rooms to remove them all.
 
-    For maps packed in the app, this device keeps one live draft, including a guess, and waiting arrows for up to four rooms for up to 24 hours. A waiting arrow can include your word and choice. Leave room clears the draft. A fifth room replaces the oldest. Forget rooms clears both. Device backups may include these files.
+    For up to 24 hours, this phone keeps drawings for up to four rooms and waiting arrows for up to four rooms on built-in maps. A waiting arrow can include your word and choice. Leaving keeps the draft. Sending it or ending the room clears it. A fifth room replaces the oldest. Forget rooms clears both. Device backups may include these files.
 
     For those maps, this device keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired files when it opens or reads them.
     """

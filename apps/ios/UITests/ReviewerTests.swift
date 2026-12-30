@@ -167,7 +167,7 @@ import XCTest
         app.launchEnvironment["DUCK_TEST_VIEW"] = view
     }
 
-    func testLiveDraftSurvivesRelaunchUntilLeave() {
+    func testLiveDraftSurvivesRelaunchAndLeave() {
         live()
         app.launch()
         press(app.buttons["Join"])
@@ -181,7 +181,7 @@ import XCTest
         XCTAssertTrue(app.buttons[draw].waitForExistence(timeout: 5))
         reopen()
         XCTAssertTrue(map.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.switches["Stay here"].firstMatch.value as? String, "0")
+        XCTAssertEqual(app.switches["Stay here"].firstMatch.value as? String, "1")
     }
 
     func testServerLockClearsDraft() {

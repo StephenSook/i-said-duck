@@ -77,12 +77,14 @@ import Observation
             do {
                 let saved = try RoomFile.read(file.id, in: folder)
                 file.tool = saved.tool
+                file.packet = saved.packet
                 room = try open(text, file: file, saved: saved.state)
                 file.readFlags(saved.state)
             } catch CocoaError.fileReadNoSuchFile where freshScan,
                     DuckError.CannotComeBack(why: .keyGone) where freshScan {
                 try forget(file)
                 file.tool = nil
+                file.packet = nil
                 room = try open(text, file: file, saved: nil)
             }
             store = file
@@ -93,7 +95,10 @@ import Observation
             service = NearbyWire.service(info.room)
             // Restore the drawing and warnings even while the radio is off.
             apply { try $0.tick() }
-            if active { setActive(true) }
+            if let packet = file.packet, let round = state.round?.round.id {
+                state.card = CardKey.read(packet, round: round)
+            }
+            if active && state.card == nil { setActive(true) }
         } catch {
             if room == nil, let expected, Self.owners.object(forKey: expected as NSString) == nil {
                 switch error {
@@ -112,6 +117,7 @@ import Observation
     public func setActive(_ active: Bool) {
         guard room != nil, let service else { return }
         if active {
+            guard state.card == nil else { return }
             guard state.radio == .paused || state.radio == .closed else { return }
             state.radio = .searching
             line.open(service: service, role: .player) { [weak self] in self?.event($0) }
@@ -168,6 +174,17 @@ import Observation
         apply(reason: reason) { try $0.lock(draftJson: encode(draft)) }
     }
     public func openAnyway() { apply { try $0.openAnyway() } }
+
+    public func back() {
+        disconnect()
+        service = nil
+        roundAlerts.update(nil)
+        if let savedID { Self.owners.removeObject(forKey: savedID as NSString) }
+        room = nil
+        store = nil
+        savedID = nil
+        state = PlayerState()
+    }
 
     public func leave() {
         guard room != nil || damagedID != nil else { return }
@@ -226,7 +243,10 @@ import Observation
             guard id == peer else { return }
             if text.hasPrefix(CardKey.prefix) {
                 if state.page == .reveal, state.card == nil, let round = state.round?.round.id, round == requested {
-                    state.card = CardKey.read(text, round: round)
+                    guard let card = CardKey.read(text, round: round) else { return }
+                    state.card = card
+                    do { try store?.keepCard(text) }
+                    catch { state.fault = "Could not save your last line." }
                 }
                 return
             }

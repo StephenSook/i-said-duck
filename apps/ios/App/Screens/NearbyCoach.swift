@@ -12,15 +12,22 @@ struct NearbyHost: View {
     @State private var table: NearbyTestTable?
     #endif
 
+    private func restart() {
+        guard desk?.state.canRestart(at: .now) == true else { return }
+        desk?.end()
+        desk = try? CoachDesk()
+        failed = desk == nil
+    }
+
     var body: some View {
         ZStack {
             if let desk {
                 #if DEBUG
                 if let table {
                     TestScreens(table: table, desk: desk)
-                } else { NearbyCoach(desk: desk) }
+                } else { NearbyCoach(desk: desk, restart: restart).id(ObjectIdentifier(desk)) }
                 #else
-                NearbyCoach(desk: desk)
+                NearbyCoach(desk: desk, restart: restart).id(ObjectIdentifier(desk))
                 #endif
             } else if failed {
                 Page(tone: Look.paleSky) {
@@ -52,6 +59,9 @@ struct NearbyHost: View {
 
 struct NearbyCoach: View {
     let desk: CoachDesk
+    var restart: (() -> Void)?
+    @State private var canRestart = false
+    @State private var askingRestart = false
     @Environment(\.dismiss) private var dismiss
     @Environment(Game.self) private var game
     @State private var seat = 0
@@ -118,7 +128,19 @@ struct NearbyCoach: View {
             } else {
                 Page(tone: Look.paleSky, waitingForRoom: true) {
                     Title(text: state.missingText ?? "Waiting for the phones.")
+                    if canRestart, !state.missing.isEmpty, let restart {
+                        Button("Open a new room") { askingRestart = true }.buttonStyle(.quiet)
+                            .alert("End this room and open a new one?", isPresented: $askingRestart) {
+                                Button("End the room", role: .destructive, action: restart)
+                                Button("Stay", role: .cancel) {}
+                            } message: { Text("Everyone must join again.") }
+                    }
                 } footer: { EmptyView() }
+                .task(id: state.waitingSince) {
+                    guard let since = state.waitingSince else { return }
+                    do { try await Task.sleep(until: since + .seconds(30), clock: .continuous) } catch { return }
+                    canRestart = desk.state.canRestart(at: .now)
+                }
             }
         case .writing:
             writing
@@ -173,6 +195,7 @@ struct NearbyCoach: View {
                             if map.opening(next.scene.id).first == map.opening(current.round.scene.id).first {
                                 sceneID = next.scene.id
                                 sentence = current.round.wording
+                                goals = shown?.goals ?? goals
                             } else {
                                 choose(next.scene.id)
                             }
@@ -211,6 +234,13 @@ struct NearbyCoach: View {
         let words = sentence ?? form.firstWords
         let marked = goals ?? form.goals
         return Page(tone: Look.paleSky) {
+            if let current = state.round {
+                Button("Back to the arrows") {
+                    choose(current.round.scene.id)
+                    sentence = current.round.wording
+                    desk.cancelRewrite()
+                }.buttonStyle(.quiet)
+            }
             if state.phonesIn < 3 {
                 Text("With fewer than three players, each player opens their own arrow.").font(.strong)
             }

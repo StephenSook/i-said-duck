@@ -256,6 +256,10 @@ class RoomsTest {
         assertTrue(phones.drop(1).all { it.state.card == card })
         loop.advance(1000)
         assertEquals(card, phones.first().state.card)
+        phones[0].close()
+        phones[0] = PlayerRoom(loop, lines[0], files[0])
+        phones[0].comeBack()
+        assertEquals(card, phones.first().state.card)
     }
 
     @Test fun oldPlayerKeepsTheSentenceWithoutReceivingACard() {
@@ -550,7 +554,7 @@ class RoomsTest {
     @Test fun firstSaveFailsBeforeTheLineOpens() {
         val file = files[0]
         phones[0] = PlayerRoom(loop, lines[0], object : RoomStorage by file {
-            override fun save(invite: String, text: String, tool: ToolSetting?) = throw IOException()
+            override fun save(invite: String, text: String, tool: ToolSetting?, packet: String?) = throw IOException()
         })
         phones[0].join(desk.state.codes[0])
         loop.advance()
@@ -564,9 +568,9 @@ class RoomsTest {
         var full = false
         val file = files[0]
         phones[0] = PlayerRoom(loop, lines[0], object : RoomStorage by file {
-            override fun save(invite: String, text: String, tool: ToolSetting?) {
+            override fun save(invite: String, text: String, tool: ToolSetting?, packet: String?) {
                 if (full) throw IOException()
-                file.save(invite, text, tool)
+                file.save(invite, text, tool, packet)
             }
         })
         start()

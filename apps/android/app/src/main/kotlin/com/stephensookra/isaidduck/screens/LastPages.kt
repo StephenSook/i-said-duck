@@ -226,10 +226,14 @@ fun CardPage(game: Game, page: View.Finished) {
 }
 
 @Composable
-internal fun NearbyCardPage(card: CardCopy, world: World, exit: () -> Unit, mine: String? = null) {
+internal fun NearbyCardPage(
+    card: CardCopy, world: World, exit: () -> Unit, mine: String? = null,
+    digits: (() -> Unit)? = null, fault: String? = null,
+) {
     if (mine == null) Project(BigPage.Last(card.text))
     Page(card.title, Paint.night, onAbout = null, footer = { CopyButton(card) }) {
         JobCard(null) {
+            fault?.let { Text(it, style = Type.strong) }
             if (mine == null) {
                 Text(card.title, style = Type.small)
                 Title("Read this out loud.")
@@ -242,6 +246,7 @@ internal fun NearbyCardPage(card: CardCopy, world: World, exit: () -> Unit, mine
             Text(Sentences.MADE_UP, style = Type.small)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ShareButtons(card, world)
+                if (digits != null) QuietButton("Show the six digits", onClick = digits)
                 QuietButton(if (mine == null) "Back" else "Leave it", onClick = exit)
             }
         }
@@ -342,15 +347,15 @@ fun About(onClose: () -> Unit) {
         Section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
         Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
         Section("Home screen", "This phone keeps the last line of your finished coach card for the widget. The next card replaces it.")
-        Section("Room with no internet", "Bluetooth links the phones. On older phones, Android asks for location to find the room.")
+        Section("Room with no internet", "Bluetooth links the phones. This phone keeps the final card with your saved room until you leave it. On older phones, Android asks for location to find the room.")
         Text("With room alerts on, Bluetooth can stay connected while the screen is locked.")
         Text("Scan a code or paste it. The app reads camera frames in memory and does not save them.")
         Text("Your seat and round stay in a private file on this phone. Leave it to erase the file. Closing the app keeps it. The coach keeps the room in memory.")
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
         Text("The room makes your key. This phone sends it back each time you rejoin.")
         Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it. The coach's device keeps the link and the delete key until then.")
-        Text("This phone keeps the key for the last room you coach for up to 24 hours. Finishing the room or opening another one removes it. If a save gets no answer, this phone keeps that key for up to 24 hours so you can try again. Up to four rooms can wait. Forget rooms removes them.")
-        Text("This phone keeps links and keys for up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
+        Text("This phone keeps your room key, seats taken, invites shown and unsent words and answers for up to 24 hours. A new room replaces an open one. Finished rooms stay until you save them, throw them away or the 24 hours end. If a save gets no answer, this phone keeps that key for up to 24 hours and retries when you open the app. If the room closes first, you may lose the delete key. Up to four saves can wait. Forget rooms removes them.")
+        Text("This phone keeps links and keys for each seat in up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
         Text("For those maps, this phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
         Section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
         BrowserLink("Report a problem", ISSUES)

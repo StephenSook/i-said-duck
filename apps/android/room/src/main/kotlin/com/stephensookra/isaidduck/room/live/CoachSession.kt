@@ -29,8 +29,8 @@ class SessionRequest internal constructor(
 }
 
 @Serializable
-class WaitingSession(val ticket: CoachTicket, val savedAt: Long) {
-    fun isFresh(now: Long) = now - savedAt in 0L until 86_400_000L
+class WaitingSession(val ticket: CoachTicket, val savedAt: Long, val unsent: Boolean = false) {
+    fun isFresh(now: Long) = now - savedAt < 86_400_000L
 
     override fun toString() = "Waiting session"
 }
@@ -49,7 +49,8 @@ class CoachSession private constructor(
             if (saved.origin == site.removeSuffix("/")) CoachSession(saved.origin, null, saved, null) else null
 
         fun restore(waiting: WaitingSession, site: String, now: Long): CoachSession? =
-            if (waiting.ticket.invite.origin == site.removeSuffix("/") && waiting.isFresh(now)) CoachSession(waiting) else null
+            if (waiting.ticket.invite.origin != site.removeSuffix("/") || !waiting.isFresh(now)) null
+            else if (waiting.unsent) CoachSession(waiting.ticket) else CoachSession(waiting)
     }
 
     private var triedBefore = waiting != null
@@ -61,16 +62,20 @@ class CoachSession private constructor(
         private set
     var receipt = saved
         private set
+    val screenLink get() = ticket?.screenLink
     val link get() = receipt?.let { "$origin/saved#${it.id}" }
     var gone = false
         private set
     var note = ""
         private set
     private var pending: String? = null
+    var lostReply = false
+        private set
     private val path = "$origin/api/sessions"
 
     fun save(): SessionRequest? {
         val room = ticket ?: return null
+        lostReply = false
         waiting = waiting ?: WaitingSession(room, System.currentTimeMillis())
         shouldClearWaiting = false
         return begin(SessionRequest("POST", path, room.coachToken, """{"roomId":"${room.invite.room}"}"""))
@@ -151,6 +156,7 @@ class CoachSession private constructor(
             }
         }
         if (method == "POST" && (status <= 0 || status >= 500 || status in 200..299)) {
+            lostReply = true
             note += " The link may still work. Try again."
         }
     }

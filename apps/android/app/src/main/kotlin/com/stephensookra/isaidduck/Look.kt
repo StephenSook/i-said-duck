@@ -47,6 +47,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -136,8 +137,8 @@ object Type {
 
 @Composable
 fun Look(content: @Composable () -> Unit) {
-    val colours = lightColorScheme(primary = Paint.ink, onPrimary = Color.White, surface = Color.White, onSurface = Paint.ink, background = Paint.sun, onBackground = Paint.ink)
-    MaterialTheme(colours) {
+    val colours = lightColorScheme(primary = Paint.ink, onPrimary = Color.White, surface = Color.White, surfaceContainerHigh = Color.White, onSurface = Paint.ink, background = Paint.sun, onBackground = Paint.ink)
+    MaterialTheme(colours, typography = Typography(headlineSmall = Type.quote)) {
         CompositionLocalProvider(LocalContentColor provides Paint.ink, LocalTextStyle provides Type.body, content = content)
     }
 }

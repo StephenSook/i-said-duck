@@ -23,7 +23,7 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
     private class Store : RoomStorage {
         private var saved: SavedRoom? = null
         override fun read() = saved
-        override fun save(invite: String, text: String, tool: ToolSetting?) { saved = SavedRoom(invite, text, tool) }
+        override fun save(invite: String, text: String, tool: ToolSetting?, packet: String?) { saved = SavedRoom(invite, text, tool, packet) }
         override fun clear() { saved = null }
     }
 

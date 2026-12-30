@@ -281,6 +281,8 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         fun ticket(start: Int) = CoachTicket(site, codes[start], codes[start + 1], codes.slice(start + 2..start + 6), now)
         fun open() = SeatStore(page.activity) { now }
         val first = WaitingSession(ticket(0), now)
+        assertTrue(first.isFresh(now - 1))
+        assertTrue(first.ticket.valid(site, now - 1))
         val name = "waiting-session:$site"
         val prefs = page.activity.getSharedPreferences("live-seat", 0)
         assertTrue(prefs.edit().putString(name, Json.encodeToString(first)).commit())
@@ -295,6 +297,44 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         now++
         assertTrue(open().readWaitingSession(site).isEmpty())
         assertFalse(page.activity.getSharedPreferences("live-seat", 0).contains(name))
+    }
+
+    // madeUp: true
+    @Test fun invitationCanRetryOnlyUntilItsRecordIsStored() {
+        val site = "https://example.org"
+        val keys = (0..7).map { it.toString().repeat(22) }
+        val body = """{"roomId":"${keys[0]}","coachToken":"${keys[1]}","screenCode":"${keys[2]}","seatCodes":${Json.encodeToString(keys.drop(3))}}"""
+        val store = SeatStore(failFirstSave(skip = 1))
+        assertTrue(store.saveCoach(CoachTicket.created(site, body, store.now())))
+        val coach = OnlineCoach(store, page.activity.bundled(), { _, _ -> error("Unexpected connection") }, site)
+        assertFalse(coach.offer(1))
+        assertTrue(coach.saveFailed)
+        assertEquals(5, requireNotNull(store.savedCoach(site)).unused.size)
+        assertTrue(coach.offer(1))
+        assertFalse(coach.saveFailed)
+        assertFalse(coach.offer(1))
+        assertEquals(4, requireNotNull(store.savedCoach(site)).unused.size)
+    }
+
+    // madeUp: true
+    @Test fun finishedWinsOverActiveOnRestartAndDiscard() {
+        val site = "https://example.org"
+        val codes = (0..7).map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity)
+        fun room(index: Int) = CoachTicket(site, codes[index], codes[1], codes.slice(2..6), store.now())
+        SavedSessions(site, store).keepFinished(room(0))
+        assertTrue(store.saveCoach(room(0)))
+        val back = SavedSessions(site, store)
+        assertNull(store.savedCoach(site))
+        assertTrue(store.saveCoach(room(0)))
+        back.discard(back.finished.single())
+        assertNull(store.savedCoach(site))
+        assertTrue(SavedSessions(site, store).finished.isEmpty())
+        back.keepFinished(room(0))
+        assertTrue(store.saveCoach(room(7)))
+        val other = SavedSessions(site, store)
+        other.discard(other.finished.single())
+        assertEquals(codes[7], store.savedCoach(site)?.invite?.room)
     }
 
     // madeUp: true
@@ -324,6 +364,13 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         a.save()
         replies.last()(201, true, """{"id":"${codes[7]}","deleteKey":"${codes[8]}"}""")
         assertFalse(a.stored)
+        sessions.forgetWaiting()
+        assertFalse(a.discarded)
+        assertNotNull(a.receipt)
+        assertEquals(1, store.readWaitingSession(site).size)
+        a.remove()
+        replies.last()(503, false, "")
+        assertNotNull(a.link)
         room('b').save()
         assertEquals(2, store.readWaitingSession(site).size)
         replies.last()(201, true, """{"id":"${codes[9]}","deleteKey":"${codes[0]}"}""")
@@ -383,6 +430,34 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         return SavedSeat(link, "made-up-$room-$seat", Seat(seat), null, null, Sketch())
     }
 
+    @Test fun failedReadMergesSeatsOnRecovery() {
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        val first = saved('a').copy(savedAt = System.currentTimeMillis())
+        val second = saved('a', 2)
+        val original = Json.encodeToString(first)
+        assertTrue(prefs.edit().putString("seat", original).commit())
+        var blocked = true
+        val context = object : ContextWrapper(page.activity) {
+            override fun getApplicationContext() = this
+            override fun getSharedPreferences(name: String, mode: Int) = object : SharedPreferences by prefs {
+                override fun getAll(): MutableMap<String, *> {
+                    check(!blocked)
+                    return prefs.all
+                }
+            }
+        }
+        val store = SeatStore(context)
+        store.save(second)
+        assertEquals(original, prefs.getString("seat", null))
+        assertFalse(prefs.contains("seat1"))
+        assertEquals(store.readFailed, store.notices.line)
+        blocked = false
+        assertEquals(second.token, store.read(second.link)?.token)
+        assertEquals(first.token, store.read(first.link)?.token)
+        assertTrue(prefs.getString("seat", null).orEmpty().contains(second.token))
+        assertTrue(prefs.getString("seat1", null).orEmpty().contains(first.token))
+    }
+
     @Test fun changingSeatsDoesNotCostAnotherRoom() {
         val store = SeatStore(page.activity)
         for (room in 'a'..'d') store.save(saved(room))
@@ -391,7 +466,7 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         store.save(next)
         val reopened = SeatStore(page.activity)
         assertEquals(saved('a').token, reopened.read(saved('a').link)?.token)
-        assertNull(reopened.read(saved('d').link))
+        assertTrue(reopened.read(saved('d').link)?.token == saved('d').token)
         assertEquals(next.token, reopened.read(next.link)?.token)
         reopened.save(saved('e'))
         assertNull(reopened.read(saved('a').link))

@@ -65,11 +65,20 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Paint.sun)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
             if (maps != null) LiveBar(state, leave)
-            if (coach.saveFailed) Text("Could not save the room. Keep the app open.")
+            if (coach.saveFailed) Text("Could not save the room. Keep the app open.", Modifier.padding(horizontal = 16.dp))
             val fault = state.fault?.let { Step.Refused(it.field, it.why, it.fix) }
             val page = state.coachPage
             val view = state.view
             val floor = maps?.floor
+            if ((coach.ready && page !is CoachPage.Lobby) || coach.finishedSession?.screenLink != null) {
+                var sharing by remember { mutableStateOf(false) }
+                QuietButton("Seats and big screen", Modifier.padding(horizontal = 16.dp)) { sharing = true }
+                if (sharing) androidx.compose.ui.window.Dialog(onDismissRequest = { sharing = false }) {
+                    Page("Seats and big screen", Paint.paleSky, null, footer = {
+                        MainButton("Back") { sharing = false }
+                    }) { Invitations(coach, null) }
+                }
+            }
             if (view is View.Revealed && maps != null && floor != null && !state.canRejoin && !coach.expired) {
                 key(view.now.id) { CoachResult(coach, maps, floor, view, fault) }
             } else key(page?.javaClass, view?.javaClass, state.canRejoin) {
@@ -124,24 +133,48 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
 
 @Composable
 private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
-    var selected by remember { mutableIntStateOf(0) }
     Title(if (page.seats.all { it.joined }) "All five are in" else "Open the five seats")
     Text("${page.seats.count { it.joined }} of 5 joined", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    if (coach.ready) for (place in page.seats) {
+    var expanded by remember { mutableStateOf(true) }
+    QuietButton("Seats and big screen") { expanded = !expanded }
+    if (expanded) Invitations(coach, page)
+    RoundChoices(coach, page.habits)
+}
+
+@Composable
+private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
+    var selected by remember { mutableIntStateOf(0) }
+    if (page == null && coach.saveFailed) Text("Could not save the room. Keep the app open.")
+    val taken = coach.ticket?.taken.orEmpty()
+    for (number in taken.sorted()) Text("Seat $number taken")
+    var showing by remember { mutableStateOf<View.Lobby.Place?>(null) }
+    if (page == null && coach.ready) {
+        Text("After you pick, each invite can be shown once.")
+        showing?.takeIf { it.seat.number == selected && selected !in taken }?.let { place ->
+            coach.ticket?.link(place)?.let { link ->
+                QuietButton("Hide code") { selected = 0 }
+                SeatCode(link, "QR code for seat $selected", follow = true)
+            }
+        }
+    }
+    if (coach.ready) for (place in page?.seats ?: coach.ticket?.unused.orEmpty()) {
         val link = coach.ticket?.link(place) ?: continue
         val number = place.seat.number
         Card {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                ShareSeat(link, "Share seat $number")
+                ShareSeat(link, "Share seat $number") { coach.offer(number) }
                 QuietButton(if (selected == number) "Hide code" else "Show code",
                     spoken = if (selected == number) "Hide code" else "Show code for seat $number") {
+                    if (selected != number && !coach.offer(number)) return@QuietButton
                     selected = if (selected == number) 0 else number
+                    showing = place
                 }
             }
             if (selected == number) SeatCode(link, "QR code for seat $number", follow = true)
         }
     }
-    if (coach.ready) coach.ticket?.screenLink?.let { link ->
+    val screen = if (coach.ready) coach.ticket?.screenLink else coach.finishedSession?.screenLink
+    screen?.let { link ->
         Card {
             Text("Big screen", style = Type.strong)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -155,25 +188,39 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
             Text("Open this on a TV or a laptop. Everybody can look at it.")
         }
     }
-    if (page.seats.any { !it.joined }) Text("Share seats before you pick a round.")
+}
+
+@Composable
+private fun RoundChoices(coach: OnlineCoach, choices: List<CoachPage.Choice>, picked: () -> Unit = {}) {
     Title("Pick a round")
-    for (choice in page.habits) {
+    for (choice in choices) {
         MainButton("${choice.team}, ${choice.map}, ${choice.side}, ${choice.ability}",
             detail = "${choice.early.share}, ${choice.early.dates}", enabled = coach.ready) {
             coach.send(CoachAction.Pick(choice.id))
+            picked()
         }
     }
-    if (page.habits.isEmpty()) Text("No round is ready.")
+    if (choices.isEmpty()) Text("No round is ready.")
 }
 
 @Composable
 private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
+    val choices = coach.ticket?.choices.orEmpty()
+    if (page.before == null && choices.isNotEmpty()) {
+        var picking by remember { mutableStateOf(false) }
+        QuietButton(if (picking) "Cancel" else "Pick another round") { picking = !picking }
+        if (picking) RoundChoices(coach, choices) { picking = false }
+    }
     Card {
         MapPicture(floor.world, page.scene, page.notes.spot, "They set up here",
             Modifier.picture("They set up at ${floor.world.nearestPlace(page.notes.spot.middle)}."))
         Text(readable(page.notes.text))
-        CoachSentence(if (page.before == null) "Your sentence" else "Change the words", coach.words) { coach.words = it }
-        Goals(coach.goals) { coach.goals = it }
+        key(page.roundId, page.scene.id) {
+            CoachSentence(if (page.before == null) "Your sentence" else "Change the words", coach.words) {
+                if (coach.state.coachPage === page) coach.edit(it, coach.goals)
+            }
+        }
+        Goals(coach.goals) { coach.edit(coach.words, it) }
     }
 }
 
@@ -241,9 +288,17 @@ private fun CoachResult(coach: OnlineCoach, maps: LiveMaps, floor: Floor, view: 
                 coach.send(CoachAction.ReadRound(now.id, reading))
             }
         }) {
-            if (now.id != "round-6") MainButton("Change the words", enabled = coach.ready) {
-                coach.send(CoachAction.Next(now.id))
-            }
+            var advancing by remember(now.id) { mutableStateOf(false) }
+            if (now.id != "round-6") MainButton("Change the words", enabled = coach.ready) { advancing = true }
+            if (advancing) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { advancing = false },
+                title = { Text("Start a new round and leave these arrows?") },
+                confirmButton = { QuietButton("Change the words", enabled = coach.ready) {
+                    advancing = false
+                    coach.send(CoachAction.Next(now.id))
+                } },
+                dismissButton = { QuietButton("Stay") { advancing = false } },
+            )
             MainButton("Write the last line", enabled = coach.ready) { coach.finishing = true }
         }
     }
@@ -254,8 +309,13 @@ private fun SavedSessionList(sessions: SavedSessions) {
     var selected by remember { mutableStateOf<SessionPanel?>(null) }
     val page = selected
     if (sessions.unreadable) Text("Could not read your saved sessions.")
+    for (room in sessions.finished) key(room) {
+        Text(sessions.label(room), style = Type.strong)
+        SaveSession(room)
+    }
     val count = sessions.pending.size
     if (count > 0) {
+        Text("Try again before the room closes or you may lose the delete key.")
         val retry = if (count == 1) "One room may be saved. Try again." else "$count rooms may be saved. Try again."
         QuietButton(retry, enabled = !sessions.busy, onClick = sessions::retryPending)
     }
@@ -264,7 +324,7 @@ private fun SavedSessionList(sessions: SavedSessions) {
     if (count > 0) {
         var forgetting by remember { mutableStateOf(false) }
         if (forgetting) {
-            Text("Forget all waiting rooms? You may lose the chance to delete them.")
+            Text("Forget waiting and finished rooms? You may lose the chance to delete a pending save.")
             MainButton("Forget rooms", onClick = sessions::forgetWaiting)
             QuietButton("Cancel") { forgetting = false }
         } else QuietButton("Forget rooms") { forgetting = true }
@@ -301,7 +361,9 @@ private fun SaveSession(page: SessionPanel) {
     Card {
         Text(if (link == null) "Let someone new try it" else "Saved for someone new",
             Modifier.semantics { heading() }, style = Type.quote)
-        if (page.gone) {
+        if (page.discarded) {
+            Text("Room removed.")
+        } else if (page.gone) {
             Text("This session is gone. The link no longer works.",
                 focus.focusable().semantics { liveRegion = LiveRegionMode.Polite })
         } else if (link != null) {
@@ -336,8 +398,20 @@ private fun SaveSession(page: SessionPanel) {
                 }
             }
         } else {
+            if (page.unsent) {
+                Text("Save or throw this room away within 24 hours of opening it.")
+                var asking by remember { mutableStateOf(false) }
+                if (asking) {
+                    Text("Throw away this room?")
+                    QuietButton("Throw away") { page.discard() }
+                    QuietButton("Keep it") { asking = false }
+                } else QuietButton("Throw away") { asking = true }
+            }
             Text("Anyone with the link can read your words. If they hold a name, do not save.")
-            MainButton("Save for someone new", enabled = !page.busy) { move = true; page.save() }
+            if (page.waiting != null && !page.busy) {
+                Text("Try again before the room closes or you may lose the delete key.")
+            }
+            MainButton("Save for someone new", enabled = !page.busy) { move = true; page.saveFromTap() }
         }
         if (page.note.isNotEmpty()) Text(page.note, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }

@@ -199,6 +199,42 @@ private struct Desk {
     let body: [String: Any] = ["madeUp": true, "roomId": values[0], "coachToken": values[1],
                                "screenCode": values[2], "seatCodes": Array(values.suffix(5))]
     let ticket = try CoachTicket.created(JSONSerialization.data(withJSONObject: body), site: site)
+    var coach = ticket
+    coach.notes.taken = [.two]
+    let failed = coach.offering(.one, lobby: false) { _ in false }
+    #expect(failed == nil && coach.unused.contains { $0.seat == .one })
+    var savedInvite: [String]?
+    let offered = coach.offering(.one, lobby: false) { next in
+        savedInvite = try? next.stored(match: false)
+        return savedInvite != nil
+    }
+    coach = try #require(offered)
+    let storedInvite = try CoachTicket(saved: #require(savedInvite), site: site)
+    #expect(!storedInvite.unused.contains { $0.seat == .one })
+    #expect(coach.offering(.one, lobby: false) { _ in true } == nil)
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-writing"))
+    guard case .writing(let round, _) = desk.room.coachPage else { Issue.record("Expected writing"); return }
+    coach.notes.draft = .init(round, words: "Stay here.", goals: [])
+    let reopened = try CoachTicket(saved: coach.stored(match: false), site: site)
+    #expect(reopened.unused.map(\.seat) == [.three, .four, .five])
+    #expect(reopened.notes.draft?.words == "Stay here.")
+    let stored = try coach.stored(match: true)
+    for value in ["draft", round.scene.id, "Stay here."] {
+        #expect(!stored.joined().contains(value))
+    }
+    #expect(coach.notes.draft?.words == "Stay here.")
+    var marked = try CoachTicket(saved: stored, site: site)
+    marked.notes.draft = coach.notes.draft
+    #expect(try !marked.stored(match: false).joined().contains(round.scene.id))
+    try desk.receive(sample("view-writing").replacingOccurrences(of: #""madeUp":true"#, with: #""madeUp":false"#))
+    guard case .writing(let other, _) = desk.room.coachPage else { Issue.record("Expected writing"); return }
+    #expect(!other.scene.madeUp)
+    coach.notes.draft = .init(other, words: "Stay here.", goals: [])
+    #expect(try !coach.stored(match: false).joined().contains(other.scene.id))
+    #expect(reopened.notes.draft?.goals.isEmpty == true)
+    #expect(try CoachTicket(saved: ticket.saved, site: site).unused.isEmpty)
     let place = ServerMsg.Place(seat: .one, joined: false, code: values[3])
     let url = try #require(ticket.link(place))
     let player = try site.universalLink(url)
@@ -291,4 +327,14 @@ private struct Desk {
     #expect(desk.give(.command(.reveal(round.id))).isEmpty)
     desk.wall += 10
     #expect(desk.give(.command(.reveal(round.id))) == [.post(.reveal(round.id))])
+}
+
+@Test func pickAgainOnlyBeforeTheFirstSeal() throws {
+    var desk = Desk()
+    try desk.join()
+    let pick = CoachAction.pick("made-up-habit-1")
+    for (name, allowed) in [("view-writing", true), ("view-coach-waiting", false), ("view-writing-again", false)] {
+        try desk.receive(sample(name))
+        #expect(pick.fits(desk.room.coachPage, desk.room.view, at: desk.wall) == allowed)
+    }
 }

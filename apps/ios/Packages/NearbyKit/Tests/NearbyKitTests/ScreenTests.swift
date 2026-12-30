@@ -357,7 +357,7 @@ import Testing
     #expect(t.desk.state.signedRound != nil && t.desk.state.page == .waiting)
 }
 
-@Test @MainActor func checkedDigitsStayAvailableUntilFinish() throws {
+@Test @MainActor func checkedDigitsStayAvailableAfterFinish() throws {
     let t = try Practice(3)
     defer { t.finish() }
     let digits = try #require(t.desk.state.digits)
@@ -369,7 +369,8 @@ import Testing
     try t.lockAll()
     #expect(t.desk.state.checkedDigits == digits)
     try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
-    #expect(t.desk.state.checkedDigits == nil)
+    let available = t.desk.state.checkedDigits == digits
+    #expect(available)
 }
 
 @Test @MainActor func coachNamesOnlyMissingSeats() throws {
@@ -386,6 +387,10 @@ import Testing
     var waiting = t.desk.state
     waiting.digits = nil
     waiting.missing = [2]
+    let start = ContinuousClock.now
+    waiting.waitingSince = start
+    #expect(!waiting.canRestart(at: start + .seconds(29)))
+    #expect(waiting.canRestart(at: start + .seconds(30)))
     #expect(waiting.missingText == "Waiting for seat 2.")
     waiting.missing = [2, 4]
     #expect(waiting.missingText == "Waiting for seats 2 and 4.")
@@ -746,6 +751,14 @@ func nearbyEmptyHeading(_ first: SeatState) throws {
     t.air.run()
     let card = try #require(phone.state.card)
     #expect(card.text == t.desk.state.card?.text)
+    #expect(t.desk.state.checkedDigits != nil)
+    phone.back()
+    t.desk.end()
+    let offline = PlayerRoom(line: t.lines[0], folder: t.folder)
+    offline.tools = keys
+    t.players[0] = offline
+    offline.comeBack(id, active: false)
+    #expect(offline.state.card == card)
 }
 
 @Test func cardsAreBoundToOneRoundAndVersion() throws {

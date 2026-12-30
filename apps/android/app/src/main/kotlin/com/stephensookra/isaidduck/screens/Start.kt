@@ -191,6 +191,7 @@ internal fun Goals(picked: List<Goal>, edit: (List<Goal>) -> Unit) {
                 Text(goal.say)
             }
         }
+        if (picked.isEmpty()) Text("Choose at least one answer.", style = Type.strong)
     }
 }
 

@@ -104,7 +104,7 @@ internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
             SettingsButton()
             QuietButton("Back", onClick = permissionBack)
         }
-        host != null -> CoachScreen(rounds, host, session::coachAction, session::close)
+        host != null -> key(session) { CoachScreen(rounds, host, session::coachAction, session::close, session::restart) }
         player != null -> PlayerScreen(rounds, player, session::playerAction, session::leave, session::close)
         else -> Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
     }
@@ -186,9 +186,10 @@ private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
 }
 
 @Composable
-internal fun ShareSeat(code: String, label: String = "Send this code", spoken: String = label) {
+internal fun ShareSeat(code: String, label: String = "Send this code", spoken: String = label, onShare: () -> Boolean = { true }) {
     val context = LocalContext.current
     QuietButton(label, spoken = spoken) {
+        if (!onShare()) return@QuietButton
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code)
         // Keep Copy in the system chooser sensitive too.
         val sensitive = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE
@@ -203,12 +204,14 @@ internal fun ShareSeat(code: String, label: String = "Send this code", spoken: S
 @Composable
 internal fun CoachScreen(
     rounds: NearbyRounds, view: DeskView, act: (CoachDesk.() -> Unit) -> Unit, exit: () -> Unit,
+    restart: (() -> Unit)? = null,
 ) {
     val room = view.room
     val counted = rememberSaveable { mutableStateOf<String?>(null) }
     var index by rememberSaveable { mutableIntStateOf(0) }
     var writing by rememberSaveable { mutableStateOf(false) }
     var words by rememberSaveable { mutableStateOf(rounds.firstWords) }
+    var previousGoals by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf(goalText(listOf(rounds.content.opening(rounds.first.scene.id).goal))) }
     val goals = remember(chosen) { openedGoals(chosen) }
     var finishing by rememberSaveable { mutableStateOf(false) }
@@ -217,9 +220,18 @@ internal fun CoachScreen(
     val round = remember(signed) { rounds.read(signed) }
     val record = rounds.content.scenes.first { it.scene.id == scene }
     val context = LocalContext.current.applicationContext
+    var showDigits by rememberSaveable { mutableStateOf(false) }
     view.card?.let { card ->
+        if (showDigits && room?.digits != null) {
+            BackHandler { showDigits = false }
+            return Page(ROOM, Paint.paleSky, null, footer = {}) {
+                DigitCount(room.digits.orEmpty(), room.phonesIn)
+                QuietButton("Back") { showDigits = false }
+            }
+        }
         LaunchedEffect(card) { saveWidgetLine(context, nearbyLine(card)) }
-        return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, exit)
+        return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, exit,
+            digits = if (room?.digits != null) ({ showDigits = true }) else null)
     }
     val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
@@ -234,7 +246,6 @@ internal fun CoachScreen(
         refusal = null
     }
     var noPhone by remember(view.lines) { mutableStateOf(false) }
-    var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
     if (room != null) waitingPage(phase, round?.wording)?.let { Project(it) }
     LaunchedEffect(phase) {
@@ -268,6 +279,7 @@ internal fun CoachScreen(
             }
             if (next == null) Text("You have played every round. Finish here.")
             else MainButton("Change the words") {
+                previousGoals = chosen
                 choose(next.scene.id)
                 writing = true
             }
@@ -307,6 +319,17 @@ internal fun CoachScreen(
                     MainButton("Everyone is in", enabled = phones > 0) { act { closeJoining() } }
                 }
                 phase == DeskPhase.KEYS -> {
+                    if (missing.isNotEmpty() && view.secondsLeft == 0 && restart != null) {
+                        var asking by remember { mutableStateOf(false) }
+                        QuietButton("Open a new room") { asking = true }
+                        if (asking) AlertDialog(
+                            onDismissRequest = { asking = false },
+                            title = { Text("End this room and open a new one?") },
+                            text = { Text("Everyone must join again.") },
+                            confirmButton = { QuietButton("End the room") { asking = false; restart() } },
+                            dismissButton = { QuietButton("Stay") { asking = false } },
+                        )
+                    }
                     Text(if (missing.isEmpty()) "Waiting for the phones." else "Waiting for ${seatNames(missing)}.")
                 }
                 phase == DeskPhase.DIGITS && !writing -> {
@@ -323,6 +346,17 @@ internal fun CoachScreen(
                     TellMe(waiting = true)
                 }
                 writing -> {
+                    if (phase == DeskPhase.SHOWN && round != null) {
+                        fun back() {
+                            scene = round.scene.id
+                            words = round.wording
+                            chosen = previousGoals
+                            refusal = null
+                            writing = false
+                        }
+                        BackHandler(onBack = ::back)
+                        QuietButton("Back to the arrows", onClick = ::back)
+                    }
                     PairChoice(rounds.content, rounds.remaining(view.played), opening, ::choose)
                     val notes = rounds.content.notes(record)
                     Card {
@@ -481,15 +515,16 @@ internal fun PlayerScreen(
             }
         }
     }
-    if (!view.stopped && view.digitsConfirmed && room?.digits != null && round != null && room.seats != null && view.shown) {
+    if (!view.stopped && (view.digitsConfirmed || view.card != null) && room?.digits != null && round != null && room.seats != null && view.shown) {
         view.card?.let { card ->
             val mine = card.personal[seat.number - 1]
             val record = rounds.content.scenes.find { it.scene.id == round.scene.id }
             if (record != null) {
-                return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine)
+                return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine, fault = view.fault)
             }
             return Page(ROOM, Paint.night, null, footer = {}) {
                 JobCard(null) {
+                    view.fault?.let { Text(it, style = Type.strong) }
                     Text(mine, style = Type.quote)
                     Text(card.text)
                     Text(Sentences.MADE_UP, style = Type.small)

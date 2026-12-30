@@ -67,3 +67,28 @@ extension RoomSite {
         try Invite(url.absoluteString, site: origin, local: false)
     }
 }
+
+/// One Keychain item per room. Version 0.1.6 stored just the first row.
+public struct SeatKeys: CustomStringConvertible {
+    public var description: String { "Room seats" }
+    public private(set) var rows: [[String]] = []
+
+    public init(_ data: Data?) throws {
+        guard let data else { return }
+        let decoder = JSONDecoder()
+        if let old = try? decoder.decode([String].self, from: data) { rows = [old] }
+        else if let list = try? decoder.decode([[String]].self, from: data) { rows = list }
+        else { throw CocoaError(.fileReadCorruptFile) }
+        guard (1...5).contains(rows.count), rows.allSatisfy({ row in
+            (2...3).contains(row.count) && row.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }) else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    public func row(_ code: String) -> [String]? { rows.first { $0.first == code } }
+    public mutating func remove(_ code: String) { rows.removeAll { $0.first == code } }
+
+    public mutating func set(_ code: String, token: String, packed: Seat?) {
+        remove(code)
+        rows.append([code, token] + (packed.map { [String($0.rawValue)] } ?? []))
+    }
+}

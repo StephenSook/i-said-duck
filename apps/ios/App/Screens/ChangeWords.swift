@@ -18,6 +18,7 @@ struct ChangeWords: View {
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760) {
+            Button("Back to the arrows") { game.act { $0.cancelRewrite() } }.buttonStyle(.quiet)
             CoachTitle(lines: ["Change", "the words"]) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("You said: \"\(before.round.wording)\"")

@@ -71,7 +71,7 @@ extension Content {
     func forgetRooms() {
         line?.leave()
         line = nil
-        LastRoom.clear(saved)
+        LastRoom.clear(saved, site: site)
         sessions.forgetWaiting()
         forgets += 1
     }
@@ -176,7 +176,7 @@ final class Sides: NSObject, UIApplicationDelegate {
     }
 }
 
-private struct SaveNotice: View {
+struct SaveNotice: View {
     let saved: SavedPlay
 
     var body: some View {
@@ -230,6 +230,10 @@ struct Loop: View {
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
         .onOpenURL(perform: receive)
+        .onChange(of: phase, initial: true) {
+            guard phase == .active, !game.sessions.waiting.isEmpty else { return }
+            Task { await game.sessions.retryPending() }
+        }
         .onChange(of: practice.pending, initial: true) {
             guard practice.pending else { return }
             practice.pending = false
