@@ -89,6 +89,7 @@ test('habit words stay within the counts in made-up samples', () => {
       expect([...words, shown].join(' '), `sample ${i} has no later test`).not.toMatch(untestedClaim)
       expect(shown, `sample ${i} old note has no later test`).not.toMatch(/would still hold|Still true\./i)
     }
+    if (smallSample(h)) expect(note, `sample ${i} old note is too weak to be out of date`).not.toMatch(/out of date/)
     if (h.state === 'dead') expect(shown, `sample ${i} did not hold`).not.toMatch(/Practise this|Try this habit|Play as the attackers/)
     if (smallSample(h)) {
       expect(Object.values(holds(h)).join(' '), `sample ${i} status has few rounds`).toMatch(/few rounds|too few rounds/i)
