@@ -32,3 +32,14 @@ The sandbox denied local connections. Approval requests failed. The Cloudflare t
 I could not verify a real offline reopen, browser Cache Storage, keyboard play, reduced motion, the four widths or slow-phone timing. The first visit must last until installation finishes. A browser can later clear its storage.
 
 I checked the backup settings in tests. The backup command requires a clean commit, so I did not package it. I did not use real matches, deploy, check live headers or commit.
+
+## After the agent
+
+- The agent could not open a browser. We did, and nothing opened offline: the server marks files with `Vary: Origin`, so the stored scripts did not match. The worker now ignores that, because it holds only our own files.
+- The brief asked for a plain message when somebody with match rounds goes offline. That would have taken an open round off the page. We took it out. A round that is open goes on, and a page that is opened offline shows made-up rounds.
+- The worker asked for every file again on each visit. Now only the page itself is asked for again, because a file with a hash in its name never changes.
+- The browser tests pass at three sizes: one visit, then a whole round offline by keyboard to the card. The worker stores 103 files, 718 KB compressed.
+
+Not checked: Safari and Firefox on a real device, and the live site.
+
+Commits: 37f90ed23f8f, 183dc24820b1
