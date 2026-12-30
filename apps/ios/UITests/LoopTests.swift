@@ -139,6 +139,23 @@ import XCTest
         XCTAssert(app.staticTexts["Copied."].exists)
     }
 
+    /// A round that is not finished comes back after the app closes, so it needs a way out.
+    func testAStartedRoundHasAWayBackToTheFirstPage() {
+        start()
+        XCTAssertFalse(app.buttons["Start over"].exists)
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Start over"])
+        press(app.buttons["Keep playing"])
+        XCTAssert(app.buttons["Show it now, with 1 of 5"].waitForExistence(timeout: 5))
+        press(app.buttons["Show it now, with 1 of 5"])
+        press(app.buttons["Start over"])
+        press(app.buttons["Start again"])
+        XCTAssert(app.buttons["Draw what you would do"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Start over"].exists)
+    }
+
     func testTeamPlanAndSeatChoice() {
         start()
         press(app.buttons["Use my words"])

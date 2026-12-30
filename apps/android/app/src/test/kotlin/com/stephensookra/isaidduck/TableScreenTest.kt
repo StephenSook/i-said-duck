@@ -19,6 +19,27 @@ import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    /** A round that is not finished comes back after the app closes, so it needs a way out. */
+    @Test fun aStartedRoundHasAWayBackToTheFirstPage() {
+        page.setContent { Look { App(page.activity.bundled()) } }
+        doesNotSee("Start over")
+        press("Draw what you would do")
+        press("Stay here")
+        press("Lock my arrow")
+        press("Start over")
+        press("Keep playing")
+        sees("Seat 2 of 5")
+        repeat(4) {
+            press("Stay here")
+            press("Lock my arrow")
+        }
+        press("Show all five")
+        press("Start over")
+        press("Start again")
+        sees("Draw what you would do")
+        doesNotSee("Start over")
+    }
+
     @Test fun onlyRevealedAnswersCanOpenTheTable() {
         val content = page.activity.bundled()
         page.setContent { Look { App(content) } }
