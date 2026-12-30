@@ -45,7 +45,7 @@ function lock(room: Room, seat: Seat) {
   return afterLock(step.room)
 }
 
-const when = 'Somebody clear the alarm box in the first five seconds.'
+const when = 'Somebody clear the alarm box right away.'
 function again(room: Room, wording?: string) {
   const roundId = room.now.id
   const next = apply(room, 'coach', wording === undefined ? { type: 'next', roundId }
@@ -60,7 +60,7 @@ function indexed() {
   const answers = madeUp.scenes[1]!.scene.players.flatMap(({ seat, x, y, level }) => seat
     ? [{ seat, path: [{ x, y }], hold: true as const, endLevel: level, stamp: null, leaveAt: 0 }] : [])
   session.rounds.splice(1, 0, { ...last!, scene: 1, wording: when, sawRoundBefore: false, answers,
-    reasons: [{ seat: 1, reason: { word: 'five', basis: 'chose-it', feel: 'sure' } }] })
+    reasons: [{ seat: 1, reason: { word: 'right', basis: 'chose-it', feel: 'sure' } }] })
   const [opening, ...later] = session.rounds.map(({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }) =>
     ({ madeUp, scene, wording, kind, recordedOn, sawRoundBefore }))
   const { group, consent, people } = session
@@ -395,7 +395,7 @@ it('offers both rewordings for the ability in the round', () => {
   if ('refused' in next) throw Error(next.refused.why)
   const html = page(next.room)
   expect(html).toContain('Seat 2, clear the trapwire before we go in.')
-  expect(html).toContain('Somebody clear the trapwire in the first five seconds.')
+  expect(html).toContain('Somebody clear the trapwire right away.')
   expect(html).not.toContain('alarm box')
 })
 

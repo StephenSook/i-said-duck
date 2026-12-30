@@ -67,7 +67,7 @@ test('the coach button plays a test tone only on request and stops on leaving', 
   await expect.poll(paused).toBe(true)
 })
 
-const when = 'Somebody clear the alarm box in the first five seconds.'
+const when = 'Somebody clear the alarm box right away.'
 test('Say when opens one pad, the recorded retry, comparison and card', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await withRecording(page, [rounds[0]!, { ...rounds[1]!, wording: when, recordedOn: '2030-01-03' }])

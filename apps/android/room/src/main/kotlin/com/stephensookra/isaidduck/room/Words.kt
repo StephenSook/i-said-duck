@@ -57,7 +57,7 @@ internal fun rewords(wording: String, habit: Habit, arrows: List<Shown.Arrow>, v
     if (habit.id == "teapots-courtyard-defence-turret" || wording != Sentences.firstWords(thing)) {
         return Rewords(emptyList(), null, wording)
     }
-    val whenWords = "Somebody clear the $thing in the first five seconds."
+    val whenWords = "Somebody clear the $thing right away."
     if (unsure) return Rewords(emptyList(), whenWords, whenWords)
     val who = arrows.zip(visits).mapNotNull { [arrow, visit] ->
         val rank = when {

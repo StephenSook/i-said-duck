@@ -19,7 +19,7 @@ public enum Sentences {
     }
 
     static func timedWords(_ ability: String) -> String {
-        "Somebody clear the \(ability.lowercased()) in the first five seconds."
+        "Somebody clear the \(ability.lowercased()) right away."
     }
 
     static func seatWords(_ seat: Seat, _ ability: String) -> String {

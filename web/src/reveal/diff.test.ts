@@ -15,8 +15,8 @@ describe('diffWords', () => {
   })
   it('counts one change, or says there was more than one', () => {
     expect(changeLine(diffWords(OLD, 'Seat 2, clear the alarm box before we go in.'))).toBe('One thing changed.')
-    expect(changeLine(diffWords(OLD, 'Somebody clear the alarm box in the first five seconds.'))).toBe('One thing changed.')
-    expect(changeLine(diffWords(OLD, 'Seat 2, clear the alarm box in the first five seconds.'))).toContain('more than one thing')
+    expect(changeLine(diffWords(OLD, 'Somebody clear the alarm box right away.'))).toBe('One thing changed.')
+    expect(changeLine(diffWords(OLD, 'Seat 2, clear the alarm box right away.'))).toContain('more than one thing')
   })
   it('a sentence with hardly a word left is not one change', () => {
     expect(changeLine(diffWords(OLD, 'Seat 2, drone the corner at five seconds, then all go left.'))).toContain('more than one thing')

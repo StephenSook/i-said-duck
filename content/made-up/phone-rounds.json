@@ -43,7 +43,7 @@
           "Seat 3, clear the alarm box before we go in.",
           "Seat 1, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 5, clear the alarm box before we go in.",
         "title": "Seat 5 has the job.",
         "count": "5 arrows, 2 plans.",
@@ -75,7 +75,7 @@
           "Seat 3, clear the alarm box before we go in.",
           "Seat 1, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 4, clear the alarm box before we go in.",
         "title": "5 arrows, 1 plan.",
         "request": "You asked for one. Five went. Nobody used an ability there.",
@@ -104,7 +104,7 @@
           "Seat 2, clear the alarm box before we go in.",
           "Seat 4, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 3, clear the alarm box before we go in.",
         "title": "Seat 3 has the job.",
         "count": "5 arrows, 4 plans.",
@@ -129,7 +129,7 @@
         "who": [
           "Seat 2, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 2, clear the alarm box before we go in.",
         "title": "1 arrow, 1 plan.",
         "request": "You asked for one. One went. Nobody cleared it in time.",
@@ -148,8 +148,8 @@
       "goals": [0],
       "expected": {
         "who": [],
-        "when": "Somebody clear the alarm box in the first five seconds.",
-        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Somebody clear the alarm box right away.",
         "title": "1 arrow, 1 plan.",
         "request": "You asked for one. Nobody went there.",
         "live": "The coach asked for one. Nobody went there.",
@@ -171,8 +171,8 @@
       "goals": [1],
       "expected": {
         "who": [],
-        "when": "Somebody clear the alarm box in the first five seconds.",
-        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Somebody clear the alarm box right away.",
         "title": "Nobody moved.",
         "request": "All five stayed put, so nobody went around it.",
         "live": "All five stayed put, so nobody went around it.",
@@ -194,8 +194,8 @@
       "goals": [1, 2],
       "expected": {
         "who": [],
-        "when": "Somebody clear the alarm box in the first five seconds.",
-        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Somebody clear the alarm box right away.",
         "title": "Nobody moved.",
         "request": "You asked for no abilities here. Nobody used one.",
         "live": "The coach asked for no abilities here. Nobody used one.",
@@ -214,8 +214,8 @@
       "goals": [1],
       "expected": {
         "who": [],
-        "when": "Somebody clear the alarm box in the first five seconds.",
-        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Somebody clear the alarm box right away.",
         "title": "2 stayed put.",
         "request": "2 of 5 answered, too few to tell.",
         "live": "2 of 5 answered, too few to tell.",
@@ -237,8 +237,8 @@
       "goals": [1],
       "expected": {
         "who": [],
-        "when": "Somebody clear the alarm box in the first five seconds.",
-        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Somebody clear the alarm box right away.",
         "title": "Everybody kept clear.",
         "count": "5 arrows, 2 plans.",
         "request": "You asked for a way around. They kept clear.",
@@ -262,8 +262,8 @@
       "goals": [2],
       "expected": {
         "who": [],
-        "when": "Somebody clear the alarm box in the first five seconds.",
-        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Somebody clear the alarm box right away.",
         "title": "Nobody spent anything here.",
         "count": "5 arrows, 2 plans.",
         "request": "You asked for no abilities here. Nobody used one.",
@@ -293,7 +293,7 @@
           "Seat 3, clear the alarm box before we go in.",
           "Seat 1, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 4, clear the alarm box before we go in.",
         "title": "5 arrows, 1 plan.",
         "request": "You asked for no abilities here. Five used one.",
@@ -331,8 +331,8 @@
       "goals": [0],
       "expected": {
         "who": [],
-        "when": "Somebody clear the alarm box in the first five seconds.",
-        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Somebody clear the alarm box right away.",
         "title": "Nobody answered.",
         "request": "You asked for one. Nobody went there.",
         "live": "The coach asked for one. Nobody went there.",
@@ -353,7 +353,7 @@
           "Seat 2, clear the alarm box before we go in.",
           "Seat 1, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 2, clear the alarm box before we go in.",
         "title": "2 arrows, 2 plans.",
         "request": "You asked for one. Two went. Nobody used an ability there.",
@@ -375,7 +375,7 @@
         "who": [
           "Seat 1, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 1, clear the alarm box before we go in.",
         "title": "1 arrow, 1 plan.",
         "request": "You asked for one. One went. Nobody used an ability there.",
@@ -399,7 +399,7 @@
           "Seat 1, clear the alarm box before we go in.",
           "Seat 2, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 1, clear the alarm box before we go in.",
         "title": "3 arrows, 3 plans.",
         "request": "",
@@ -423,7 +423,7 @@
         "who": [
           "Seat 2, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 2, clear the alarm box before we go in.",
         "title": "2 arrows, 2 plans.",
         "request": "You asked for one. One went. Nobody used an ability there.",
@@ -447,7 +447,7 @@
           "Seat 2, clear the alarm box before we go in.",
           "Seat 4, clear the alarm box before we go in."
         ],
-        "when": "Somebody clear the alarm box in the first five seconds.",
+        "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 2, clear the alarm box before we go in.",
         "title": "2 arrows, 2 plans.",
         "request": "You asked for one. Two went. Nobody used an ability there.",
