@@ -65,7 +65,8 @@ function scanPatch(commit: string, patch: string, matcher?: RegExp): Fault[] {
       checkFile = true
       continue
     }
-    if (file !== undefined && raw.startsWith('Binary files ')) checkFile = true
+    // An empty new file has no lines, only a name.
+    if (!inHunk && raw.startsWith('new file mode ')) checkFile = true
     const hunk = raw.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/)
     if (hunk) {
       lineNumber = Number(hunk[1])
@@ -85,7 +86,7 @@ function scanPatch(commit: string, patch: string, matcher?: RegExp): Fault[] {
 
 function scanCommit(commit: string, matcher?: RegExp): Fault[] {
   const shown = gitText([
-    'show', '--format=%H%x00%B%x00', '--patch', '--unified=0', '--no-ext-diff', '--no-renames', '--no-color', '--diff-merges=first-parent', commit,
+    'show', '--format=%H%x00%B%x00', '--patch', '--unified=0', '--text', '--no-textconv', '--no-ext-diff', '--no-renames', '--no-color', '--diff-merges=first-parent', commit,
   ])
   const start = shown.indexOf('\0')
   const end = shown.indexOf('\0', start + 1)
@@ -119,20 +120,26 @@ function run(): number {
   const matcher = checkedNames.length ? namePattern(checkedNames) : undefined
 
   const commits = new Set<string>()
+  const faults: Fault[] = []
   const updates = readFileSync(0, 'utf8').split(/\r?\n/).filter(Boolean)
   for (const update of updates) {
-    const fields = update.trim().split(/\s+/)
-    if (fields.length !== 4 || !/^[a-f\d]{40,64}$/i.test(fields[1]) || !/^[a-f\d]{40,64}$/i.test(fields[3]))
-      throw new Error('bad push update')
-    const [local, remote] = [fields[1], fields[3]]
+    const [, local, ref, remote, more] = update.trim().split(/\s+/).concat('') as [string, string, string, string, string]
+    if (more || !/^[a-f\d]{40,64}$/i.test(local) || !/^[a-f\d]{40,64}$/i.test(remote ?? '')) throw new Error('bad push update')
     if (/^0+$/.test(local)) continue
+    // The name of a branch or a tag is public too, and so is what a tag says.
+    if (matcher?.test(ref.replace(/[_/-]/g, ' '))) faults.push({ commit: local, file: 'branch or tag name', line: 1 })
+    for (let object = local; gitText(['cat-file', '-t', object]).trim() === 'tag';) {
+      const tag = gitText(['cat-file', 'tag', object])
+      if ((matcher?.test(tag) ?? false) || PERSONAL_PATH.test(tag)) faults.push({ commit: object, file: 'tag message', line: 1 })
+      object = /^object (\S+)/.exec(tag)![1]!
+    }
     // What the server already has is public. Only the rest can still be stopped.
-    const args = ['rev-list', local, '--not', '--remotes']
+    const args = ['rev-list', local, '--not', '--remotes=origin']
     if (!/^0+$/.test(remote)) args.push(remote)
     for (const commit of gitText(args).split(/\r?\n/).filter(Boolean)) commits.add(commit)
   }
 
-  const faults = [...commits].flatMap(commit => scanCommit(commit, matcher))
+  faults.push(...[...commits].flatMap(commit => scanCommit(commit, matcher)))
   const seen = new Set<string>()
   for (const fault of faults) {
     const file = `/${hide(fault.file, names)}`.replace(PERSONAL_PATH, '***').slice(1)

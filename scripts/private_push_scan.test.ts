@@ -39,14 +39,14 @@ function makeRepo(names?: string[], allowed?: string[]) {
     git(['commit', '-qm', message])
     return git(['rev-parse', 'HEAD'])
   }
-  const run = (head = git(['rev-parse', 'HEAD'])) => spawnSync(
+  const run = (head = git(['rev-parse', 'HEAD']), ref = 'refs/heads/main') => spawnSync(
     process.execPath,
     ['--import', import.meta.resolve('tsx'), scanner],
     {
       cwd: repo,
       env,
       encoding: 'utf8',
-      input: `refs/heads/main ${head} refs/heads/main ${zero}\n`,
+      input: `${ref} ${head} ${ref} ${zero}\n`,
     },
   )
   return { root, repo, env, git, commit, run }
@@ -204,6 +204,11 @@ test('a new branch is checked only for what the server does not have yet', () =>
     const result = repo.run()
     expect(result.status, result.stdout + result.stderr).toBe(0)
     expect(result.stdout).toContain('1 commits checked')
+    // Another server may be private. What only that one has is not public yet.
+    repo.git(['update-ref', '-d', 'refs/remotes/origin/main'])
+    repo.git(['update-ref', 'refs/remotes/private/main', old])
+    expect(repo.run().status).toBe(1)
+    repo.git(['update-ref', 'refs/remotes/origin/main', old])
     const head = repo.commit('new.txt', 'Quillfeather again')
     expect(repo.run().stdout).toContain(`${head} new.txt:1`)
   } finally {
@@ -219,4 +224,30 @@ test('a home folder without a person in it is normal text', () => {
   } finally {
     rmSync(repo.root, { recursive: true })
   }
+}, 30_000)
+
+test('an empty file, a hidden diff, a branch name and a tag cannot carry a name out', () => {
+  const stopped = (carry: (repo: ReturnType<typeof makeRepo>) => ReturnType<ReturnType<typeof makeRepo>['run']>) => {
+    const repo = makeRepo(['Quillfeather'])
+    try {
+      repo.commit('notes.txt', 'ordinary text')
+      const result = carry(repo)
+      expect(result.status, result.stdout + result.stderr).toBe(1)
+      expect(result.stdout + result.stderr).not.toMatch(/quillfeather/i)
+      return result.stdout
+    } finally {
+      rmSync(repo.root, { recursive: true })
+    }
+  }
+  expect(stopped(repo => { repo.commit('about-Quillfeather.txt', ''); return repo.run() })).toContain('about-***.txt')
+  expect(stopped(repo => {
+    repo.commit('.gitattributes', '*.dat -diff')
+    repo.commit('list.dat', 'one\nQuillfeather')
+    return repo.run()
+  })).toContain('list.dat:2')
+  expect(stopped(repo => repo.run(undefined, 'refs/heads/next/quillfeather-round'))).toContain('branch or tag name')
+  expect(stopped(repo => {
+    repo.git(['tag', '-a', 'v1', '-m', 'Thanks to Quillfeather'])
+    return repo.run(repo.git(['rev-parse', 'v1']), 'refs/tags/v1')
+  })).toContain('tag message')
 }, 30_000)
