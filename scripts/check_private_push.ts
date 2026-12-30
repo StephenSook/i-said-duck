@@ -29,6 +29,9 @@ function gitText(args: string[]): string {
 
 // The bytes of a picture, a font or a built program hold every short word by chance. There only a longer name means something.
 const BYTES = /\.(png|webp|jpe?g|ico|woff2|ttf|pdf|wasm|so|jar)$/i
+// Such a file can also hold plain lines, such as the author of a PDF. Those are read like any text.
+// eslint-disable-next-line no-control-regex -- control characters are how we know that a line is not text
+const CONTROL = /[\ufffd\0-\x08\x0e-\x1a]/
 const LONG = 7
 const open = (text: string) => text.replace(/[_/\\-]/g, ' ')
 
@@ -56,7 +59,7 @@ function scanPatch(commit: string, patch: string, holds: (text: string, bytes?: 
     if (file === undefined) return
     if (checkFile && holds(`/${file}`)) add(file, 1)
     for (const item of added)
-      if (holds(item.text, BYTES.test(file))) add(file, item.line)
+      if (holds(item.text, BYTES.test(file) && CONTROL.test(item.text))) add(file, item.line)
     file = undefined
     checkFile = false
     added = []

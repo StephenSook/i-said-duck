@@ -268,6 +268,9 @@ test('a short name by chance in the bytes of a picture does not stop a push, a l
     repo.commit('other.png', bytes('Quillfeather'))
     expect(repo.run().status).toBe(1)
     repo.git(['update-ref', 'refs/remotes/origin/main', repo.git(['rev-parse', 'HEAD'])])
+    const author = repo.commit('card.pdf', '%PDF-1.7\n/Author (Zork)')
+    expect(repo.run().stdout).toContain(`${author} card.pdf:2`)
+    repo.git(['update-ref', 'refs/remotes/origin/main', author])
     // The same byte in a text file changes nothing there.
     const head = repo.commit('odd.txt', '\x01 Zork was here')
     expect(repo.run().stdout).toContain(`${head} odd.txt:1`)
