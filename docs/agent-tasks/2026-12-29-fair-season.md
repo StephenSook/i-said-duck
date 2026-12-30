@@ -32,5 +32,6 @@ Tests first. I saw unchecked uploads, missing warnings and counts, and rejected 
 
 - We ran what its sandbox could not. `pnpm check`, 171 page tests at three sizes and the live match room tests passed.
 - The builder could not write a goal, so a season it made was always refused. An approved pair can now carry one. Two new tests failed first.
+- GitHub found what we had not run: a season handed over without the new list closed the page. It now opens and asks to clear. The 249 page tests around it pass.
 
-Commits: 56e6eec1e9d2, a4b35d67ddb1
+Commits: 56e6eec1e9d2, a4b35d67ddb1, 13a4965d3b60
