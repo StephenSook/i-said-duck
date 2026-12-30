@@ -32,3 +32,13 @@ That change alone will not upload clips. The packer at `scripts/pack_season.ts:5
 - `pnpm typecheck`, `pnpm lint` and `pnpm test` passed. Vitest reported 1,973 passed and one skipped. All 25 Node tests passed. The map tests cover the button, stale positions and mismatched rows.
 - `pnpm build` passed with and without the file. I restored the file and rebuilt. Facts, words, look, scenes, leak and size checks passed separately with `node --import tsx`.
 - `pnpm check` stopped at a sandbox denial on the local tsx pipe. The separate server tests could not start their local workers. Playwright listed nine cases across laptop, phone and small-phone. They did not run. The sandbox denied the preview server port 4391 and the permission requests failed. Layout, keyboard playback and reduced motion remain unchecked in a browser.
+
+## After the agent
+
+- We ran the nine browser tests. Six failed at first: they pressed Enter twice within 0.4 seconds, and the site takes that as one press. The page was right.
+- The ten seconds took five. They now run at real speed, and a test measures it.
+- A line says what the blue and dark dots are. On a phone the two maps stand below each other, because ten dots were too small side by side.
+
+Not done: real rounds have no replay yet. That needs the change in `server/src/match.ts` above.
+
+Commits: d80c00989a74, a19974b556ab
