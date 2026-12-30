@@ -35,6 +35,10 @@ targets:
     sources:
       - path: App
       - path: Shared
+      - path: ../../print/map-card.pdf
+        buildPhase: resources
+      - path: ../../print/card.json
+        buildPhase: resources
       # The website's own files, by reference. Nothing here is typed twice.
       # They are named one by one, so a new file in that folder never ends up in the app by accident.
       - path: ../../content/made-up/practices.json
@@ -106,7 +110,7 @@ targets:
         NSSupportsLiveActivities: true
         NSMicrophoneUsageDescription: Use the microphone to write your sentence. You can type instead.
         NSSpeechRecognitionUsageDescription: Turn your voice into words on this device. You can type instead.
-        NSCameraUsageDescription: Scan the code from your coach to join a room.
+        NSCameraUsageDescription: Scan a code to join a room or see the arrows on the printed card.
         NSBluetoothAlwaysUsageDescription: "Play a round with the phones around you, with no internet."
         NSLocalNetworkUsageDescription: Join the coach's room on this Wi-Fi network.
         NSAppTransportSecurity:
@@ -166,12 +170,17 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      - path: ../../print/map-card.pdf
+        buildPhase: resources
+      - path: ../../print/card.json
+        buildPhase: resources
       - path: ../../content/made-up/recorded-session.json
         buildPhase: resources
       - path: ../../reader/cases/shared/round.json
         buildPhase: resources
     dependencies:
       - target: ISaidDuck
+      - package: DuckKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.stephensookra.isaidduck.uitests

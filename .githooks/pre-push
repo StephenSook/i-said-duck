@@ -3,14 +3,18 @@
 # Turn it on once per clone: git config core.hooksPath .githooks
 set -euo pipefail
 first_commit=1f7782ccecce1e56f7d59cbdfe75e36cf173df8f
-while read -r _ sha _ _; do
-  [[ "$sha" =~ ^0+$ ]] && continue
-  if [ "$(git rev-list --max-parents=0 "$sha")" != "$first_commit" ]; then
-    echo "stopped: this branch was not started from this repo's own history"; exit 1
-  fi
-done
+pushes=$(cat)
+if [ -n "$pushes" ]; then
+  while read -r _ sha _ _; do
+    [[ "$sha" =~ ^0+$ ]] && continue
+    if [ "$(git rev-list --max-parents=0 "$sha")" != "$first_commit" ]; then
+      echo "stopped: this branch was not started from this repo's own history"; exit 1
+    fi
+  done <<< "$pushes"
+fi
 # git tells a hook which repo it is in. A test that makes a repo of its own must not see that.
 unset $(git rev-parse --local-env-vars)
+printf '%s\n' "$pushes" | node --import tsx scripts/check_private_push.ts "${1:-}"
 pnpm check </dev/null &
 check=$!
 ./scripts/check_history.sh

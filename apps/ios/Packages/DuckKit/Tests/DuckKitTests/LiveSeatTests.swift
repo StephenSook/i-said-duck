@@ -212,11 +212,13 @@ private func reply(_ name: String) throws -> ServerMsg {
     var player = LiveSeat(code: "made-up")
     _ = player.step(.start, at: 0)
     _ = player.step(.message(.welcome(.three, "made-up")), at: 0)
+    var shapes: [TableModel.Shapes] = []
     for name in ["view-revealed", "view-revealed-corrected", "view-revealed-corrected", "view-revealed"] {
         let effects = player.step(.message(try reply(name)), at: 1)
         #expect(effects.isEmpty)
         guard case .revealed(let now, _, _) = player.view else { Issue.record("Missing reveal"); return }
         let facts = now.reveal(in: content)
+        shapes.append(TableModel(content: content, live: now).shapes)
         let corrected = name == "view-revealed-corrected"
         #expect(facts.spotWord == (corrected ? "Seat 2" : "Seat 1"))
         #expect(facts.missingLine == "Seat 5: no answer.")
@@ -231,6 +233,8 @@ private func reply(_ name: String) throws -> ServerMsg {
             #expect(facts.ourLine == nil)
         }
     }
+    // The camera view draws again when these change, and only then.
+    #expect(shapes.count == 4 && shapes[0] != shapes[1] && shapes[1] == shapes[2] && shapes[3] == shapes[0])
 }
 
 @Test func liveCompareAndBadChoices() throws {
