@@ -19,7 +19,9 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     public enum Event: Sendable {
         case start, opened, tick, pong, pause, unreadable, rejoin
         case lost(Int), message(ServerMsg), submit(ClientMsg)
-        case command(CoachAction), coachWelcome(String), coachView(CoachPage)
+        case command(CoachAction), coachWelcome(String)
+        case coachView(CoachPage, [ServerMsg.Place]?, [CoachPage.Choice]?)
+        case coachReveal(ServerMsg, [ServerMsg.Place]?)
     }
     public enum Effect: Equatable, Sendable {
         case connect, disconnect, ping, save(String), forget, send(ClientMsg), post(CoachAction)
@@ -29,6 +31,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     public private(set) var seat: Seat?
     public private(set) var view: ServerMsg.View?
     public private(set) var coachPage: CoachPage?
+    public private(set) var coachSeats: [ServerMsg.Place]?
+    public private(set) var coachHabits: [CoachPage.Choice]?
     public private(set) var coaching = false
     private var finishedRound: LiveShown?
     public struct Guess: Sendable, Equatable {
@@ -169,7 +173,10 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     public mutating func step(_ event: Event, at now: Double, wall: Date = .now) -> [Effect] {
         if matchEnded { return [] }
         if case .message(.view(let page)) = event, welcomed, page.includesMatch { hasMatch = true }
-        if case .coachView(let page) = event, coaching, welcomed, page.includesMatch(packed: packedMaps) { hasMatch = true }
+        if case .coachView(let page, _, let choices) = event, coaching, welcomed,
+           page.includesMatch(packed: packedMaps) || choices?.contains(where: { !packedMaps.contains($0.map) }) == true {
+            hasMatch = true
+        }
         if !Self.mayShow(madeUp: !hasMatch, at: wall) { return endMatch() }
         defer {
             if pending == nil { reasonDraft = nil }
@@ -190,8 +197,15 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             tries = 0
             deadline = now + 5
             pingAt = now + 15
-        case .coachView(let page):
+        case .coachReveal(let message, let seats):
             guard coaching, welcomed else { return [] }
+            let effects = step(.message(message), at: now, wall: wall)
+            if status == .online { coachSeats = seats }
+            return effects
+        case .coachView(let page, let seats, let choices):
+            guard coaching, welcomed else { return [] }
+            coachSeats = seats
+            coachHabits = choices
             if status == .joining { fault = nil }
             missed = false
             status = .online
@@ -200,7 +214,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             deadline = nil
             sending = false
         case .command(let action):
-            guard coaching, status == .online, !sending, action.fits(coachPage, view, at: wall) else { return [] }
+            guard coaching, status == .online, !sending, action.fits(coachPage, view, seats: coachSeats, at: wall) else { return [] }
             sending = true
             fault = nil
             deadline = now + 5
@@ -289,6 +303,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
                 prepareView(next, at: now)
                 coachPage = nil
+                coachSeats = nil
+                coachHabits = nil
                 sending = false
                 missed = false
                 let greeting = status == .joining
@@ -405,6 +421,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         seenReveals.removeAll()
         canRejoin = false
         coachPage = nil
+        coachSeats = nil
+        coachHabits = nil
         view = nil
         guess = nil
         finishedRound = nil

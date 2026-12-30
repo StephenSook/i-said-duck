@@ -40,6 +40,24 @@ class CoachTicket(
         CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, match, screenCode, choices, taken, value, offered)
     fun withLobby(list: List<CoachPage.Choice>, seats: Set<Int>) =
         CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, match, screenCode, list, seats, offered = offered)
+    fun withSeats(seats: List<View.Lobby.Place>, habits: List<CoachPage.Choice> = choices): CoachTicket {
+        val codes = seatCodes.toMutableList()
+        val shown = offered?.toMutableSet()
+        for (place in seats) {
+            val index = place.seat.number - 1
+            val code = place.code ?: continue
+            if (code == codes[index]) continue
+            if (!ticketCode.matches(code) || containsCode(code) || code in codes) {
+                shown?.add(place.seat.number)
+                continue
+            }
+            codes[index] = code
+            shown?.remove(place.seat.number)
+        }
+        val joined = seats.filter { it.joined }.map { it.seat.number }.toSet()
+        return CoachTicket(origin, roomId, coachToken, codes, savedAt, match, screenCode, habits, joined, draft, shown)
+    }
+
     fun offering(number: Int) = CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, match,
         screenCode, choices, taken, draft, offered?.plus(number))
 

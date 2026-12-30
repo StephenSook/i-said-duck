@@ -314,7 +314,7 @@ private struct Desk {
 @Test func aSlowPhoneClockWaitsThirtySecondsAtMost() throws {
     var desk = Desk()
     let page = try sample("view-coach-waiting")
-    guard case .coachView(.waiting(let round, _, _, let from)) = desk.room.event(page) else {
+    guard case .coachView(.waiting(let round, _, _, let from), _, _) = desk.room.event(page) else {
         Issue.record("Missing waiting page")
         return
     }
@@ -337,4 +337,124 @@ private struct Desk {
         try desk.receive(sample(name))
         #expect(pick.fits(desk.room.coachPage, desk.room.view, at: desk.wall) == allowed)
     }
+}
+
+// madeUp: true
+@Test func replacementPreservesUnnumberedInvites() throws {
+    let old = (1...5).map { [String(repeating: String($0), count: 22), "made-up"] }
+    var keys = try SeatKeys(JSONEncoder().encode(old))
+    let fresh = String(repeating: "a", count: 22)
+    keys.set(fresh, token: "made-up", packed: nil, seat: .two)
+    let back = try SeatKeys(JSONEncoder().encode(keys.rows))
+    let preserved = old.allSatisfy { back.row($0[0]) != nil } && back.row(fresh) != nil
+    #expect(preserved)
+}
+
+@Test func replacementKeepsOtherSeatsOnThisPhone() throws {
+    var keys = try SeatKeys(nil)
+    let samples = (1...6).map { String(repeating: String($0), count: 22) }
+    for seat in Seat.allCases {
+        keys.set(samples[seat.rawValue - 1], token: "made-up", packed: seat)
+    }
+    let fresh = samples[5]
+    var player = LiveSeat(code: fresh, token: keys.row(fresh)?[1])
+    _ = player.step(.start, at: 0)
+    let usedInvite = player.step(.opened, at: 0) == [.send(.seat(fresh))]
+    #expect(usedInvite)
+    keys.set(fresh, token: "made-up", packed: nil, seat: .two)
+    let replaced = keys.rows.count == 5 && keys.row(samples[1]) == nil && keys.row(fresh) != nil
+    #expect(replaced)
+}
+
+@Test func rejectIncompleteCoachList() throws {
+    var desk = Desk()
+    try desk.join()
+    let bad = try sample("view-writing").replacingOccurrences(of: #""phase":"writing""#, with: #""phase":"writing","seats":[]"#)
+    guard case .unreadable = desk.room.event(bad) else {
+        Issue.record("Incomplete seat list accepted")
+        return
+    }
+}
+
+@Test func coachSeatsFollowEachView() throws {
+    let site = RoomSite("https://example.org", debug: false)
+    let values = (0...8).map { String(repeating: String($0), count: 22) }
+    let original = [site.origin, values[0], values[1], "new"] + Array(values[3...7]) + [values[2]]
+    let lobby = try JSONSerialization.jsonObject(with: Data(sample("view-lobby-coach").utf8)) as? [String: Any]
+    let habits = (lobby?["view"] as? [String: Any])?["habits"]
+    let action = CoachAction.newCode(.two)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let body = try encoder.encode(action)
+    #expect(String(decoding: body, as: UTF8.self) == #"{"seat":2,"type":"new-code"}"#)
+    for name in ["lobby-coach", "writing", "coach-waiting", "revealed"] {
+        var desk = Desk()
+        try desk.join()
+        let base = try sample("view-" + name)
+        func update(joined: Bool) throws -> String {
+            let message = try JSONSerialization.jsonObject(with: Data(base.utf8)) as? [String: Any]
+            guard var view = message?["view"] as? [String: Any] else { throw Invite.Fault.link }
+            view["seats"] = (1...5).reversed().map { n -> [String: Any] in
+                let taken = n == 2 && joined
+                let code = n == 2 ? values[8] : values[n + 2]
+                return ["seat": n, "joined": taken, "code": taken ? NSNull() : code as Any]
+            }
+            if name == "writing" { view["habits"] = habits }
+            let data = try JSONSerialization.data(withJSONObject: ["type": "view", "view": view])
+            return String(decoding: data, as: UTF8.self)
+        }
+        var ticket = try CoachTicket(saved: original, site: site)
+        ticket.notes.offered = [.two]
+        try desk.receive(update(joined: true))
+        if name == "writing" {
+            #expect(desk.room.coachHabits?.isEmpty == false)
+            guard case .writing(let round, _) = desk.room.coachPage else { Issue.record("Missing draft"); return }
+            ticket.notes.draft = .init(round, words: "Stay here.", goals: [.ignore])
+        }
+        #expect(desk.give(.command(.newCode(.one))).isEmpty)
+        #expect(desk.give(.command(action)) == [.post(action)])
+        #expect(desk.give(.command(action)).isEmpty)
+        try desk.receive(update(joined: false))
+        guard let places = desk.room.coachSeats, let place = places.first(where: { $0.seat == .two })
+        else { Issue.record("Missing seats"); return }
+        ticket.updateSeats(places)
+        guard let offered = ticket.offering(.two, lobby: false, seats: places, save: { _ in true })
+        else { Issue.record("Could not show the replacement"); return }
+        ticket = offered
+        let back = try CoachTicket(saved: ticket.stored(match: false), site: site)
+        let current = back.link(place) != nil && !back.saved.contains(values[4]) && back.screenLink == ticket.screenLink
+        #expect(current)
+        let canShowAgain = back.offering(.two, lobby: false, seats: places, save: { _ in true }) != nil
+        #expect(canShowAgain)
+        if name == "writing" { #expect(back.notes.draft?.words == "Stay here.") }
+        #expect(desk.give(.command(action)).isEmpty)
+        try desk.receive(update(joined: true))
+        let joined = desk.room.coachSeats?.filter(\.joined).map(\.seat)
+        #expect(joined == [.two])
+        if name != "lobby-coach" {
+            try desk.receive(base)
+            let legacy = desk.room.coachSeats == nil && desk.room.coachHabits == nil
+            #expect(legacy)
+            #expect(desk.give(.command(action)).isEmpty)
+        }
+        desk.give(.lost(0))
+        #expect(desk.give(.command(action)).isEmpty)
+    }
+}
+
+// madeUp: true
+@MainActor @Test func replacementCancelsOnlyItsOwnRetry() throws {
+    let writes = SeatWrites()
+    let room = try #require(URL(string: "https://example.org"))
+    var retries = [Seat]()
+    for seat in [Seat.one, .two] {
+        writes.save(room, seat: "old-\(seat.rawValue)", number: seat) { latest in
+            if !latest { retries.append(seat) }
+            return false
+        }
+    }
+    writes.save(room, seat: "fresh", number: .two) { _ in true }
+    writes.retry()
+    writes.cancelAll()
+    #expect(retries == [.one])
 }

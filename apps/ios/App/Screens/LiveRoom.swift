@@ -11,7 +11,7 @@ struct LiveRoom: View {
     private var player: LiveSeat { line.player }
     private var canShare: Bool {
         if case .lobby = player.coachPage { return false }
-        return player.coaching && (!line.busy || line.finishedSession?.screenLink != nil)
+        return player.coaching && (!line.busy || player.coachSeats != nil || line.finishedSession?.screenLink != nil)
     }
 
     var body: some View {
@@ -24,6 +24,7 @@ struct LiveRoom: View {
                     .sheet(isPresented: $sharing) {
                         Page(tone: Look.paleSky, opened: opened) {
                             SaveNotice(saved: game.saved)
+                            if let fault = player.fault { Fault(why: fault.why, fix: fault.fix) }
                             Invitations(line: line, selected: $opened)
                         } footer: {
                             Button("Back") { sharing = false }.buttonStyle(.main)
@@ -379,7 +380,10 @@ private struct SendSeat: UIViewControllerRepresentable {
 
 private struct Invitations: View {
     let line: RoomLine
-    var seats: [ServerMsg.Place] = []
+    private var seats: [ServerMsg.Place]? { line.player.coachSeats }
+    @Environment(\.scenePhase) private var phase
+    @State private var asking: Seat?
+    @State private var requested: Seat?
     @Binding var selected: String?
     @State private var sending: URL?
     @State private var showing: ServerMsg.Place?
@@ -406,13 +410,38 @@ private struct Invitations: View {
     }
 
     var body: some View {
-        ForEach(Seat.allCases, id: \.self) { seat in
-            if line.ticket?.notes.taken?.contains(seat) == true {
-                Text("Seat \(seat.rawValue) taken")
+        let taken = seats.map { Set($0.filter(\.joined).map(\.seat)) } ?? line.ticket?.notes.taken ?? []
+        if seats != nil && line.busy { Text(line.player.statusText).font(.small) }
+        ForEach(taken.sorted(), id: \.self) { seat in
+            let number = seat.rawValue
+            HStack {
+                Text("Seat \(number) taken")
+                if seats != nil {
+                    Button("New code") { asking = seat }
+                        .buttonStyle(.quiet).disabled(line.busy)
+                        .accessibilityLabel("New code for seat \(number)")
+                        .alert("Make a new code for seat \(number)? The old phone leaves the seat.",
+                               isPresented: Binding(get: { asking == seat }, set: { if !$0 { asking = nil } })) {
+                            Button("Make a new code") {
+                                selected = nil
+                                requested = seat
+                                line.handle(.command(.newCode(seat)))
+                            }.disabled(line.busy)
+                            Button("Keep it", role: .cancel) {}
+                        }
+                }
             }
         }
-        let available = seats.isEmpty ? line.ticket?.unused ?? [] : seats.filter { !$0.joined }
-        if seats.isEmpty && line.ticket != nil {
+        .onChange(of: taken) {
+            if let asking, !taken.contains(asking) { self.asking = nil }
+            if taken.contains(where: { selected == "seat-\($0.rawValue)" }) { selected = nil }
+            guard let requested, seats != nil, !taken.contains(requested), !line.busy else { return }
+            self.requested = nil
+            if line.offer(requested) { selected = "seat-\(requested.rawValue)" }
+        }
+        .onChange(of: line.player.fault) { if line.player.fault != nil { requested = nil } }
+        let available = seats?.filter { !$0.joined } ?? line.ticket?.unused ?? []
+        if seats == nil && line.ticket != nil && !line.busy {
             Text("After you pick, each invite can be shown once.")
             if let showing, line.ticket?.notes.taken?.contains(showing.seat) != true,
                let link = line.ticket?.link(showing) {
@@ -430,7 +459,13 @@ private struct Invitations: View {
                         HStack(spacing: 24) { send(place, link); show(key, "seat \(n)", place) }
                         VStack(alignment: .leading, spacing: 8) { send(place, link); show(key, "seat \(n)", place) }
                     }.buttonStyle(.quiet)
-                    if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key) }
+                    if selected == key {
+                        if seats != nil, phase == .active {
+                            Text(link.absoluteString.split(separator: ".").last.map(String.init) ?? "")
+                                .font(.strong).privacySensitive()
+                        }
+                        SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key)
+                    }
                 }.card()
             }
         }
@@ -473,7 +508,7 @@ private struct OnlineCoach: View {
                 Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
                 Button("Seats and big screen") { expanded.toggle() }.buttonStyle(.quiet)
                     .accessibilityValue(expanded ? "Open" : "Closed")
-                if expanded { Invitations(line: line, seats: seats, selected: $selected) }
+                if expanded { Invitations(line: line, selected: $selected) }
                 RoundChoices(line: line, habits: habits)
             } footer: { EmptyView() }
         case .writing(let round, let before):

@@ -409,6 +409,25 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    // madeUp: true
+    @Test fun replacementInviteOnTheSamePhone() {
+        page.runOnIdle {
+            val first = start()
+            events.open()
+            events.message(message("welcome").toString())
+            first.close()
+            assertTrue(SeatStore(page.activity).read(link) != null)
+            val fresh = "c".repeat(22)
+            val next = start(link.substringBeforeLast('.') + "." + fresh)
+            events.open()
+            val hello = Json.parseToJsonElement(sent.last()).jsonObject
+            assertTrue(hello["seatCode"] == JsonPrimitive(fresh) && "token" !in hello)
+            events.message(message("welcome").toString())
+            assertEquals(first.state.seat, next.state.seat)
+            next.close()
+        }
+    }
+
     @Test fun returningToTheFirstRoomUsesItsOwnKey() {
         page.runOnIdle {
             val first = start()

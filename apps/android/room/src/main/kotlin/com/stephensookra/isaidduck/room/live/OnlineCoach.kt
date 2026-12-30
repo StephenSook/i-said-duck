@@ -22,6 +22,7 @@ val RevealDetails.suggestedLine: LastLine get() {
 }
 
 sealed class CoachAction(private val type: String, private val id: String? = null) {
+    class NewCode(val seat: Seat) : CoachAction("new-code")
     class Pick(val habitId: String) : CoachAction("pick")
     class Seal(id: String, val words: String, val goals: List<Goal>) : CoachAction("seal", id)
     class Reveal(id: String) : CoachAction("reveal", id)
@@ -32,6 +33,7 @@ sealed class CoachAction(private val type: String, private val id: String? = nul
     internal fun fits(state: SeatState, now: Long): Boolean {
         val page = state.coachPage
         return when (this) {
+            is NewCode -> state.coachSeats?.any { it.seat == seat && it.joined } == true
             is Pick -> (page is CoachPage.Lobby && page.habits.any { it.id == habitId }) ||
                 (page is CoachPage.Writing && page.before == null && habitId.isNotEmpty())
             is Seal -> page is CoachPage.Writing && page.roundId == id && goals.isNotEmpty()
@@ -48,6 +50,7 @@ sealed class CoachAction(private val type: String, private val id: String? = nul
         put("type", type)
         id?.let { put("roundId", it) }
         when (val action = this@CoachAction) {
+            is NewCode -> put("seat", action.seat.number)
             is Pick -> put("habitId", action.habitId)
             is Seal -> {
                 put("wording", action.words)
@@ -74,13 +77,7 @@ sealed interface CoachPage {
     @Serializable class Choice(val id: String, val team: String, val map: String, val side: String,
         val ability: String, val early: Count)
 
-    @Serializable class Lobby(val seats: List<View.Lobby.Place>, val habits: List<Choice>) : CoachPage {
-        init {
-            require(seats.map { it.seat }.sortedBy { it.number } == Seat.all)
-            require(seats.all { it.joined == (it.code == null) })
-            require(habits.distinctBy { it.id }.size == habits.size)
-        }
-    }
+    class Lobby(val seats: List<View.Lobby.Place>, val habits: List<Choice>) : CoachPage
 
     @Serializable class Writing(val roundId: String, val scene: PublicScene, val notes: LiveNotes, val before: LiveShown?) : CoachPage {
         init { scene.checkSeats() }
@@ -108,8 +105,8 @@ sealed interface CoachPage {
 
 internal sealed interface CoachReply {
     class Welcome(val token: String) : CoachReply
-    class Private(val page: CoachPage) : CoachReply
-    class Shared(val message: ServerMsg) : CoachReply
+    class Private(val page: CoachPage, val seats: List<View.Lobby.Place>?, val habits: List<CoachPage.Choice>?) : CoachReply
+    class Shared(val message: ServerMsg, val seats: List<View.Lobby.Place>? = null) : CoachReply
 }
 
 private val wire = Json { ignoreUnknownKeys = true }
@@ -125,17 +122,29 @@ internal fun coachReply(text: String): CoachReply? = runCatching {
         JsonPrimitive("refused") -> CoachReply.Shared(wire.decodeFromJsonElement<ServerMsg.Refused>(raw))
         JsonPrimitive("view") -> {
             val view = raw.getValue("view").jsonObject
+            val seats = view["seats"]?.let { wire.decodeFromJsonElement<List<View.Lobby.Place>?>(it) }
+            val habits = view["habits"]?.let { wire.decodeFromJsonElement<List<CoachPage.Choice>?>(it) }
+            if (seats != null) {
+                require(seats.map { it.seat }.sortedBy { it.number } == Seat.all)
+                require(seats.all { it.joined == (it.code == null) })
+            }
+            if (habits != null) require(habits.distinctBy { it.id }.size == habits.size)
             val page = when (view["phase"]) {
-                JsonPrimitive("lobby") -> wire.decodeFromJsonElement<CoachPage.Lobby>(view)
+                JsonPrimitive("lobby") -> CoachPage.Lobby(requireNotNull(seats), requireNotNull(habits))
                 JsonPrimitive("writing") -> {
                     val writing = wire.decodeFromJsonElement<CoachPage.Writing>(view)
                     CoachPage.Writing(writing.roundId, writing.scene, writing.notes, writing.before?.counted())
                 }
                 JsonPrimitive("coach-waiting") -> wire.decodeFromJsonElement<CoachPage.Waiting>(view)
-                JsonPrimitive("revealed"), JsonPrimitive("finished") -> return CoachReply.Shared(serverMsg(text) ?: return null)
+                JsonPrimitive("revealed") -> {
+                    // Keep the player decoder strict. Only the coach can read the invite list.
+                    val shared = JsonObject(raw + ("view" to JsonObject(view - "seats")))
+                    return CoachReply.Shared(serverMsg(shared.toString()) ?: return null, seats)
+                }
+                JsonPrimitive("finished") -> return CoachReply.Shared(serverMsg(text) ?: return null)
                 else -> return null
             }
-            CoachReply.Private(page)
+            CoachReply.Private(page, seats, habits)
         }
         else -> null
     }

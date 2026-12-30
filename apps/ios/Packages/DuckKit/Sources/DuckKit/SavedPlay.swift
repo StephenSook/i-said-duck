@@ -34,15 +34,19 @@ public final class PlayFiles: PlayStore {
 }
 
 @MainActor public final class SeatWrites {
-    private struct Key: Hashable { let room: URL; let seat: String }
+    private struct Key: Hashable { let room: URL; let seat: String; let number: Seat? }
     private var pending: [Key: (Bool) -> Bool] = [:]
     private var latest: Key?
     private var resolved: (() -> Void)?
     private var timer: Task<Void, Never>?
     public init() {}
 
-    public func save(_ room: URL, seat: String = "", saved: SavedPlay? = nil, write: @escaping (Bool) -> Bool) {
-        let key = Key(room: room, seat: seat)
+    public func save(_ room: URL, seat: String = "", number: Seat? = nil, saved: SavedPlay? = nil,
+                     write: @escaping (Bool) -> Bool) {
+        let key = Key(room: room, seat: seat, number: number)
+        if let number {
+            pending = pending.filter { $0.key.room != room || $0.key.number != number }
+        }
         latest = key
         pending[key] = write(true) ? nil : write
         if pending[key] != nil, let saved {

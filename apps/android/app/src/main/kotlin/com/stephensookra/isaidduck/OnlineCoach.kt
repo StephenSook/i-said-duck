@@ -112,7 +112,14 @@ internal class OnlineCoach(
         val shown = (next.view as? View.Revealed)?.now
         if (shown != null && (previous == null || previous.id != shown.id || previous.coachReading != shown.coachReading)) {
             line = null
-            ticket?.let { save(it.withLobby(it.choices, it.taken + shown.answers.map { answer -> answer.seat.number })) }
+            if (next.coachSeats == null) ticket?.let {
+                save(it.withLobby(it.choices, it.taken + shown.answers.map { answer -> answer.seat.number }))
+            }
+        }
+        val seats = next.coachSeats
+        if (seats != null && seats !== state.coachSeats) ticket?.let { room ->
+            val current = if (live?.hasMatch == true) room.withMatch() else room
+            save(current.withSeats(seats, next.coachHabits ?: room.choices))
         }
         state = next
         if (next.token == null) {
@@ -131,7 +138,7 @@ internal class OnlineCoach(
         }
         ticket?.let { if (!it.match && live?.hasMatch == true) save(it.withMatch()) }
         when (val page = next.coachPage) {
-            is CoachPage.Lobby -> ticket?.let { save(it.withLobby(page.habits, page.seats.filter { p -> p.joined }.map { p -> p.seat.number }.toSet())) }
+            is CoachPage.Lobby -> Unit
             is CoachPage.Writing -> {
                 maps?.showWriting(page)
                 val key = page.roundId to page.scene.id
@@ -163,7 +170,8 @@ internal class OnlineCoach(
     fun offer(number: Int): Boolean {
         val room = ticket ?: return false
         val lobby = state.coachPage is CoachPage.Lobby
-        if (!lobby && room.unused.none { it.seat.number == number }) return false
+        val places = state.coachSeats ?: room.unused
+        if (places.none { it.seat.number == number && room.link(it) != null }) return false
         save(room.offering(number))
         if (!saveFailed || lobby) return true
         ticket = room

@@ -35,6 +35,63 @@ class OnlineCoachTest {
         assertEquals(1, sent.size)
     }
 
+    // madeUp: true
+    @Test fun rejectIncompleteCoachList() {
+        val bad = fixture("view-writing").replace("\"phase\":\"writing\"", "\"phase\":\"writing\",\"seats\":[]")
+        assertTrue(coachReply(bad) == null)
+    }
+
+    // madeUp: true
+    @Test fun coachSeatsFollowEachView() {
+        join()
+        val values = (0..8).map { it.toString().repeat(22) }
+        val habits = Json.parseToJsonElement(fixture("view-lobby-coach")).jsonObject.getValue("view").jsonObject.getValue("habits")
+        val action = CoachAction.NewCode(Seat(2))
+        for (name in listOf("lobby-coach", "writing", "coach-waiting", "revealed")) {
+            val base = fixture("view-$name")
+            fun update(joined: Boolean): String {
+                val seats = (5 downTo 1).map { n ->
+                    val taken = n == 2 && joined
+                    View.Lobby.Place(Seat(n), taken, if (taken) null else values[if (n == 2) 8 else n + 2])
+                }
+                val view = Json.parseToJsonElement(base).jsonObject.getValue("view").jsonObject.toMutableMap()
+                view["seats"] = Json.parseToJsonElement(Json.encodeToString(seats))
+                if (name == "writing") view["habits"] = habits
+                return """{"type":"view","view":${kotlinx.serialization.json.JsonObject(view)}}"""
+            }
+            events.message(update(true))
+            if (name == "writing") assertFalse(desk.state.coachHabits.isNullOrEmpty())
+            sent.clear()
+            desk.command(CoachAction.NewCode(Seat(1)))
+            desk.command(action)
+            desk.command(action)
+            assertTrue(sent.singleOrNull() == """{"type":"new-code","seat":2}""")
+            events.message(update(false))
+            val places = requireNotNull(desk.state.coachSeats)
+            val place = places.single { it.seat.number == 2 }
+            val ticket = CoachTicket("https://example.org", values[0], values[1], values.slice(3..7), wall,
+                screenCode = values[2], offered = setOf(2)).withDraft(CoachDraft("made-up", "made-up", "Stay here.", listOf(Goal.Ignore)))
+            val new = ticket.withSeats(places)
+            val saved = Json.encodeToString(new)
+            val back = Json.decodeFromString<CoachTicket>(saved)
+            assertTrue(back.link(place) != null && values[4] !in saved && back.screenLink == ticket.screenLink)
+            assertEquals("Stay here.", back.draft?.words)
+            assertFalse(action.fits(desk.state, wall))
+            events.message(update(true))
+            assertTrue(action.fits(desk.state, wall))
+            if (name != "lobby-coach") {
+                events.message(base)
+                assertTrue(desk.state.coachSeats == null && desk.state.coachHabits == null)
+                assertFalse(action.fits(desk.state, wall))
+                events.message(update(true))
+            }
+        }
+        events.lost()
+        sent.clear()
+        desk.command(action)
+        assertTrue(sent.isEmpty())
+    }
+
     @Test fun pickAgainOnlyBeforeTheFirstSeal() {
         join()
         val pick = CoachAction.Pick("made-up-habit-1")

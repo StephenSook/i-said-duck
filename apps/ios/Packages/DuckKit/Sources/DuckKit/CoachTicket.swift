@@ -71,7 +71,28 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         self.saved = saved
     }
 
-    // After the lobby, only invitations never shown on the creating phone are known to be unused.
+    public mutating func updateSeats(_ seats: [ServerMsg.Place]) {
+        var values = saved
+        var next = notes
+        next.taken = Set(seats.filter(\.joined).map(\.seat))
+        for place in seats {
+            let index = 3 + place.seat.rawValue
+            guard let code = place.code, code != saved[index] else { continue }
+            guard !saved.contains(code), !values.contains(code),
+                  code.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil else {
+                next.offered?.insert(place.seat)
+                continue
+            }
+            values[index] = code
+            next.offered?.remove(place.seat)
+        }
+        if values != saved, let updated = try? Self(saved: values, site: RoomSite(saved[0], debug: false)) {
+            self = updated
+        }
+        notes = next
+    }
+
+    // Without a live list, only invitations never shown on this phone are safe to offer.
     public var unused: [ServerMsg.Place] {
         guard let offered = notes.offered else { return [] }
         return Seat.allCases.compactMap { seat in
@@ -80,8 +101,8 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         }
     }
 
-    public func offering(_ seat: Seat, lobby: Bool, save: (Self) -> Bool) -> Self? {
-        guard unused.contains(where: { $0.seat == seat }) else { return lobby ? self : nil }
+    public func offering(_ seat: Seat, lobby: Bool, seats: [ServerMsg.Place]? = nil, save: (Self) -> Bool) -> Self? {
+        guard (seats ?? unused).contains(where: { $0.seat == seat && link($0) != nil }) else { return nil }
         var next = self
         next.notes.offered?.insert(seat)
         return save(next) || lobby ? next : nil

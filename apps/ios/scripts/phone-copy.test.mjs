@@ -127,7 +127,9 @@ test('a claimed seat retries the map or asks for a new room', () => {
   assert.ok(page.includes('Button("Try again") { line.maps.retry() }'))
   assert.ok(!page.includes('Open in the browser'))
   assert.ok(page.includes('If it fails again, ask the coach to open a new room.'))
-  assert.ok(!page.includes('new code'))
+  const failure = page.slice(page.indexOf('if line.maps.state == .failed'), page.indexOf('if let number = player.countdown'))
+  assert.ok(failure.includes('line.maps.retry()'))
+  assert.doesNotMatch(failure, /new code/i)
 })
 
 for (const file of [kit + 'WidgetFacts.swift', app + 'ExtraRules.kt']) {
@@ -358,3 +360,16 @@ test('iPhone keeps the nearby fault above the card', () => {
   assert.ok(page.includes('CardPage(nearby:'))
   assert.ok(read('../App/Look.swift').includes('nearbyBar.foregroundStyle'))
 })
+
+for (const [phone, screen, number] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift', '\\(number)'],
+  ['Android', app + 'screens/OnlineCoachPages.kt', '$number'],
+]) {
+  test(phone + ' asks before replacing a seat invite', () => {
+    const page = read(screen)
+    for (const label of ['New code', 'Make a new code for seat ' + number + '? The old phone leaves the seat.',
+      'Make a new code', 'Keep it']) {
+      assert.ok(page.includes('"' + label + '"'), label)
+    }
+  })
+}
