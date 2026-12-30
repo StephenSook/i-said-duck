@@ -39,3 +39,5 @@ Then the new tests passed on a laptop and a phone size, and the outage tests pas
 This stays unmerged until the server part of issue 134 is there. The first page already gets the seats today, so the button would show there and be refused.
 
 Commits: fdcd20c92f60, e7053210636b, e303c33642ef
+
+The review on GitHub found one more. When the connection dropped with the question open, the question closed and the keyboard focus was lost. It now goes to the seat list. The new test failed on the old code. Commit: 9f7013316c48
