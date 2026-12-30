@@ -8,7 +8,7 @@ import { sealBytes } from '@duck/contracts/seal'
 import type { Env } from './index.ts'
 import { logFailure } from './log.ts'
 import { behindWall, type Floor } from './floors.ts'
-import { MATCH_ENDS, askSwitch, matchFloors, matchRounds } from './match.ts'
+import { MATCH_ENDS, askFor, askSwitch, matchFloors, matchRounds, type Lent } from './match.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
 import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
@@ -16,8 +16,8 @@ import { viewFor } from './view.ts'
 
 /** `proven` means the phone has used its private key, so its one-use code is spent for good. */
 type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean }> }
-/** `session` is set once this room has been saved, so saving again gives the same link and the same key. `match` is the version of the match files it plays. The first build with match files wrote `true` there, which is no version, so its rooms stay closed. */
-type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated; match?: string }
+/** `session` is set once this room has been saved, so saving again gives the same link and the same key. `match` is the version of the match files it plays, and `key` the fingerprint of the judge link it was opened with. The first build with match files wrote `true` there, which is no version, so its rooms stay closed. */
+type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated; match?: string; key?: string | null }
 type Badge = { role: Role | null; since: number }
 
 const secret = () => randomBytes(16).toString('base64url')
@@ -71,7 +71,7 @@ export class Room extends DurableObject<Env> {
   /** May this room go on? Only a match room asks the switch. `off` closes the lines for good, `paused` drops them so that everybody dials again. */
   private async allowed(): Promise<'yes' | 'paused' | 'off'> {
     if (!this.saved?.match) return 'yes'
-    const { mode } = await askSwitch(this.env.DB, this.saved.match)
+    const { mode } = await askFor(this.env.DB, { version: this.saved.match, key: this.saved.key ?? null })
     const { kv } = this.ctx.storage
     if (mode !== 'unknown') {
       if (kv.get('silent') !== undefined) kv.delete('silent')
@@ -103,13 +103,13 @@ export class Room extends DurableObject<Env> {
     }
     const codes = SEATS.map(secret)
     const keys: Keys = { coach: secret(), screen: secret(), screenCode: secret(), seats: Object.fromEntries(SEATS.map((s) => [s, { token: null, proven: false }])) as Keys['seats'] }
-    this.save({ state: newRoom(id, codes), keys, expires: match ? Math.min(Date.now() + LIFE, MATCH_ENDS) : Date.now() + LIFE, ...(match && { match: match.version }) })
+    this.save({ state: newRoom(id, codes), keys, expires: match ? Math.min(Date.now() + LIFE, MATCH_ENDS) : Date.now() + LIFE, ...(match && { match: match.version, key: match.key }) })
     return { roomId: id, coachToken: keys.coach, screenCode: keys.screenCode, seatCodes: codes }
   }
 
-  /** The version of the match files this room plays, while it is open. Whoever knows this room's id may see its maps. */
-  matchVersion(): string | null {
-    return this.saved?.match && Date.now() < this.saved.expires ? this.saved.match : null
+  /** The upload this room plays and the key it was opened with, while it is open. Whoever knows this room's id may see its maps. */
+  lent(): Lent | null {
+    return this.saved?.match && Date.now() < this.saved.expires ? { version: this.saved.match, key: this.saved.key ?? null } : null
   }
 
   /** Runs when the 30 seconds are up, and when the room is a day old. Running it twice changes nothing. */
@@ -141,13 +141,13 @@ export class Room extends DurableObject<Env> {
       if (!this.saved) return no(404, 'roomId', 'This room does not exist.', 'Open a new room.')
       if (key !== this.saved.keys.coach) return no(403, 'authorization', 'Only the coach can save this session.', "Use the coach's own page.")
       const go = await this.allowed()
-      if (go === 'off') return no(410, 'session', 'The match files are switched off.', 'Open a new room.')
+      if (go === 'off') return no(410, 'session', 'The match files are closed now.', 'Open a new room.')
       if (go === 'paused') return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.')
       if (this.saved.state.phase !== 'finished') return no(409, 'phase', 'This session is not finished.', 'Write the last line first.')
       const made = this.saved.session ?? { id: secret(), deleteKey: secret() }
       if (!this.saved.session) this.save({ ...this.saved, session: made })
       try {
-        if (!(await keep(this.env.DB, this.saved.state, made, this.saved.match ?? null))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
+        if (!(await keep(this.env.DB, this.saved.state, made, { version: this.saved.match ?? null, key: this.saved.key ?? null }))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
       } catch (e) {
         logFailure('save, write the rows', e)
         return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.')

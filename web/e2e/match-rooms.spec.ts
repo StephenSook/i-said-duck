@@ -143,17 +143,22 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     const stranger = await visitor(1366)
     await stranger.page.goto('/coach')
     await expect(team(stranger.page).first()).toHaveText('Counted in made-up rounds')
-    await stranger.page.goto('/solo/judge/' + 'x'.repeat(22))
-    await expect(stranger.page).toHaveURL('/judges?closed')
+    await stranger.page.goto('/judges#' + 'x'.repeat(22))
+    await expect(stranger.page).toHaveURL('/judges')
     await expect(stranger.page.getByRole('alert')).toContainText('That private link does not work any more.')
-    expect(stranger.asked.filter(line => !line.startsWith('200 /solo/now') && !line.startsWith('303 /solo/judge/'))).toEqual([])
+    expect(stranger.asked.filter(line => !line.startsWith('200 /solo/now') && line !== '403 /solo/judge')).toEqual([])
 
     // A judge.
     const judge = await visitor(1366)
-    await judge.page.goto('/solo/judge/' + code)
+    const addresses: string[] = []
+    judge.page.on('request', r => addresses.push(r.url().split('#')[0]!, r.headers().referer ?? ''))
+    await judge.page.goto('/judges#' + code)
     await expect(judge.page).toHaveURL('/')
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in matches')
     expect(await judge.page.evaluate(() => document.cookie)).toBe('')
+    // No address that a server saw has the code in it.
+    expect(addresses.length).toBeGreaterThan(5)
+    expect(addresses.join()).not.toContain(code)
     await judge.page.goto('/judges')
     await expect(judge.page.getByText('These rounds come from real matches.')).toBeVisible()
     await expect(judge.page.getByRole('link', { name: 'Go back to made-up rounds' })).toBeVisible()
@@ -221,11 +226,12 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await judge.page.getByRole('link', { name: 'Go back to made-up rounds' }).click()
     await expect(judge.page).toHaveURL('/')
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds')
-    await judge.page.goto('/solo/judge/' + code)
+    await judge.page.goto('/judges#' + code)
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in matches')
     database(set('JUDGE_LINK', createHash('sha256').update('another').digest('hex')), '--local')
-    await judge.page.reload()
-    await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds')
+    // Nobody loads the page again. Somebody comes back to it, and it finds out by itself.
+    await judge.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds', { timeout: 15_000 })
     expect(faults).toEqual([])
   } finally {
     putBack(original, version)
