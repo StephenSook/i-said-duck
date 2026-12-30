@@ -1,5 +1,4 @@
 import ActivityKit
-import DuckKit
 import SwiftUI
 import WidgetKit
 
@@ -83,7 +82,7 @@ private struct LastCardWidget: Widget {
             Text(entry.line ?? "Finish a card to see the last line here.")
                 .font(.headline).minimumScaleFactor(0.75).privacySensitive()
             if withAction {
-                Button(intent: StartPractice()) { Text(LastCardAction.title) }
+                Button(intent: StartPractice()) { Text(StartPractice.title) }
                     .buttonStyle(.bordered)
             }
         }
@@ -101,6 +100,6 @@ private struct LastCardWidget: Widget {
         }
         .configurationDisplayName("Last line")
         .description("See the last card you finished.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemMedium, .systemLarge])
     }
 }

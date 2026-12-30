@@ -35,7 +35,8 @@ internal fun takeWidgetPractice(context: Context, intent: Intent): Boolean {
     PendingIntent.getActivity(context, id,
         Intent(context, MainActivity::class.java).setAction(action).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE) ?: return false
-    prefs.edit { remove(key) }
+    // This tap is used up. The button gets a new one.
+    LastCardWidget().onUpdate(context, manager, intArrayOf(id))
     return true
 }
 

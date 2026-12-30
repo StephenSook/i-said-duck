@@ -124,13 +124,13 @@ test('a new line on iPhone starts on the level of the player', () => {
 
 test('both last-card widgets offer the same practice action', () => {
   const title = 'Start a practice round'
-  const facts = read(kit + 'WidgetFacts.swift')
+  const intent = read('../Shared/PracticeIntent.swift')
   const ios = read('../Widgets/DuckWidgets.swift')
   const android = read(app + 'LastCardWidget.kt')
   const strings = read('../../android/app/src/main/res/values/strings.xml')
   const layout = read('../../android/app/src/main/res/layout/last_card.xml')
-  assert.ok(facts.includes(`public static let title = "${title}"`))
-  assert.ok(ios.includes('Button(intent: StartPractice())') && ios.includes('LastCardAction.title'))
+  assert.ok(intent.includes(`static let title: LocalizedStringResource = "${title}"`))
+  assert.ok(ios.includes('Button(intent: StartPractice())') && ios.includes('Text(StartPractice.title)'))
   assert.ok(strings.includes(`<string name="widget_practice">${title}</string>`))
   assert.ok(android.includes('R.id.practice_round') && layout.includes('@string/widget_practice'))
 })

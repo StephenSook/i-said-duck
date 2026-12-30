@@ -82,8 +82,8 @@ class InviteActivity : Activity() {
 class MainActivity : ComponentActivity() {
     private val practiceRequest = mutableStateOf(false)
 
-    private fun receive() {
-        if (takeWidgetPractice(this, intent)) practiceRequest.value = true
+    private fun receive(from: Intent) {
+        if (takeWidgetPractice(this, from)) practiceRequest.value = true
         val room = ViewModelProvider(this)[LiveRoom::class.java]
         InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
     }
@@ -95,15 +95,14 @@ class MainActivity : ComponentActivity() {
 
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        receive()
+        receive(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val tap = roundTap(this, intent)
         clearRoomAlerts(this)
-        receive()
+        receive(intent)
         enableEdgeToEdge()
         val content = bundled()
         if (tap != null) restoreRoom(tap, content)
@@ -171,11 +170,11 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
             pendingPractice = true
         }
     }
-    LaunchedEffect(pendingPractice, game.busy, game.coach, game.desk, game.open, room.session, session, joining,
+    LaunchedEffect(pendingPractice, game.busy, game.coach, game.desk, game.open, room.coach, room.session, session, joining,
         room.incoming, room.invalid, nearby.saved, remind) {
         if (!pendingPractice || game.busy) return@LaunchedEffect
         if (room.incoming != null || room.invalid != null) return@LaunchedEffect
-        if (room.session != null || session?.discarding == false || joining) {
+        if (room.coach != null || room.session != null || session?.discarding == false || joining) {
             pendingPractice = false
             roomPracticePrompt = true
         } else if (session?.discarding == true) {
