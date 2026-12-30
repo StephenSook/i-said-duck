@@ -26,3 +26,16 @@ Prepare the web screens for issue 134. Leave the server and shared contract to t
 - The current parser accepted a lobby and an older writing reply. It rejected writing with either new field. Rebuild the web app with issue 134 before testing live. I did not check key revocation or locked arrow retention on the server.
 - The sandbox blocked the local pipe in `pnpm check` and the preview port in `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line new-seat.spec.ts`. Approval requests failed. The separate server suite did not run.
 - Playwright listed six cases but ran none. Keyboard focus, reduced motion, widths of 320, 390, 768 and 1366 pixels, and same-tab reentry still need browser checks.
+
+## After the agent
+
+We read the whole change, ran the browser tests that it could not run, and changed two things.
+
+- A code of 45 letters stood under every seat. Nobody types that, and two older live room tests forbid it. The QR code and the Open button stay.
+- Its own test pressed one button twice in less than 400 ms, which counts as one press here. The test now waits like a person.
+
+Then the new tests passed on a laptop and a phone size, and the outage tests passed with a live room.
+
+This stays unmerged until the server part of issue 134 is there. The first page already gets the seats today, so the button would show there and be refused.
+
+Commits: fdcd20c92f60, e7053210636b, e303c33642ef
