@@ -25,3 +25,12 @@ Use the practice decision form after the nearby reveal. Give each phone the fina
 ## Still to check
 
 Neither app was built. The room tests for old and new phones in both directions, reconnects and saved phones did not run. Try Bluetooth on real phones, including a phone that returns while the coach shows the card. Check large text, VoiceOver, TalkBack, dark rooms, keyboard use, reduced motion and widths of 320, 390, 768 and 1366. No app, simulator or browser was opened.
+
+## After the agent
+
+- We ran what its sandbox could not. NearbyKit passed 64 tests. The Android room, nearby and app tests passed.
+- Three iPhone screen tests on a small simulator and two Android screen tests on an emulator passed, with five phones in one round and with the largest text.
+- The coach now keeps the radio on until the page is left, so a phone that comes back still gets the card.
+- Not checked yet: real phones over Bluetooth, and an old app beside a new one on real phones.
+
+Commits: 1e5b880fbb46
