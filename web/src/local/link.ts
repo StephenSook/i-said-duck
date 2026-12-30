@@ -1,4 +1,4 @@
-import { roomSeason } from './roomKind.ts'
+import { roomKind, roomSeason } from './roomKind.ts'
 import { seatKey, storeSeat } from './liveTicket.ts'
 // One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
 // A dial can reach another tab or a live room.
@@ -40,9 +40,14 @@ const JOINING: LinkState = { mismatch: null, at: 'joining', role: null, view: nu
 const pageOf = (v: View | null) => (v ? `${v.phase}-${'round' in v ? v.round.id : 'now' in v ? v.now.id : ''}` : '')
 type Arrow = Extract<ClientMsg, { type: 'lock' }>['draft']
 const arrowOf = ({ path, hold, leaveAt, stamp, endLevel }: Arrow) => [!!hold, ...path.flatMap(p => [p.x, p.y]), leaveAt, stamp?.ability, stamp?.at, endLevel].join()
+
+export function writingKey(view: Extract<View, { phase: 'writing' }>) {
+  return JSON.stringify([view.roundId, view.habit.id, view.scene.id])
+}
+
 function decisionFor(view: View | null) {
   if (view?.phase === 'revealed') return JSON.stringify([view.now.id, view.now.coachReading])
-  if (view?.phase === 'writing') return JSON.stringify([view.roundId, view.scene.id, view.before?.coachReading])
+  if (view?.phase === 'writing') return JSON.stringify([writingKey(view), view.before?.coachReading])
   return pageOf(view)
 }
 
@@ -55,8 +60,9 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   const listeners = new Set<() => void>()
   let state = JOINING
   // The kept key is for one seat. A code for another seat asks for that seat, so it wins over the key.
-  const mine = !seatCode || kept(codeSlot) === seatCode
-  let key = token ?? (remember && seatCode ? seatKey(roomId, seatCode) : null)
+  const live = roomKind(roomId) === 'live'
+  const mine = !live && (!seatCode || kept(codeSlot) === seatCode)
+  let key = token ?? (remember && live ? seatKey(roomId, seatCode) : null)
     ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
   let outbox: ClientMsg[] = []
   let rewrite: Extract<ClientMsg, { type: 'seal' }> | null = null
@@ -86,10 +92,11 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         lockSlot = typeof msg.role === 'number' ? `duck-late-${roomId}-${seasonId}-${msg.role}` : ''
         key = msg.token
         welcomed = true
-        if (remember && seatCode) keep(codeSlot, seatCode)
-        const saved = !remember || keep(slot, msg.token)
-        const acrossTabs = remember && seatCode && msg.role !== 'coach' && storeSeat(roomId, seatCode, msg.token)
-        set({ role: msg.role, fault: state.role === msg.role ? state.fault : null, saved: saved || !!acrossTabs })
+        if (remember && !live && seatCode) keep(codeSlot, seatCode)
+        const saved = !remember || (live
+          ? state.role !== null || !seatCode ? state.saved : msg.role !== 'coach' && storeSeat(roomId, seatCode, msg.token)
+          : keep(slot, msg.token))
+        set({ role: msg.role, fault: state.role === msg.role ? state.fault : null, saved })
       } else if (msg.type === 'refused') {
         if (lockSlot && state.view?.phase === 'drawing') keep(lockSlot, null)
         retry = null

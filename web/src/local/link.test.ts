@@ -71,6 +71,21 @@ it('cancels a waiting sentence before reconnecting', () => {
   expect(sent).toHaveLength(0)
 })
 
+it('drops waiting words if only the habit changed while away', () => {
+  const { link, events, greet, sent } = line()
+  const page = fixture('view-writing')
+  if (page.type !== 'view' || page.view.phase !== 'writing') throw Error('Expected writing')
+  greet('coach')
+  events.message(page)
+  events.lost('left')
+  link.send({ type: 'seal', roundId: page.view.roundId, wording: 'Wait here.', goals: [...goals] })
+  expect(link.get().held).toBe(true)
+  greet('coach')
+  events.message({ type: 'view', view: { ...page.view, habit: { ...page.view.habit, id: 'different' } } })
+  expect(link.get().held).toBe(false)
+  expect(sent).toHaveLength(0)
+})
+
 it('sends the rewrite only after the room names the new round', () => {
   const { link, events, sent, change } = coachRoom()
   const next = fixture('view-writing-again')

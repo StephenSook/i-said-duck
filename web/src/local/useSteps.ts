@@ -6,7 +6,7 @@ import type { Draft, Goal } from '@duck/contracts'
 import { GOALS } from '../ui/words.ts'
 import { madeUp } from '../content.ts'
 import { withoutFeel } from './feel.ts'
-import { endVisit, hasWork, keep, kept } from './keep.ts'
+import { endVisit, hasWork, keep, kept, unfinishedTable } from './keep.ts'
 import { openingFor } from './opening.ts'
 import { packRoom, type PackedRoom } from './snapshot.ts'
 import type { Room } from './room.ts'
@@ -35,6 +35,14 @@ function openPractice(ignore?: (room: PackedRoom) => boolean) {
 
 export const hasOpenPractice = (ignore?: (room: PackedRoom) => boolean) => !!openPractice(ignore)
 export const unfinishedPass = () => openPractice(room => !room.passing || !room.now || !hasWork(room, 'start'))
+
+export function roundQuestion(to: string, here: string) {
+  const path = to.split(/[?#]/, 1)[0]
+  if (path !== '/' && path !== '/together') return null
+  const table = unfinishedTable()
+  const pass = path === '/' && (!table || here === '/') ? unfinishedPass() : undefined
+  return pass || table ? { to, pass } : null
+}
 
 // Back can still open an earlier drawing pad. Forget the choices there too.
 function clearPads(room: Room, ids: string[], steps?: Map<string, Step>) {

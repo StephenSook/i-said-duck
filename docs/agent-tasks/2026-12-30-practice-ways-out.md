@@ -30,3 +30,21 @@ I could not check the four widths, keyboard, reduced motion, real offline reload
 **Not checked:** a real phone. No person has reviewed the code.
 
 Commits: 8b3f909014f6, f3a137342936
+
+## After a second reading
+
+I worked outside Air because Stephen assigned this copy to Codex.
+
+Stephen asked for one question before internal links replace an unfinished shared round. I confirmed report 9. Only the header checked for a round (`Bar.tsx` lines 19-27). "Play together" in `Judges.tsx` lines 25 and 82-86 went straight to a new table.
+
+One handler now checks same-tab links to Together and the first page. "Go on" returns to the handoff. "Start over" follows the chosen link. Escape leaves the page in place. The browser test locks an arrow, opens "For judges", resumes from "Play together" and starts over from the story.
+
+### Checks
+
+I wrote the test first. It failed because the shared question was missing. It passed after the change. The full run passed 2,115 Vitest tests and 41 script tests with one skip. Types, lint, build and `git diff --check` passed. The first button measured 139,625 bytes and drawing measured 19,788 bytes. No limits changed.
+
+`pnpm check` stopped at the sandbox's blocked tsx pipe. The separate checks are in the live room record. Playwright listed 33 Together cases. Vite could not listen on port 4391. Automatic approval review rejected both retries with "approval request failed".
+
+### Limits
+
+I did not run the browser cases or check widths, keyboard or reduced motion on screen. A typed address or a link opened in a new tab leaves the current page alone or follows the browser's existing rules. The warning covers links that open in the current tab.

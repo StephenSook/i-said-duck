@@ -1,5 +1,5 @@
-import type { RoomCreated } from '@duck/contracts'
-import { keep, kept } from './keep.ts'
+import type { RoomCreated, Seat } from '@duck/contracts'
+import { forgetMatching, keep, kept, keptKeys } from './keep.ts'
 import { roomKind, roomSeason } from './roomKind.ts'
 
 const code = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{22}$/.test(value)
@@ -16,81 +16,146 @@ function isTicket(body: unknown): body is RoomCreated {
 const coach = 'duck-live-coach'
 const seat = (room: string, invite: string) => `duck-live-seat-${room}.${invite}`
 const day = 24 * 60 * 60 * 1000
-type Saved = { madeAt: number; season: string }
+type Visit = 'judge' | 'open'
+type Saved = { madeAt: number; season: string; visit: Visit }
+type Coach = RoomCreated & Saved & { joined?: Seat[] }
+type Player = Saved & { invite: string; token: string }
+let visit: Visit | null = null
+const tabSeat = (room: string) => 'duck-live-tab-' + room
 
 function fresh(row: Saved | null): row is Saved {
-  if (!row || !Number.isFinite(row.madeAt)) return false
+  if (!row || !Number.isFinite(row.madeAt) || (row.visit !== 'open' && row.visit !== 'judge')) return false
   const age = Date.now() - row.madeAt
   return age >= 0 && age < day
 }
 
-function read<T>(slot: string): T & Saved | null {
+function read<T extends Saved>(name: string, tab = false, entering = false) {
   try {
-    const text = localStorage.getItem(slot)
-    if (!text) return null
-    const row = JSON.parse(text)
-    if (fresh(row)) return row as T & Saved
-    localStorage.removeItem(slot)
-  } catch { /* Tab storage still works if this store is unavailable. */ }
+    const text = tab ? null : localStorage.getItem(name)
+    if (!tab && text === null) return null
+    let row: T | null = null
+    try { row = tab ? kept<T>(name) : JSON.parse(text!) } catch { /* Remove damaged keys too. */ }
+    if (fresh(row) && !(entering && visit && row.visit !== visit)) return row
+    if (tab) keep(name, null)
+    else localStorage.removeItem(name)
+  } catch { /* Storage is off. */ }
   return null
 }
 
-// A closed browser cannot run a timer. Check all old seats again on the next visit.
+const listeners = new Set<() => void>()
+export function watchTickets(check: () => void) {
+  listeners.add(check)
+  return () => { listeners.delete(check) }
+}
+
 let expiry: ReturnType<typeof setTimeout> | undefined
-function expire() {
+function expire(entering = false) {
   clearTimeout(expiry)
   let next = Infinity
-  const tab = kept<Saved>(coach)
-  if (fresh(tab)) next = tab.madeAt + day
-  else if (tab) keep(coach, null)
-  try {
-    for (const name of Object.keys(localStorage)) {
-      if (name !== coach && !name.startsWith('duck-live-seat-')) continue
-      const row = read(name)
-      if (row) next = Math.min(next, row.madeAt + day)
-    }
-  } catch { /* Only the tab copy needs a timer. */ }
+  function check(name: string, tab: boolean) {
+    if (!name.startsWith('duck-live-')) return
+    const row = read(name, tab, entering)
+    if (row) next = Math.min(next, row.madeAt + day)
+  }
+  for (const name of keptKeys()) check(name, true)
+  try { for (const name of Object.keys(localStorage)) check(name, false) } catch { /* Tab only. */ }
   if (next < Infinity) expiry = setTimeout(expire, Math.max(1, next - Date.now()))
+  for (const checkOffer of listeners) checkOffer()
 }
-if (globalThis.window) expire()
 
-function store(slot: string, fields: Saved) {
+// Only /solo/now can tell the page which visit it is. A failed request returns {}.
+export function setVisit(now?: { address?: string | null; judge?: boolean }) {
+  visit = null
+  const address = now?.address
+  if (address === null || typeof address === 'string' && /^\/solo\/[\w-]{1,64}\/$/.test(address)) {
+    if (now?.judge === true && address) visit = 'judge'
+    if (now?.judge === undefined || now.judge === false) visit = 'open'
+  }
+  forgetMatching(/^duck-(?:(?:key|code)-[\w-]{22}-|(?:coach|joined)-[\w-]{22}$)/)
+  expire(true)
+}
+
+export function switchVisit(to: Visit) {
+  visit = to
+  expire(true)
+  // Tell other open tabs to discard their own copies before the cookie changes hands.
   try {
-    localStorage.setItem(slot, JSON.stringify(fields))
+    localStorage.setItem('duck-switch', to)
+    localStorage.removeItem('duck-switch')
+  } catch { /* No shared storage. */ }
+}
+
+if (globalThis.window) {
+  setVisit(await window.duckNow)
+  window.addEventListener('storage', event => {
+    if (event.key === coach) return expire()
+    if (event.key !== 'duck-switch' || !event.newValue || event.newValue === visit) return
+    visit = null
+    forgetMatching(/^duck-live-/)
+    expire()
+  })
+}
+
+function store(slot: string, row: Saved) {
+  try {
+    localStorage.setItem(slot, JSON.stringify(row))
     return true
   } catch { return false }
-  finally { expire() }
+}
+
+function writeCoach(row: Coach) {
+  const shared = store(coach, row)
+  const tab = keep(coach, shared ? null : row)
+  if (!shared && !tab) keep(coach, null)
+  expire()
+  return shared || tab
 }
 
 export function storeCoach({ roomId, coachToken, screenCode, seatCodes }: RoomCreated) {
-  if (roomKind(roomId) !== 'live') return false
-  const row = { roomId, coachToken, screenCode, seatCodes, season: roomSeason(roomId), madeAt: Date.now() }
-  const tab = keep(coach, row)
-  return store(coach, row) || tab
+  if (!visit || roomKind(roomId) !== 'live') return false
+  return writeCoach({ roomId, coachToken, screenCode, seatCodes, season: roomSeason(roomId), madeAt: Date.now(), visit })
 }
 
+const seats = (values: number[]) => [...new Set(values.filter((n): n is Seat => Number.isInteger(n) && n >= 1 && n <= 5))]
+
 export function recentCoach(roomId?: string | null) {
-  const shared = read<RoomCreated>(coach)
-  const row = roomId && shared?.roomId !== roomId ? kept<RoomCreated & Saved>(coach) : shared
-  return fresh(row) && isTicket(row) && (!roomId || row.roomId === roomId) && row.season === roomSeason(row.roomId) ? row : null
+  const row = read<Coach>(coach, true) ?? read<Coach>(coach)
+  if (!row || row.visit !== visit || !isTicket(row) || (roomId && row.roomId !== roomId) || row.season !== roomSeason(row.roomId)) return null
+  return { ...row, joined: Array.isArray(row.joined) ? seats(row.joined) : [] }
+}
+
+export function rememberJoined(roomId: string, joined: number[]) {
+  const row = recentCoach(roomId)
+  return !!row && writeCoach({ ...row, joined: seats([...row.joined, ...joined]) })
 }
 
 export function forgetCoach(roomId: string) {
   if (kept<RoomCreated>(coach)?.roomId === roomId) keep(coach, null)
-  if (recentCoach()?.roomId !== roomId) return
+  if (read<Coach>(coach)?.roomId !== roomId) return
   try { localStorage.removeItem(coach) } catch { /* Storage was turned off. */ }
 }
 
-export function seatKey(roomId: string, invite: string) {
-  if (roomKind(roomId) !== 'live' || !code(invite)) return null
-  const row = read<{ token: string }>(seat(roomId, invite))
-  return row?.season === roomSeason(roomId) && code(row.token) ? row.token : null
+function player(roomId: string, invite?: string) {
+  if (!visit || roomKind(roomId) !== 'live' || (invite !== undefined && !code(invite))) return null
+  const tab = read<Player>(tabSeat(roomId), true)
+  const row = invite ? read<Player>(seat(roomId, invite)) ?? tab : tab
+  return row && row.visit === visit && row.season === roomSeason(roomId) && code(row.token) &&
+    code(row.invite) && (!invite || row.invite === invite) ? row : null
+}
+
+export function seatKey(roomId: string, invite?: string) {
+  return player(roomId, invite)?.token ?? null
 }
 
 export function storeSeat(roomId: string, invite: string, token: string) {
-  if (roomKind(roomId) !== 'live' || !code(invite) || !code(token)) return false
-  const row = { token, season: roomSeason(roomId), madeAt: Date.now() }
-  return seatKey(roomId, invite) === token || store(seat(roomId, invite), row)
+  if (!visit || roomKind(roomId) !== 'live' || !code(invite) || !code(token)) return false
+  const old = player(roomId, invite)
+  const row = { invite, token, season: roomSeason(roomId), madeAt: old?.madeAt ?? Date.now(), visit }
+  const shared = store(seat(roomId, invite), row)
+  const tab = keep(tabSeat(roomId), row)
+  if (!tab) keep(tabSeat(roomId), null)
+  expire()
+  return shared || tab
 }
 
 /** Bound the wait for headers and for the body. A static host may serve HTML at this path. */

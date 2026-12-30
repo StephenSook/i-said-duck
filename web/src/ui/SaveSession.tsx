@@ -1,6 +1,7 @@
 import type { SessionCreated } from '@duck/contracts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { remove, save, savedLink, SessionError, sessionId } from '../local/session.ts'
+import { forgetCoach } from '../local/liveTicket.ts'
 import { Qr } from './SeatCodes.tsx'
 
 const FRONT = 'duck-saved-'
@@ -32,6 +33,14 @@ function savedFor(roomId: string): { made: SessionCreated | null; unreadable: bo
     }
     return { made: null, unreadable: true, ...(sessionId(value?.id) && { id: value.id }) }
   } catch { return { made: null, unreadable: true } }
+}
+
+export function saveDetails(roomId: string, reply: SessionCreated) {
+  try { localStorage.setItem(slot(roomId), JSON.stringify(reply)) } catch { return false }
+  const kept = savedFor(roomId).made
+  if (kept?.id !== reply.id || kept.deleteKey !== reply.deleteKey) return false
+  forgetCoach(roomId)
+  return true
 }
 
 export function MissingDelete() {
@@ -77,7 +86,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
         setConfirm(false)
       } else {
         const reply = await save(roomId, coachKey!)
-        try { localStorage.setItem(slot(roomId), JSON.stringify(reply)) } catch { setStored(false) }
+        setStored(saveDetails(roomId, reply))
         moveFocus.current = true
         setMade(reply)
       }

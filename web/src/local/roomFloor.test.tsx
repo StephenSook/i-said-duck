@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the live lobby
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useEffect } from 'react'
 import maps from '../../../content/made-up/maps.json'
 import { sample } from '../content.ts'
 import { placesFor } from '../ground.ts'
@@ -13,14 +14,20 @@ import { BigScreen } from '../routes/Screen.tsx'
 import { seasonOf, type Season } from '../source/season.ts'
 import { RoomRound } from '../ui/Join.tsx'
 import { InLiveRoom, roomFloor } from './inLiveRoom.ts'
+import { setVisit, storeCoach } from './liveTicket.ts'
 import { dialLive } from './liveRoom.ts'
-import { connect } from './link.ts'
+import { keep } from './keep.ts'
+import { connect, writingKey } from './link.ts'
 import { dialRoom } from '../net/dial.ts'
 import { apply, newRoom, viewFor } from './room.ts'
 import { earlyOnly } from './setup.ts'
 import { sealCode, sealHash } from './seal.ts'
 import { GOALS } from '../ui/words.ts'
 
+vi.mock('react', async original => {
+  const react = await original<typeof import('react')>()
+  return { ...react, useEffect: vi.fn(react.useEffect) }
+})
 vi.mock('../net/dial.ts', () => ({ dialRoom: vi.fn(() => ({ send: vi.fn(), close: vi.fn() })) }))
 const page = vi.hoisted(() => ({ selected: undefined as Season | undefined, seasonId: 'test' }))
 vi.mock('../source/index.ts', () => page)
@@ -205,4 +212,72 @@ it('labels a mixed live lobby by habit', () => {
   } finally {
     page.selected = undefined
   }
+})
+
+it('keeps match lobby choices out of every browser entry', () => {
+  const ticket = { madeUp: true, roomId: 'r'.repeat(22), coachToken: 'c'.repeat(22),
+    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)), screenCode: 's'.repeat(22) }
+  const room = newRoom(matches.examples[0]!, { id: ticket.roomId, codes: ticket.seatCodes })
+  const view = viewFor('coach', room)
+  if (view.phase !== 'lobby' || !view.habits?.length) throw Error('Expected lobby choices')
+  const entries = [new Map<string, string>(), new Map<string, string>()]
+  for (const [i, store] of entries.entries()) vi.stubGlobal(i ? 'localStorage' : 'sessionStorage', {
+    setItem: (k: string, v: string) => store.set(k, v), getItem: (k: string) => store.get(k), removeItem: (k: string) => store.delete(k),
+  })
+  vi.stubGlobal('location', { origin: 'https://example.test' })
+  vi.stubGlobal('window', new EventTarget())
+  page.selected = matches
+  try {
+    setVisit({ address: '/solo/test/', judge: true })
+    expect(storeCoach(ticket)).toBe(true)
+    // Static rendering skips effects. Run the lobby's writes before reading both stores.
+    vi.mocked(useEffect).mockClear()
+    const html = renderToStaticMarkup(<MemoryRouter><RoomRound live view={view}>
+      <CoachScreen view={view} ticket={ticket} slot={room.id} busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} />
+    </RoomRound></MemoryRouter>)
+    expect(html).toContain(view.habits[0]!.team)
+    expect(vi.mocked(useEffect).mock.calls.length).toBeGreaterThan(0)
+    for (const [effect] of vi.mocked(useEffect).mock.calls) effect()?.()
+    expect(entries[1]!.has('duck-live-coach')).toBe(true)
+    for (const store of entries) for (const entry of store) {
+      const text = JSON.stringify(entry)
+      expect(text.includes(view.habits[0]!.team)).toBe(false)
+      expect(text).not.toMatch(/hits|rounds|count|team|stood|spot|cells|boxes|\d{4}-\d{2}-\d{2}/)
+    }
+  } finally {
+    page.selected = undefined
+    vi.unstubAllGlobals()
+  }
+})
+
+it('distinguishes a changed habit, scene or round under the same open form', () => {
+  const view = viewFor('coach', newRoom(sample))
+  if (view.phase !== 'writing') throw Error('Expected writing')
+  const key = writingKey(view)
+  expect(writingKey(structuredClone(view))).toBe(key)
+  expect(writingKey({ ...view, habit: { ...view.habit, id: 'another' } })).not.toBe(key)
+  expect(writingKey({ ...view, scene: { ...view.scene, id: 'another' } })).not.toBe(key)
+  expect(writingKey({ ...view, roundId: 'round-2' })).not.toBe(key)
+})
+
+it('restores a rewrite and its goals only on the next round, even after the same words', () => {
+  const room = newRoom(sample, { revealAfter: 0 })
+  const reveal = apply({ ...room, phase: 'drawing' }, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
+  if ('refused' in reveal) throw Error(reveal.refused.why)
+  const view = viewFor('coach', { ...reveal.room, phase: 'writing' })
+  if (view.phase !== 'writing' || !view.before) throw Error('Expected a baseline')
+  const slot = 'w'.repeat(22)
+  const draft = 'duck-words-' + slot
+  keep(draft + '-rewrite', { madeUp: true, from: 'round-2', before: view.before.id })
+  keep(draft + '-after-round-2', 'Wait by the gate.')
+  keep(draft + '-after-round-2-goals', [1])
+  const render = (roundId: string) => renderToStaticMarkup(<MemoryRouter><InLiveRoom value>
+    <CoachScreen view={{ ...view, roundId }} ticket={null} slot={slot} busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} />
+  </InLiveRoom></MemoryRouter>)
+  const recovered = render('round-3')
+  expect(recovered.includes('Wait by the gate.')).toBe(true)
+  expect(recovered.match(/<input type="checkbox"[^>]*>/g)?.map(tag => tag.includes('checked')).slice(0, 2)).toEqual([false, true])
+  expect(render('round-4').includes('Wait by the gate.')).toBe(false)
+  keep(draft + '-rewrite', { madeUp: true, from: 'round-2', before: 'different' })
+  expect(render('round-3').includes('Wait by the gate.')).toBe(false)
 })

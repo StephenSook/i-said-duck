@@ -23,7 +23,12 @@ it('offers QR and links for live invites and keeps the read out code for practic
   const roomId = 'Zk3-9aP_q1234567890123'
   const code = 'T0x-_8Yw01234567890123'
   const ticket = { roomId, seatCodes: [code], screenCode: code, coachToken: 'private-example', madeUp: true }
-  const live = renderToStaticMarkup(<SeatCodes ticket={ticket} joined={null} />)
+  const unknown = renderToStaticMarkup(<SeatCodes ticket={ticket} joined={null} />)
+  expect(unknown).toContain('May be taken')
+  expect(unknown).toContain('Show it anyway')
+  expect(unknown).not.toContain('/play#')
+  expect(unknown).not.toContain('Code for Seat 1')
+  const live = renderToStaticMarkup(<SeatCodes ticket={ticket} joined={[]} />)
   expect(live).toContain(`${origin}/play#${roomId}.${code}`)
   expect(live).toContain('aria-label="Code for Seat 1"')
   expect(live).not.toContain('door-code')

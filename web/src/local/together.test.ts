@@ -9,6 +9,7 @@ import { Broken } from '../ui/Broken.tsx'
 import { apply, newRoom, recordOf, viewFor, type Room } from './room.ts'
 import { openRoom } from './tabs.ts'
 import { openTicket } from './ticket.ts'
+import { roundQuestion } from './useSteps.ts'
 import { endVisit, keep, kept, unfinishedTable } from './keep.ts'
 import { demoReveal, readTogether, saveTogether, prepareTogether } from './together.ts'
 
@@ -267,4 +268,14 @@ it('reports a failed write and removes a stale round when the quota runs out', (
   vi.stubGlobal('sessionStorage', { setItem() { throw Error('full') }, removeItem(key: string) { delete data[key] } })
   expect(saveTogether(locked(), turn)).toBe(false)
   expect(data['duck-together']).toBeUndefined()
+})
+
+it('guards both destinations from judges, story and every other page', () => {
+  storage()
+  expect(roundQuestion('/together', '/judges')).toBeNull()
+  saveTogether(locked(), readTogether(false).turn)
+  for (const here of ['/judges', '/story', '/coach', '/']) {
+    for (const to of ['/together', '/', '/?habit=test']) expect(roundQuestion(to, here)?.to).toBe(to)
+    expect(roundQuestion('/how', here)).toBeNull()
+  }
 })

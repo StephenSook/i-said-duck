@@ -34,3 +34,29 @@ Stephen asked for the smallest website fixes for reader reports 1, 2, 3, 7, 8, 1
 **Not checked:** a real phone. No person has reviewed the code.
 
 Commits: 797221457364, 380edba5f590
+
+## After a second reading
+
+I worked outside Air because Stephen assigned this copy to Codex.
+
+Stephen asked me to check PR 132 and fix the website side of reports 1 to 8. I checked all eight in the original code. Each path existed. These changes replace the earlier rules for the coach ticket and habit choices.
+
+- **6 first.** `Coach.tsx` lines 152-157 kept the whole lobby list. It included the fields in `contracts/src/types.ts` lines 13-24. The list now lives only in React. Opening the site clears old lists. Reloading can remove "Change habit".
+- **1 and 7.** `roomKind.ts` line 4 gave every live ticket the same season. `link.ts` lines 53-60 and 86-91 and `Coach.tsx` lines 51-61 accepted old tab keys. The site now checks the visit kind for offers and direct returns. Unknown visits get no offer. Switching visits clears the other kind's coach, seat and screen entries. The site keeps neither the judge code nor its fingerprint. Each key and its copies share the original 24-hour limit. Untimed entries go. Privacy describes the change.
+- **2.** `Coach.tsx` lines 158-170 and `SeatCodes.tsx` lines 23-44 treated missing information as an open seat. The ticket keeps joined seat numbers 1 to 5. An unknown seat says "May be taken" and hides its invite until "Show it anyway".
+- **3.** `Coach.tsx` lines 104-109 cleared the ticket before `SaveSession.tsx` lines 79-88 got the reply. The finished room now opens again. Saving removes the ticket only after reading the delete key back. A new room replaces it.
+- **4, 5 and 8.** `Coach.tsx` lines 148-149 and 204-247 lost the draft's source reveal on reload. The tab now checks both the source and the last distinct wording's round before restoring the draft and goals. When another tab changes the habit or round under an open form, sending waits for "I checked it". Reconnecting drops queued words for a changed habit.
+
+### Checks
+
+I wrote tests first. The old lobby test run found a team in storage. Other failures included untimed tab keys, exposed invites and missing recovery helpers. A reconnect test sent the old words once before the fix. The new tests passed after the changes. The lobby check reads every entry in both stores. The tests use made-up fixtures (`madeUp: true`) with the existing match-mode simulation.
+
+`pnpm test` passed 2,115 Vitest tests and 41 script tests. One test skipped. Types, lint, build and `git diff --check` passed. Both privacy variants fit 310 words. The build measured 139,625 bytes before the first button and 19,788 bytes for drawing. No limits changed.
+
+`pnpm check` passed releases and art. The sandbox blocked the tsx pipe at facts. Facts, words, look, test routes, scenes, size and leak scans passed with `node --import tsx`. Playwright listed 22 cases in the two live files. I did not run live rooms or the server suite. Automatic approval review rejected the check and browser retries with "approval request failed".
+
+### Limits
+
+- **4.** A tab can send before it learns about the change. The server must give each pick a distinct revision and check it on seal (`server/src/rules.ts` lines 31-32 and 70-85).
+- **5.** A writing view can still trigger a pending seal in another tab (`local/link.ts` original lines 169-174). The server needs one advance-and-seal operation or a reply tied to the requesting tab.
+- The server sends seat status only in the lobby. A new tab without the reveal can show the finished line and save controls, but lacks the earlier answers. The browser must allow storage for recovery. I did not check the four widths, keyboard or reduced motion in a browser.

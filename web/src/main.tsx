@@ -55,9 +55,25 @@ function RouteScroll() {
   return null
 }
 
+const { Page: RoundQuestion } = page(() => import('./ui/Bar.tsx').then(m => m.RoundQuestion))
+
+// Another tab can change visits before this page first loads the room code.
+window.addEventListener('storage', event => {
+  if (event.key === 'duck-switch' && event.newValue) window.duckNow = Promise.resolve({})
+})
+
 function Pages() {
   const { pathname } = useLocation()
   useEffect(() => {
+    // A tab can leave a room before its keys expire.
+    for (const store of ['localStorage', 'sessionStorage'] as const) {
+      try {
+        if (Object.keys(window[store]).some(k => /^duck-(live-|(?:key|code|coach|joined)-[\w-]{22})/.test(k))) {
+          void import('./local/liveTicket.ts').catch(() => {})
+          break
+        }
+      } catch { /* Storage is off. */ }
+    }
     if (import.meta.env.PROD && 'serviceWorker' in navigator && navigator.onLine)
       (window.requestIdleCallback ?? setTimeout)(() => {
         void navigator.serviceWorker.register('/offline.js', { updateViaCache: 'none' }).catch(() => {})
@@ -66,6 +82,7 @@ function Pages() {
   return (
     <Suspense fallback={<div className={blank(pathname)} />}>
       <RouteScroll />
+      <RoundQuestion key={pathname} />
       <Broken key={pathname}>
         <Routes>{Object.entries(PAGES).map(([path, { Page }]) => <Route key={path} path={path} element={<Page />} />)}</Routes>
       </Broken>

@@ -95,12 +95,45 @@ test.describe('live ways back', () => {
     await expect(phone.getByRole('heading', { name: 'You are seat 1' })).toBeVisible()
   })
 
+  test('a returning coach reveals unknown seats one at a time', async ({ context, page }) => {
+    const { coach } = await openTabs(context, { seats: 1, big: false })
+    await expect(coach.getByLabel('Seat 1 joined')).toBeVisible()
+    await press(coach, 'Write the sentence')
+    await expect(coach.getByRole('textbox')).toBeVisible()
+    await coach.close()
+    await page.goto('/coach')
+    await enter(page.getByRole('button', { name: 'Go back to your room' }))
+    await enter(page.getByText('Seat codes', { exact: true }))
+    await expect(page.getByText('Change habit')).toHaveCount(0)
+    await expect(page.getByLabel('Seat 1 joined')).toBeVisible()
+    await expect(page.getByText('May be taken')).toHaveCount(4)
+    const seats = page.locator('.doors li:not(:last-child)')
+    await expect(seats.locator('a, svg')).toHaveCount(0)
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 844 })
+      await fits(page)
+    }
+    await enter(seats.nth(1).getByRole('button', { name: 'Show it anyway' }))
+    await expect(seats.getByRole('link')).toHaveAccessibleName('Open seat 2 in a new tab')
+    await expect(seats.locator('svg')).toHaveCount(1)
+  })
+
   test('the coach changes a habit and cancels a waiting sentence', async ({ context }) => {
     const { coach, players } = await openTabs(context, { seats: 1, big: false })
     await press(coach, 'Write the sentence')
+    await expect(coach.getByRole('textbox')).toBeVisible()
+    const { tab } = await secondTab(coach)
+    await tab.getByRole('textbox').fill('Wait by the door.')
     await enter(coach.getByRole('button', { name: 'Change habit' }))
     await coach.getByRole('radio').nth(1).check()
     await press(coach, 'Write the sentence')
+    await expect(tab.getByText('The round changed.')).toBeVisible()
+    const send = tab.getByRole('button', { name: /Lock the words/ })
+    await expect(send).toBeDisabled()
+    await enter(tab.getByRole('button', { name: 'I checked it' }))
+    await expect(send).toBeEnabled()
+    await expect(tab.getByRole('textbox')).toHaveValue('')
+    await tab.close()
     await press(coach, 'Use an example')
     const copy = await secondTab(coach)
     await expect(copy.tab.getByRole('textbox')).not.toHaveValue('')
@@ -132,7 +165,56 @@ test.describe('live ways back', () => {
     await expect(coach.getByRole('link', { name: 'Browse other habits' })).toHaveAttribute('href', '/habits')
     const fresh = await context.newPage()
     await fresh.goto('/coach')
+    await press(fresh, 'Go back to your room')
+    await expect(fresh.locator('.result-card')).toBeVisible()
+    await expect(fresh.getByRole('button', { name: 'Save for someone new' })).toBeVisible()
+    await press(fresh, 'Open a new room')
     await expect(fresh.locator('.doors a')).toHaveCount(6)
+  })
+
+  test('a rewrite survives a lost seal and the other tab waits for review', async ({ context, page }) => {
+    const { coach } = await revealedRoom(context)
+    let dropped = false
+    await page.routeWebSocket('**/api/rooms/*/socket', socket => {
+      const server = socket.connectToServer()
+      socket.onMessage(data => {
+        if (data !== 'ping' && JSON.parse(String(data)).type === 'seal') dropped = true
+        else server.send(data)
+      })
+    })
+    await page.goto(coach.url())
+    for (const tab of [coach, page]) await press(tab, 'Change the words')
+    const text = 'Wait for me to check the door.'
+    await page.getByLabel('New sentence').fill(text)
+    const goal = page.getByRole('checkbox').nth(1)
+    const picked = !await goal.isChecked()
+    await goal.setChecked(picked)
+    await press(page, 'Try it on a similar round')
+    await expect.poll(() => dropped).toBe(true)
+    await expect(coach.getByText('The round changed.')).toBeVisible()
+    await expect(coach.getByRole('button', { name: 'Try it on a similar round' })).toBeDisabled()
+    await page.reload()
+    await expect(page.getByLabel('New sentence')).toHaveValue(text)
+    await expect(goal).toBeChecked({ checked: picked })
+  })
+
+  test('a lost save reply can be retried after reload and the key can delete the session', async ({ context }) => {
+    const coach = await finishedRoom(context)
+    await coach.route('**/api/sessions', async route => {
+      expect((await route.fetch()).ok()).toBe(true)
+      await route.abort()
+    }, { times: 1 })
+    await press(coach, 'Save for someone new')
+    await expect(coach.getByText('Check your connection.')).toBeVisible()
+    await coach.reload()
+    await expect(coach.locator('.result-card')).toBeVisible()
+    await press(coach, 'Save for someone new')
+    await expect(coach.getByRole('button', { name: 'Delete this session' })).toBeVisible()
+    expect(await coach.evaluate(() => !localStorage['duck-live-coach'] && !sessionStorage['duck-live-coach'])).toBe(true)
+    await coach.reload()
+    await press(coach, 'Delete this session')
+    await press(coach, 'Yes, delete it')
+    await expect(coach.getByText('This session is gone. The link no longer works.')).toBeVisible()
   })
 
   test('an unfinished drawing gives way to the arrow locked elsewhere', async ({ context }) => {

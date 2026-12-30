@@ -153,6 +153,13 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
 
     // A judge.
     const judge = await visitor(1366)
+    await judge.page.goto('/coach')
+    await expect(team(judge.page).first()).toHaveText('Counted in made-up rounds')
+    const openRoom = judge.page.url()
+    const waiting = await judge.context.newPage()
+    await waiting.goto('/coach')
+    const offer = waiting.getByRole('button', { name: 'Go back to your room' })
+    await expect(offer).toBeVisible()
     const addresses: string[] = []
     judge.page.on('request', r => addresses.push(r.url().split('#')[0]!, r.headers().referer ?? ''))
     await judge.page.goto('/judges#' + code)
@@ -162,6 +169,10 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     // No address that a server saw has the code in it.
     expect(addresses.length).toBeGreaterThan(5)
     expect(addresses.join()).not.toContain(code)
+    await expect(offer).toHaveCount(0)
+    await waiting.close()
+    await judge.page.goto(openRoom)
+    await expect(judge.page.getByText('Open the room in the browser that made it.')).toBeVisible()
     await judge.page.goto('/judges')
     await expect(judge.page.getByText('These rounds come from real matches.')).toBeVisible()
     await expect(judge.page.getByRole('link', { name: 'Go back to made-up rounds' })).toBeVisible()
@@ -169,6 +180,18 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     // No tag here: this map has the name of one that the site ships with, so the page does not guess.
     await expect(judge.page.locator('fieldset')).toContainText('Rooftops')
     await expect(team(judge.page)).toHaveCount(0)
+    const storage = await judge.page.evaluate(([code, fingerprint]) => {
+      const entries = [...Object.entries(localStorage), ...Object.entries(sessionStorage)]
+      const leaks = /"(team|count|dates?|from|to|x|y|spot|boxes|early|position|habits)"\s*:|\d{4}-\d\d-\d\d|roof-drill/i
+      return {
+        ticket: entries.some(([key]) => key === 'duck-live-coach'),
+        leaks: entries.filter(entry => {
+          const text = entry.join(' ')
+          return leaks.test(text) || text.includes(code) || text.includes(fingerprint)
+        }).length,
+      }
+    }, [code, createHash('sha256').update(code).digest('hex')] as const)
+    expect(storage).toEqual({ ticket: true, leaks: 0 })
     const links = await judge.page.locator('.doors a').evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href))
     expect(links.join()).not.toContain(code)
 
@@ -234,10 +257,17 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await expect(judge.page.getByRole('alert')).toHaveCount(0)
 
     // The way back, and a link that was taken away.
+    await judge.page.goto('/coach')
+    await expect(judge.page.locator('.doors a')).toHaveCount(6)
+    const privateRoom = judge.page.url()
     await judge.page.goto('/judges')
     await judge.page.getByRole('link', { name: 'Go back to made-up rounds' }).click()
     await expect(judge.page).toHaveURL('/')
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds')
+    await judge.page.goto(privateRoom)
+    await expect(judge.page.getByText('Open the room in the browser that made it.')).toBeVisible()
+    await judge.page.goto('/coach')
+    await expect(team(judge.page).first()).toHaveText('Counted in made-up rounds')
     await judge.page.goto('/judges#' + code)
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in matches')
     database(set('JUDGE_LINK', createHash('sha256').update('another').digest('hex')), '--local')

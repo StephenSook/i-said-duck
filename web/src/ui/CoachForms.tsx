@@ -25,7 +25,7 @@ const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-
 
 const NotSaved = ({ saved, what = 'sentence' }: { saved: boolean; what?: string }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your {what} is gone.</p>
 
-export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fault, busy, onGo }: { runs?: Content['recorded']; slot: string; sceneId: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
+export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fault, busy, review, onGo }: { review?: ReactNode; runs?: Content['recorded']; slot: string; sceneId: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()
   const { pair, index } = openingFor(sceneId)
   const example = pair?.words ?? fallback
@@ -40,7 +40,8 @@ export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fau
       <PickGoals disabled={busy} picked={picked} onChange={setPicked} />
       {pair?.why && picked.length === 1 && picked[0] === index && <p className="m-0">{pair.why}</p>}
       <Fault why={fault} /><NotSaved saved={saved} />
-      <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
+      {review}
+      <button className="button justify-self-start" disabled={busy || !!review}>Lock the words and send them</button>
     </form>
   )
 }
@@ -81,7 +82,8 @@ function rewords(shown: LocalShown) {
   return { who, when: `Somebody clear the ${thing} right away.` }
 }
 
-export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy, onGo, onBack, children }: {
+export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy, review, onGo, onBack, children }: {
+  review?: ReactNode
   onBack?: () => void
   recorded?: { wording: string; sceneId: string }[]
   runs?: Content['recorded']; world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
@@ -134,7 +136,8 @@ export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy
         {children}
         <Fault why={fault} /><NotSaved saved={saved} />
         {onBack && <button type="button" className="toggle justify-self-start" disabled={busy} onClick={onBack}>Go back</button>}
-        <div className="retry"><button className="button" disabled={busy}>{repeat ? 'Try these words' : 'Try it on a similar round'}</button></div>
+        {review}
+        <div className="retry"><button className="button" disabled={busy || !!review}>{repeat ? 'Try these words' : 'Try it on a similar round'}</button></div>
       </Beside>
     </Poster></form>
   )

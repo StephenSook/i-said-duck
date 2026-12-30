@@ -3,8 +3,8 @@ import { SavedCards } from '../coach/Cards.tsx'
 import { Guide } from '../coach/Guide.tsx'
 import { SeasonChange } from './SeasonChange.tsx'
 import { describe } from '../map/describe.ts'
-import type { Card, HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { Card, Goal, HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { MAX_ROUNDS, type ReadRound } from '../local/room.ts'
@@ -12,9 +12,9 @@ import { recordingsForScene } from '../local/recorded.ts'
 import { opensAt, pageTime } from '../local/clock.ts'
 import { keep, kept } from '../local/keep.ts'
 import { sealCode } from '../local/seal.ts'
-import { connect, useLink } from '../local/link.ts'
+import { connect, useLink, writingKey } from '../local/link.ts'
 import { joinedHere, openRoom, type OpenRoom } from '../local/tabs.ts'
-import { forgetCoach, recentCoach, requestLiveTicket, storeCoach } from '../local/liveTicket.ts'
+import { forgetCoach, recentCoach, rememberJoined, requestLiveTicket, storeCoach, watchTickets } from '../local/liveTicket.ts'
 import { roomKind, roomSeason } from '../local/roomKind.ts'
 import { InLiveRoom, lobbySource, useRoomContent } from '../local/inLiveRoom.ts'
 import { dialLive } from '../local/liveRoom.ts'
@@ -48,14 +48,16 @@ import type { ScreenProps } from './Play.tsx'
 export function Coach() {
   const [params, setParams] = useSearchParams()
   const roomId = params.get('room')
+  const [unsaved, setUnsaved] = useState<RoomCreated | null>(null)
   const savedTicket = useMemo(() => {
+    if (unsaved && unsaved.roomId === roomId) return { ...unsaved, season: bundled }
     const recent = recentCoach(roomId)
-    if (!roomId || recent) return recent
-    // Practice rooms and tabs opened by an older build still use a per-room entry.
+    if (!roomId || roomKind(roomId) !== 'practice') return recent
     const old = kept<RoomCreated & { season: string }>(`duck-coach-${roomId}`)
     return old?.roomId === roomId ? old : null
-  }, [roomId])
+  }, [roomId, unsaved])
   const resume = !roomId && savedTicket
+  const canReturn = useSyncExternalStore(watchTickets, () => !!resume && !!recentCoach(resume.roomId), () => false)
   const seasonId = roomSeason(roomId)
   const mismatch = savedTicket?.season && savedTicket.season !== seasonId ? savedTicket.season : null
   const ticket = roomId && savedTicket?.season === seasonId ? savedTicket : null
@@ -72,7 +74,11 @@ export function Coach() {
     void requestLiveTicket(cancel.signal).then((reply) => {
       if (cancel.signal.aborted) return
       const made = reply ?? openTicket()
-      setSaved(reply ? storeCoach(reply) : keep(`duck-coach-${made.roomId}`, { ...made, season: roomSeason(made.roomId) }))
+      const previous = recentCoach()
+      if (previous) forgetCoach(previous.roomId)
+      const stored = reply ? storeCoach(reply) : keep(`duck-coach-${made.roomId}`, { ...made, season: roomSeason(made.roomId) })
+      setUnsaved(!stored && reply ? reply : null)
+      setSaved(stored)
       setParams({ room: made.roomId }, { replace: true })
       setOpening(false)
       attempt.current = null
@@ -101,12 +107,6 @@ export function Coach() {
   const { view } = link
   // Deleting a saved session closes the room. The last page stays, with the reply and the only copy of the delete key.
   const finished = view?.phase === 'finished'
-  useEffect(() => {
-    if (live && roomId && (finished || link.at === 'no-room')) {
-      forgetCoach(roomId)
-      keep(`duck-coach-${roomId}`, null)
-    }
-  }, [live, roomId, finished, link.at])
   // The answer is on night. The pages beside it, where the coach writes, are on sky.
   const [aside, setAside] = useState(false)
   if (link.matchEnded) return <MatchOver />
@@ -118,7 +118,7 @@ export function Coach() {
       {!opening && ended && !finished && <button type="button" className="toggle mb-4 self-start" onClick={fresh}>Open a new room</button>}
       {opening ? <RoomWait /> : resume ? (
         <Poster coach="listens" title={<Title lines={['Coach room']} size="xl" />}><div className="grid justify-items-start gap-3">
-          <button type="button" className="button" onClick={() => setParams({ room: resume.roomId }, { replace: true })}>Go back to your room</button>
+          {canReturn && <button type="button" className="button" onClick={() => setParams({ room: resume.roomId }, { replace: true })}>Go back to your room</button>}
           <button type="button" className="toggle" onClick={fresh}>Open a new room</button>
         </div></Poster>
       )
@@ -135,6 +135,12 @@ export function Coach() {
   )
 }
 
+function rewriteFrom(slot: string, roundId: string, before: string) {
+  const saved = kept<{ from: string; before: string }>(slot)
+  if (!saved || saved.before !== before || typeof saved.from !== 'string' || !/^round-[1-9]\d*$/.test(saved.from)) return null
+  return roundId === 'round-' + (Number(saved.from.slice(6)) + 1) ? saved.from : null
+}
+
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
 export function CoachScreen({ alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
   alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
@@ -147,28 +153,32 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
   const [side, setSide] = useState({ round: view.phase === 'revealed' ? view.now.id : '', page: view.redo ? 'last' as const : initialSide })
   const [rewrite, setRewrite] = useState('')
   const rewriting = !ended && view.phase === 'revealed' && rewrite === view.now.id
+  const rewriteSlot = `duck-words-${slot}-rewrite`
   const [picking, setPicking] = useState(false)
+  const form = live && view.phase === 'writing' ? writingKey(view) : rewriting ? rewrite : ''
+  const [check, setCheck] = useState({ form, changed: false, pick: '' })
+  if (form !== check.form) {
+    const pickedHere = view.phase === 'writing' && check.pick === view.habit.id
+    setCheck({ form, changed: !!form && !!check.form && !pickedHere, pick: '' })
+  }
+  const review = check.changed && <div className="flex flex-wrap items-center gap-2" role="alert">
+    <span>The round changed.</span>
+    <button type="button" className="toggle" onClick={() => setCheck({ form, changed: false, pick: '' })}>I checked it</button>
+  </div>
   // Only this room's lobby supplies the choices. Never substitute the public map.
-  const choices = `duck-seen-${slot}-choices`
-  useEffect(() => {
-    if (!ticket) return
-    if (ended || view.phase !== 'lobby' && view.phase !== 'writing') keep(choices, null)
-    else if (view.phase === 'lobby') keep(choices, view.habits)
-  }, [view, ticket, choices, ended])
-  const seatSlot = 'duck-joined-' + slot
+  const [habits, setHabits] = useState<HabitEarly[] | null>(null)
+  if (ticket && view.phase === 'lobby' && view.habits !== habits) setHabits(view.habits)
   const [joined, setJoined] = useState<Seat[] | null>(() => {
     if (!ticket || view.phase === 'lobby') return null
-    if (!live) return joinedHere(ticket.roomId)
-    const seats = kept<Seat[]>(seatSlot)
-    return Array.isArray(seats) ? seats : null
+    return live ? recentCoach(slot)?.joined ?? null : joinedHere(ticket.roomId)
   })
   if (view.phase === 'lobby') {
     const now = view.seats.filter((s) => s.joined).map((s) => s.seat)
     if (joined?.join() !== now.join()) setJoined(now)
   }
   useEffect(() => {
-    if (live && joined && view.phase === 'lobby' && !keep(seatSlot, joined)) onSave?.(false)
-  }, [live, joined, seatSlot, view.phase, onSave])
+    if (live && joined?.length && view.phase === 'lobby' && !rememberJoined(slot, joined)) onSave?.(false)
+  }, [live, joined, slot, view.phase, onSave])
   const page = view.phase === 'revealed' && side.round === view.now.id && !(ended && side.page === 'last') ? side.page : ''
   const aside = page !== '' || rewriting
   useEffect(() => onAside?.(aside), [aside, onAside])
@@ -180,7 +190,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       e.currentTarget.open = false
       e.currentTarget.querySelector('summary')?.focus()
     }
-  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={view.joined ?? joined} /></details>
+  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={view.joined ?? joined} uncertain={live && !view.joined} /></details>
   const wide = small ? '' : 'lg:grid-cols-2 lg:gap-6'
 
   if (content === 'loading') return <RoomWait />
@@ -201,20 +211,26 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       const old = view.before
       const patches = live ? mixedPatches(view.habit.boxes, 'early') : ''
       const note = view.notes.text
-      const draft = old && live && rewrite ? `duck-words-${slot}-after-${rewrite}`
+      const from = old && live && rewriteFrom(rewriteSlot, view.roundId, old.id)
+      const draft = from ? `duck-words-${slot}-after-${from}`
         : `duck-words-${slot}-${view.roundId}${ticket && !old ? '-' + view.habit.id : ''}`
       if (ended) return <>
         <DraftWords slot={draft} />
         {old && <Reveal world={content.before} shown={old} sawBefore={sawBefore(old, seen)} />}
       </>
-      if (old) return <Reword runs={runs} world={content.before} key={view.roundId} slot={draft} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
-      const habits = ticket && kept<HabitEarly[]>(choices)
+      const submit = (wording: string, goals: Goal[]) => {
+        if (!check.changed && !busy) send({ type: 'seal', roundId: view.roundId, wording, goals })
+      }
+      if (old) return <Reword runs={runs} world={content.before} key={draft} slot={draft} old={old} rounds={seen} fault={fault} busy={busy} review={review} onGo={submit} />
       const canPick = Array.isArray(habits) && habits.length > 1 && habits.some(h => h.id === view.habit.id)
       if (picking && canPick) return <>
         <Title lines={['Change habit']} />
         <PickHabit habits={habits} current={view.habit.id} busy={busy} onPick={habitId => {
           setPicking(false)
-          if (habitId !== view.habit.id) send({ type: 'pick', habitId })
+          if (habitId !== view.habit.id) {
+            setCheck({ ...check, pick: habitId })
+            send({ type: 'pick', habitId })
+          }
         }}>{why}</PickHabit>
       </>
       return (
@@ -227,7 +243,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
           </div>
           <div className="grid gap-4">
             {canPick && <button type="button" className="toggle justify-self-start" disabled={busy} onClick={() => setPicking(true)}>Change habit</button>}
-            <FirstWords runs={runs} key={draft} sceneId={live ? '' : view.scene.id} example={firstWords(view.habit)} filled={small} slot={draft} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
+            <FirstWords runs={runs} key={draft} sceneId={live ? '' : view.scene.id} example={firstWords(view.habit)} filled={small} slot={draft} fault={fault} busy={busy} review={review} onGo={submit} />
           </div>
         </div></Poster>
       )
@@ -239,11 +255,16 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       const { now, before, control } = view
       const open = (to: typeof page) => { setSide({ round: now.id, page: to }); onSide?.(to); scrollTo({ top: 0 }) }
       const full = seen.length >= MAX_ROUNDS || now.id === `round-${MAX_ROUNDS}`
-      const next = () => live ? setRewrite(now.id) : send({ type: 'next', roundId: now.id })
+      const next = () => {
+        if (!live) return send({ type: 'next', roundId: now.id })
+        const baseline = now.kind === 'same-words' && before ? before : now
+        if (!keep(rewriteSlot, { from: now.id, before: baseline.id })) onSave?.(false)
+        setRewrite(now.id)
+      }
       if (rewriting) {
         const repeat = now.kind === 'same-words' && before
         return <Reword world={repeat ? content.before : world} slot={`duck-words-${slot}-after-${now.id}`}
-          old={repeat || now} rounds={seen} fault={fault} busy={busy} onBack={() => setRewrite('')}
+          old={repeat || now} rounds={seen} fault={fault} busy={busy} onBack={() => { keep(rewriteSlot, null); setRewrite('') }}
           onGo={(wording, goals) => send({ type: 'seal', roundId: now.id, wording, goals })} />
       }
       const last = !ended && <button type="button" className={page === 'compare' ? 'button' : 'toggle'} disabled={busy} onClick={() => open('last')}>{lastAction(now)}</button>
@@ -278,7 +299,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
         ? <CardView alone={alone} world={world} roomId={slot} line={roomLine(view, shown)} card={view.card} shown={shown} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} />}>
           <button type="button" className="toggle" onClick={onNew}>Open a new room</button>
         </CardView>
-        : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{roomLine(view)}</p>
+        : <div className="grid gap-4"><p className="card result-card typed m-0 text-2xl font-black">{roomLine(view)}</p>
           {live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} boxed />}
           <button type="button" className="button justify-self-start" onClick={onNew}>Open a new room</button></div>
     }

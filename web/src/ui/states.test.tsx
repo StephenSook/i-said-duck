@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
 import { keep } from '../local/keep.ts'
+import { setVisit, storeCoach, rememberJoined } from '../local/liveTicket.ts'
 import { openTicket } from '../local/ticket.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import Practice from '../table/Practice.tsx'
@@ -22,7 +23,18 @@ import { lineWords, Outside } from './Join.tsx'
 vi.mock('./Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 vi.mock('./motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 vi.mock('../local/link.ts', async original => ({ ...await original<typeof import('../local/link.ts')>(), useLink: vi.fn() }))
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+function liveTicket(roomId: string) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const data = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k), setItem: (k: string, v: string) => data.set(k, v) })
+  setVisit({ address: null })
+  const ticket = { madeUp: true, roomId, coachToken: 'c'.repeat(22), screenCode: 's'.repeat(22),
+    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)) }
+  storeCoach(ticket)
+  return ticket
+}
 
 it('reserves a room while joining and offers a way back after a closed room', () => {
   const outside = (at: 'joining' | 'no-room') => renderToStaticMarkup(<MemoryRouter>
@@ -38,7 +50,7 @@ it('reserves a room while joining and offers a way back after a closed room', ()
 it('keeps the last view on all three routes when a live room closes', () => {
   vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
   const roomId = 'r'.repeat(22)
-  keep('duck-coach-' + roomId, { madeUp: true, roomId, coachToken: 'example', season: seasonId })
+  liveTicket(roomId)
   const room = newRoom(madeUp, { id: roomId, revealAfter: 0 })
   const roundId = room.now.id
   const wording = 'Watch the corner.'
@@ -140,15 +152,16 @@ it('explains a local fallback and restores joined seats only for this room', () 
   expect.soft(restored.includes('Code for Seat 1')).toBe(false)
   expect(restored.includes('Code for Seat 2')).toBe(true)
   expect(page(openTicket()).includes('Code for Seat 1')).toBe(true)
-  const live = { ...ticket, roomId: 'j'.repeat(22) }
-  keep('duck-joined-' + live.roomId, [2])
+  const live = liveTicket('j'.repeat(22))
+  rememberJoined(live.roomId, [2])
   const choices = viewFor('coach', { ...room, phase: 'lobby' })
   if (choices.phase !== 'lobby') throw Error('Expected a lobby')
   keep('duck-seen-' + live.roomId + '-choices', choices.habits)
   const after = page(live, true)
-  expect(after.includes('Change habit')).toBe(true)
+  expect(after.includes('Change habit')).toBe(false)
   expect(after.includes('Seat 2 joined')).toBe(true)
-  expect(after.includes('Code for Seat 1')).toBe(true)
+  expect(after.includes('Code for Seat 1')).toBe(false)
+  expect(after.match(/May be taken/g)).toHaveLength(4)
   expect(after.includes('Code for Seat 2')).toBe(false)
   expect(after.includes('The live room did not open')).toBe(false)
 })

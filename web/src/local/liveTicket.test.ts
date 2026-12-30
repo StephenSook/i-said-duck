@@ -1,19 +1,29 @@
-import { afterEach, expect, it, vi } from 'vitest'
-import { forgetCoach, recentCoach, requestLiveTicket, seatKey, storeCoach, storeSeat } from './liveTicket.ts'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setVisit, switchVisit, rememberJoined, forgetCoach, recentCoach, requestLiveTicket, seatKey, storeCoach, storeSeat, watchTickets } from './liveTicket.ts'
+import { saveDetails } from '../ui/SaveSession.tsx'
 import { roomKind } from './roomKind.ts'
 import { connect, type Heard } from './link.ts'
 
 const code = (n: number) => 'Made_up-example-code'.padEnd(21, '_') + n
 const ticket = { roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code), madeUp: true }
 
-function browser() {
-  vi.useFakeTimers()
+beforeEach(() => setVisit({ address: null }))
+
+function storage() {
   const data: Record<string, string> = {}
-  vi.stubGlobal('localStorage', Object.defineProperties(data, {
+  Object.defineProperties(data, {
     getItem: { value: (key: string) => data[key] ?? null },
     setItem: { value: (key: string, value: string) => { data[key] = value } },
     removeItem: { value: (key: string) => { delete data[key] } },
-  }))
+  })
+  return data
+}
+
+function browser() {
+  vi.useFakeTimers()
+  const data = storage()
+  vi.stubGlobal('localStorage', data)
+  vi.stubGlobal('sessionStorage', storage())
   return data
 }
 
@@ -162,4 +172,128 @@ it.each(['headers', 'body'])('gives up after three seconds waiting for %s', asyn
   await vi.advanceTimersByTimeAsync(1)
   await result
   expect(done).toHaveBeenCalledExactlyOnceWith(null)
+})
+
+const open = { address: null }
+const judge = { address: '/solo/test/', judge: true }
+
+it('withdraws an offer already on screen on expiry or a change of visit', () => {
+  browser()
+  const offers: boolean[] = []
+  const stop = watchTickets(() => offers.push(!!recentCoach()))
+  try {
+    storeCoach(ticket)
+    vi.advanceTimersByTime(86_400_000)
+    storeCoach(ticket)
+    switchVisit('judge')
+    expect(offers).toEqual([true, false, true, false])
+  } finally { stop() }
+})
+
+it('offers nothing on a malformed visit reply', () => {
+  browser()
+  storeCoach(ticket)
+  setVisit({ address: '/solo/test/', judge: null } as unknown as typeof judge)
+  expect(recentCoach()).toBeNull()
+  expect(storeCoach(ticket)).toBe(false)
+})
+
+it.each(['open', 'judge'] as const)('clears tab-only keys when switching to %s', to => {
+  browser()
+  vi.stubGlobal('localStorage', undefined)
+  setVisit(to === 'judge' ? open : judge)
+  expect(storeCoach(ticket)).toBe(true)
+  expect(storeSeat(ticket.roomId, ticket.screenCode, code(9))).toBe(true)
+  expect(Object.keys(sessionStorage)).toHaveLength(2)
+  switchVisit(to)
+  expect(Object.keys(sessionStorage)).toHaveLength(0)
+})
+
+it.each([[judge, open], [open, judge]])('separates visits from %j to %j', (from, to) => {
+  const data = browser()
+  setVisit(from)
+  const { roomId, screenCode, seatCodes } = ticket
+  storeCoach(ticket)
+  for (const invite of [screenCode, seatCodes[0]!]) storeSeat(roomId, invite, code(9))
+  expect(recentCoach()?.roomId).toBe(roomId)
+  expect(recentCoach(roomId)?.roomId).toBe(roomId)
+  expect(seatKey(roomId, screenCode)).toBe(code(9))
+  const old = { ...data }
+  setVisit({})
+  expect(recentCoach()).toBeNull()
+  expect(recentCoach(roomId)).toBeNull()
+  expect(seatKey(roomId, screenCode)).toBeNull()
+  setVisit(to)
+  expect(Object.keys(data)).toHaveLength(0)
+  expect(Object.keys(sessionStorage)).toHaveLength(0)
+  Object.assign(data, old)
+  expect(recentCoach()).toBeNull()
+  expect(recentCoach(roomId)).toBeNull()
+  expect(seatKey(roomId, screenCode)).toBeNull()
+})
+
+it('stores only joined seat numbers without extending the coach ticket', () => {
+  browser()
+  setVisit(open)
+  storeCoach(ticket)
+  vi.advanceTimersByTime(86_399_999)
+  rememberJoined(ticket.roomId, [1, 5, 1, 0, 6, 2.5])
+  expect(recentCoach()?.joined).toEqual([1, 5])
+  rememberJoined(code(9), [3])
+  expect(recentCoach()?.joined).toEqual([1, 5])
+  vi.advanceTimersByTime(1)
+  expect(recentCoach()).toBeNull()
+})
+
+it('retires the coach ticket only once the delete key can be read back', () => {
+  const data = browser()
+  setVisit(open)
+  storeCoach(ticket)
+  const answer = { madeUp: true, id: code(8), deleteKey: code(9) }
+  vi.stubGlobal('localStorage', { ...data, getItem: (k: string) => data[k], setItem() {} })
+  expect(saveDetails(ticket.roomId, answer)).toBe(false)
+  vi.stubGlobal('localStorage', data)
+  expect(recentCoach()?.roomId).toBe(ticket.roomId)
+  expect(saveDetails(ticket.roomId, answer)).toBe(true)
+  expect(recentCoach(ticket.roomId)).toBeNull()
+  expect(JSON.parse(data['duck-saved-' + ticket.roomId]!)).toMatchObject(answer)
+})
+
+it.each([1, 'screen'] as const)('expires the tab copy for %s at the first deadline, even after welcome', role => {
+  const data = browser()
+  const { roomId, screenCode, seatCodes } = ticket
+  const seatCode = role === 1 ? seatCodes[0]! : screenCode
+  let events!: Heard
+  const dial = (_: string, heard: Heard) => {
+    events = heard
+    return { send: vi.fn(), close() {} }
+  }
+  const link = connect({ roomId, seatCode, dial })
+  const welcome = () => events.message({ type: 'welcome', role, token: code(9) })
+  events.open()
+  welcome()
+  expect(Object.keys(sessionStorage).length).toBeGreaterThan(0)
+  vi.advanceTimersByTime(86_399_999)
+  events.open()
+  welcome()
+  vi.advanceTimersByTime(1)
+  expect(Object.keys(sessionStorage)).toHaveLength(0)
+  expect(Object.keys(data)).toHaveLength(0)
+  link.close()
+  const reload = connect({ roomId, dial })
+  events.open()
+  expect(reload.get().at).toBe('refused')
+  reload.close()
+})
+
+it('removes older untimed live entries but keeps practice', () => {
+  const data = browser()
+  const id = ticket.roomId
+  data['duck-live-coach'] = JSON.stringify(ticket)
+  for (const key of ['key-' + id + '-sample', 'code-' + id + '-sample', 'coach-' + id, 'joined-' + id, 'coach-abcde']) {
+    sessionStorage.setItem('duck-' + key, JSON.stringify('example'))
+  }
+  setVisit(open)
+  expect(Object.keys(data)).toHaveLength(0)
+  expect(Object.keys(sessionStorage)).toEqual(['duck-coach-abcde'])
 })
