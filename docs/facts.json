@@ -85,7 +85,7 @@
     {"id": "button-draw", "kind": "quote", "say": "Draw what you would do", "proof": [{"file": "web/src/routes/Start.tsx", "find": "Draw what you would do"}]},
     {"id": "read-on", "kind": "quote", "say": "read on Dec 25, 2026", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
     {"id": "event", "kind": "quote", "say": "Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
-    {"id": "category-counts", "kind": "number", "say": "8 work, 3 partly work, 1 not done", "proof": [{"file": "JUDGES.md", "lines": "^\".*\" \\| Works\\.", "is": 8}, {"file": "JUDGES.md", "lines": "^\".*\" \\| Partly\\.", "is": 3}, {"file": "JUDGES.md", "lines": "^\".*\" \\| Not done\\.", "is": 1}]},
+    {"id": "category-counts", "kind": "number", "say": "8 work, 4 partly work, 0 not done", "proof": [{"file": "JUDGES.md", "lines": "^\".*\" \\| Works\\.", "is": 8}, {"file": "JUDGES.md", "lines": "^\".*\" \\| Partly\\.", "is": 4}, {"file": "JUDGES.md", "lines": "^\".*\" \\| Not done\\.", "is": 0}]},
     {"id": "official-1", "kind": "quote", "say": "Analyze opponent data to visualize where specific abilities are used", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
     {"id": "official-2", "kind": "quote", "say": "followed by recon, smokes, reactive stall, and flashes", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
     {"id": "official-3", "kind": "quote", "say": "how often a team buys or possesses the weapon", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
@@ -143,7 +143,7 @@
   "missing": [
     {"id": "film", "say": "The film"},
     {"id": "apps", "say": "The iPhone app to install"},
-    {"id": "real-data", "say": "Match data on a screen"},
+    {"id": "real-data", "say": "Match data on the open site"},
     {"id": "people", "say": "Sessions with people"},
     {"id": "live-rooms", "say": "Live rooms on several devices"},
     {"id": "jetbrains", "say": "Most work ran outside JetBrains tools"}
