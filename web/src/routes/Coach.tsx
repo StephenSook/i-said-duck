@@ -9,7 +9,7 @@ import { Link, useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { MAX_ROUNDS, type ReadRound } from '../local/room.ts'
 import { recordingsForScene } from '../local/recorded.ts'
-import { pageTime } from '../local/clock.ts'
+import { opensAt, pageTime } from '../local/clock.ts'
 import { keep, kept } from '../local/keep.ts'
 import { sealCode } from '../local/seal.ts'
 import { connect, useLink } from '../local/link.ts'
@@ -196,7 +196,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
     }
     case 'coach-waiting': return ended
       ? <p className="card typed m-0 text-2xl font-black">"{view.round.wording}"</p>
-      : <CoachWaiting view={view} busy={busy} small={small} onShow={() => send({ type: 'reveal', roundId: view.round.id })}>{why}{codes}</CoachWaiting>
+      : <CoachWaiting key={view.round.id} view={view} busy={busy} small={small} onShow={() => send({ type: 'reveal', roundId: view.round.id })}>{why}{codes}</CoachWaiting>
     case 'revealed': {
       const { now, before, control } = view
       const open = (to: typeof page) => { setSide({ round: now.id, page: to }); onSide?.(to); scrollTo({ top: 0 }) }
@@ -279,7 +279,8 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
 /** Seconds left until a moment, counted on this device. */
 function useLeft(iso: string) {
   const [now, setNow] = useState(pageTime)
-  const left = Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000))
+  const [until] = useState(() => opensAt(iso, now))
+  const left = Math.max(0, Math.ceil((until - now) / 1000))
   useEffect(() => {
     if (!left) return
     const timer = setInterval(() => setNow(pageTime()), 250)

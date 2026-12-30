@@ -71,7 +71,14 @@ sealed interface CoachPage {
 
     @Serializable class Waiting(val round: LiveRound, val lockedCount: Int, val reasonCount: Int, val revealFrom: String) : CoachPage {
         init { require(lockedCount in 0..5 && reasonCount in 0..lockedCount) }
-        @kotlinx.serialization.Transient val opensAt = Instant.parse(revealFrom).toEpochMilli()
+        @kotlinx.serialization.Transient var opensAt = Instant.parse(revealFrom).toEpochMilli()
+            private set
+
+        /** The room keeps the real time. A slow phone clock must not hold the button longer than the 30 seconds. */
+        internal fun openAfter(old: CoachPage?, now: Long) {
+            val earlier = (old as? Waiting)?.takeIf { it.round.id == round.id }?.opensAt ?: Long.MAX_VALUE
+            opensAt = minOf(opensAt, now + 30_000, earlier)
+        }
         fun ready(now: Long) = lockedCount == Seat.all.size || now >= opensAt
     }
 

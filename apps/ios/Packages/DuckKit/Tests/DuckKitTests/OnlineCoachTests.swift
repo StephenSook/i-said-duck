@@ -179,3 +179,21 @@ private struct Desk {
     #expect(before.feelCount?.sure == 1)
     #expect(before.reasons.allSatisfy { $0.reason.feel == nil })
 }
+
+@Test func aSlowPhoneClockWaitsThirtySecondsAtMost() throws {
+    var desk = Desk()
+    let page = try sample("view-coach-waiting")
+    guard case .coachView(.waiting(let round, _, _, let from)) = desk.room.event(page) else {
+        Issue.record("Missing waiting page")
+        return
+    }
+    desk.wall = from.addingTimeInterval(-3600)
+    try desk.join()
+    try desk.receive(page)
+    desk.wall += 20
+    // Each lock sends the page again. That may not start the wait again.
+    try desk.receive(page)
+    #expect(desk.give(.command(.reveal(round.id))).isEmpty)
+    desk.wall += 10
+    #expect(desk.give(.command(.reveal(round.id))) == [.post(.reveal(round.id))])
+}

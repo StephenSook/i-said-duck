@@ -154,4 +154,21 @@ class OnlineCoachTest {
         assertEquals(1, before.feelCount?.sure)
         assertTrue(before.reasons.all { it.reason.feel == null })
     }
+
+    @Test fun aSlowPhoneClockWaitsThirtySecondsAtMost() {
+        val text = fixture("view-coach-waiting")
+        val from = assertIs<CoachPage.Waiting>(assertIs<CoachReply.Private>(coachReply(text)).page).opensAt
+        wall = from - 3_600_000
+        join()
+        events.message(text)
+        wall += 20_000
+        // Each lock sends the page again. That may not start the wait again.
+        events.message(text)
+        val action = CoachAction.Reveal(assertIs<CoachPage.Waiting>(desk.state.coachPage).round.id)
+        desk.command(action)
+        assertEquals(1, sent.size)
+        wall += 10_000
+        desk.command(action)
+        assertEquals(2, sent.size)
+    }
 }

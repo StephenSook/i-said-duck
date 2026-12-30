@@ -290,6 +290,7 @@ class LiveSeat(
                         if (current !== this) return
                         answered()
                         missed = false
+                        if (reply.page is CoachPage.Waiting) reply.page.openAfter(state.coachPage, now())
                         state = state.copy(status = Status.Online, coachPage = reply.page, view = null,
                             sending = false, fault = state.fault.takeIf { state.status == Status.Online })
                         return

@@ -170,7 +170,7 @@ public struct LiveSeat: Sendable {
             missed = false
             status = .online
             view = nil
-            coachPage = page
+            coachPage = page.opening(after: coachPage, at: wall)
             deadline = nil
             sending = false
         case .command(let action):

@@ -53,6 +53,14 @@ public enum CoachPage: Sendable {
         public let early: Count
     }
 
+    /// The room keeps the real time. A slow phone clock must not hold the button longer than the 30 seconds.
+    func opening(after old: CoachPage?, at now: Date) -> CoachPage {
+        guard case .waiting(let round, let locked, let said, let from) = self else { return self }
+        var opens = min(from, now.addingTimeInterval(30))
+        if case .waiting(let same, _, _, let earlier) = old, same.id == round.id { opens = min(opens, earlier) }
+        return .waiting(round, locked: locked, said: said, revealFrom: opens)
+    }
+
     func includesMatch(packed: Set<String>) -> Bool {
         switch self {
         case .lobby(_, let choices): choices.contains { !packed.contains($0.map) }
