@@ -17,14 +17,15 @@ import type { World } from '../map/world.ts'
 import { DRAWING_FAULTS } from './faults.ts'
 import { ghostEnd, HAND_SCALE } from './ghost.ts'
 import { useHints } from './hints.ts'
+import { markedSpot, toolAt } from './toolAt.ts'
 
 /** How close to the dot a finger or pen must start to draw, in screen pixels. Both phone apps use the same. */
 const REACH = 56
 const BEHIND = 'That is behind a wall. Drag from your dot and go around it.'
 const MOST_POINTS = constants.maxPoints
 
-/** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. */
-type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number; level: number }
+/** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. `at` is null until the player moves the tool. */
+type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number | null; level: number }
 
 export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, ended = false, slot, button = 'Lock my arrow', guess = false, handoff = false, children }: {
   world: World; round: Round; seat: Seat; places: Place[]; roundEndsAt: number; abilities: string[]
@@ -38,13 +39,14 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     ...round.scene, players: [me, ...round.scene.players.filter(p => p !== me)],
   }, [guess, me, round.scene])
   const start = { x: me.x, y: me.y }
+  const all = [...places, ...markedSpot(round.notes.habitId === ourTurret ? 'Our turret' : 'Where they set up', round.notes, places)]
   const [pad, setPad] = useState<Pad>(() => {
     const old = slot ? kept<Pad>(slot) : null
     if (old && Array.isArray(old.path) && old.path.length <= constants.maxPoints &&
       old.path.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && inWorld(p, world)) &&
       Array.isArray(old.strokes) && old.strokes.every(Number.isFinite) && typeof old.hold === 'boolean' &&
-      typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at, old.level].every(Number.isFinite)) return old
-    return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: 1, level: me.level }
+      typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at ?? 1, old.level].every(Number.isFinite)) return old
+    return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: null, level: me.level }
   })
   const [saved, setSaved] = useState(true)
   const [hint, setHint] = useState('')
@@ -69,7 +71,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   }
   useEffect(() => { if (slot && touched.current) setSaved(keep(slot, pad)) }, [slot, pad])
 
-  const { path, hold, leaveAt, ability, at, level } = pad
+  const { path, hold, leaveAt, ability, level } = pad
+  const at = pad.at ?? (ability ? toolAt(path, round.notes.spot) : 1)
   const limits = { topSpeed: constants.topSpeed, roundEndsAt }
   const draft: Draft = hold
     ? { path: [start], leaveAt: 0, stamp: ability ? { ability, at: 0 } : null, endLevel: me.level, hold: true }
@@ -234,12 +237,15 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid min-w-0 flex-1 basis-40 gap-1" htmlFor={`${id}-p`}>
               <span>Place</span>
-              <select aria-label="No drawing? Choose a place" id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
-                const chosen = places.find((p) => p.name === e.target.value)
-                if (chosen) change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level })
+              <select aria-label="No drawing? Choose a place" id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={async (e) => {
+                const chosen = all.find((p) => p.name === e.target.value)!
+                // Finding a walk is not part of opening the page.
+                const path = chosen.routeFrom?.[seat] ?? await import('../map/route.ts').then(m => m.route(start, chosen.at, world), () => [])
+                if (path.length > 1) change({ place: chosen.name, path, strokes: [], hold: false, level: chosen.level })
+                else setHint(BEHIND)
               }}>
                 <option value="" disabled>Where to?</option>
-                {places.map((p) => <option key={p.name}>{p.name}</option>)}
+                {all.map((p) => <option key={p.name}>{p.name}</option>)}
               </select>
             </label>
             <button type="button" className="toggle" aria-pressed={hold} onClick={() => change(hold ? { hold: false } : { hold: true, path: [], strokes: [], place: '', leaveAt: 0 })}>{guess ? 'They stay' : 'Stay here'}</button>

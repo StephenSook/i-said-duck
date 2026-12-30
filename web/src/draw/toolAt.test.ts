@@ -1,0 +1,46 @@
+import { expect, it } from 'vitest'
+import { pointAlong, inSpot } from '@duck/reader'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { madeUp } from '../content.ts'
+import { route } from '../map/route.ts'
+import { markedSpot, toolAt } from './toolAt.ts'
+
+// A ring 3 metres wide around 40, 20, like the spots of a real map.
+const spot = Array.from({ length: 24 }, (_, i) => ({ x: 40 + 3 * Math.cos(i * Math.PI / 12), y: 20 + 3 * Math.sin(i * Math.PI / 12) }))
+const walk = (...points: [number, number][]) => points.map(([x, y]) => ({ x, y }))
+
+it('uses the tool where the path passes the spot when the site name is out of reach', () => {
+  const past = walk([70, 20], [32.9, 20])
+  expect(inSpot(past[1]!, spot, constants.abilityReach)).toBe(false)
+  const at = toolAt(past, spot)
+  expect(at).toBe(0.8)
+  expect(inSpot(pointAlong(past, at), spot, constants.abilityReach)).toBe(true)
+})
+
+it('keeps the end when the end is safely in reach, and when the path never comes near', () => {
+  expect(toolAt(walk([70, 20], [41, 20]), spot)).toBe(1)
+  expect(toolAt(walk([70, 20], [70, 60]), spot)).toBe(1)
+  expect(toolAt([], spot)).toBe(1)
+  expect(toolAt(walk([70, 20], [32, 20]), [])).toBe(1)
+})
+
+it('moves an end that is only just in reach, where a small wobble could change the reading', () => {
+  expect(toolAt(walk([70, 20], [34.5, 20]), spot)).toBeLessThan(1)
+})
+
+const made = madeUp.scenes[0]!
+const marked = (places: { at: { x: number; y: number }; level: number }[], notes = made) => markedSpot('Where they set up', notes, places)
+
+it('offers the marked spot when no name is on it, and every seat can walk there', () => {
+  const [extra] = marked(madeUp.world.places.filter(p => !inSpot(p.at, made.spot, 0)))
+  expect(extra).toMatchObject({ name: 'Where they set up', level: made.spotLevel })
+  expect(inSpot(extra!.at, made.spot, 0)).toBe(true)
+  for (const { x, y } of made.scene.players.filter(p => p.seat)) expect(route({ x, y }, extra!.at, madeUp.world).at(-1)).toEqual(extra!.at)
+})
+
+it('offers nothing when a named place is on the spot already, or nothing is marked', () => {
+  const { at } = marked([])[0]!
+  expect(marked([{ at, level: made.spotLevel }])).toEqual([])
+  expect(marked([{ at, level: made.spotLevel + 1 }])).toHaveLength(1)
+  expect(marked([], { ...made, spot: [] })).toEqual([])
+})
