@@ -7,6 +7,8 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
+import com.stephensookra.isaidduck.room.live.CoachTicket
+import com.stephensookra.isaidduck.room.live.WaitingSession
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -268,6 +270,26 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         for (c in 'c'..'f') assertEquals("made-up-$c", open().read(link(c))?.token)
         open().forget(link('f'))
         assertEquals("made-up-e", open().read()?.token)
+    }
+
+    @Test fun waitingSessionHasOneReplaceableSlotAndExpiresAfterADay() {
+        var now = System.currentTimeMillis()
+        val site = "https://example.org"
+        val codes = (0..9).map { it.toString().repeat(22) }
+        fun ticket(start: Int) = CoachTicket(site, codes[start], codes[start + 1], codes.slice(start + 2..start + 6), now)
+        fun open() = SeatStore(page.activity) { now }
+        val first = WaitingSession(ticket(0), now)
+        assertTrue(open().saveWaitingSession(site, first))
+        val name = "waiting-session:$site"
+        assertTrue(page.activity.getSharedPreferences("live-seat", 0).contains(name))
+        assertEquals(codes[0], open().readWaitingSession(site)?.ticket?.invite?.room)
+        now++
+        val newer = WaitingSession(ticket(3), now)
+        assertTrue(open().saveWaitingSession(site, newer))
+        assertEquals(codes[3], open().readWaitingSession(site)?.ticket?.invite?.room)
+        now += 86_400_000L
+        assertNull(open().readWaitingSession(site))
+        assertFalse(page.activity.getSharedPreferences("live-seat", 0).contains(name))
     }
 
     private fun saved(room: Char, seat: Int = 1): SavedSeat {

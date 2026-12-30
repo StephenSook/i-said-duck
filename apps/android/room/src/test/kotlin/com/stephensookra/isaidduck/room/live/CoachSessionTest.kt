@@ -21,6 +21,8 @@ class CoachSessionTest {
         assertEquals("""{"roomId":"${codes[0]}"}""", post.body)
         page.receive(201, true, response)
         val receipt = assertNotNull(page.receipt)
+        assertNull(page.waiting)
+        assertTrue(page.shouldClearWaiting)
         val stored = Json.encodeToString(listOf(receipt))
         val restored = Json.decodeFromString<List<SessionReceipt>>(stored).single()
         val later = assertNotNull(CoachSession.restore(restored, site))
@@ -50,14 +52,32 @@ class CoachSessionTest {
     }
 
     @Test fun refusedLostAndMalformedSavesCanRetry() {
+        val refused = CoachSession(old)
+        assertNotNull(refused.save())
+        for (wait in listOf(408, 429)) {
+            refused.receive(wait, true, response)
+            assertNotNull(refused.waiting)
+            assertNotNull(refused.save())
+        }
+        refused.receive(403, true, response)
+        assertNull(refused.save())
+
         val page = CoachSession(old)
         val request = assertNotNull(page.save())
-        page.receive(403, true, response)
-        assertEquals("The room server could not do that. Try again.", page.note)
+        page.receive(503, true, response)
+        assertTrue(page.note.contains("The room server could not do that. Try again."))
         assertNull(page.link)
         assertEquals(request.body, assertNotNull(page.save()).body)
         page.receive(0, false)
+        assertNotNull(page.waiting)
+        assertFalse(page.shouldClearWaiting)
         assertTrue(page.note.contains("The link may still work.") && page.note.contains("Check your connection."))
+        assertEquals(request.body, assertNotNull(page.save()).body)
+        page.receive(-1, false)
+        assertNotNull(page.waiting)
+        assertEquals(request.body, assertNotNull(page.save()).body)
+        page.receive(201, false, response)
+        assertNotNull(page.waiting)
         for (bad in listOf("{}", response.replace(codes[7], codes[1]), response.replace(codes[8], codes[7]))) {
             assertNotNull(page.save())
             page.receive(201, true, bad)
@@ -67,6 +87,8 @@ class CoachSessionTest {
         assertNotNull(page.save())
         page.receive(201, true, response)
         assertNull(page.save())
+        assertNull(page.waiting)
+        assertTrue(page.shouldClearWaiting)
         for (code in listOf(0, 403, 404)) {
             assertNotNull(page.remove())
             page.receive(code, code != 404)
@@ -78,6 +100,23 @@ class CoachSessionTest {
         assertTrue(page.gone)
         assertNull(page.receipt)
         assertNull(page.remove())
+    }
+
+    @Test fun waitingTicketRetriesTheSameRoomUntilItsDayEnds() {
+        val started = 1_000L
+        val waiting = WaitingSession(old, started)
+        assertTrue(waiting.isFresh(started + 86_399_999L))
+        assertFalse(waiting.isFresh(started + 86_400_000L))
+        val restored = assertNotNull(CoachSession.restore(waiting, site, started + 1L))
+        val post = assertNotNull(restored.save())
+        assertEquals("Bearer " + codes[1], post.authorization)
+        assertEquals("""{"roomId":"${codes[0]}"}""", post.body)
+        assertEquals(started, restored.waiting?.savedAt)
+        assertEquals("Waiting session", waiting.toString())
+        restored.receive(201, true, response)
+        assertTrue(restored.shouldClearWaiting)
+        assertNull(restored.waiting)
+        assertEquals("$site/saved#${codes[7]}", restored.link)
     }
 
     @Test fun aSavedSessionIsNamedByItsTime() {

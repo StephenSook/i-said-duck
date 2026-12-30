@@ -496,6 +496,11 @@ struct SavedSessionList: View {
                 SaveSession(page: selected).id(ObjectIdentifier(selected))
             } else {
                 Title(text: "Saved sessions")
+                if sessions.waiting != nil {
+                    Button("One room may be saved. Try again.") {
+                        Task { await sessions.retryPending() }
+                    }.buttonStyle(.quiet)
+                }
                 ForEach(sessions.pages, id: \.link) { page in
                     Button(page.name) { select(page) }.buttonStyle(.quiet)
                 }
@@ -507,8 +512,9 @@ struct SavedSessionList: View {
             }.buttonStyle(.quiet)
         }
         .onAppear {
-            if sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
+            if sessions.waiting == nil, sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
         }
+        .task { await sessions.retryPending() }
     }
 
     private func select(_ page: CoachSession) {
@@ -585,9 +591,11 @@ private struct SaveSession: View {
         note = ""
         Task {
             guard !page.busy else { return }
-            await page.send(action)
+            await page.send(action, beforeSave: {
+                if action == .save { _ = game.sessions.storeWaiting(page) }
+            })
             confirm = false
-            if page.gone || (action == .save && page.receipt != nil) {
+            if page.gone || (action == .save && (page.receipt != nil || page.shouldClearWaiting)) {
                 page.stored = game.sessions.update(page)
                 if page.gone && !page.stored { note = "Could not remove the saved link from this phone." }
             }

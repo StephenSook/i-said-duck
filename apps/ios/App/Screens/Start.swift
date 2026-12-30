@@ -279,7 +279,7 @@ private struct OnlineHostButton: View {
         }
         if let fault { Fault(why: fault.why, fix: fault.fix) }
         if game.sessions.unreadable { Text("Could not read your saved sessions.") }
-        if !game.sessions.pages.isEmpty {
+        if game.sessions.hasSessions {
             Button("Saved sessions") { saved = true }
         }
     }

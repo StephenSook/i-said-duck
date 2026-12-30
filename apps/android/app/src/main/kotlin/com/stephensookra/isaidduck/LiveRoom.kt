@@ -228,6 +228,25 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
         }.getOrDefault(false)
     }, seatWrites).join()
 
+    fun readWaitingSession(site: String): WaitingSession? {
+        val key = "waiting-session:$site"
+        val text = prefs.getString(key, null) ?: return null
+        val waiting = Json.decodeFromString<WaitingSession>(text)
+        if (waiting.isFresh(now())) return waiting
+        check(saveWaitingSession(site, null)) { "Could not remove an expired waiting session." }
+        return null
+    }
+
+    @SuppressLint("UseKtx")
+    fun saveWaitingSession(site: String, waiting: WaitingSession?): Boolean = CompletableFuture.supplyAsync({
+        runCatching {
+            val key = "waiting-session:$site"
+            val edit = prefs.edit()
+            if (waiting == null) edit.remove(key) else edit.putString(key, Json.encodeToString(waiting))
+            edit.commit()
+        }.getOrDefault(false)
+    }, seatWrites).join()
+
     fun instructions(): Instructions? {
         expire()
         return last

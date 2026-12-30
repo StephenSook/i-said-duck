@@ -28,15 +28,32 @@ class SessionRequest internal constructor(
     val contentType = body?.let { "application/json" }
 }
 
+@Serializable
+class WaitingSession(val ticket: CoachTicket, val savedAt: Long) {
+    fun isFresh(now: Long) = now - savedAt in 0L until 86_400_000L
+
+    override fun toString() = "Waiting session"
+}
+
 /** All transitions run on the UI thread, including the guard before dispatch to IO. */
-class CoachSession private constructor(private val origin: String, private var ticket: CoachTicket?, saved: SessionReceipt?) {
-    constructor(ticket: CoachTicket) : this(ticket.invite.origin, ticket, null)
+class CoachSession private constructor(
+    private val origin: String, private var ticket: CoachTicket?, saved: SessionReceipt?, waiting: WaitingSession?,
+) {
+    constructor(ticket: CoachTicket) : this(ticket.invite.origin, ticket, null, null)
+    constructor(waiting: WaitingSession) : this(waiting.ticket.invite.origin, waiting.ticket, null, waiting)
 
     companion object {
         fun restore(saved: SessionReceipt, site: String): CoachSession? =
-            if (saved.origin == site.removeSuffix("/")) CoachSession(saved.origin, null, saved) else null
+            if (saved.origin == site.removeSuffix("/")) CoachSession(saved.origin, null, saved, null) else null
+
+        fun restore(waiting: WaitingSession, site: String, now: Long): CoachSession? =
+            if (waiting.ticket.invite.origin == site.removeSuffix("/") && waiting.isFresh(now)) CoachSession(waiting) else null
     }
 
+    var waiting = waiting
+        private set
+    var shouldClearWaiting = false
+        private set
     var receipt = saved
         private set
     val link get() = receipt?.let { "$origin/saved#${it.id}" }
@@ -49,6 +66,8 @@ class CoachSession private constructor(private val origin: String, private var t
 
     fun save(): SessionRequest? {
         val room = ticket ?: return null
+        waiting = waiting ?: WaitingSession(room, System.currentTimeMillis())
+        shouldClearWaiting = false
         return begin(SessionRequest("POST", path, room.coachToken, """{"roomId":"${room.invite.room}"}"""))
     }
 
@@ -72,6 +91,12 @@ class CoachSession private constructor(private val origin: String, private var t
             } else note = "The link may still work. Try deleting it again."
             return
         }
+        // 408 and 429 only ask us to wait. The room may still be saved later.
+        if (method == "POST" && status in 400..499 && status != 408 && status != 429 && json) {
+            ticket = null
+            waiting = null
+            shouldClearWaiting = true
+        }
         note = when {
             status == 0 -> "Check your connection."
             status == -1 -> "The room server took too long to answer."
@@ -92,6 +117,8 @@ class CoachSession private constructor(private val origin: String, private var t
                 if (saved != null) {
                     receipt = saved
                     ticket = null
+                    waiting = null
+                    shouldClearWaiting = true
                     return
                 }
                 "We could not read the room server reply."
