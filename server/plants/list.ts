@@ -32,7 +32,7 @@ export const PLANTS: Plant[] = [
   { id: 'S3', where: 'sockets', what: 'A stranger with a wrong key is refused, and still gets the big screen\'s view',
     edits: [[room, "if (!seat) return this.refuse(ws, {", "if (!seat) this.send(ws, { type: 'view', view: this.view('screen', this.saved!.state, this.rounds) })\n        if (!seat) return this.refuse(ws, {"]] },
   { id: 'S4', where: 'sockets', what: 'The secret in the seal is the room id, so anyone can try every goal against the seal before the reveal',
-    edits: [[room, 'now: Date.now(), salt: secret,', 'now: Date.now(), salt: () => this.saved!.state.id,']] },
+    edits: [[room, 'draw: this.draw, salt: secret,', 'draw: this.draw, salt: () => this.saved!.state.id,']] },
   { id: 'S5', where: 'sockets', what: 'A player who taps a wrong word is told which words the others tapped',
     edits: [[rules, "'That word is not in the sentence.', 'Tap a word in the sentence.'", "'That word is not in the sentence.', `Others tapped ${now.reasons.map((r) => r.reason.word).join(', ')}.`"]] },
 
