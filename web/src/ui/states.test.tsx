@@ -13,6 +13,7 @@ import { seasonId } from '../source/index.ts'
 import { OTHER_LOCK } from '../local/link.ts'
 import { Play, PlayScreen } from '../routes/Play.tsx'
 import { Picture } from '../reveal/Picture.tsx'
+import { CardDetails } from '../reveal/CardView.tsx'
 import { Coach, CoachScreen } from '../routes/Coach.tsx'
 import { BigScreen, Screen } from '../routes/Screen.tsx'
 import { GOALS } from './words.ts'
@@ -141,11 +142,24 @@ it('explains a local fallback and restores joined seats only for this room', () 
   expect(page(openTicket()).includes('Code for Seat 1')).toBe(true)
   const live = { ...ticket, roomId: 'j'.repeat(22) }
   keep('duck-joined-' + live.roomId, [2])
+  const choices = viewFor('coach', { ...room, phase: 'lobby' })
+  if (choices.phase !== 'lobby') throw Error('Expected a lobby')
+  keep('duck-seen-' + live.roomId + '-choices', choices.habits)
   const after = page(live, true)
+  expect(after.includes('Change habit')).toBe(true)
   expect(after.includes('Seat 2 joined')).toBe(true)
   expect(after.includes('Code for Seat 1')).toBe(true)
   expect(after.includes('Code for Seat 2')).toBe(false)
   expect(after.includes('The live room did not open')).toBe(false)
+})
+
+it('locks both the sentence and the goals during a send', () => {
+  const room = newRoom(madeUp)
+  const html = renderToStaticMarkup(<MemoryRouter>
+    <CoachScreen view={viewFor('coach', room)} slot={room.id} ticket={null} busy fault={null} send={vi.fn()} onNew={vi.fn()} />
+  </MemoryRouter>)
+  expect(/<textarea[^>]*disabled/.test(html)).toBe(true)
+  expect(/<fieldset[^>]*disabled/.test(html)).toBe(true)
 })
 
 it('an empty lobby has one working way to open a playable practice', () => {
@@ -190,6 +204,11 @@ it('keeps the words and hides answers and counts from the shared screen while wa
   if ('refused' in result) throw Error(result.refused.why)
   const view = viewFor(1, result.room)
   if (view.phase !== 'revealed') throw Error(view.phase)
+  const shown = view.now
+  const card = { ...shown.habit, who: '', withWhat: '', when: '', skipIf: '', leftOpen: true }
+  const details = (id: string) => renderToStaticMarkup(<CardDetails world={madeUp.world} shown={{ ...shown, habit: { ...shown.habit, id } }} card={card} />)
+  expect(details(shown.habit.id).includes('See this habit on the map')).toBe(true)
+  expect(details('drill-puffins').includes('Browse other habits')).toBe(true)
   const phone = renderToStaticMarkup(<PlayScreen view={view} seat={1} slot={room.id} send={vi.fn()} fault={null} busy={false} />)
   expect(phone).toContain('Look at the big screen if you have one.')
   expect(phone).toContain('Show it on this phone')

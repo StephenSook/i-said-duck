@@ -1,9 +1,109 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { requestLiveTicket } from './liveTicket.ts'
+import { forgetCoach, recentCoach, requestLiveTicket, seatKey, storeCoach, storeSeat } from './liveTicket.ts'
 import { roomKind } from './roomKind.ts'
+import { connect, type Heard } from './link.ts'
 
 const code = (n: number) => 'Made_up-example-code'.padEnd(21, '_') + n
 const ticket = { roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code), madeUp: true }
+
+function browser() {
+  vi.useFakeTimers()
+  const data: Record<string, string> = {}
+  vi.stubGlobal('localStorage', Object.defineProperties(data, {
+    getItem: { value: (key: string) => data[key] ?? null },
+    setItem: { value: (key: string, value: string) => { data[key] = value } },
+    removeItem: { value: (key: string) => { delete data[key] } },
+  }))
+  return data
+}
+
+it('keeps just the newest live coach and ignores a different season', () => {
+  const data = browser()
+  storeCoach({ ...ticket, roomId: 'abcde' })
+  expect(Object.keys(data)).toHaveLength(0)
+  storeCoach(ticket)
+  const next = { ...ticket, roomId: code(8) }
+  storeCoach(next)
+  forgetCoach(ticket.roomId)
+  expect(recentCoach()?.roomId === next.roomId).toBe(true)
+  const [slot] = Object.keys(data)
+  const row = JSON.parse(data[slot!]!)
+  expect(row.season).toBe('sample')
+  expect(row.madeAt).toBe(Date.now())
+  expect(Object.hasOwn(row, 'madeUp')).toBe(false)
+  data[slot!] = JSON.stringify({ ...row, season: 'different' })
+  expect(!!recentCoach()).toBe(false)
+  storeCoach(next)
+  forgetCoach(next.roomId)
+  expect(!!recentCoach()).toBe(false)
+})
+
+it('expires the coach and each seat a day after first use, including the screen', () => {
+  const data = browser()
+  const { roomId, seatCodes, screenCode } = ticket
+  const codes = [...seatCodes, screenCode]
+  storeCoach(ticket)
+  codes.forEach((invite, i) => storeSeat(roomId, invite, code(i)))
+  vi.advanceTimersByTime(86_399_999)
+  expect(!!recentCoach()).toBe(true)
+  codes.forEach((invite, i) => expect(seatKey(roomId, invite) === code(i)).toBe(true))
+  expect(!!seatKey(code(8), screenCode)).toBe(false)
+  storeSeat(roomId, screenCode, code(5))
+  vi.advanceTimersByTime(1)
+  expect(!!recentCoach()).toBe(false)
+  expect(Object.keys(data).length).toBe(0)
+})
+
+it('uses the confirmed seat in a new tab and leaves a different seat alone', () => {
+  browser()
+  const { roomId, seatCodes } = ticket
+  const join = (seatCode: string) => {
+    browserTab()
+    let events!: Heard
+    let returned = false
+    const link = connect({ roomId, seatCode, dial: (_, heard) => {
+      events = heard
+      return { close() {}, send(msg) { returned = msg.type === 'hello' && 'token' in msg && msg.token === code(9) } }
+    } })
+    events.open()
+    return { link, events, returned }
+  }
+  function browserTab() {
+    const tab = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => tab.get(k), setItem: (k: string, value: string) => tab.set(k, value) })
+  }
+  const first = join(seatCodes[0]!)
+  expect(first.returned).toBe(false)
+  first.events.message({ type: 'welcome', role: 1, token: code(9) })
+  first.link.close()
+  expect(join(seatCodes[1]!).returned).toBe(false)
+  expect(join(seatCodes[0]!).returned).toBe(true)
+})
+
+it('falls back to the original tab when cross-tab storage is blocked', () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('localStorage', undefined)
+  const tab = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    setItem: (k: string, text: string) => tab.set(k, text),
+    getItem: (k: string) => tab.get(k) ?? null,
+    removeItem: (k: string) => tab.delete(k),
+  })
+  expect(storeCoach(ticket)).toBe(true)
+  expect(recentCoach(ticket.roomId)?.roomId === ticket.roomId).toBe(true)
+  expect(!!recentCoach(code(9))).toBe(false)
+  vi.advanceTimersByTime(86_400_000)
+  expect(!!recentCoach(ticket.roomId)).toBe(false)
+})
+
+it('works without browser storage', () => {
+  vi.stubGlobal('localStorage', undefined)
+  vi.stubGlobal('sessionStorage', undefined)
+  expect(storeCoach(ticket)).toBe(false)
+  expect(recentCoach()).toBeNull()
+  expect(storeSeat(ticket.roomId, ticket.screenCode, code(9))).toBe(false)
+  expect(seatKey(ticket.roomId, ticket.screenCode)).toBeNull()
+})
 
 it('asks for a made-up room when the page needs one', async () => {
   const fetch = vi.fn(async () => new Response(null, { status: 503 }))

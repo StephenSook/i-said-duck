@@ -3,6 +3,8 @@ import { enter, finish, fits, lock, openTabs, pick, press, sayIt, whole } from '
 import { liveRound, savedSession, words } from './walk.ts'
 
 const liveURL = process.env.LIVE_URL
+// Live invites and room keys must stay out of trace files.
+test.use({ trace: 'off' })
 test.skip(!liveURL, 'Run pnpm e2e:live. It starts the room server on this computer.')
 
 // Copy the tab's seat key, then drop only the copy's connection.
@@ -45,6 +47,108 @@ async function revealedRoom(context: BrowserContext) {
   await expect(coach.locator('h1')).toHaveText('Nobody moved.')
   return { coach, players, big: big!, faults }
 }
+
+test.describe('live ways back', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('coach and player close their tabs and return to a full room', async ({ context }) => {
+    const { coach } = await openTabs(context, { seats: 0, big: false })
+    const address = coach.url()
+    const doors = await coach.locator('.doors a').evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href))
+    const open = async (url: string) => {
+      const tab = await context.newPage()
+      await tab.goto(url)
+      return tab
+    }
+    const tabs = await Promise.all(doors.map(open))
+    await expect(tabs[5]!.getByText('5 of 5 are here.')).toBeVisible()
+    await sayIt(coach, words)
+    await expect(lock(tabs[1]!)).toBeVisible()
+    await expect(coach.getByText('0 of 5 locked')).toBeVisible()
+    await Promise.all([coach.close(), tabs[1]!.close(), tabs[5]!.close()])
+    const phone = await open(doors[1]!)
+    await expect.soft(phone.getByRole('heading', { name: 'Seat 2' })).toBeVisible()
+    const screen = await open(doors[5]!)
+    await expect(screen.locator('h1')).toContainText(words)
+    const back = await open(address)
+    await expect.soft(back.getByText('0 of 5 locked')).toBeVisible()
+    const choice = await open('/coach')
+    await expect(choice.getByRole('button', { name: 'Open a new room' })).toBeVisible()
+    await enter(choice.getByRole('button', { name: 'Go back to your room' }))
+    await press(phone, 'Stay here')
+    await lock(phone).click()
+    for (const page of [back, choice]) await expect(page.getByText('1 of 5 locked')).toBeVisible()
+  })
+
+  test('the big screen turns away a player before joining', async ({ context, page }) => {
+    const { coach } = await openTabs(context, { seats: 0, big: false })
+    const door = (await coach.locator('.doors a').first().getAttribute('href'))!
+    await page.goto('/screen')
+    let joined = false
+    page.on('websocket', () => { joined = true })
+    await page.getByRole('textbox').fill(door)
+    await press(page, 'Take my seat')
+    await expect(page.getByRole('alert')).toContainText('big screen')
+    expect(joined).toBe(false)
+    const phone = await context.newPage()
+    await phone.goto(door)
+    await expect(phone.getByRole('heading', { name: 'You are seat 1' })).toBeVisible()
+  })
+
+  test('the coach changes a habit and cancels a waiting sentence', async ({ context }) => {
+    const { coach, players } = await openTabs(context, { seats: 1, big: false })
+    await press(coach, 'Write the sentence')
+    await enter(coach.getByRole('button', { name: 'Change habit' }))
+    await coach.getByRole('radio').nth(1).check()
+    await press(coach, 'Write the sentence')
+    await press(coach, 'Use an example')
+    const copy = await secondTab(coach)
+    await expect(copy.tab.getByRole('textbox')).not.toHaveValue('')
+    await copy.drop()
+    await press(copy.tab, /Lock the words/)
+    await expect(copy.tab.getByRole('textbox')).toBeDisabled()
+    await expect(copy.tab.getByRole('checkbox').first()).toBeDisabled()
+    await enter(copy.tab.getByRole('button', { name: 'Edit the words' }))
+    await copy.tab.getByRole('textbox').fill('Wait here.')
+    copy.back()
+    await expect(copy.tab.getByText(/Trying to join/)).toHaveCount(0, { timeout: 15_000 })
+    await press(copy.tab, /Lock the words/)
+    await expect(players[0]!.getByText('"Wait here."')).toBeVisible()
+    await expect(copy.tab.getByText('Change habit')).toHaveCount(0)
+  })
+
+  test('leaving a rewrite keeps the reveal and the card offers other habits', async ({ context }) => {
+    const { coach, big } = await revealedRoom(context)
+    await press(coach, 'Change the words')
+    await expect(coach.getByLabel('New sentence')).toBeVisible()
+    await expect(big.locator('h1')).toHaveText('Nobody moved.')
+    for (const width of [320, 390, 768, 1366]) {
+      await coach.setViewportSize({ width, height: 844 })
+      await fits(coach)
+    }
+    await enter(coach.getByRole('button', { name: 'Go back' }))
+    await press(coach, 'Finish with these words')
+    await finish(coach)
+    await expect(coach.getByRole('link', { name: 'Browse other habits' })).toHaveAttribute('href', '/habits')
+    const fresh = await context.newPage()
+    await fresh.goto('/coach')
+    await expect(fresh.locator('.doors a')).toHaveCount(6)
+  })
+
+  test('an unfinished drawing gives way to the arrow locked elsewhere', async ({ context }) => {
+    const { coach, players } = await openTabs(context, { seats: 1, big: false })
+    await sayIt(coach, words)
+    const phone = players[0]!
+    const { tab } = await secondTab(phone)
+    await pick(tab, { index: 1 })
+    await press(phone, 'Stay here')
+    await lock(phone).click()
+    await expect(tab.getByRole('alert')).toContainText('Another tab')
+    await expect(tab.getByRole('img', { name: 'Your own arrow' })).toBeVisible()
+    await expect(tab.getByRole('heading', { name: /Which word/ })).toBeVisible()
+    await expect(phone.getByRole('alert')).toHaveCount(0)
+  })
+})
 
 test.describe('late phones', () => {
   test.use({ reducedMotion: 'reduce' })

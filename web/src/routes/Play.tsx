@@ -11,7 +11,7 @@ import { Head, Standing, type Doing } from '../art/Figures.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import { sealCode } from '../local/seal.ts'
-import { LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Send } from '../local/link.ts'
+import { ELSEWHERE, LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Send } from '../local/link.ts'
 import { useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { playerLine } from '../local/lines.ts'
@@ -65,7 +65,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
   // One laptop goes round: every step starts at the top for the next pair of hands.
   useEffect(() => { if (small && handoff) scrollTo({ top: 0 }) }, [step, small, handoff])
 
-  const late = fault && [LATE_LOCK, OTHER_LOCK, UNSURE_LOCK].includes(fault) && <p className="fault mb-3" role="alert">{fault}</p>
+  const late = fault && [ELSEWHERE, LATE_LOCK, OTHER_LOCK, UNSURE_LOCK].includes(fault) && <p className="fault mb-3" role="alert">{fault}</p>
   if (content === 'loading') return <RoomWait />
   if (!content) return <SeasonChange wanted={bundled} />
   const { world } = content
@@ -82,11 +82,14 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
           </DrawPad>
         </Pad>
       )
+      const mine = view.phase === 'drawing' ? view.mine : null
+      const arrow = !handoff && mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>
       if (!ended && view.phase === 'drawing' && !view.myReason) return (
         <Poster player={<Standing seat={seat} doing="draws" />}><div className="grid gap-3">
+          {fault && <p className="fault m-0" role="alert">{fault}</p>}
+          {(fault === ELSEWHERE || fault === OTHER_LOCK) && arrow}
           <Why key={round.id} round={round} busy={busy} onSay={(reason) => send({ type: 'reason', roundId: round.id, reason })} />
           {seal}
-          {fault && <p className="fault m-0" role="alert">{fault}</p>}
         </div></Poster>
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
@@ -101,13 +104,12 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
           </DrawPad>
         </Pad>
       )
-      const mine = view.phase === 'drawing' ? view.mine : null
       return (
         <Waiting seat={seat} doing="draws" title={['Locked in']} line={ended ? '' : 'Getting the five answers. Waiting for the others.'}>
           {late}
           {seal}
           {guess?.round === round.id && <p className="m-0">Your guess is kept on this page.</p>}
-          {!handoff && mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
+          {arrow}
           <p className="typed m-0">"{round.wording}"</p>
         </Waiting>
       )

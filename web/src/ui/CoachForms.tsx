@@ -33,11 +33,11 @@ export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fau
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
-        <textarea id={id} className="field" rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
+        <textarea id={id} className="field" disabled={busy} rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
-      {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(example); document.getElementById(id)?.focus() }}>Use an example</button>}
+      {!text && <button type="button" disabled={busy} className="toggle justify-self-start" onClick={() => { setText(example); document.getElementById(id)?.focus() }}>Use an example</button>}
       {!!runs?.length && !!text.trim() && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={id} busy={busy} />}
-      <PickGoals picked={picked} onChange={setPicked} />
+      <PickGoals disabled={busy} picked={picked} onChange={setPicked} />
       {pair?.why && picked.length === 1 && picked[0] === index && <p className="m-0">{pair.why}</p>}
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
@@ -81,7 +81,8 @@ function rewords(shown: LocalShown) {
   return { who, when: `Somebody clear the ${thing} right away.` }
 }
 
-export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy, onGo, children }: {
+export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy, onGo, onBack, children }: {
+  onBack?: () => void
   recorded?: { wording: string; sceneId: string }[]
   runs?: Content['recorded']; world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
@@ -108,7 +109,7 @@ export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy
         <FeelLine shown={old} />
         <Paths world={world} shown={old} />
         <p className="only-narrow m-0">{summary(old)}</p>
-        <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="sr-only">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
+        <fieldset disabled={busy} className="m-0 grid gap-2 border-0 p-0"><legend className="sr-only">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
           {ready && who && <div className={tried ? 'grid gap-3 sm:flex sm:flex-wrap sm:items-center' : 'flex flex-wrap items-center gap-3'}>
             <label className="choice"><input type="radio" name={id} checked={selected} onChange={() => setText(who.words)} /><b>Say who</b></label>
             <select className="pick" aria-label="Seat to name" value={selected ? text : ''} onChange={e => setText(e.target.value)}>
@@ -121,7 +122,7 @@ export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy
           ))}
         </fieldset>
         <label className="grid gap-1" htmlFor={`${id}-w`}><b>New sentence</b>
-          <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id={`${id}-w`} className="field" disabled={busy} rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <div className={tried ? 'grid gap-1 max-md:order-last' : 'grid gap-1'}>
           <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
@@ -132,6 +133,7 @@ export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy
           : <p className="m-0">{HINT}</p>}
         {children}
         <Fault why={fault} /><NotSaved saved={saved} />
+        {onBack && <button type="button" className="toggle justify-self-start" disabled={busy} onClick={onBack}>Go back</button>}
         <div className="retry"><button className="button" disabled={busy}>{repeat ? 'Try these words' : 'Try it on a similar round'}</button></div>
       </Beside>
     </Poster></form>
