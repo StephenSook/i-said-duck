@@ -88,8 +88,12 @@ import Testing
             #expect(refused.waiting != nil)
             #expect(refused.save() != nil)
         }
-        refused.receive(403, json: true, body: response())
-        #expect(refused.save()?.httpMethod == nil)
+        refused.receive(410, json: true, body: Data(#"{"why":"The match files are switched off."}"#.utf8))
+        #expect(refused.waiting != nil && !refused.shouldClearWaiting)
+        #expect(refused.note == "The match files are switched off. Try again later.")
+        #expect(refused.save() != nil)
+        refused.receive(410, json: true, body: Data(#"{"why":"This session was deleted."}"#.utf8))
+        #expect(refused.save()?.httpMethod == nil && refused.shouldClearWaiting)
 
         let page = CoachSession(try ticket())
         let request = try #require(page.save())
@@ -124,6 +128,14 @@ import Testing
         page.receive(404, json: true)
         #expect(page.gone && page.receipt == nil && page.remove() == nil)
     }
+}
+
+@MainActor @Test func aSaveIsNotSentWhenThePhoneCannotKeepItsTicket() async throws {
+    let codes = (0..<9).map { String(repeating: String($0), count: 22) }
+    let page = CoachSession(try CoachSessionTests().ticket())
+    await page.send(.save, beforeSave: { false })
+    #expect(!page.busy && page.link == nil && page.note.contains("we did not save it"))
+    #expect(!page.note.contains(codes[1]) && page.save() != nil)
 }
 
 @Test func aSavedSessionIsNamedByItsTime() {

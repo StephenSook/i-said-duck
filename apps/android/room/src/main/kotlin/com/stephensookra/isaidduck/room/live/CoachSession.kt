@@ -81,6 +81,12 @@ class CoachSession private constructor(
         return request
     }
 
+    /** Without the ticket on this phone, a lost reply would leave a link nobody can delete. So nothing is sent. */
+    fun notSent() {
+        pending = null
+        note = "This phone could not keep the delete key, so we did not save it. Try again."
+    }
+
     fun receive(status: Int, json: Boolean, body: String = "") {
         val method = pending ?: return
         pending = null
@@ -91,8 +97,10 @@ class CoachSession private constructor(
             } else note = "The link may still work. Try deleting it again."
             return
         }
+        // An earlier try may have saved the room before the files went off. The other 410 says the session was deleted.
+        val off = method == "POST" && status == 410 && json && body.contains("The match files are switched off.")
         // 408 and 429 only ask us to wait. The room may still be saved later.
-        if (method == "POST" && status in 400..499 && status != 408 && status != 429 && json) {
+        if (method == "POST" && status in 400..499 && status != 408 && status != 429 && !off && json) {
             ticket = null
             waiting = null
             shouldClearWaiting = true
@@ -101,6 +109,7 @@ class CoachSession private constructor(
             status == 0 -> "Check your connection."
             status == -1 -> "The room server took too long to answer."
             !json -> "There is no room server here."
+            off -> "The match files are switched off. Try again later."
             status == 404 -> "This session is missing or was deleted."
             status !in 200..299 -> "The room server could not do that. Try again."
             method == "GET" -> return

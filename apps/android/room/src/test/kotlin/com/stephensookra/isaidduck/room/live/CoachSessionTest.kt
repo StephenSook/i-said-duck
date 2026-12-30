@@ -59,8 +59,17 @@ class CoachSessionTest {
             assertNotNull(refused.waiting)
             assertNotNull(refused.save())
         }
-        refused.receive(403, true, response)
+        refused.receive(410, true, """{"why":"The match files are switched off."}""")
+        assertNotNull(refused.waiting)
+        assertFalse(refused.shouldClearWaiting)
+        assertEquals("The match files are switched off. Try again later.", refused.note)
+        assertNotNull(refused.save())
+        refused.notSent()
+        assertTrue(refused.note.contains("we did not save it"))
+        assertNotNull(refused.save())
+        refused.receive(410, true, """{"why":"This session was deleted."}""")
         assertNull(refused.save())
+        assertTrue(refused.shouldClearWaiting)
 
         val page = CoachSession(old)
         val request = assertNotNull(page.save())

@@ -181,8 +181,9 @@ internal class SavedSessions(private val site: String, private val store: SeatSt
 
     fun storeWaiting(page: SessionPanel): Boolean {
         val record = page.waiting ?: return false
+        if (!store.saveWaitingSession(site, record)) return false
         pending = page
-        return store.saveWaitingSession(site, record)
+        return true
     }
 
     fun update(page: SessionPanel): Boolean {
@@ -218,8 +219,9 @@ internal class SessionPanel(private val page: CoachSession, private val sessions
             return
         }
         val request = page.save() ?: return
-        stored = sessions.storeWaiting(this)
-        send(request)
+        if (sessions.storeWaiting(this)) return send(request)
+        page.notSent()
+        note = page.note
     }
     fun open() {
         confirm = false
@@ -243,7 +245,7 @@ internal class SessionPanel(private val page: CoachSession, private val sessions
             val status = try {
                 call.execute().use { reply ->
                     json = reply.header("Content-Type")?.substringBefore(';')?.trim() == "application/json"
-                    if (json && request.method == "POST" && reply.isSuccessful) {
+                    if (json && request.method == "POST" && (reply.isSuccessful || reply.code == 410)) {
                         val source = requireNotNull(reply.body).source()
                         if (!source.request(8193L)) body = source.readUtf8()
                     }

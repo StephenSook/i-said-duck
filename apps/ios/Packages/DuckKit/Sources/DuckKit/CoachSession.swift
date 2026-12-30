@@ -102,6 +102,12 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         return request
     }
 
+    /// Without the ticket on this phone, a lost reply would leave a link nobody can delete. So nothing is sent.
+    func notSent() {
+        pending = nil
+        note = "This phone could not keep the delete key, so we did not save it. Try again."
+    }
+
     func receive(_ status: Int, json: Bool, body: Data = Data()) {
         guard let action = pending else { return }
         pending = nil
@@ -112,8 +118,11 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
             } else { note = "The link may still work. Try deleting it again." }
             return
         }
+        // An earlier try may have saved the room before the files went off. The other 410 says the session was deleted.
+        let off = action == .save && status == 410 && json
+            && String(decoding: body, as: UTF8.self).contains("The match files are switched off.")
         // 408 and 429 only ask us to wait. The room may still be saved later.
-        if action == .save && (400...499).contains(status) && ![408, 429].contains(status) && json {
+        if action == .save && (400...499).contains(status) && ![408, 429].contains(status) && !off && json {
             ticket = nil
             waiting = nil
             shouldClearWaiting = true
@@ -121,6 +130,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         if status == 0 { note = "Check your connection." }
         else if status == -1 { note = "The room server took too long to answer." }
         else if !json { note = "There is no room server here." }
+        else if off { note = "The match files are switched off. Try again later." }
         else if status == 404 { note = "This session is missing or was deleted." }
         else if !(200...299).contains(status) { note = "The room server could not do that. Try again." }
         else if action == .open { return }
@@ -139,14 +149,14 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
         }
     }
 
-    public func send(_ action: Action, beforeSave: (() -> Void)? = nil) async {
+    public func send(_ action: Action, beforeSave: (() -> Bool)? = nil) async {
         let next = switch action {
         case .save: save()
         case .open: open()
         case .remove: remove()
         }
         guard let next else { return }
-        if action == .save { beforeSave?() }
+        if action == .save, let beforeSave, !beforeSave() { return notSent() }
         let config = SeasonConnection.configuration
         config.timeoutIntervalForResource = 5
         let session = URLSession(configuration: config)
@@ -156,7 +166,7 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
             guard let http = response as? HTTPURLResponse, response.url == next.url else { throw URLError(.badServerResponse) }
             let json = http.mimeType == "application/json"
             var body = Data()
-            if action == .save && json && (200...299).contains(http.statusCode) {
+            if action == .save && json && ((200...299).contains(http.statusCode) || http.statusCode == 410) {
                 for try await byte in bytes {
                     guard body.count < 8192 else { throw URLError(.dataLengthExceedsMaximum) }
                     body.append(byte)

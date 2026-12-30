@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.CoachTicket
+import com.stephensookra.isaidduck.room.live.CoachSession
 import com.stephensookra.isaidduck.room.live.WaitingSession
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
@@ -425,6 +426,18 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
         assertEquals("made-up", SeatStore(page.activity).read()?.token)
         assertFalse(store.failed)
+    }
+
+    @Test fun aRoomIsNotSavedWhenThePhoneCannotKeepItsTicket() {
+        val site = "https://example.org"
+        val codes = (0..6).map { it.toString().repeat(22) }
+        val sessions = SeatStore(failFirstSave()).sessions(site)
+        val panel = SessionPanel(CoachSession(CoachTicket(site, codes[0], codes[1], codes.slice(2..6), System.currentTimeMillis())), sessions)
+        panel.save()
+        assertFalse(panel.busy)
+        assertNull(sessions.pending)
+        assertTrue(panel.note.contains("we did not save it"))
+        assertFalse(panel.note.contains(codes[1]))
     }
 
     @Test fun damagedSeatIsNotAnEmptySeat() {

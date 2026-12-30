@@ -376,6 +376,8 @@ private struct Locked {
     private let waitingItem: Locked
     private(set) var pages: [CoachSession] = []
     private(set) var waiting: CoachSession?
+    /// The last try. A refusal takes the button away, and the reason must stay.
+    private(set) var tried: CoachSession?
     private(set) var unreadable = false
     var hasSessions: Bool { !pages.isEmpty || waiting != nil }
 
@@ -401,12 +403,13 @@ private struct Locked {
     }
 
     /// Forget rooms already took it out of the keychain. A save on its way may still answer, but it cannot come back here.
-    func forgetWaiting() { waiting = nil }
+    func forgetWaiting() { waiting = nil; tried = nil }
 
     func storeWaiting(_ page: CoachSession) -> Bool {
         guard let record = page.waiting else { return false }
+        guard waitingItem.write(record) else { return false }
         waiting = page
-        return waitingItem.write(record)
+        return true
     }
 
     func retryPending() async {
@@ -415,7 +418,8 @@ private struct Locked {
             _ = update(page)
             return
         }
-        await page.send(.save, beforeSave: { _ = self.storeWaiting(page) })
+        tried = page
+        await page.send(.save, beforeSave: { self.storeWaiting(page) })
         if page.receipt != nil || page.shouldClearWaiting { _ = update(page) }
     }
 

@@ -33,7 +33,7 @@ test('both phones use the same lost-save retry words', () => {
 test('both phones store the waiting ticket before the save request starts', () => {
   const ios = read(kit + 'CoachSession.swift')
   const android = read(app + 'OnlineCoach.kt')
-  assert.ok(ios.indexOf('beforeSave?()') < ios.indexOf('session.bytes(for: next'))
+  assert.ok(ios.indexOf('!beforeSave()') < ios.indexOf('session.bytes(for: next'))
   assert.ok(android.indexOf('sessions.storeWaiting(this)') < android.indexOf('send(request)'))
   assert.ok(read('../App/RoomLine.swift').includes('waiting session '))
   assert.ok(read(app + 'LiveRoom.kt').includes('waiting-session:$site'))
@@ -201,6 +201,9 @@ for (const [phone, screen, logic] of [
       assert.ok(website.includes(line) && page.includes(line), line)
     }
     // A browser opened from a phone link does not have the app's delete key.
+    // The room server has two 410 answers. Only its own words tell a switch from a deleted session.
+    const off = 'The match files are switched off.'
+    assert.ok(read('../../../server/src/room.ts').includes("no(410, 'session', '" + off + "'") && read(logic).includes(off))
     assert.ok(website.includes('Open the link in this browser to delete the session.'))
     assert.ok(page.includes('Return to this app to delete the session.'))
     assert.ok(page.includes('Share the link'))

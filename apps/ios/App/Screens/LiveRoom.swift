@@ -499,8 +499,9 @@ struct SavedSessionList: View {
                 if sessions.waiting != nil {
                     Button("One room may be saved. Try again.") {
                         Task { await sessions.retryPending() }
-                    }.buttonStyle(.quiet)
+                    }.buttonStyle(.quiet).disabled(sessions.waiting?.busy == true)
                 }
+                if !tryWords.isEmpty { Text(tryWords) }
                 ForEach(sessions.pages, id: \.link) { page in
                     Button(page.name) { select(page) }.buttonStyle(.quiet)
                 }
@@ -515,7 +516,12 @@ struct SavedSessionList: View {
             if sessions.waiting == nil, sessions.pages.count == 1, let page = sessions.pages.first { select(page) }
         }
         .task { await sessions.retryPending() }
+        .onChange(of: tryWords) { _, value in
+            if !value.isEmpty { AccessibilityNotification.Announcement(value).post() }
+        }
     }
+
+    private var tryWords: String { sessions.tried.map { $0.busy ? "Trying again." : $0.note } ?? "" }
 
     private func select(_ page: CoachSession) {
         selected = page
@@ -592,7 +598,7 @@ private struct SaveSession: View {
         Task {
             guard !page.busy else { return }
             await page.send(action, beforeSave: {
-                if action == .save { _ = game.sessions.storeWaiting(page) }
+                game.sessions.storeWaiting(page)
             })
             confirm = false
             if page.gone || (action == .save && (page.receipt != nil || page.shouldClearWaiting)) {

@@ -254,8 +254,14 @@ private fun SavedSessionList(sessions: SavedSessions) {
     var selected by remember { mutableStateOf<SessionPanel?>(null) }
     val page = selected
     if (sessions.unreadable) Text("Could not read your saved sessions.")
+    // Keep the last try here. A refusal takes the button away, and the reason must stay.
+    var tried by remember { mutableStateOf<SessionPanel?>(null) }
     sessions.pending?.let { pending ->
-        QuietButton("One room may be saved. Try again.") { pending.save() }
+        QuietButton("One room may be saved. Try again.", enabled = !pending.busy) { tried = pending; pending.save() }
+    }
+    tried?.let {
+        val said = if (it.busy) "Trying again." else it.note
+        if (said.isNotEmpty()) Text(said, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
     if (page != null) {
         BackHandler { selected = null }
