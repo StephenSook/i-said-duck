@@ -85,7 +85,11 @@ internal class OnlineCoach(
         }
     }
 
+    private var draftSave: Cancel? = null
+
     private fun save(room: CoachTicket?) {
+        draftSave?.invoke()
+        draftSave = null
         ticket = room
         saveFailed = !store.saveCoach(room)
     }
@@ -162,7 +166,10 @@ internal class OnlineCoach(
         val current = state.coachPage as? CoachPage.Writing ?: return
         words = sentence
         goals = answers
-        save(ticket?.withDraft(CoachDraft(current.roundId, current.scene.id, words, goals)))
+        ticket = ticket?.withDraft(CoachDraft(current.roundId, current.scene.id, words, goals))
+        // One write after the coach stops typing. Leaving the app writes at once.
+        draftSave?.invoke()
+        draftSave = after(400) { save(ticket) }
     }
 
     fun send(action: CoachAction) { live?.command(action) }
@@ -172,6 +179,7 @@ internal class OnlineCoach(
     fun active(value: Boolean) {
         if (value == active) return
         active = value
+        if (!value && draftSave != null) save(ticket)
         if (!value) live?.close()
         else if (state.status in listOf(Status.Joining, Status.Retrying, Status.Online)) live?.start()
         else checkTime()

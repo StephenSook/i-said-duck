@@ -15,7 +15,8 @@ class CoachTicket(
     private val origin: String, private val roomId: String, val coachToken: String,
     private val seatCodes: List<String>, val savedAt: Long, val match: Boolean = false,
     private val screenCode: String? = null,
-    val choices: List<CoachPage.Choice> = emptyList(),
+    // The list holds team names and counts, so it is never written to the phone.
+    @kotlinx.serialization.Transient val choices: List<CoachPage.Choice> = emptyList(),
     val taken: Set<Int> = emptySet(),
     val draft: CoachDraft? = null,
     private val offered: Set<Int>? = null,

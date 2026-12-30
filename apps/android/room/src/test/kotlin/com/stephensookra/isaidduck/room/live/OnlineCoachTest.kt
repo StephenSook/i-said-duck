@@ -210,9 +210,13 @@ class OnlineCoachTest {
         assertTrue(finished.screenLink == null)
         val edited = ticket.withLobby(emptyList(), setOf(2)).offering(1)
             .withDraft(CoachDraft("made-up", "made-up", "Stay here.", emptyList()))
+        val listed = ticket.withLobby(listOf(CoachPage.Choice("h", "Secret team", "Map", "attack", "Smoke",
+            com.stephensookra.isaidduck.room.Count(31, 50, "2026-08-01", "2026-08-02"))), emptySet())
+        assertEquals(1, listed.withDraft(null).offering(1).withMatch().choices.size)
+        assertFalse(Json.encodeToString(listed).contains("Secret team"))
         val reopened = Json.decodeFromString<CoachTicket>(Json.encodeToString(edited))
         assertEquals(listOf(3, 4, 5), reopened.unused.map { it.seat.number })
-        assertTrue(reopened.draft?.goals?.isEmpty() == true && reopened.draft?.words == "Stay here.")
+        assertTrue(reopened.draft?.goals.isNullOrEmpty() && reopened.draft?.words == "Stay here.")
         val saved = Json.parseToJsonElement(Json.encodeToString(ticket)).jsonObject
         assertEquals(keys[2], saved["screenCode"]?.jsonPrimitive?.content)
         assertEquals("https://example.org/screen#${keys[0]}.${keys[2]}", ticket.screenLink)

@@ -23,11 +23,13 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     }
 
     public struct Notes: Codable, Sendable {
+        /// The list holds team names and counts, so it is never written to the phone.
         public var choices: [CoachPage.Choice] = []
         public var offered: Set<Seat>?
         public var taken: Set<Seat>?
         public var draft: Draft?
         public var opened = Date.now
+        private enum CodingKeys: CodingKey { case offered, taken, draft, opened }
     }
     public var notes = Notes()
 

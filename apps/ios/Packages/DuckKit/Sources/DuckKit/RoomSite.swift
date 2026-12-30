@@ -25,7 +25,7 @@ public struct RoomSite: Sendable {
 
     Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it. The coach's device keeps the link and the delete key until then.
 
-    Keychain keeps your room key, round choices, seats taken, invites shown and unsent words and answers for up to 24 hours. A new room replaces an open one. Finished rooms stay until you save them, throw them away or the 24 hours end. If a save gets no answer, Keychain keeps that room for up to 24 hours and retries when you open the app. If the room closes first, you may lose the delete key. Up to four saves can wait. Forget rooms removes both.
+    Keychain keeps your room key, seats taken, invites shown and unsent words and answers for up to 24 hours. A new room replaces an open one. Finished rooms stay until you save them, throw them away or the 24 hours end. If a save gets no answer, Keychain keeps that room for up to 24 hours and retries when you open the app. If the room closes first, you may lose the delete key. Up to four saves can wait. Forget rooms removes both.
 
     Keychain holds a code and key for each seat in each room and the last link you used. It marks your seat if the last map came with the app. Keys have no time limit. The app removes a seat when it sees the room end. Tap Forget rooms to remove them all.
 

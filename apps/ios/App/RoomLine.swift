@@ -236,7 +236,12 @@ private struct Locked {
         guard case .writing(let current, _) = player.coachPage,
               current.id == round.id, current.scene.id == round.scene.id else { return }
         ticket?.notes.draft = CoachTicket.Draft(round, words: words, goals: goals)
-        saveCoach()
+        // One write after the coach stops typing. Leaving the app writes at once.
+        draftSave?.cancel()
+        draftSave = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            self?.saveCoach()
+        }
     }
 
     func offer(_ seat: Seat) {
@@ -245,10 +250,15 @@ private struct Locked {
         saveCoach()
     }
 
+    private var draftSave: Task<Void, Never>?
+
     private func saveCoach() {
+        draftSave?.cancel()
+        draftSave = nil
         guard let ticket else { return }
         guard let record = try? ticket.stored(match: player.hasMatch), Self.coachKey.write(record) else {
             saved.tell("Could not save this room. Keep the app open.")
+            return
         }
     }
 
@@ -269,6 +279,7 @@ private struct Locked {
     func handle(_ event: LiveSeat.Event) {
         defer { roundAlerts.update(left ? nil : player.drawingID) }
         timer?.cancel()
+        if case .pause = event, draftSave != nil { saveCoach() }
         #if DEBUG
         if !player.coaching, case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
            case .message(.view(let view)) = LiveSeat.frame(#"{"type":"view","view":\#(json)}"#) {
