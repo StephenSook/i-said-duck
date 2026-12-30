@@ -5,6 +5,7 @@ import { isOpening } from '../local/snapshot.ts'
 import { newRoom } from '../local/setup.ts'
 import { hasOpenPractice, type Step } from '../local/useSteps.ts'
 import { ExampleAnswers } from '../ui/SourceTag.tsx'
+import { introduce } from '../ui/focus.ts'
 import { useStill } from '../ui/motion.ts'
 import { Round } from './Solo.tsx'
 import './tour.css'
@@ -104,9 +105,16 @@ export function Tour() {
   const page = useRef<HTMLDivElement>(null)
   const scroll = useRef(0)
   const bar = useRef<HTMLElement>(null)
+  // A button that goes away takes the keyboard's place with it, so the place moves on.
+  const held = useRef(false)
   const done = index === cues.length
   const line = cues.slice(0, index).findLast(cue => cue.line)?.line
   const active = !ended && !ask && !done
+
+  useEffect(() => {
+    if (ended === 'stop') introduce(page.current!.querySelector<HTMLElement>('main')!, 'h1')
+    else if (done && held.current) bar.current?.querySelector('a')?.focus()
+  }, [ended, done])
 
   // Each new screen can shorten the scroll area. Only an extra scroll pauses playback.
   useLayoutEffect(() => {
@@ -141,6 +149,7 @@ export function Tour() {
       scroll.current = root.scrollTop
       observer.disconnect()
       clearTimeout(deadline)
+      held.current = !!bar.current?.contains(document.activeElement)
       move(index + 1)
       if (cue.line) skip(false)
     }
