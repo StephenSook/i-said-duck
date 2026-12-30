@@ -54,6 +54,11 @@ class CoachSessionTest {
     @Test fun refusedLostAndMalformedSavesCanRetry() {
         val refused = CoachSession(old)
         assertNotNull(refused.save())
+        for (wait in listOf(408, 429)) {
+            refused.receive(wait, true, response)
+            assertNotNull(refused.waiting)
+            assertNotNull(refused.save())
+        }
         refused.receive(403, true, response)
         assertNull(refused.save())
 

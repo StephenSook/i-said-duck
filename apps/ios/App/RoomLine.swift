@@ -103,6 +103,7 @@ private struct Locked {
         for item in items {
             guard let name = item[kSecAttrAccount as String] as? String else { continue }
             if ["last room", "damaged link", "damaged seat", "online coach"].contains(name) ||
+                name.hasPrefix("waiting session ") ||
                 name.wholeMatch(of: #/wss?://[^/]+/api/rooms/[a-zA-Z0-9_-]{22}/socket/#) != nil {
                 if !Locked(name: name).remove() { ok = false }
             }
@@ -398,6 +399,9 @@ private struct Locked {
             }
         } catch { unreadable = true }
     }
+
+    /// Forget rooms already took it out of the keychain. A save on its way may still answer, but it cannot come back here.
+    func forgetWaiting() { waiting = nil }
 
     func storeWaiting(_ page: CoachSession) -> Bool {
         guard let record = page.waiting else { return false }

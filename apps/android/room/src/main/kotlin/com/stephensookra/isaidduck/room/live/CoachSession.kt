@@ -91,7 +91,8 @@ class CoachSession private constructor(
             } else note = "The link may still work. Try deleting it again."
             return
         }
-        if (method == "POST" && status in 400..499 && json) {
+        // 408 and 429 only ask us to wait. The room may still be saved later.
+        if (method == "POST" && status in 400..499 && status != 408 && status != 429 && json) {
             ticket = null
             waiting = null
             shouldClearWaiting = true

@@ -83,6 +83,11 @@ import Testing
     @Test func refusedLostAndMalformedSavesCanRetry() throws {
         let refused = CoachSession(try ticket())
         #expect(refused.save() != nil)
+        for wait in [408, 429] {
+            refused.receive(wait, json: true, body: response())
+            #expect(refused.waiting != nil)
+            #expect(refused.save() != nil)
+        }
         refused.receive(403, json: true, body: response())
         #expect(refused.save()?.httpMethod == nil)
 

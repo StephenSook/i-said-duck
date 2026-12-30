@@ -112,7 +112,8 @@ public struct WaitingSession: Codable, Sendable, CustomStringConvertible, Custom
             } else { note = "The link may still work. Try deleting it again." }
             return
         }
-        if action == .save && (400...499).contains(status) && json {
+        // 408 and 429 only ask us to wait. The room may still be saved later.
+        if action == .save && (400...499).contains(status) && ![408, 429].contains(status) && json {
             ticket = nil
             waiting = nil
             shouldClearWaiting = true

@@ -27,3 +27,10 @@ When a room was saved, the phone kept its coach ticket only in memory. If the se
 
 - No simulator or emulator was started. The app was not run on a real phone, and live server behavior was not tested.
 - The protected storage behavior was tested by code review and Android app unit tests, not on physical devices.
+## After the agent
+
+- "Wait and try again" answers, 408 and 429, also threw the ticket away, because our own request said "any 4xx". Now they keep it. Both phones have a test for it.
+- "Forget rooms" on the iPhone left the waiting ticket behind. A security check found it. Now it goes with the other room keys, and `apps/ios/scripts/test-room-keys.sh` failed before the fix. The Android app has no such button.
+- We built the iPhone app again and ran both test sets again.
+
+Commits: 453c63da1748, HASH

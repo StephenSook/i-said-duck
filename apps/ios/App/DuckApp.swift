@@ -72,6 +72,7 @@ extension Content {
         line?.leave()
         line = nil
         LastRoom.clear(saved)
+        sessions.forgetWaiting()
         forgets += 1
     }
     private(set) var forgets = 0
