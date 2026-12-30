@@ -24,19 +24,27 @@ struct WriteLastLine: View {
     @State private var nearbyFault: Refusal?
     private var refusal: Refusal? { nearbyFinish == nil ? game.refusal : nearbyFault }
     private var redo: Bool { nearbyFinish == nil && game.room.needsNewCard }
-    private var canAssign: Bool { shown?.canAssign == true }
-    private var seats: [Seat] { nearbyFinish == nil ? Seat.allCases : shown?.answers.map(\.seat) ?? [] }
+    var online: RevealFacts?
+    var busy = false
+    private var result: GoalResult? { online?.result ?? shown?.result }
+    private var team: TeamPlan? { online?.team ?? shown?.team }
+    private var reason: String? {
+        if let online { return online.arrows.isEmpty ? emptyTitle : online.finishReason }
+        return shown == nil ? emptyTitle : shown?.reason
+    }
+    private var canAssign: Bool { online?.canAssign ?? (shown?.canAssign == true) }
+    private var seats: [Seat] { online?.arrows.map(\.seat) ?? (nearbyFinish == nil ? Seat.allCases : shown?.answers.map(\.seat) ?? []) }
     @FocusState private var focus: String?
     @AccessibilityFocusState private var spokenFocus: String?
 
-    private var together: Bool { shown?.team != nil && line.pickOne != true }
-    private var plan: LastLine { line.cardJob(shown?.team, pick: line.pickOne == true) }
+    private var together: Bool { team != nil && line.pickOne != true }
+    private var plan: LastLine { line.cardJob(team, pick: line.pickOne == true) }
 
     private var target: String? {
         guard let field = refusal?.field else { return nil }
         if field != "who" { return field }
         if let missing = plan.missingField, missing != "who" { return missing }
-        return shown?.result == .uncertain ? "seat" : "who"
+        return result == .uncertain ? "seat" : "who"
     }
 
     @ViewBuilder private func message(_ field: String) -> some View {
@@ -60,20 +68,20 @@ struct WriteLastLine: View {
                     Text(redo ? "The card rules changed. Make this card again." : Sentences.cardGuide)
                     if !canAssign {
                         if redo { Text(line.text) }
-                        Text(Sentences.unassigned(shown?.result ?? .missed, shown == nil ? emptyTitle : shown?.reason)).font(.strong)
-                    } else if shown?.result == .uncertain {
-                        Text("\(shown?.reason ?? TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
+                        Text(Sentences.unassigned(result ?? .missed, reason)).font(.strong)
+                    } else if result == .uncertain {
+                        Text("\(reason ?? TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
                     }
-                    if let team = shown?.team {
+                    if let team {
                         if together { Text(team.line + ".").font(.strong) }
                         Toggle("Give one player the job instead", isOn: Binding(
                             get: { line.pickOne == true }, set: { line.pickOne = $0 }
                         )).toggleStyle(CheckStyle())
                     }
-                    if canAssign && !together && shown?.result != .uncertain {
+                    if canAssign && !together && result != .uncertain {
                         input("who", "Who checks it?", $line.who)
                     }
-                    if canAssign && !together && !line.leftOpen && (shown?.result == .uncertain || line.assignedSeat == nil) {
+                    if canAssign && !together && !line.leftOpen && (result == .uncertain || line.assignedSeat == nil) {
                         Choice(name: Sentences.whichSeat, value: line.assignedSeat.map { "Seat \($0.rawValue)" } ?? Sentences.chooseSeat) {
                             ForEach(seats, id: \.self) { seat in
                                 Button("Seat \(seat.rawValue)") { line.who = "Seat \(seat.rawValue)" }
@@ -89,7 +97,7 @@ struct WriteLastLine: View {
                         input("when", "When?", $line.when)
                         input("skipIf", together ? "Change this if" : "Skip it if", $line.skipIf)
                     }
-                    if shown?.result != .met {
+                    if result != .met {
                         Toggle(Sentences.leaveOpen, isOn: $line.leftOpen).toggleStyle(CheckStyle())
                             .focused($focus, equals: "leftOpen")
                             .accessibilityFocused($spokenFocus, equals: "leftOpen")
@@ -119,7 +127,7 @@ struct WriteLastLine: View {
                     focus = target
                     spokenFocus = target
                 }
-            }.buttonStyle(.main)
+            }.buttonStyle(.main).disabled(busy)
         }
     }
 }

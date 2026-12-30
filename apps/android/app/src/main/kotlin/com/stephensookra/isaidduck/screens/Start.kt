@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stephensookra.isaidduck.BuildConfig
 import com.stephensookra.isaidduck.Card
 import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
@@ -73,7 +74,7 @@ fun Modifier.picture(words: String) = clearAndSetSemantics {
 }
 
 @Composable
-fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit) {
+fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit, online: () -> Unit = {}) {
     val context = LocalContext.current
     val original = writing.scene.id == game.first.scenes.first().scene.id
     val runs = remember(original, context) {
@@ -153,6 +154,7 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             QuietButton("Join a room", colour = Paint.ink, onClick = join)
             QuietButton("Play with no internet", colour = Paint.ink, onClick = host)
+            if (BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Coach a room online", colour = Paint.ink, onClick = online)
         }
         if (runs == null) Text(Recording.REFUSAL)
         else if (runs.isNotEmpty()) {

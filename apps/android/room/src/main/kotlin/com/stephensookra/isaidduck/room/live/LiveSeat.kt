@@ -34,6 +34,8 @@ data class SeatState(
     val guess: ClientMsg.Guess? = null,
     val canRejoin: Boolean = false,
     val finishedRound: LiveShown? = null,
+    val coachPage: CoachPage? = null,
+    val sending: Boolean = false,
 ) {
     val held get() = pending != null && status != Status.Online
 
@@ -93,8 +95,12 @@ class LiveSeat(
     private val finish: (SeatState) -> SeatState = { it },
     private val changed: (SeatState) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    coachToken: String? = null,
+    private val packedMaps: Set<String> = emptySet(),
+    match: Boolean = false,
 ) {
-    var state = initial
+    private val coaching = coachToken != null
+    var state = if (coaching) SeatState(token = coachToken) else initial
         private set(value) {
             field = value
             changed(value)
@@ -106,7 +112,8 @@ class LiveSeat(
     private var retry: Cancel? = null
 
     // The socket can stop before the screen does, including on the final card.
-    private var hasMatch = initial.view?.includesMatch() == true
+    var hasMatch = match || initial.view?.includesMatch() == true
+        private set
     private var cutoff: Cancel? = null
     val matchEnded get() = hasMatch && !mayShow(false, now())
     val matchTimeLeft get() = if (hasMatch) MATCH_ENDS - now() else Long.MAX_VALUE
@@ -129,7 +136,8 @@ class LiveSeat(
 
     fun start() {
         checkTime()
-        if (state.status == Status.Closed) return
+        if (state.status == Status.Closed || state.status == Status.Finished) return
+        if (coaching && state.status == Status.Online) state = state.copy(status = Status.Joining, sending = false)
         disconnect()
         val attempt = Attempt()
         current = attempt
@@ -151,8 +159,17 @@ class LiveSeat(
         old?.stop()
     }
 
+    fun command(action: CoachAction) {
+        if (!coaching || state.status != Status.Online || state.sending || current == null) return
+        checkTime()
+        if (!action.fits(state, now())) return
+        state = state.copy(sending = true, fault = null)
+        current?.say(action.text())
+    }
+
     // Each player step needs the previous answer first. Keep one action until the room confirms it.
     fun submit(action: ClientMsg) {
+        if (coaching) return
         val replace = state.held && state.pending is ClientMsg.Lock && action is ClientMsg.Lock
         if ((state.pending != null && !replace) || !action.fits(state.view)) return
         lockSends = 0
@@ -252,10 +269,35 @@ class LiveSeat(
         override fun message(text: String) {
             if (current !== this) return
             if (text == "pong") {
-                if (state.status == Status.Online && state.pending == null) answered()
+                if (state.status == Status.Online && state.pending == null && !state.sending) answered()
                 return
             }
-            when (val msg = serverMsg(text, ::unreadable) ?: return) {
+            val response = if (!coaching) serverMsg(text, ::unreadable) else {
+                when (val reply = coachReply(text) ?: return unreadable()) {
+                    is CoachReply.Welcome -> {
+                        if (welcomed || reply.token != state.token) return unreadable()
+                        answered()
+                        welcomed = true
+                        tries = 0
+                        expectAnswer()
+                        pingLater()
+                        return
+                    }
+                    is CoachReply.Private -> {
+                        if (!welcomed) return
+                        if (reply.page.includesMatch(packedMaps)) hasMatch = true
+                        checkTime()
+                        if (current !== this) return
+                        answered()
+                        missed = false
+                        state = state.copy(status = Status.Online, coachPage = reply.page, view = null,
+                            sending = false, fault = state.fault.takeIf { state.status == Status.Online })
+                        return
+                    }
+                    is CoachReply.Shared -> reply.message
+                }
+            }
+            when (val msg = response ?: return) {
                 is ServerMsg.Welcome -> {
                     if (welcomed || (state.seat != null && state.seat != msg.role)) return
                     answered()
@@ -273,7 +315,7 @@ class LiveSeat(
                     if (!welcomed) return end(Status.Failed, msg)
                     state = if (msg.field == "scene.madeUp") {
                         state.copy(view = null, pending = null, guess = null, fault = msg)
-                    } else state.copy(fault = msg, pending = null)
+                    } else state.copy(fault = msg, pending = null, sending = false)
                 }
                 is ServerMsg.Page -> {
                     val page = msg.view
@@ -317,7 +359,8 @@ class LiveSeat(
                         is View.Revealed -> state.guess?.takeIf { it.roundId == page.now.id }
                         else -> null
                     }
-                    state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess)
+                    state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess,
+                        coachPage = null, sending = false)
                     if (greeting && pending != null) send(pending)
                 }
             }

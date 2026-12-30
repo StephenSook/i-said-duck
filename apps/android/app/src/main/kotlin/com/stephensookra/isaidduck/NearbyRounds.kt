@@ -8,6 +8,7 @@ import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.LiveAnswer
 import com.stephensookra.isaidduck.room.live.LiveRound
 import com.stephensookra.isaidduck.room.live.Move
+import com.stephensookra.isaidduck.room.live.mark
 import java.time.Instant
 import java.util.UUID
 import kotlinx.serialization.json.*
@@ -36,17 +37,7 @@ internal fun savedSketch(text: String?): Sketch {
     )
 }
 
-private val marks = Goal.entries.associateWith { goal ->
-    buildJsonObject {
-        put("who", if (goal == Goal.OneClears) "one" else "any")
-        put("how", when (goal) {
-            Goal.OneClears -> "clear-with-ability"
-            Goal.GoAround -> "go-around"
-            Goal.Ignore -> "ignore"
-        })
-        put("grade", "best")
-    }
-}
+private val marks = Goal.entries.associateWith { it.mark() }
 
 internal fun goalText(goals: List<Goal>) = JsonArray(goals.map { marks.getValue(it) }).toString()
 

@@ -23,7 +23,8 @@ struct LiveRoom: View {
                     if player.canRejoin {
                         Text("Could not read the room.").font(.strong)
                     } else if let fault = player.fault {
-                        Fault(why: readable(fault.why), fix: readable(fault.fix))
+                        Fault(why: player.coaching ? fault.why : readable(fault.why),
+                              fix: player.coaching ? fault.fix : readable(fault.fix))
                     }
                     Drawn("loose_plug").aspectRatio(950 / 410, contentMode: .fit).frame(maxWidth: 320)
                 } footer: {
@@ -37,8 +38,10 @@ struct LiveRoom: View {
                 Page(tone: Look.sun) {
                     Text("This app cannot show this map.").font(.quote)
                     Button("Try again") { line.maps.retry() }.buttonStyle(.main)
-                    Text("If it fails again, ask the coach to open a new room.")
+                    Text(player.coaching ? "If it fails again, open a new room." : "If it fails again, ask the coach to open a new room.")
                 } footer: { EmptyView() }
+            } else if player.coaching {
+                OnlineCoach(line: line)
             } else if let seat = player.seat, let view = player.view {
                 screen(view, seat: seat)
             } else {
@@ -47,12 +50,15 @@ struct LiveRoom: View {
                 } footer: { EmptyView() }
             }
         }
-        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice, live: line))
+        .modifier(RoomExtras(player: player.coaching || player.status == .stopped ? nil : player.view?.notice, live: line))
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             if player.hasMatch { line.handle(.tick) }
+        }
+        .onChange(of: player.fault) { _, fault in
+            if let fault, player.coaching { AccessibilityNotification.Announcement(fault.why + " " + fault.fix).post() }
         }
         .onDisappear { line.handle(.pause) }
     }
@@ -168,7 +174,8 @@ struct LiveBar: View {
                 }.buttonStyle(.quiet)
             }
             if let fault = line.player.fault, line.player.status != .stopped {
-                Fault(why: readable(fault.why), fix: readable(fault.fix))
+                Fault(why: line.player.coaching ? fault.why : readable(fault.why),
+                      fix: line.player.coaching ? fault.fix : readable(fault.fix))
             }
         }
     }
@@ -177,11 +184,13 @@ struct LiveBar: View {
 private struct LiveReveal: View {
     let now: LiveShown
     let before, control: LiveShown?
-    let seat: Seat
+    let seat: Seat?
     let floor: LiveMap
     let guess: LiveSeat.Guess?
     @Environment(RoomLine.self) private var line
     @State private var table = false
+    @State private var finishing = false
+    @State private var plan = LastLine()
     @State private var position: Double?
 
     private func earlierFacts(_ shown: LiveShown) -> RevealFacts? {
@@ -195,11 +204,18 @@ private struct LiveReveal: View {
         let same = control.flatMap(earlierFacts)
         let change = first.map { jobChange($0, facts, control: same) }
         Group {
-            if table {
+            if finishing {
+                WriteLastLine(shown: nil, line: $plan, nearbyFinish: { job in
+                    if let seat = job.assignedSeat, now.missing.contains(seat) {
+                        throw Refusal(field: "who", why: "Choose only seats that answered.", fix: "Choose one seat.")
+                    }
+                    line.handle(.command(.finish(now.round.id, job)))
+                }, nearbyBack: { finishing = false }, online: facts, busy: line.busy)
+            } else if table {
                 TableScreen(table: clock, solo: false) { table = false }
             } else {
                 Page(tone: Look.paleSky) {
-                    RevealBoard(now: facts, me: seat, guess: guess, clock: clock, position: $position) {
+                    RevealBoard(now: facts, me: seat, onlineCoach: line.player.coaching, guess: guess, clock: clock, position: $position) {
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }
@@ -207,6 +223,13 @@ private struct LiveReveal: View {
                         Text(change).font(.quote)
                         earlier("Before", first)
                         if let same { earlier("Same words again", same) }
+                    }
+                    if line.player.coaching {
+                        if now.round.id != "round-6" {
+                            Button("Change the words") { line.handle(.command(.next(now.round.id))) }
+                                .buttonStyle(.main).disabled(line.busy)
+                        }
+                        Button("Finish") { finishing = true }.buttonStyle(.quiet)
                     }
                 } footer: { EmptyView() }
             }
@@ -289,5 +312,110 @@ struct OneWord: View {
 
     private func say(_ basis: Reason.Basis) {
         if let word, !busy { submit(Reason(word: word, basis: basis, feel: allowsFeel ? feel : nil)) }
+    }
+}
+
+private extension RoomLine {
+    var busy: Bool { player.status != .online || player.waiting }
+}
+
+private struct OnlineCoach: View {
+    let line: RoomLine
+    @State private var selected: Seat?
+
+    @ViewBuilder var body: some View {
+        switch line.player.coachPage {
+        case .lobby(let seats, let habits):
+            Page(tone: Look.paleSky, maxWidth: 760) {
+                Title(text: "Open the five seats")
+                Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
+                ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
+                    if !line.busy, let link = line.ticket?.link(place) {
+                        let n = place.seat.rawValue
+                        VStack(alignment: .leading, spacing: 8) {
+                            ShareLink(item: link, preview: SharePreview("Join the room")) {
+                                Text("Share seat \(n)")
+                            }.buttonStyle(.quiet)
+                            Button(selected == place.seat ? "Hide code" : "Show code for seat \(n)") {
+                                selected = selected == place.seat ? nil : place.seat
+                            }.buttonStyle(.quiet)
+                            if selected == place.seat { SeatCode(text: link.absoluteString, number: n) }
+                        }.card()
+                    }
+                }
+                if seats.contains(where: { !$0.joined }) { Text("Share seats before you pick a round.") }
+                Text("Pick a round").font(.quote).accessibilityAddTraits(.isHeader)
+                ForEach(habits) { choice in
+                    Button {
+                        line.handle(.command(.pick(choice.id)))
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text("\(choice.team), \(choice.map), \(choice.side), \(choice.ability)")
+                            Text("\(choice.early.share), \(choice.early.dates)").font(.small)
+                        }
+                    }.buttonStyle(.main).disabled(line.busy)
+                }
+                if habits.isEmpty { Text("No round is ready.") }
+            } footer: { EmptyView() }
+        case .writing(let round, let before):
+            OnlineWords(line: line, round: round, before: before).id(round.id)
+        case .waiting(let round, let locked, let said, let from):
+            Page(tone: Look.paleSky, maxWidth: 760, waitingForRoom: true) {
+                Title(text: "\(locked) of 5 locked")
+                Text(round.wording).font(.quote)
+                Text("\(said) of \(locked) said why.")
+                if locked < 5 { Text("You can show it when all five lock, or after 30 seconds.") }
+            } footer: {
+                TimelineView(.explicit([Date.now, from].sorted())) { context in
+                    Button("Show the arrows") { line.handle(.command(.reveal(round.id))) }
+                        .buttonStyle(.main).disabled(line.busy || (locked < 5 && context.date < from))
+                }
+            }
+            .onChange(of: locked) { AccessibilityNotification.Announcement("\(locked) of 5 locked").post() }
+        case nil:
+            if case .revealed(let now, let before, let control) = line.player.view, let floor = line.maps.current {
+                LiveReveal(now: now, before: before, control: control, seat: nil, floor: floor, guess: nil)
+                    .id(now.round.id)
+            } else if case .finished(let all, let card, _) = line.player.view {
+                RoomCard(title: "Your last line", words: all, feelLine: card.feelLine)
+            } else {
+                Page(tone: Look.sun) { ProgressView("Joining") } footer: { EmptyView() }
+            }
+        }
+    }
+}
+
+private struct OnlineWords: View {
+    let line: RoomLine
+    let round: Round
+    let before: LiveShown?
+    @State private var sentence: String?
+    @State private var goals: [Goal]?
+
+    var body: some View {
+        let words = sentence ?? before?.round.wording ?? ""
+        let marks = goals ?? before?.goals ?? [.oneClears]
+        Page(tone: Look.paleSky) {
+            SideBySide {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let world = line.maps.current?.world {
+                        MapPicture(world: world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here")
+                            .accessibilityElement().accessibilityLabel("They set up at \(world.nearestPlace(to: round.notes.middle)).")
+                    }
+                    MapSource(madeUp: round.scene.madeUp)
+                    Text(round.notes.text)
+                    Text("\(round.notes.early.share), \(round.notes.early.dates)").font(.small)
+                }.card()
+            } right: {
+                VStack(alignment: .leading, spacing: 12) {
+                    SentenceField(name: before == nil ? "Your sentence" : "Change the words",
+                                  text: Binding(get: { words }, set: { sentence = $0 }))
+                    GoalChoices(goals: Binding(get: { marks }, set: { goals = $0 }), sentence: words, practice: false)
+                }.card()
+            }
+        } footer: {
+            Button("Start the round") { line.handle(.command(.seal(round.id, words, marks))) }
+                .buttonStyle(.main).disabled(line.busy || words.isEmpty || marks.isEmpty)
+        }
     }
 }

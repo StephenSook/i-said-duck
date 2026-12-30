@@ -1,0 +1,157 @@
+package com.stephensookra.isaidduck.room.live
+
+import com.stephensookra.isaidduck.room.Goal
+import com.stephensookra.isaidduck.room.LastLine
+import kotlinx.serialization.json.Json
+import kotlin.test.*
+
+class OnlineCoachTest {
+    private lateinit var events: Events
+    private var wall = MATCH_ENDS - 1
+    private val sent = mutableListOf<String>()
+    private val timers = mutableMapOf<Long, () -> Unit>()
+    private fun after(ms: Long, run: () -> Unit): Cancel {
+        timers[ms] = run
+        return { timers.remove(ms) }
+    }
+    private val desk = LiveSeat("", ::after, {
+        events = it
+        object : Line {
+            override fun send(text: String) = sent.add(text)
+            override fun close() {}
+        }
+    }, coachToken = "made-up-token-3", packedMaps = setOf("Teapot"), now = { wall })
+
+    private fun join() {
+        desk.start()
+        events.open()
+        events.message(fixture("welcome").replace("\"role\":3", "\"role\":\"coach\""))
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun refusalSurvivesView() {
+        join()
+        events.message(fixture("view-writing"))
+        events.message(fixture("refused"))
+        events.message(fixture("view-writing"))
+        assertEquals("The words changed after you drew this.", desk.state.fault?.why)
+        assertEquals("Read the new words and draw again.", desk.state.fault?.fix)
+    }
+
+    @Test fun reconnectAndExpiry() {
+        join()
+        events.message(fixture("view-lobby-coach"))
+        assertEquals(Status.Online, desk.state.status)
+        assertFalse(desk.hasMatch)
+        events.lost(4010)
+        timers.getValue(1000).invoke()
+        events.open()
+        assertTrue(sent.size == 2 && sent.first() == sent.last())
+        events.message(fixture("welcome").replace("\"role\":3", "\"role\":\"coach\""))
+        events.message(fixture("view-writing").replace("\"madeUp\":true", "\"madeUp\":false"))
+        events.lost()
+        wall = MATCH_ENDS
+        desk.checkTime()
+        assertTrue(desk.matchEnded)
+        assertNull(desk.state.token)
+    }
+
+    @Test fun onlyCounts() {
+        join()
+        events.message(fixture("view-revealed-compare").replace("\"basis\":", "\"feel\":\"sure\",\"basis\":"))
+        val view = assertIs<View.Revealed>(desk.state.view)
+        for (round in listOfNotNull(view.now, assertNotNull(view.before), view.control)) {
+            assertTrue(round.reasons.all { it.reason.feel == null })
+        }
+        assertEquals(1, view.now.feelCount?.sure)
+    }
+
+    @Test fun buttons() {
+        val id = "made-up-round-1"
+        val plan = LastLine("Seat 1", "drone", "before the entry", "the kettle is already clear")
+        val cases = listOf(
+            Triple("lobby-coach", "pick", CoachAction.Pick("made-up-habit-1")),
+            Triple("writing", "seal", CoachAction.Seal(id, "Someone clear the kettle first.", listOf(Goal.OneClears, Goal.GoAround))),
+            Triple("coach-waiting", "reveal", CoachAction.Reveal(id)),
+            Triple("revealed", "next", CoachAction.Next(id)),
+            Triple("revealed", "finish", CoachAction.Finish(id, plan)),
+        )
+        join()
+        for ((page, name, action) in cases) {
+            events.message(fixture("view-$page"))
+            sent.clear()
+            desk.command(action)
+            desk.command(action)
+            // All three web checkboxes mark best.
+            val expected = fixture(name, "client").replace("\"fine\"", "\"best\"")
+            assertEquals(1, sent.size, name)
+            assertEquals(Json.parseToJsonElement(expected), Json.parseToJsonElement(sent.single()))
+        }
+    }
+
+    @Test fun neverReplayOldWords() {
+        join()
+        events.message(fixture("view-writing"))
+        val seal = CoachAction.Seal("made-up-round-1", "Go around.", listOf(Goal.GoAround))
+        desk.command(seal)
+        assertEquals(2, sent.size)
+        desk.close()
+        sent.clear()
+        join()
+        events.message(fixture("view-writing-again"))
+        desk.command(seal)
+        assertEquals(1, sent.size)
+        val page = assertIs<CoachPage.Writing>(desk.state.coachPage)
+        assertEquals("made-up-round-2", page.roundId)
+        assertEquals("made-up-round-1", page.before?.id)
+    }
+    @Test fun shareOnlyOpenSeats() {
+        val keys = (0..7).map { it.toString().repeat(22) }
+        val site = "https://example.org"
+        val ticket = CoachTicket(site, keys[0], keys[1], keys.drop(3), wall)
+        val seat = View.Lobby.Place(com.stephensookra.isaidduck.room.Seat(1), false, keys[3])
+        val player = assertNotNull(appInvite(assertNotNull(ticket.link(seat)), site))
+        assertTrue(player.socket == ticket.invite.socket && player.code == keys[3])
+        assertNull(ticket.link(seat.copy(joined = true)))
+        assertNull(ticket.link(seat.copy(code = keys[1])))
+        assertFalse(ticket.valid("https://example.net", wall))
+        assertFalse(ticket.valid(site, wall + 86_400_000L))
+    }
+
+    @Test fun closedRoomClearsLobby() {
+        join()
+        events.message(fixture("view-lobby-coach"))
+        assertTrue(desk.state.coachPage is CoachPage.Lobby)
+        events.lost(4004)
+        assertEquals(Status.Closed, desk.state.status)
+        assertNull(desk.state.coachPage)
+        assertNull(desk.state.token)
+    }
+
+    @Test fun waitsForRevealAndStopsAtCard() {
+        join()
+        events.message(fixture("view-coach-waiting"))
+        val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
+        wall = page.opensAt - 1
+        desk.command(CoachAction.Reveal(page.round.id))
+        assertEquals(1, sent.size)
+        wall++
+        desk.command(CoachAction.Reveal(page.round.id))
+        assertEquals(2, sent.size)
+        events.message(fixture("view-revealed"))
+        events.message(fixture("view-finished"))
+        assertEquals(Status.Finished, desk.state.status)
+        assertNull(desk.state.token)
+        desk.command(CoachAction.Next(page.round.id))
+        assertEquals(2, sent.size)
+    }
+
+    @Test fun oldWritingHidesConfidence() {
+        join()
+        events.message(fixture("view-writing-again").replace("\"basis\":", "\"feel\":\"sure\",\"basis\":"))
+        val page = assertIs<CoachPage.Writing>(desk.state.coachPage)
+        val before = assertNotNull(page.before)
+        assertEquals(1, before.feelCount?.sure)
+        assertTrue(before.reasons.all { it.reason.feel == null })
+    }
+}

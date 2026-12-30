@@ -11,17 +11,6 @@ private func object(_ value: some Encodable) throws -> Any {
     try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
 }
 
-private extension Goal {
-    var fields: [String: String] {
-        let how = switch self {
-        case .oneClears: "clear-with-ability"
-        case .goAround: "go-around"
-        case .ignore: "ignore"
-        }
-        return ["how": how, "who": self == .oneClears ? "one" : "any", "grade": "best"]
-    }
-}
-
 /// Keep the complete local scene. The display types omit fields like floor and quality.
 public struct NearbyExample {
     private let content: Content

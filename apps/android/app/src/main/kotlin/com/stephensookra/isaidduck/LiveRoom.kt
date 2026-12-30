@@ -199,6 +199,19 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
         return seats.firstOrNull { link == null || it.link == link }
     }
 
+    fun savedCoach(site: String): CoachTicket? {
+        val text = prefs.getString("coach", null) ?: return null
+        val ticket = runCatching { Json.decodeFromString<CoachTicket>(text) }.getOrNull()
+        if (ticket != null && ticket.valid(site, now())) return ticket
+        saveCoach(null)
+        return null
+    }
+
+    @SuppressLint("UseKtx")
+    fun saveCoach(ticket: CoachTicket?): Boolean = CompletableFuture.supplyAsync({
+        runCatching { prefs.edit().putString("coach", ticket?.let { Json.encodeToString(it) }).commit() }.getOrDefault(false)
+    }, seatWrites).join()
+
     fun instructions(): Instructions? {
         expire()
         return last
@@ -287,6 +300,15 @@ internal class LiveRoom : ViewModel() {
     private var seats: SeatStore? = null
     fun store(context: Context) = seats ?: SeatStore(context.applicationContext).also { seats = it }
 
+    var coach by mutableStateOf<OnlineCoach?>(null)
+        private set
+
+    fun hostOnline(context: Context, content: Content) {
+        if (coach == null && BuildConfig.ROOM_SITE.isNotBlank()) {
+            coach = OnlineCoach(store(context), content, dial)
+        }
+    }
+
     var session by mutableStateOf<Session?>(null)
     var link by mutableStateOf("")
 
@@ -313,6 +335,8 @@ internal class LiveRoom : ViewModel() {
     }
 
     fun leave() {
+        coach?.close()
+        coach = null
         incoming = null
         session?.close()
         session = null

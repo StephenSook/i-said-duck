@@ -94,7 +94,7 @@ internal fun LivePages(content: Content, nearby: (String) -> Unit = {}, back: ()
 internal fun LiveBar(state: SeatState, back: () -> Unit) {
     val status = when (state.status) {
         Status.Joining -> "Joining"
-        Status.Online -> if (state.pending != null) "Sending" else "Connected"
+        Status.Online -> if (state.pending != null || state.sending) "Sending" else "Connected"
         Status.Retrying -> if (state.held) "Offline. Will send when back." else "Reconnecting"
         Status.Closed -> "Room closed"
         Status.Elsewhere -> "This seat is open elsewhere."
@@ -354,7 +354,7 @@ internal fun OneWord(id: String, choices: List<String>, room: ReasonRoom, send: 
 }
 
 @Composable
-private fun LiveReveal(
+internal fun LiveReveal(
     maps: LiveMaps, content: Floor, view: View.Revealed, seat: Seat?, guess: ClientMsg.Guess?, position: MutableDoubleState, openTable: () -> Unit,
 ) {
     val now = view.now
