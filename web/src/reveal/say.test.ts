@@ -1,4 +1,4 @@
-import type { Answer, Point, Seat } from '@duck/contracts'
+import type { Answer, Point, Seat, Shown } from '@duck/contracts'
 import { readArrows } from '@duck/reader'
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
@@ -162,4 +162,20 @@ it('says who took each word this way and who chose a move', () => {
     { seat: 5, reason: reason('clear', 'chose-it') },
   ] })).toEqual(['"clear": Seats 1 and 3 took it this way. Seat 2 chose this move.', '"somebody": Seat 4 chose this move.'])
   expect(wordLines({ answers, reasons: [] })).toEqual([])
+})
+it('a drone at the very edge of its reach never sounds certain', () => {
+  // The spot starts at x = 20 and a drone finds things within 3 m. 17 is the edge.
+  const cast = (seat: Seat, x: number, ability: string): Answer => ({ ...go(seat, x, 3), stamp: { ability, at: 1 } })
+  const goals: Shown['goals'] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
+  const drawn = (x: number) => {
+    const answers = [cast(1, x, 'Drone'), cast(2, 18.5, 'Smoke'), cast(3, 18.5, 'Smoke')]
+    return { answers, reading: readArrows(answers, spot, goals, 10), entryAt: 10, goals, notes: { spot, spotLevel: 0 }, habit: gone } as unknown as Shown
+  }
+  const edge = drawn(17), clear = drawn(18.5)
+  expect(edge.reading.sure).toBe(true)
+  expect(spotLine(edge)).toBe('Too close to call.')
+  expect(openLine(edge.reading, edge)).toBe('')
+  expect(spentLine(edge)).toBeNull()
+  expect(openLine(clear.reading, clear)).toMatch(/^The spot /)
+  expect(spentLine(clear)).toContain('spent where this habit has stopped')
 })

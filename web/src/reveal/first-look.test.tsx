@@ -52,6 +52,28 @@ it('offers a follow button only for seats with a path', () => {
   expect(rows).toContain('<th>5</th><td colSpan="3">No answer</td>')
 })
 
+it('the table never sounds certain when a drone is at the very edge of its reach', () => {
+  const table = (x: number, coachReading?: Shown['coachReading']) => {
+    const s = round()
+    s.notes = { ...s.notes, spot: [{ x: 10, y: 0 }, { x: 16, y: 0 }, { x: 16, y: 6 }, { x: 10, y: 6 }] }
+    s.entryAt = 2
+    s.goals = [{ how: 'clear-with-ability', who: 'one', grade: 'best' }]
+    s.answers = s.answers.slice(0, 3).map((a, i) => ({
+      ...a, hold: undefined, leaveAt: 0, endLevel: 0, path: [{ x: (i ? 8.5 : x) - 5, y: 3 }, { x: i ? 8.5 : x, y: 3 }], stamp: { ability: i ? 'Smoke' : 'Drone', at: 1 },
+    }) as typeof a)
+    s.reading = readArrows(s.answers, s.notes.spot, s.goals, s.entryAt)
+    expect(s.reading.sure).toBe(true)
+    return text(render(<TableView world={sample.world} shown={coachReading ? { ...s, coachReading } : s} at={2} onAt={vi.fn()} still />))
+  }
+  const edge = table(7)
+  expect(edge.match(/Too close to call/g)).toHaveLength(2)
+  expect(edge).not.toMatch(/ Covered | Open \d|Time open/)
+  expect(table(8.5)).toContain('Time open')
+  expect(table(8.5)).not.toContain('Too close to call')
+  expect(table(7, [1])).toContain('Seat 1')
+  expect(table(7, [1])).not.toContain('Too close to call')
+})
+
 it('credits the same agent on the practice start and the table', () => {
   const content = practiceContent(ourTurret)
   const view = viewFor('coach', newRoom(content))
