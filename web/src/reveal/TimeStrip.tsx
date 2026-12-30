@@ -29,7 +29,7 @@ export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'> & Pa
   const lead = s.entryAt - first.at
   const gapWords = (seconds: number) => seconds < 1 ? 'less than 1 s' : sec(seconds)
   const near = s.scene ? about(s.scene) : ''
-  const entry = lead === 0 ? near + 'as the first attacker goes in' : `${Math.abs(lead) < 1 ? '' : near}${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the first attacker goes in`
+  const entry = lead === 0 || (near && Math.abs(lead) < 1) ? (near ? 'around when' : 'as') + ' the first attacker goes in' : `${near}${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the first attacker goes in`
   const passes = (t: Tick) => s.notes && !inSpot(s.answers.find(a => a.seat === t.seat)!.path.at(-1)!, s.notes.spot)
   const gap = next ? ` Seat ${next.seat} ${passes(next) ? 'passes the spot' : 'comes'} ${gapWords(next.at - first.at)} later.` : ''
   const through = tied.filter(passes).map(t => t.seat)
@@ -72,6 +72,7 @@ export function TimeStrip({ shown, at, alone = false }: { shown: LocalShown; at?
       </div>
       <span className="text-sm font-bold">0 s</span>
       <figcaption className="grid gap-1 text-base">
+        <span className="sr-only">The first attacker goes in at {about(shown.scene)}{Math.round(shown.entryAt)} s.</span>
         {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
         <b>{shown.coachReading || !sure ? 'Times follow the drawn paths.' : firstLine(shown)}</b>
         {all.some(t => !t.there) && <span>{all.some(t => t.there)

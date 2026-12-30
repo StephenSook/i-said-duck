@@ -45,7 +45,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     if (old && Array.isArray(old.path) && old.path.length <= constants.maxPoints &&
       old.path.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && inWorld(p, world)) &&
       Array.isArray(old.strokes) && old.strokes.every(Number.isFinite) && typeof old.hold === 'boolean' &&
-      typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at ?? 1, old.level].every(Number.isFinite)) return old
+      typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at ?? 1, old.level].every(Number.isFinite))
+      // Before we chose the place of a tool, every drawing said the end. With no tool, that was nobody's choice.
+      return old.ability ? old : { ...old, at: null }
     return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: null, level: me.level }
   })
   const [saved, setSaved] = useState(true)
@@ -71,8 +73,10 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   }
   useEffect(() => { if (slot && touched.current) setSaved(keep(slot, pad)) }, [slot, pad])
 
+  const latest = useRef(pad)
+  latest.current = pad
   const { path, hold, leaveAt, ability, level } = pad
-  const at = pad.at ?? (ability ? toolAt(path, round.notes.spot) : 1)
+  const at = pad.at ?? (ability && level === round.notes.spotLevel ? toolAt(path, round.notes.spot) : 1)
   const limits = { topSpeed: constants.topSpeed, roundEndsAt }
   const draft: Draft = hold
     ? { path: [start], leaveAt: 0, stamp: ability ? { ability, at: 0 } : null, endLevel: me.level, hold: true }
@@ -164,7 +168,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     </MapView>
   </div>
   const ghost = hints.show ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
-  const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
+  const levels = [...new Set([round.notes.spotLevel, ...world.places.map((p) => p.level)])].sort((a, b) => a - b)
   const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || hints.hint
 
   return (
@@ -240,9 +244,11 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
               <select aria-label="No drawing? Choose a place" id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={async (e) => {
                 const chosen = all.find((p) => p.name === e.target.value)!
                 // Finding a walk is not part of opening the page.
-                const path = chosen.routeFrom?.[seat] ?? await import('../map/route.ts').then(m => m.route(start, chosen.at, world), () => [])
-                if (path.length > 1) change({ place: chosen.name, path, strokes: [], hold: false, level: chosen.level })
-                else setHint(BEHIND)
+                const path = chosen.routeFrom?.[seat] ?? await import('../map/route.ts').then(m => m.route(start, chosen.at, world), () => null)
+                if (!path) return setHint('This walk did not load. Choose it again.')
+                if (path.length < 2) return setHint(path.length ? 'Already there. Stay here instead.' : BEHIND)
+                // A newer drawing or choice wins over a walk that took a while to load.
+                if (latest.current === pad) change({ place: chosen.name, path, strokes: [], hold: false, level: chosen.level })
               }}>
                 <option value="" disabled>Where to?</option>
                 {all.map((p) => <option key={p.name}>{p.name}</option>)}

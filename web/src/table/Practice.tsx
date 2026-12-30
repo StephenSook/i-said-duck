@@ -11,7 +11,7 @@ import { introduce } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
-import { nice } from '../ui/words.ts'
+import { about, nice } from '../ui/words.ts'
 import { practice } from './practice.ts'
 import { TableView } from './TableView.tsx'
 
@@ -80,7 +80,7 @@ function PracticeRound({ content, record }: { content: Content; record: Practice
         introduce(document.querySelector('main')!)
         window.scrollTo(0, 0)
       }}>
-        <p className="mb-4 text-2xl font-black">Cover the spot before we go in at {record.entryAt} s.</p>
+        <p className="mb-4 text-2xl font-black">Cover the spot before we go in at {about(record.scene)}{record.entryAt} s.</p>
         <div className="grid items-start gap-4 md:grid-cols-[1.4fr_1fr]">
           <MapView world={world} scene={record.scene} label={describe(world, record.scene, record.spot)} clear={record.spot}>
             <Spot points={record.spot} word="The spot" />

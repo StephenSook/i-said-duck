@@ -1,4 +1,5 @@
 import type { Draft, SavedSession, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
+import { pointAlong } from '@duck/reader'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
@@ -250,6 +251,12 @@ function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void
 }
 
 const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
+/** Two paths of other lengths can use a tool at the same point, so compare the points and not the shares. */
+export function otherPoint(a: Draft, b: Draft) {
+  if (!a.stamp || !b.stamp) return false
+  const [p, q] = [pointAlong(a.path, a.stamp.at), pointAlong(b.path, b.stamp.at)]
+  return a.endLevel !== b.endLevel || Math.hypot(p.x - q.x, p.y - q.y) > 0.5
+}
 
 export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
   const round = session.rounds.at(-1)!
@@ -298,7 +305,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
         {old ? <p className="m-0">
           Seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
           {mine.leaveAt !== old.leaveAt && `You left at ${mine.leaveAt} s. They left at ${old.leaveAt} s. `}
-          {ability(mine) === ability(old) && mine.stamp?.at !== old.stamp?.at && 'You used the ability at different points.'}
+          {ability(mine) === ability(old) && otherPoint(mine, old) && 'You used the ability at different points.'}
         </p> : round.seats.some(s => s.seat === seat && s.state === 'no-answer') && <p className="m-0">Seat {seat} did not answer.</p>}
       </section>
     </div>

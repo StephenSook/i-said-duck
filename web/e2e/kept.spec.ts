@@ -101,3 +101,29 @@ test('the page with every screen prints the card alone, on one page', async ({ p
   const pdf = (await page.pdf({ format: 'Letter' })).toString('latin1')
   expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
 })
+
+test('a drawing kept before we chose the place of a tool still sends a drone to the spot', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await seat(page, 1)
+  await pick(page, 'The corner')
+  await lock(page).click()
+  await seat(page, 2)
+  await pick(page, 'Top stairs')
+  // The older page wrote the end of the path for everybody.
+  expect(await page.evaluate(() => {
+    let changed = 0
+    for (const store of [localStorage, sessionStorage]) for (const key of Object.keys(store)) {
+      const text = store.getItem(key)!
+      if (!text.includes('"at":null')) continue
+      store.setItem(key, text.replaceAll('"at":null', '"at":1'))
+      changed++
+    }
+    return changed
+  })).toBeGreaterThan(0)
+  await page.reload()
+  await seat(page, 2)
+  await expect(page.getByLabel(/No drawing/).locator('option:checked')).toHaveText('Top stairs')
+  await page.getByLabel(/Use an ability/).selectOption('Drone')
+  await expect(page.getByText(/Where on your path\?/)).toContainText('% of the way')
+})

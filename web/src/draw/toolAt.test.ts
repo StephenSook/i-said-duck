@@ -13,12 +13,16 @@ it('uses the tool where the path passes the spot when the site name is out of re
   const past = walk([70, 20], [32.9, 20])
   expect(inSpot(past[1]!, spot, constants.abilityReach)).toBe(false)
   const at = toolAt(past, spot)
-  expect(at).toBe(0.8)
+  expect(at).toBeCloseTo(30 / 37.1)
   expect(inSpot(pointAlong(past, at), spot, constants.abilityReach)).toBe(true)
 })
 
+it('keeps its place on the map when the path goes on, however long the path is', () => {
+  for (const x of [30, 0, -60, -200]) expect(pointAlong(walk([70, 20], [x, 20]), toolAt(walk([70, 20], [x, 20]), spot)).x).toBeCloseTo(40)
+})
+
 it('keeps the end when the end is safely in reach, and when the path never comes near', () => {
-  expect(toolAt(walk([70, 20], [41, 20]), spot)).toBe(1)
+  expect(toolAt(walk([70, 20], [36, 20]), spot)).toBe(1)
   expect(toolAt(walk([70, 20], [70, 60]), spot)).toBe(1)
   expect(toolAt([], spot)).toBe(1)
   expect(toolAt(walk([70, 20], [32, 20]), [])).toBe(1)
