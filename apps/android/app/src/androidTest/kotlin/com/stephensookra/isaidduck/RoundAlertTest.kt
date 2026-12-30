@@ -60,6 +60,10 @@ class RoundAlertTest {
         assertTrue("The same round alerted twice", shown().isEmpty())
         alerts.update(RoomProgress(drawing = "two"))
         assertEquals(1, shown().size)
+        // The line can drop during one round and come back during the next, with the old alert still there.
+        alerts.update(RoomProgress(drawing = "three"))
+        assertEquals("The next round replaced the alert without a sound", 0,
+            shown().single().flags and Notification.FLAG_ONLY_ALERT_ONCE)
         alerts.background(false)
         assertTrue("It stayed after the player came back", shown().isEmpty())
     }

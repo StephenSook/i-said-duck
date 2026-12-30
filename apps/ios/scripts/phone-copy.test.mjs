@@ -95,6 +95,8 @@ test('a round tap can reopen a saved seat without a player link on the Lock Scre
   assert.ok(widget.includes('.widgetURL('))
   const game = read('../App/DuckApp.swift')
   assert.ok(game.includes('LastRoom.link(') && game.includes('player.comeBack('))
+  // The join page opens by itself when a nearby seat is saved. Only a room that is running may stop the tap.
+  assert.ok(game.includes('guard game.line == nil, game.nearby == nil, !game.hosting, let alert = game.lastAlert'))
   const alerts = read(app + 'RoomAlerts.kt')
   assert.ok(alerts.includes('.setContentText(notices.body)'))
   assert.ok(read(app + 'MainActivity.kt').includes('roundTap('))

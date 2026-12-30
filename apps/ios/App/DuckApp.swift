@@ -282,7 +282,8 @@ struct Loop: View {
     private func receive(_ url: URL) {
         if url.scheme == "isaidduck", url.host == "round" {
             // A running room already shows the latest view. Restore only our own last activity.
-            guard !game.joining, let alert = game.lastAlert, alert.roundURL == url else { return }
+            guard game.line == nil, game.nearby == nil, !game.hosting, let alert = game.lastAlert,
+                  alert.roundURL == url else { return }
             game.lastAlert = nil
             if let file = alert.nearbyFile {
                 let player = PlayerRoom()

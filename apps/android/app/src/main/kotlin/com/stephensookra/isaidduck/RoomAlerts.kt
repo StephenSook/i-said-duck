@@ -100,7 +100,7 @@ internal class RoomAlerts(private val nearby: Boolean = false) {
             .setContentText(notices.body)
             .setContentIntent(back)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(id != ROUND)
             .setShowWhen(false)
             .setLocalOnly(true)
             .setAutoCancel(notices.body == null)
