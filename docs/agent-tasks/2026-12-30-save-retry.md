@@ -33,4 +33,4 @@ When a room was saved, the phone kept its coach ticket only in memory. If the se
 - "Forget rooms" on the iPhone left the waiting ticket behind. A security check found it. Now it goes with the other room keys, and `apps/ios/scripts/test-room-keys.sh` failed before the fix. The Android app has no such button.
 - We built the iPhone app again and ran both test sets again.
 
-Commits: 453c63da1748, HASH
+Commits: 453c63da1748, 583423e041ca
