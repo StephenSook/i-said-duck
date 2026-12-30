@@ -39,6 +39,6 @@ I did not run the full test suite or a real GitHub CI machine. The laptop frame 
 
 ## After the agent
 
-We read the change and ran both checks again on the same laptop. Both passed. We changed nothing in it.
+We read the change and ran both checks again on the same laptop. Both passed. But it had shortened a fault message, and the test that plants a slow phone still expected the old one. We missed that, and GitHub stopped it. The message names the seat again.
 
-Commits: 759191046810
+Commits: 759191046810, 78d3a3a4d910
