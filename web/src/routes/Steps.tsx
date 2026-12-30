@@ -164,7 +164,7 @@ export function Steps(props: StepProps) {
             <Seats locked={SEATS} you={null} />
             <p className="m-0 text-xl">Same sentence, five seats. Now see them together.</p>
             <button type="button" className="button justify-self-start" onClick={reveal}>Show all five</button>
-            <Suspense fallback={null}><Five doing="draws" /></Suspense>
+            <Suspense fallback={<div className="five" />}><Five doing="draws" /></Suspense>
           </div>
         )}
         {startOver}
