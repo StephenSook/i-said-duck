@@ -1,4 +1,5 @@
 import type { Draft, SavedSession, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { pointAlong } from '@duck/reader'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -255,7 +256,7 @@ const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
 export function otherPoint(a: Draft, b: Draft) {
   if (!a.stamp || !b.stamp) return false
   const [p, q] = [pointAlong(a.path, a.stamp.at), pointAlong(b.path, b.stamp.at)]
-  return a.endLevel !== b.endLevel || Math.hypot(p.x - q.x, p.y - q.y) > 0.5
+  return a.endLevel !== b.endLevel || Math.hypot(p.x - q.x, p.y - q.y) > constants.tolerance
 }
 
 export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {

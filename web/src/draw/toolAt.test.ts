@@ -38,6 +38,15 @@ it('moves an end that is only just in reach, where a small wobble could change t
   expect(toolAt(walk([70, 20], [34.5, 20]), spot)).toBeLessThan(1)
 })
 
+it('finds the part in reach when the point nearest the middle is not, because a spot can have corners', () => {
+  const square = walk([37, 17], [43, 17], [43, 23], [37, 23])
+  const path = walk([70, 20], [46.2, 20], [70, 22], [70, 26], [45, 25], [70, 30])
+  expect(inSpot({ x: 46.2, y: 20 }, square, constants.abilityReach)).toBe(false)
+  const at = toolAt(path, square)
+  expect(at).toBeLessThan(1)
+  expect(inSpot(pointAlong(path, at), square, constants.abilityReach + 1e-9)).toBe(true)
+})
+
 const made = madeUp.scenes[0]!
 const marked = (places: { at: { x: number; y: number }; level: number }[], notes = made) => markedSpot('Where they set up', notes, places)
 

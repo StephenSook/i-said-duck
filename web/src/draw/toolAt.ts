@@ -1,12 +1,12 @@
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Notes, Place, Point } from '@duck/contracts'
-import { inSpot, pointAlong } from '@duck/reader'
+import { inSpot, metresToSpot, pointAlong } from '@duck/reader'
 import { middle } from '../map/world.ts'
 
 const { abilityReach, spotSlack } = constants
 
 /** Where a tool is used until the player moves it, as a share of the path. The name of a site is often a few metres past the marked spot,
- *  so the end can be out of reach. Then it is where the path comes closest. A path that never comes in reach keeps the end. */
+ *  so the end can be out of reach. Then it is where the path comes closest to the middle, or where it first comes in reach. A path that never does keeps the end. */
 export function toolAt(path: Point[], spot: Point[]): number {
   if (path.length < 2 || !spot.length || inSpot(path.at(-1)!, spot, abilityReach - spotSlack)) return 1
   const m = middle(spot)
@@ -24,7 +24,10 @@ export function toolAt(path: Point[], spot: Point[]): number {
     walked += long
   })
   const share = walked && Math.min(1, best / walked)
-  return inSpot(pointAlong(path, share), spot, abilityReach) ? share : 1
+  if (inSpot(pointAlong(path, share), spot, abilityReach)) return share
+  // A spot is not always round, so a point further from the middle can still be in reach.
+  const first = metresToSpot(path, spot, abilityReach)
+  return first === null ? 1 : Math.min(1, first / walked)
 }
 
 /** The marked spot as one more place to choose. On a real map the name of a site is metres away from the device, and without this

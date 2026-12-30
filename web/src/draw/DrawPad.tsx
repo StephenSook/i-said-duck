@@ -47,7 +47,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       Array.isArray(old.strokes) && old.strokes.every(Number.isFinite) && typeof old.hold === 'boolean' &&
       typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at ?? 1, old.level].every(Number.isFinite))
       // Before we chose the place of a tool, every drawing said the end. With no tool, that was nobody's choice.
-      return old.ability ? old : { ...old, at: null }
+      return old.ability || (old.at ?? 1) !== 1 ? old : { ...old, at: null }
     return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: null, level: me.level }
   })
   const [saved, setSaved] = useState(true)
@@ -66,15 +66,15 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     }
   }, [])
   const touched = useRef(false)
+  const walk = useRef(0)
   const change = (more: Partial<Pad>) => {
     touched.current = true
+    if (more.path || more.hold !== undefined) walk.current++
     if (hint !== BEHIND || more.path || more.hold) setHint('')
     setPad(old => ({ ...old, ...more }))
   }
   useEffect(() => { if (slot && touched.current) setSaved(keep(slot, pad)) }, [slot, pad])
 
-  const latest = useRef(pad)
-  latest.current = pad
   const { path, hold, leaveAt, ability, level } = pad
   const at = pad.at ?? (ability && level === round.notes.spotLevel ? toolAt(path, round.notes.spot) : 1)
   const limits = { topSpeed: constants.topSpeed, roundEndsAt }
@@ -235,7 +235,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           {ability && !hold && (
             <label className="grid" htmlFor={`${id}-s`}>
               <span>Where on your path? <b>{at === 1 ? 'At the end' : at === 0 ? 'At the start' : `${Math.round(at * 100)}% of the way`}</b></span>
-              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={0.05} value={at} onChange={(e) => change({ at: Number(e.target.value) })} />
+              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={pad.at === null ? 'any' : 0.05} value={at} onChange={(e) => change({ at: Math.round(Number(e.target.value) * 20) / 20 })} />
             </label>
           )}
           <div className="flex flex-wrap items-end gap-2">
@@ -243,12 +243,14 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
               <span>Place</span>
               <select aria-label="No drawing? Choose a place" id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={async (e) => {
                 const chosen = all.find((p) => p.name === e.target.value)!
+                const mine = ++walk.current
                 // Finding a walk is not part of opening the page.
                 const path = chosen.routeFrom?.[seat] ?? await import('../map/route.ts').then(m => m.route(start, chosen.at, world), () => null)
+                // A newer drawing or choice wins over a walk that took a while to load. Another ability or time does not stop it.
+                if (mine !== walk.current) return
                 if (!path) return setHint('This walk did not load. Choose it again.')
                 if (path.length < 2) return setHint(path.length ? 'Already there. Stay here instead.' : BEHIND)
-                // A newer drawing or choice wins over a walk that took a while to load.
-                if (latest.current === pad) change({ place: chosen.name, path, strokes: [], hold: false, level: chosen.level })
+                change({ place: chosen.name, path, strokes: [], hold: false, level: chosen.level })
               }}>
                 <option value="" disabled>Where to?</option>
                 {all.map((p) => <option key={p.name}>{p.name}</option>)}
