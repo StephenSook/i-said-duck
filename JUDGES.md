@@ -37,8 +37,8 @@ The test below catches a planted leak, then checks that nobody sees another play
 - **The film**.
 - **The iPhone app to install**. Android is under GitHub Releases.
 - **Match data on the open site**. Judges get it through a private link. No Cloud9 finding yet.
-- **Sessions with people**. No coach or team yet.
-- **Live rooms on several devices**. The pages join the room server. Scripts played on a real iPhone and two real Android phones. No person has played live.
+- **Sessions with people**. No coach or team.
+- **Live rooms on several devices**. The pages join the room server. Scripts played on a real iPhone and two real Android phones. Nobody played live yet.
 - **Most work ran outside JetBrains tools**.
 <!-- not-there-yet:end -->
 
