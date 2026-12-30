@@ -381,7 +381,6 @@ private struct SendSeat: UIViewControllerRepresentable {
 private struct Invitations: View {
     let line: RoomLine
     private var seats: [ServerMsg.Place]? { line.player.coachSeats }
-    @Environment(\.scenePhase) private var phase
     @State private var asking: Seat?
     @State private var requested: Seat?
     @Binding var selected: String?
@@ -459,13 +458,7 @@ private struct Invitations: View {
                         HStack(spacing: 24) { send(place, link); show(key, "seat \(n)", place) }
                         VStack(alignment: .leading, spacing: 8) { send(place, link); show(key, "seat \(n)", place) }
                     }.buttonStyle(.quiet)
-                    if selected == key {
-                        if seats != nil, phase == .active {
-                            Text(link.absoluteString.split(separator: ".").last.map(String.init) ?? "")
-                                .font(.strong).privacySensitive()
-                        }
-                        SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key)
-                    }
+                    if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key) }
                 }.card()
             }
         }

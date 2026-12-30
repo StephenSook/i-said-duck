@@ -207,10 +207,7 @@ private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
                     showing = place
                 }
             }
-            if (selected == number) {
-                if (seats != null) Text(link.substringAfterLast('.'), style = Type.strong)
-                SeatCode(link, "QR code for seat $number", follow = true)
-            }
+            if (selected == number) SeatCode(link, "QR code for seat $number", follow = true)
         }
     }
     val screen = if (coach.ready) coach.ticket?.screenLink else coach.finishedSession?.screenLink
