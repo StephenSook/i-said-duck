@@ -1,6 +1,6 @@
 # A big-screen link from the iPhone room
 
-I worked outside Air because Xcode and Swift package checks need this Mac.
+Junie Lite did this from the command line, because Xcode and the Swift tests need this Mac.
 
 ## Request
 
@@ -26,3 +26,9 @@ Keep the screen code in a new coach ticket, make a link for the big screen, and 
 - I did not start a simulator or use a real phone. A person must open a room on an iPhone, share the link, open it on a TV or laptop, scan the QR code, and check VoiceOver and large text on the real phone.
 - The look-only sentence is on the iPhone lobby card. The website screen page was not changed because this task limited code edits to the lobby and CoachTicket.
 - I did not deploy or commit.
+
+## After the agent
+
+It drew the big screen's code as "seat 0" and hid that with a second label. The helper now takes the name itself.
+
+Commits: 7e45faab8d1f, 73e2fdf053cd

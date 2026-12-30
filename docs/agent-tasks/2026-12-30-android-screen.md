@@ -32,3 +32,9 @@ Android checked the server screen code when it opened a room, then threw it away
 ## What was not checked
 
 - No emulator or real phone was used. On a real Android phone, open a coach room and check that the Big screen card follows the seat cards. Try both controls, check that opening a screen code hides any open seat code, and ask TalkBack to read the share button, show or hide button, and QR code. Increase the system text size and check that the words wrap and the controls remain easy to tap.
+
+## After the agent
+
+The same "seat 0" shortcut came along from the iPhone. We gave this helper the spoken words too.
+
+Commits: 7a1386cdd368, 35a8350bbfd2

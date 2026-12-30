@@ -35,3 +35,9 @@ I added both sets of room tests and the copy checks before changing either app. 
 3. Compare both readings on another screen. Check the suggested seat, reopen the app, undo and change rounds. Check that the old choice cannot carry over.
 4. Use VoiceOver and TalkBack. Check focus on the question and then back on the button after cancel and save. Try a keyboard and reduced motion.
 5. At the largest text size check wrapping, scrolling and touch targets. Check layouts at widths 320, 390, 768 and 1366 where available.
+
+## After the agent
+
+We read every changed line and changed none.
+
+Commits: 80e90b497efe
