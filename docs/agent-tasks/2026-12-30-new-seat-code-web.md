@@ -40,4 +40,4 @@ This stays unmerged until the server part of issue 134 is there. The first page 
 
 Commits: fdcd20c92f60, e7053210636b, e303c33642ef
 
-The review on GitHub found one more. When the connection dropped with the question open, the question closed and the keyboard focus was lost. It now goes to the seat list. The new test failed on the old code. Commit: 9f7013316c48
+The review on GitHub found one more. When the connection dropped with the question open, the question closed and the keyboard focus was lost. It now goes to the seat list. The new test failed on the old code. Commit: 9f7013316c48, c0f4e069196b
