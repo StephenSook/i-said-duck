@@ -22,3 +22,5 @@ The planted faults: a test can set `window.duckUnchecked`, which takes out the o
 Also planted: the page loaded with the first page. The test that the first page does not ask for it failed, and passed again when the plant was removed.
 
 Not done: no person has reviewed the code. It was not tried on a real phone. The look walk visits `/cheat` and found nothing new at three sizes. On the slow phone the look rules imitate, the first button came in a median of about 2.2 seconds, one try took 2.6, and the first answer took about 5 seconds.
+
+Commits: 97f91bb41db5, c7fd50ab3d5e, 20ab86478978, 5f0b4390b488
