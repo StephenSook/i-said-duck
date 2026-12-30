@@ -39,7 +39,7 @@ internal fun Replay(
     content: Floor, shown: LiveShown, details: RevealDetails, seat: Seat?, guess: MapArrow?, position: MutableDoubleState,
 ) {
     val table = remember(content, shown) { Table(content, shown, details) }
-    Replay(table, shown.id, shown.scene, details, seat, guess, position, animate = false)
+    Replay(table, shown.id, shown.scene, details, seat, guess, position)
 }
 
 internal fun RevealDetails.mapArrows() = arrows.map {
@@ -59,14 +59,14 @@ internal fun openPage(sentence: String, scene: PublicScene, details: RevealDetai
 @Composable
 internal fun Replay(
     table: Table, id: String, scene: PublicScene, details: RevealDetails, seat: Seat?, guess: MapArrow?, position: MutableDoubleState,
-    pen: Circles? = null, animate: Boolean = true,
+    pen: Circles? = null,
 ) {
     val activity = LocalActivity.current as ComponentActivity
     var second by position
 
-    // Online rooms open all paths immediately after the count, including on a return.
+    // Show the same short introduction as solo. Only an explicit play starts the clock.
     val intro = remember(id) {
-        Animatable(if (animate && second < 0 && motionEnabled(activity)) 0f else 1f)
+        Animatable(if (second < 0 && motionEnabled(activity)) 0f else 1f)
     }
     LaunchedEffect(intro) {
         if (intro.value < 1f) intro.animateTo(1f, tween(600, 250))
