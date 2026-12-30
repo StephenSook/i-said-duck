@@ -267,12 +267,21 @@ data class LiveShown(
         }
         val marked = goals.map { it.goal }
         val clearOne = goals.map { it.who == "one" }
-        val met = coachReading?.goalsMet(marked, reading.goalsMet, clearOne) ?: reading.goalsMet
-        val [result, reason] = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
-            else goalResult(marked, met, coachReading != null || reading.sure, arrows)
         val answered = arrows.map { it.seat }
         val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }
-        val original = visits.filter { it.cleared }.map { it.seat }
+        val timely = arrows.filter { a -> visits.any { it.seat == a.seat && it.cleared } }
+        val original = timely.filter { it.draft.stamp?.ability?.lowercase() == "drone" }.map { it.seat }
+        val met = coachReading?.goalsMet(marked, reading.goalsMet, clearOne) ?: marked.mapIndexed { i, goal ->
+            when {
+                goal != Goal.OneClears -> reading.goalsMet.getOrNull(i) == true
+                clearOne[i] -> original.size == 1
+                else -> original.isNotEmpty()
+            }
+        }
+        val [result, why] = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
+            else goalResult(marked, met, coachReading != null || reading.sure, arrows)
+        val reason = why ?: if (coachReading == null && original.isEmpty() && Goal.OneClears in marked)
+            toolReason(timely, habit?.ability) else null
         val used = answered.filter { it in reading.usedAbility }
         val owners = answered.filter { it in reading.seats }
         return RevealDetails(

@@ -41,23 +41,40 @@ export const endLine = (card: Card, habit: Pick<Habit, 'state' | 'later'>): stri
   habit.state !== 'dead' || newPlan(card) ? finalLine(card) : (card.leftOpen ? finalLine(card) + ' ' : '') + goneLine(habit.later)
 
 /** The marked answers can be read without the arrows, but then nobody can tell who moved. */
-type Evidence = Pick<Shown, 'reading' | 'goals' | 'coachReading'> & Partial<Pick<Shown, 'answers'>>
+type Arrows = Pick<Shown, 'reading' | 'coachReading'> & Partial<Pick<Shown, 'answers'>>
+type Evidence = Arrows & Pick<Shown, 'goals'> & { habit?: Pick<Habit, 'ability'> }
 type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string; team?: TeamGoal }
 
-export function clearedSeats({ reading, coachReading }: Pick<Shown, 'reading' | 'coachReading'>): Seat[] {
-  return coachReading === 'unsure' ? [] : coachReading ?? reading.arrivals?.filter(a => a.cleared).map(a => a.seat) ?? []
+export function clearedSeats({ reading, answers, coachReading }: Arrows): Seat[] {
+  if (coachReading) return coachReading === 'unsure' ? [] : coachReading
+  return reading.arrivals?.filter(a => a.cleared && (!answers ||
+    answers.some(answer => answer.seat === a.seat && answer.stamp?.ability.toLowerCase() === 'drone'))).map(a => a.seat) ?? []
+}
+
+function toolReason({ reading, answers, habit }: Evidence) {
+  const timely = clearedSeats({ reading })
+  const uses = answers?.filter(a => timely.includes(a.seat) && ['smoke', 'flash'].includes(a.stamp?.ability.toLowerCase() ?? ''))
+  if (!uses?.length) return
+  const who = named(uses.map(a => a.seat).sort())
+  const device = habit?.ability?.toLowerCase() ?? 'device'
+  const tool = uses[0]!.stamp!.ability.toLowerCase()
+  if (uses.every(a => a.stamp!.ability.toLowerCase() === tool)) {
+    return `${who} ${uses.length === 1 ? 'uses' : 'use'} a ${tool}. A ${tool} does not find the ${device}.`
+  }
+  return `${who} use a smoke or a flash. Neither finds the ${device}.`
 }
 
 // A single clear can settle the round even when another marked answer needs all five.
-export function goalResult({ reading, goals, answers, coachReading }: Evidence): Verdict {
+export function goalResult(shown: Evidence): Verdict {
+  const { reading, goals, answers, coachReading } = shown
   if (coachReading === 'unsure') return { status: 'uncertain', canAssign: false, reason: 'The coach cannot tell.' }
   const sure = !!coachReading || reading.sure
+  const count = clearedSeats(shown).length
   const met = (i: number) => {
-    if (!coachReading) return reading.goalsMet[i] === true
     const goal = goals[i]!
-    if (goal.how === 'clear-with-ability') return goal.who === 'one' ? coachReading.length === 1 : coachReading.length > 0
+    if (goal.how === 'clear-with-ability' && (answers || coachReading)) return goal.who === 'one' ? count === 1 : count > 0
     // Nobody clearing does not tell us whether everyone went around or saved an ability.
-    return !coachReading.length && reading.goalsMet[i] === true
+    return !coachReading?.length && reading.goalsMet[i] === true
   }
   const clear = goals.some((g, i) => g.how === 'clear-with-ability' && met(i))
   const n = answers?.length ?? reading.arrivals.length
@@ -77,14 +94,18 @@ export function goalResult({ reading, goals, answers, coachReading }: Evidence):
     return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }
   }
   if (sure && !clear && first && first !== 'clear-with-ability') return { status: 'met', canAssign, team: first }
+  if (!coachReading && !canAssign && !count && goals.some(g => g.how === 'clear-with-ability')) {
+    const reason = toolReason(shown)
+    if (reason) return { status: sure ? 'missed' : 'uncertain', canAssign, reason }
+  }
   return { status: !sure ? 'uncertain' : canAssign ? 'met' : 'missed', canAssign }
 }
 
 const named = (seats: Seat[]) => `${seats.length === 1 ? 'Seat' : 'Seats'} ${seats.join(', ').replace(/, (\d)$/, ' and $1')}`
 /** Says that the coach changed our reading, and what our reading was. Empty when she did not. */
-export function coachNote({ reading, coachReading }: Pick<Shown, 'reading' | 'coachReading'>): string {
+export function coachNote({ reading, answers, coachReading }: Arrows): string {
   if (!coachReading) return ''
-  const ours = clearedSeats({ reading })
+  const ours = clearedSeats({ reading, answers })
   const hers = coachReading === 'unsure' ? 'The coach cannot tell.' : `${coachReading.length ? named(coachReading) : 'Nobody'} cleared it.`
   const first = reading.sure ? `Our reading was that ${ours.length ? named(ours) : 'nobody'} cleared it.` : 'Our reading was too close to call.'
   return `The coach read it this way. ${hers} ${first}`

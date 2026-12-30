@@ -56,7 +56,10 @@ class Table private constructor(
 
     constructor(content: Floor, shown: LiveShown, details: RevealDetails = shown.details(content)) : this(
         content, shown.notes.spot, shown.entryAt, details,
-        details.arrows.map { it.draft.visit(shown.notes.spot, shown.notes.spotLevel, shown.entryAt, content.constants) },
+        details.arrows.map { arrow ->
+            val visit = arrow.draft.visit(shown.notes.spot, shown.notes.spotLevel, shown.entryAt, content.constants)
+            visit.copy(arrival = shown.reading.arrivals.firstOrNull { it.seat == arrow.seat }?.at, clears = arrow.seat in details.clears)
+        },
     )
 
     val world = content.world

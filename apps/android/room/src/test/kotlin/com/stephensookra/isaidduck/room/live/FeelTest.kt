@@ -53,7 +53,7 @@ class FeelTest {
     @Test fun onlyAnsweredSeatsCountAndEachRoundHasItsOwnLine() {
         val fifth = LiveAnswer(Seat(5), round.id, listOf(round.scene.dot(Seat(5))), 0.0, null, 0, hold = true)
         val old = round.copy(answers = round.answers.reversed() + fifth, seats = emptyList(), reasons = listOf(why(3, null)),
-            reading = round.reading.copy(goalsMet = round.goals.map { false }))
+            reading = round.reading.copy(goalsMet = round.goals.map { false }, arrivals = round.reading.arrivals.map { it.copy(cleared = false) }))
         assertNull(old.details(madeUp).feelLine)
         assertNull(Table(madeUp, old).feelLine)
         assertFalse("was sure" in old.details(madeUp).spoken)

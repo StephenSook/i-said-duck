@@ -97,7 +97,7 @@ it('explains the open job with the same reveal as both phones', () => {
 })
 
 it('counts on-time arrivals separately from the number of answers', () => {
-  const labels = cases.rounds.map(({ expected }) => [expected.count, expected.ring])
+  const labels = cases.rounds.map(({ expected }) => [expected.count ?? expected.title, expected.ring])
   expect(labels.some(([, ring]) => ring?.startsWith('Seat '))).toBe(true)
   expect(labels.some(([count, ring]) => count?.startsWith('5 arrows,') && ring === '2 reach it')).toBe(true)
 })

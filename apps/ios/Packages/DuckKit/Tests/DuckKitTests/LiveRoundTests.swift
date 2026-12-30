@@ -84,19 +84,19 @@ import Testing
             row["roundId"] = room.roundID
             return row
         }
-        func live(_ answers: [[String: Any]], sure: Bool = true, special: Bool = false) throws -> RevealFacts {
+        func live(_ answers: [[String: Any]], sure: Bool = true, special: Bool = false, avoid: Bool = false) throws -> RevealFacts {
             let arrivals = zip(solo.answers, solo.reading.visits).map { answer, visit in
                 ["seat": answer.seat.rawValue, "at": visit.arrival as Any, "cleared": visit.clears] as [String: Any]
             }
             let used = zip(solo.answers, solo.reading.visits).compactMap { $1.reaches ? $0.seat.rawValue : nil }
-            let reading: [String: Any] = ["usedAbility": used, "seats": solo.reading.owners.map(\.rawValue), "goalsMet": solo.reading.goalsMet,
+            let reading: [String: Any] = ["usedAbility": used, "seats": avoid ? [] : solo.reading.owners.map(\.rawValue), "goalsMet": avoid ? [false] : solo.reading.goalsMet,
                                           "sure": sure, "groups": special ? [[1], [2], [5, 4, 3]] : [], "uncoveredFor": content.constants.openWindow,
                                           "arrivals": answers.isEmpty ? [] : arrivals]
             let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt, "entryAt": 7,
                                        "notes": ["early": early, "text": notes.text, "spot": spot],
                                        "seats": special ? [["seat": 1, "state": "opened-late"], ["seat": 5, "state": "refused"]] : [],
                                        "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": [],
-                                       "goals": [["who": "one", "how": "clear-with-ability", "grade": "best"]]]
+                                       "goals": [["who": "one", "how": avoid ? "ignore" : "clear-with-ability", "grade": "best"]]]
             let data = try JSONSerialization.data(withJSONObject: json)
             let shown = try JSONDecoder().decode(LiveShown.self, from: data)
             let table = TableModel(content: content, live: shown)
@@ -113,6 +113,17 @@ import Testing
         }
         let shown = try live(answers)
         #expect(shown == solo.reveal)
+        if leave == 0 {
+            var smoke = answers
+            let index = try #require(smoke.firstIndex { $0["seat"] as? Int == 2 })
+            smoke[index]["stamp"] = ["ability": "Smoke", "at": 1]
+            let facts = try live(smoke)
+            #expect(facts.result == .missed && facts.clears.isEmpty)
+            #expect(facts.reason == "Seat 2 uses a smoke. A smoke does not find the device.")
+            let spent = try live(smoke, avoid: true)
+            #expect(spent.spotWord == "No clear")
+            #expect(spent.spotLine == "Seat 2 used an ability here.")
+        }
         #expect(shown.spoken.contains("The call named Seat 1.") == (leave == 0))
         #expect(try !live(answers, sure: false).spoken.contains("The call named"))
         #expect(shown.requestLine(alone: false).hasPrefix("The coach asked for one."))

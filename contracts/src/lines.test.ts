@@ -1,6 +1,6 @@
 import type { Card, Reading, Seat, Shown } from './types.ts'
 import { cardCaption } from '../../web/src/reveal/say.ts'
-import { coachNote, endLine, finalLine } from './lines.ts'
+import { clearedSeats, goalResult, coachNote, endLine, finalLine } from './lines.ts'
 import { expect, it } from 'vitest'
 
 const count = { hits: 2, rounds: 21, series: 2, from: '2030-05-10', to: '2030-06-10' }
@@ -31,4 +31,56 @@ it('a correction is told in the same words by the room and by the card in solo',
   for (const hers of [undefined, [], [2], [1, 3], [1, 2, 3], 'unsure'] as Shown['coachReading'][]) for (const sure of [true, false]) for (const ours of [[], [1], [1, 2], [1, 2, 3]] as Seat[][]) said(hers, sure, ours)
   expect(said([2], true, [])).toBe('The coach read it this way. Seat 2 cleared it. Our reading was that nobody cleared it.')
   expect(said('unsure', false, [])).toBe('The coach read it this way. The coach cannot tell. Our reading was too close to call.')
+})
+
+function device(...tools: string[]) {
+  const answers = ([1, 2, 3, 4, 5] as const).map(seat => {
+    const ability = seat === 2 ? tools[0] : seat === 4 ? tools[1] : undefined
+    return { seat, roundId: 'made-up', leaveAt: 0, endLevel: 0, path: [{ x: seat, y: 0 }], stamp: ability ? { ability, at: 1 } : null }
+  })
+  const reading: Reading = {
+    owner: 'nobody', seats: [], usedAbility: answers.filter(a => a.stamp).map(a => a.seat),
+    arrivals: answers.map(a => ({ seat: a.seat, at: null, cleared: !!a.stamp })),
+    groups: [], uncoveredFor: 0, sure: true, goalsMet: [tools.length === 1],
+  }
+  const goals: Shown['goals'] = [{ how: 'clear-with-ability', who: 'one', grade: 'best' }]
+  return { madeUp: true, answers, reading, goals, habit: { ability: 'Trapwire' } }
+}
+
+it.each([
+  [['Drone'], [2], true], [['Smoke'], [], false], [['Flash'], [], false],
+  [['Smoke', 'Drone'], [4], true], [['Drone', 'Drone'], [2, 4], false],
+  [['Smoke', 'Flash'], [], false],
+] as const)('counts only timely drones in %j', (tools, seats, met) => {
+  const s = device(...tools)
+  expect(clearedSeats(s)).toEqual(seats)
+  expect(goalResult(s)).toMatchObject({ status: met ? 'met' : 'missed', canAssign: met })
+  s.goals[0]!.who = 'any'
+  expect(goalResult(s).canAssign).toBe(seats.length > 0)
+  if (!seats.length) expect(goalResult(s).reason).toBe(tools.length > 1
+    ? 'Seats 2 and 4 use a smoke or a flash. Neither finds the trapwire.'
+    : `Seat 2 uses a ${tools[0].toLowerCase()}. A ${tools[0].toLowerCase()} does not find the trapwire.`)
+  else expect(goalResult(s).reason).toBeUndefined()
+})
+
+it('keeps the reading without answers and gives the coach the last word', () => {
+  const smoke = device('Smoke')
+  const { reading, goals } = smoke
+  expect(clearedSeats({ reading })).toEqual([2])
+  expect(goalResult({ reading, goals }).canAssign).toBe(true)
+  expect(goalResult({ ...smoke, answers: [] }).canAssign).toBe(false)
+  const corrected = { ...smoke, coachReading: [2] as Seat[] }
+  expect(clearedSeats(corrected)).toEqual([2])
+  expect(goalResult(corrected)).toEqual({ status: 'met', canAssign: true })
+  expect(coachNote(corrected)).toContain('Our reading was that nobody cleared it.')
+  const late = device('Drone')
+  late.reading.arrivals[1]!.cleared = false
+  expect(goalResult(late)).toEqual({ status: 'missed', canAssign: false })
+})
+
+it.each(['ignore', 'go-around'] as const)('smoke still breaks %s', how => {
+  const s = device('Smoke')
+  s.goals[0]!.how = how
+  s.reading.goalsMet = [false]
+  expect(goalResult(s)).toEqual({ status: 'missed', canAssign: false })
 })

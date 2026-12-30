@@ -74,7 +74,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
   const { title, call, count } = resultLines(shown)
   const { status, reason } = goalResult(shown)
   const spot = count ? '' : status === 'uncertain' && !reason ? closeCall(shown) + ' So we do not score it.' : spotLine(shown)
-  const headline = count ? [shown.coachReading && !big ? '' : call, extraWalkers(shown)].filter(Boolean).join(' ') : big ? spot : requestLine(shown, alone) || spot
+  const headline = count ? [shown.coachReading && !big ? '' : call, extraWalkers(shown)].filter(Boolean).join(' ') : reason || (big ? spot : requestLine(shown, alone) || spot)
   const showVerdict = shown.coachReading ? shown.coachReading !== 'unsure' : status === 'missed'
   const verdict = !big && showVerdict ? goalLine(shown) : ''
   const spent = spentLine(shown)
@@ -164,11 +164,11 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
         <div className="card">
           <div {...after(said)}>
             <div className="grid gap-3">
-              {shown.coachReading && <p className="m-0 text-base">{ourLine(shown.reading)}</p>}
+              {shown.coachReading && <p className="m-0 text-base">{ourLine(shown.reading, shown.answers)}</p>}
               {onRead && <CoachRead shown={shown} onRead={onRead} busy={busy}>{readNotice}</CoachRead>}
               {spot && spot !== headline && <p className="m-0">{spot}</p>}
               {verdict && verdict !== headline && <p className="m-0">{verdict}</p>}
-              {!shown.coachReading && status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
+              {!shown.coachReading && status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading, shown)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
               <PlayersSaid shown={shown} />
               {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored.</p>}

@@ -89,8 +89,12 @@ public struct TableModel: Sendable {
             return SpotReading.Visit(answer.draft, arrival: arrival, spot: live.round.notes.spot,
                                      level: live.spotLevel, entry: live.entryAt, constants: content.constants)
         }
-        self.init(content: content, reveal: live.reveal(in: content), entry: live.entryAt,
-                  covered: live.entryAt + live.reading.uncoveredFor, visits: visits)
+        let facts = live.reveal(in: content)
+        let needsWalks = live.reading.uncoveredFor == 0 && facts.clears.isEmpty && live.reading.arrivals.contains { $0.cleared == true }
+        let covered = needsWalks ? SpotReading.walkCover(visits, paths: facts.arrows.map(\.path),
+            spot: live.round.notes.spot, entry: live.entryAt, window: content.constants.openWindow)
+            : live.entryAt + live.reading.uncoveredFor
+        self.init(content: content, reveal: facts, entry: live.entryAt, covered: covered, visits: visits)
     }
 
     private init(content: some PlayingMap, reveal: RevealFacts, entry: Double, covered: Double, visits: [SpotReading.Visit]) {
@@ -107,7 +111,7 @@ public struct TableModel: Sendable {
         feelLine = reveal.feelLine
         coachWord = reveal.coachReading == nil ? nil : reveal.spotWord
         ribbons = zip(reveal.arrows, visits).map {
-            Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end, timed: reveal.coachReading == nil)
+            Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end, timed: reveal.coachReading == nil && reveal.clears.contains($0.seat))
         }
     }
 

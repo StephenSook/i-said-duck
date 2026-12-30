@@ -191,6 +191,8 @@ We estimate the floor from the height of an ability use. Without a height or a f
 
 **24 agree out of 30. We wanted 26, so the reader missed its bar.** Drawn, marked and scored on Dec 26, 2026.
 
+The reader counts any ability used at the spot. Only a drone used there in time counts as clearing the device. A smoke or a flash still counts as spending an ability there.
+
 So the coach has the last word. In solo and practice rounds, on the website and both phone apps, "I read it differently" replaces our reading. Our own reading stays on the page beside it. In live rooms, the coach can also correct the reading after the arrows appear and before writing the last line.
 
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.

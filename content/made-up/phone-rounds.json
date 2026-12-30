@@ -87,7 +87,7 @@
       }
     },
     {
-      "name": "clear, late use, stamp away, walker and no visit",
+      "name": "flash, late use, stamp away, walker and no visit",
       "moves": [
         {"seat": 1, "place": "The corner", "ability": "Drone", "leave": 5},
         {"seat": 2, "place": "Long gate", "ability": "Smoke", "leave": 0},
@@ -106,10 +106,9 @@
         ],
         "when": "Somebody clear the alarm box right away.",
         "initial": "Seat 3, clear the alarm box before we go in.",
-        "title": "Seat 3 has the job.",
-        "count": "5 arrows, 4 plans.",
-        "request": "You asked for one. One cleared it. Two more went too.",
-        "live": "The coach asked for one. One cleared it. Two more went too.",
+        "title": "5 arrows, 4 plans.",
+        "request": "Seat 3 uses a flash. A flash does not find the alarm box.",
+        "live": "Seat 3 uses a flash. A flash does not find the alarm box.",
         "times": [11, 4, 6, 4, 3],
         "plans": [
           {"seats": [2, 5], "place": "Long gate", "time": "3 to 4 s", "detail": ""},
@@ -456,6 +455,147 @@
         "plans": [
           {"seats": [2], "place": "The corner", "time": "5 s", "detail": ""},
           {"seats": [4], "place": "The corner", "time": "10 s", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "device: Smoke",
+      "moves": [
+        {"seat": 2, "place": "The corner", "ability": "Smoke"}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 2, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Seat 2, clear the alarm box before we go in.",
+        "title": "1 arrow, 1 plan.",
+        "request": "Seat 2 uses a smoke. A smoke does not find the alarm box.",
+        "live": "Seat 2 uses a smoke. A smoke does not find the alarm box.",
+        "times": [5],
+        "plans": [
+          {"seats": [2], "place": "The corner", "time": "5 s", "detail": "Smoke at spot"}
+        ]
+      }
+    },
+    {
+      "name": "device: Flash",
+      "moves": [
+        {"seat": 2, "place": "The corner", "ability": "Flash"}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 2, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Seat 2, clear the alarm box before we go in.",
+        "title": "1 arrow, 1 plan.",
+        "request": "Seat 2 uses a flash. A flash does not find the alarm box.",
+        "live": "Seat 2 uses a flash. A flash does not find the alarm box.",
+        "times": [5],
+        "plans": [
+          {"seats": [2], "place": "The corner", "time": "5 s", "detail": "Flash at spot"}
+        ]
+      }
+    },
+    {
+      "name": "device: Smoke and Flash",
+      "moves": [
+        {"seat": 2, "place": "The corner", "ability": "Smoke"},
+        {"seat": 4, "place": "The corner", "ability": "Flash"}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 4, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Seat 4, clear the alarm box before we go in.",
+        "title": "2 arrows, 1 plan.",
+        "request": "Seats 2 and 4 use a smoke or a flash. Neither finds the alarm box.",
+        "live": "Seats 2 and 4 use a smoke or a flash. Neither finds the alarm box.",
+        "times": [5, 4],
+        "plans": [
+          {"seats": [2, 4], "place": "The corner", "time": "4 to 5 s", "detail": "Smoke, Flash at spot"}
+        ]
+      }
+    },
+    {
+      "name": "device: Drone and Smoke",
+      "moves": [
+        {"seat": 2, "place": "The corner", "ability": "Drone"},
+        {"seat": 4, "place": "The corner", "ability": "Smoke"}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 4, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Seat 2, clear the alarm box before we go in.",
+        "title": "Seat 2 has the job.",
+        "count": "2 arrows, 1 plan.",
+        "request": "You asked for one. One cleared it. One more went too.",
+        "live": "The coach asked for one. One cleared it. One more went too.",
+        "times": [5, 4],
+        "plans": [
+          {"seats": [2, 4], "place": "The corner", "time": "4 to 5 s", "detail": "Drone, Smoke at spot"}
+        ]
+      }
+    },
+    {
+      "name": "device: Drone and Drone",
+      "moves": [
+        {"seat": 2, "place": "The corner", "ability": "Drone"},
+        {"seat": 4, "place": "The corner", "ability": "Drone"}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 4, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Seat 4, clear the alarm box before we go in.",
+        "title": "2 arrows, 1 plan.",
+        "request": "You asked for one. Two cleared it.",
+        "live": "The coach asked for one. Two cleared it.",
+        "times": [5, 4],
+        "plans": [
+          {"seats": [2, 4], "place": "The corner", "time": "4 to 5 s", "detail": "Drone at spot"}
+        ]
+      }
+    },
+    {
+      "name": "device: smoke breaks going around",
+      "moves": [
+        {"seat": 1, "place": "The corner", "ability": "Smoke"},
+        {"seat": 2, "place": "The corner", "ability": "Smoke"},
+        {"seat": 3, "place": "The corner", "ability": "Smoke"},
+        {"seat": 4, "place": "The corner", "ability": "Smoke"},
+        {"seat": 5, "place": "The corner", "ability": "Smoke"}
+      ],
+      "goals": [1],
+      "expected": {
+        "who": [
+          "Seat 4, clear the alarm box before we go in.",
+          "Seat 5, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 3, clear the alarm box before we go in.",
+          "Seat 1, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box right away.",
+        "initial": "Seat 4, clear the alarm box before we go in.",
+        "title": "5 arrows, 1 plan.",
+        "request": "You asked for a way around. An ability was used here.",
+        "live": "The coach asked for a way around. An ability was used here.",
+        "times": [6, 5, 6, 4, 4],
+        "plans": [
+          {"seats": [1, 2, 3, 4, 5], "place": "The corner", "time": "4 to 6 s", "detail": "Smoke at spot"}
         ]
       }
     }
