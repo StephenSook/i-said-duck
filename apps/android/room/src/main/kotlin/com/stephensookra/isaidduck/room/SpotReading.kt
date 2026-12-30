@@ -15,7 +15,7 @@ internal fun goalResult(goals: List<Goal>, met: List<Boolean>, sure: Boolean, ar
     if (arrows.size < 5 && Goal.OneClears !in matches && goals.any { it != Goal.OneClears }) {
         return GoalResult.Uncertain to if (arrows.isEmpty()) "Nobody answered, so there are too few to tell." else "${arrows.size} of 5 answered, too few to tell."
     }
-    if (arrows.size == 5 && arrows.all { it.draft.hold } && Goal.GoAround in goals && matches.none { it != Goal.GoAround }) {
+    if (sure && arrows.size == 5 && arrows.all { it.draft.hold } && Goal.GoAround in goals && matches.none { it != Goal.GoAround }) {
         return GoalResult.Missed to "All five stayed put, so nobody went around it."
     }
     val result = if (!sure) GoalResult.Uncertain else if (matches.isEmpty()) GoalResult.Missed else GoalResult.Met
@@ -32,7 +32,7 @@ internal fun Draft.visit(record: SceneRecord, constants: Constants, grow: Double
 
 internal fun Draft.visit(spot: List<Point>, level: Int, entryAt: Double, constants: Constants, grow: Double = 0.0): Visit {
     val used = stamp?.let { leaveAt + it.at * path.metres / constants.runSpeed }
-    val reaches = endLevel == level && stamp != null && path.at(stamp.at).insideRing(spot, constants.abilityReach + grow)
+    val reaches = endLevel == level && stamp != null && path.at(stamp.at).insideRing(spot, constants.abilityReach + grow + 1e-9)
     return Visit(arrival(spot, level, constants.runSpeed, grow), used, reaches, stamp?.ability?.lowercase() == "drone" && reaches && used != null && used <= entryAt)
 }
 
@@ -65,6 +65,7 @@ internal fun readSpot(record: SceneRecord, c: Constants, arrows: List<Shown.Arro
     for (grow in listOf(c.spotSlack, -c.spotSlack)) {
         val other = arrows.map { it.draft.visit(record, c, grow) }
         if (minOf(2, owners(other).size) != plain || marks(other, reader = true) != readerMarks) return reading(false)
+        if (marks(other, reader = false) != met) return reading(false)
     }
     val shake = Shake(c.seed)
     var changed = 0

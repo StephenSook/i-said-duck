@@ -3,6 +3,53 @@ import Testing
 @testable import DuckKit
 
 @Suite struct LiveRoundTests {
+    @Test func droneReachOfflineAndOnline() throws {
+        let content = try madeUp()
+        let record = try #require(content.scenes.first)
+        let edge = try #require(record.spot.min { $0.x < $1.x })
+        func json(_ value: some Encodable) throws -> Any {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
+        }
+        let notes: [String: Any] = ["text": "Made up", "early": try json(content.habits[0].early),
+                                    "spot": try json(record.spot), "spotLevel": record.spotLevel]
+        func check(_ distance: Double, smokes: Int, expected: GoalResult) throws {
+            let answers = Seat.allCases.prefix(smokes + 1).map { seat in
+                let x = edge.x - (seat == .one ? distance : 1.5)
+                var draft = Draft(path: [Point(x: x - 2, y: edge.y), Point(x: x, y: edge.y)],
+                                  stamp: Stamp(ability: seat == .one ? "Drone" : "Smoke"))
+                draft.endLevel = record.spotLevel
+                return Answer(seat: seat, draft: draft)
+            }
+            let rows = try answers.map { answer in
+                var row = try #require(json(answer.draft) as? [String: Any])
+                row["seat"] = answer.seat.rawValue
+                row["roundId"] = "made-up"
+                return row
+            }
+            let arrivals = answers.map {
+                ["seat": $0.seat.rawValue, "cleared": $0.seat != .one || distance <= content.constants.abilityReach] as [String: Any]
+            }
+            let reading: [String: Any] = ["sure": true, "goalsMet": [false], "arrivals": arrivals, "seats": [],
+                                          "groups": [], "uncoveredFor": 0, "usedAbility": answers.map(\.seat.rawValue)]
+            let live: [String: Any] = ["id": "made-up", "scene": try json(record.scene), "notes": notes,
+                "roundEndsAt": record.roundEndsAt, "entryAt": record.entryAt, "wording": "Clear it.",
+                "answers": rows, "reading": reading, "reasons": [], "goals": [["how": "clear-with-ability", "who": "one"]]]
+            let shown = try JSONDecoder().decode(LiveShown.self, from: JSONSerialization.data(withJSONObject: live))
+            let offline = Shown(round: shown.round, kind: .first, answers: answers, goals: [.oneClears], content: content)
+            for facts in [offline.reveal, shown.reveal(in: content)] {
+                #expect(facts.result == expected)
+                if expected == .uncertain {
+                    #expect(facts.spotWord == TableWords.unsure)
+                    #expect(facts.closeCall != nil)
+                }
+            }
+        }
+        try check(1.5, smokes: 1, expected: .met)
+        try check(1.5, smokes: 2, expected: .met)
+        try check(2.9, smokes: 2, expected: .uncertain)
+        try check(3.1, smokes: 2, expected: .uncertain)
+    }
+
     @Test func rebuildEveryStoredWalk() throws {
         let content = try madeUp()
         #expect(Set(content.places.keys) == Set(content.scenes.map(\.scene.id)))

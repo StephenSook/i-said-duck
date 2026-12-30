@@ -1,5 +1,6 @@
 // What a round came to, and the line a session ends with. The room, saved sessions and every page use this file, so they cannot disagree.
 import type { Card, Count, Habit, Seat, Shown } from './types.ts'
+import { clearsGoal, steadyClears } from './droneReach.ts'
 
 const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 export const day = (iso: string) => calendar.format(new Date(`${iso}T12:00:00Z`))
@@ -42,7 +43,11 @@ export const endLine = (card: Card, habit: Pick<Habit, 'state' | 'later'>): stri
 
 /** The marked answers can be read without the arrows, but then nobody can tell who moved. */
 type Arrows = Pick<Shown, 'reading' | 'coachReading'> & Partial<Pick<Shown, 'answers'>>
-type Evidence = Arrows & Pick<Shown, 'goals'> & { habit?: Pick<Habit, 'ability'> }
+type Evidence = Arrows & Pick<Shown, 'goals'> & {
+  habit?: Pick<Habit, 'ability'>
+  notes?: Pick<Shown['notes'], 'spot' | 'spotLevel'>
+  entryAt?: number
+}
 type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string; team?: TeamGoal }
 
 export function clearedSeats({ reading, answers, coachReading }: Arrows): Seat[] {
@@ -66,13 +71,13 @@ function toolReason({ reading, answers, habit }: Evidence) {
 
 // A single clear can settle the round even when another marked answer needs all five.
 export function goalResult(shown: Evidence): Verdict {
-  const { reading, goals, answers, coachReading } = shown
+  const { reading, goals, answers, coachReading, notes, entryAt } = shown
   if (coachReading === 'unsure') return { status: 'uncertain', canAssign: false, reason: 'The coach cannot tell.' }
   const sure = !!coachReading || reading.sure
   const count = clearedSeats(shown).length
   const met = (i: number) => {
     const goal = goals[i]!
-    if (goal.how === 'clear-with-ability' && (answers || coachReading)) return goal.who === 'one' ? count === 1 : count > 0
+    if (goal.how === 'clear-with-ability' && (answers || coachReading)) return clearsGoal(goal, count)
     // Nobody clearing does not tell us whether everyone went around or saved an ability.
     return !coachReading?.length && reading.goalsMet[i] === true
   }
@@ -90,6 +95,9 @@ export function goalResult(shown: Evidence): Verdict {
   const stayed = n === 5 && answers?.every(a => a.hold)
   const first = goals.find((g, i) => met(i) && !(stayed && g.how === 'go-around'))?.how
   const canAssign = !!first
+  if (!coachReading && answers?.length && notes?.spot?.length && entryAt != null && answers.every(a => a.path?.length)) {
+    if (!reading.sure || !steadyClears(answers, goals, notes, entryAt)) return { status: 'uncertain', canAssign }
+  }
   if (!canAssign && stayed && goals.some(g => g.how === 'go-around')) {
     return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }
   }

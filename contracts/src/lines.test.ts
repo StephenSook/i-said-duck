@@ -1,5 +1,7 @@
 import type { Card, Reading, Seat, Shown } from './types.ts'
-import { cardCaption } from '../../web/src/reveal/say.ts'
+import { readArrows } from '@duck/reader'
+import constants from '../constants.json' with { type: 'json' }
+import { cardCaption, spotLine } from '../../web/src/reveal/say.ts'
 import { clearedSeats, goalResult, coachNote, endLine, finalLine } from './lines.ts'
 import { expect, it } from 'vitest'
 
@@ -83,4 +85,45 @@ it.each(['ignore', 'go-around'] as const)('smoke still breaks %s', how => {
   s.goals[0]!.how = how
   s.reading.goalsMet = [false]
   expect(goalResult(s)).toEqual({ status: 'missed', canAssign: false })
+})
+
+function casts(x: number, others: string[], who: 'one' | 'any' = 'one', leaveAt = 0) {
+  const notes = { spot: [{ x: 10, y: 0 }, { x: 16, y: 0 }, { x: 16, y: 6 }, { x: 10, y: 6 }], spotLevel: 1 }
+  const goals: Shown['goals'] = [{ how: 'clear-with-ability', who, grade: 'best' }]
+  const answers = ['Drone', ...others].map((ability, i) => {
+    const end = i ? 8.5 : x
+    return { seat: ([1, 2, 3] as const)[i]!, roundId: 'made-up', leaveAt: i ? 0 : leaveAt, endLevel: 1,
+      path: [{ x: end - constants.runSpeed, y: 3 }, { x: end, y: 3 }], stamp: { ability, at: 1 } }
+  })
+  const entryAt = 2
+  const reading = readArrows(answers, notes.spot, goals, entryAt, { spotLevel: notes.spotLevel })
+  expect(reading.sure).toBe(true)
+  return { madeUp: true, answers, goals, reading, notes, entryAt }
+}
+
+it('two steady smokes cannot hide a drone at either side of the reach limit', () => {
+  for (const x of [7.1, 7, 6.9]) {
+    const s = casts(x, ['Smoke', 'Smoke'])
+    expect(goalResult(s).status).toBe('uncertain')
+    expect(spotLine(s)).toBe('Too close to call.')
+    expect(goalResult({ ...s, coachReading: [1] }).status).toBe('met')
+    expect(goalResult({ answers: s.answers, reading: s.reading, goals: s.goals }).status).toBe(x >= 7 ? 'met' : 'missed')
+  }
+  expect(goalResult(casts(6.9, ['Smoke'], 'any')).status).toBe('uncertain')
+})
+
+it('one steady drone still clears beside one or two steady smokes', () => {
+  expect(goalResult(casts(8.5, ['Smoke', 'Smoke'])).status).toBe('met')
+  expect(goalResult(casts(8.5, ['Smoke'])).status).toBe('met')
+  expect(goalResult(casts(8 - 5e-10, ['Smoke', 'Smoke'])).status).toBe('met')
+})
+
+it('a second borderline drone changes one but not any', () => {
+  expect(goalResult(casts(7, ['Drone'], 'any')).status).toBe('met')
+  expect(goalResult(casts(7, ['Drone', 'Smoke'])).status).toBe('uncertain')
+})
+
+it('only the spot moves, even right at the deadline', () => {
+  expect(goalResult(casts(8.5, ['Smoke', 'Smoke'], 'one', 1)).status).toBe('met')
+  expect(goalResult(casts(7, ['Smoke', 'Smoke'], 'one', 1 + 1e-10)).status).toBe('missed')
 })

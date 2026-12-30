@@ -10,7 +10,7 @@ import { runTime } from '../reveal/replay.ts'
 
 function score(s: Shown, answers: Answer[], spot: Point[], goals = s.goals) {
   const reading = readArrows(answers, spot, goals, s.entryAt, { spotLevel: s.notes.spotLevel })
-  return goalResult({ answers, goals, reading }).status
+  return goalResult({ answers, goals, reading, notes: { spot, spotLevel: s.notes.spotLevel }, entryAt: s.entryAt }).status
 }
 
 export function smallestChange(s: LocalShown) {
