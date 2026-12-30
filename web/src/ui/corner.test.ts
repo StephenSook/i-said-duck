@@ -34,6 +34,8 @@ it('every idle loop uses the visible drawing and lasts 4 to 8 seconds', () => {
     'source/matchEnd.ts setTimeout(',
     // An open page with match files asks every five minutes if it may keep them. It waits three seconds between its two questions.
     'source/stillOpen.ts setInterval(', 'source/stillOpen.ts setTimeout(',
+    // One frame and one turn, so the words that say a round is playing are painted before it runs.
+    'routes/Cheat.tsx requestAnimationFrame(', 'routes/Cheat.tsx setTimeout(',
     // One-shot waits and timeouts. Check a new timer in case it starts itself again.
     ...['main.tsx', 'net/dial.ts', 'net/dial.ts', 'habits/useHabits.ts', 'local/liveTicket.ts', 'reveal/idle.ts',
       'routes/Tour.tsx', 'routes/Tour.tsx',
