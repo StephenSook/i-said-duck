@@ -27,7 +27,9 @@ A test only helps when a test runner reads it.
 
 ## After the agent
 
-- We read all of it and kept it as delivered. It found one real case: a browser test that had never run.
+- A reviewer saw that it took a Python file in the browser folder for a browser test. We fixed that and added three cases.
+- One story test still expected the wide menu on a sideways phone. We changed it.
+- It found one real case: a browser test that had never run.
 - That test then found a real fault: at 768 pixels the first page part moved when the header changed size.
 
-Commits: 75ce81c6f5e7
+Commits: 75ce81c6f5e7, 28e1d0405f15, e6a9de279539
