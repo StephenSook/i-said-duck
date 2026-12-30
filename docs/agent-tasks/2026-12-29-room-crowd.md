@@ -30,7 +30,8 @@ Asked, from Pravin, for Tasks 7 and 23: play 20 rooms with six screens each at o
 - With `judges`, both scripts are normal visitors: they get made-up rounds and check the room. Both refuse the judge link as an address, and the robot stops any page that opens it.
 - On a local server with `judges` and a made-up season behind the lock, the robot finished its room, and 20 of 20 rooms finished and were deleted. With match files on for everyone, the robot skipped the room and the 20 rooms did not start.
 - An earlier run of the 20 rooms, beside other heavy tests on the same laptop, did not pass: 5 rooms took too long to confirm that they were deleted.
-- Five more planted faults in the question were caught. The guard against the judge link and the note about an open room have no automatic test.
+- Five more planted faults in the question were caught. The guard against the judge link and the note about an open room have no automatic test. That guard now also covers the address from pull request 117.
+- The check before a push stopped three times on a slow Windows laptop, because the setup of one test took over 10 seconds. With Pravin's yes, setup gets 15 seconds on Windows only.
 
 **Not done, and what this does not say**
 - Nothing ran on the live site. The free limit there, and sleep there, can only be read on Cloudflare's own page.
@@ -42,4 +43,4 @@ Asked, from Pravin, for Tasks 7 and 23: play 20 rooms with six screens each at o
 - A helper agent read Cloudflare's four public pages about limits, although Pravin's rules say no subagents. It wrote no code.
 - No person has reviewed the code.
 
-Commits: 99e47414231b, 7f76bf21ee64, 63d66f593b58, 51db4ad54025, 9fff43049245, e0b59630d605, cb6fe751adcc, e595bfaaa273
+Commits: 99e47414231b, 7f76bf21ee64, 63d66f593b58, 51db4ad54025, 9fff43049245, e0b59630d605, cb6fe751adcc, e595bfaaa273, 20d2c3bf1702, b5287e94df04
