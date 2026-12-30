@@ -357,7 +357,7 @@ private struct OnlineCoach: View {
     @ViewBuilder var body: some View {
         switch page {
         case .lobby(let seats, let habits):
-            Page(tone: Look.paleSky, maxWidth: 760) {
+            Page(tone: Look.paleSky, maxWidth: 760, opened: selected) {
                 Title(text: seats.allSatisfy(\.joined) ? "All five are in" : "Open the five seats")
                 Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
                 ForEach(seats.filter { !$0.joined }, id: \.seat) { place in
@@ -370,7 +370,7 @@ private struct OnlineCoach: View {
                                 HStack(spacing: 24) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                                 VStack(alignment: .leading, spacing: 8) { share(link, "Share seat \(n)", "Share seat \(n)"); show(key, "seat \(n)") }
                             }.buttonStyle(.quiet)
-                            if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)") }
+                            if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key) }
                         }.card()
                     }
                 }
@@ -388,7 +388,7 @@ private struct OnlineCoach: View {
                             }
                         }.buttonStyle(.quiet)
                         if selected == "screen" {
-                            SeatCode(text: link.absoluteString, name: "Big screen")
+                            SeatCode(text: link.absoluteString, name: "Big screen").id("screen")
                         }
                         Text("Open this on a TV or a laptop. Everybody can look at it.")
                             .fixedSize(horizontal: false, vertical: true)

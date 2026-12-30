@@ -16,8 +16,11 @@ import androidx.camera.core.SurfaceRequest
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -40,12 +43,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
-internal fun SeatCode(code: String, spoken: String) {
+internal fun SeatCode(code: String, spoken: String, follow: Boolean = false) {
+    // Opened low on the page, half of the code would sit below the screen, and no phone can read half.
+    val sight = remember { BringIntoViewRequester() }
+    if (follow) LaunchedEffect(code) { sight.bringIntoView() }
     val cells = remember(code) { QRCodeWriter().encode(code, BarcodeFormat.QR_CODE, 1, 1) }
     val height = LocalWindowInfo.current.containerSize.height
     val limit = with(LocalDensity.current) { (height * 0.75f).toDp().coerceAtMost(440.dp) }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.widthIn(max = limit).fillMaxWidth().aspectRatio(1f).picture(spoken)) {
+        Canvas(Modifier.widthIn(max = limit).fillMaxWidth().aspectRatio(1f).bringIntoViewRequester(sight).picture(spoken)) {
             drawRect(Color.White)
             val side = (size.minDimension / cells.width).toInt().coerceAtLeast(1).toFloat()
             val start = ((size.width - side * cells.width) / 2).toInt().toFloat()

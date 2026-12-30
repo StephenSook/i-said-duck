@@ -138,7 +138,7 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
                     selected = if (selected == number) 0 else number
                 }
             }
-            if (selected == number) SeatCode(link, "QR code for seat $number")
+            if (selected == number) SeatCode(link, "QR code for seat $number", follow = true)
         }
     }
     if (coach.ready) coach.ticket?.screenLink?.let { link ->
@@ -151,7 +151,7 @@ private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
                     selected = if (selected == -1) 0 else -1
                 }
             }
-            if (selected == -1) SeatCode(link, "Big screen QR code")
+            if (selected == -1) SeatCode(link, "Big screen QR code", follow = true)
             Text("Open this on a TV or a laptop. Everybody can look at it.")
         }
     }
