@@ -62,8 +62,6 @@ internal fun openedMoves(id: String, answers: String, seats: List<SeatState>) =
 internal fun countTogether(phones: Int, seats: List<SeatState>, moves: List<LiveAnswer>) =
     phones >= 3 && moves.size == phones && moves.all { seats.getOrNull(it.seat.number - 1) == SeatState.ANSWERED }
 
-internal fun countNumber(elapsedMs: Long) = (3 - elapsedMs / 600).coerceAtLeast(0).toInt()
-
 internal fun NearbyCard.safeToShare(round: String, digits: String?, codes: List<String>): Boolean {
     val privateValues = buildList {
         add("isaidduck-nearby:")

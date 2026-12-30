@@ -265,6 +265,7 @@ struct Replay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CoachBoard.self) private var board: CoachBoard?
     @Environment(\.scenePhase) private var phase
+    @Environment(RoomLine.self) private var live: RoomLine?
     @State private var drawn = 0.0
     @State private var playing = false
     @State private var pulse = 0
@@ -287,7 +288,7 @@ struct Replay: View {
             .onChange(of: clock.coachWord) { board?.playback = position == nil ? nil : frame }
             .sensoryFeedback(.impact(weight: .light), trigger: drawn) { _, _ in me == nil && rows.isEmpty }
             .onAppear {
-                if still || !rows.isEmpty { drawn = 1 }
+                if live != nil || still || !rows.isEmpty { drawn = 1 }
                 else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }
             }
         // One row or one column of the same three things, so the button stays the same button when the text grows.

@@ -445,6 +445,75 @@ private struct FakeLine {
     }
 }
 
+@Test func liveCountdownOnceEvenWhenTheReadingChanges() throws {
+    var line = FakeLine()
+    try line.join()
+    line.give(.message(try reply("view-guessing")))
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.seat.wakeAt == 0.6)
+    #expect(line.seat.countdown == 3)
+    line.advance(0.7)
+    line.give(.message(try reply("view-revealed-corrected")))
+    #expect(line.seat.wakeAt == 1.2)
+    #expect(line.seat.countdown == 2)
+    line.advance(0.6)
+    #expect(line.seat.countdown == 1)
+    line.advance(0.6)
+    #expect(line.seat.countdown == nil)
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.seat.wakeAt == 15)
+}
+
+@Test func liveCountdownLostLineAndReturn() throws {
+    var line = FakeLine()
+    try line.join()
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.seat.wakeAt == 0.6)
+    line.give(.lost(0))
+    #expect(line.seat.wakeAt == 1)
+    line.advance(1)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.seat.wakeAt == 16)
+    #expect(line.seat.countdown == nil)
+    line = FakeLine()
+    try line.join()
+    line.now = 1
+    line.give(.pause)
+    line.give(.start)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.seat.wakeAt == 16)
+    #expect(line.seat.countdown == nil)
+}
+
+@Test func liveCountdownNewRoundAfterLateJoin() throws {
+    var line = FakeLine()
+    line.give(.start)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.seat.wakeAt == 15)
+    let second = String(decoding: try fixture("server/view-drawing"), as: UTF8.self)
+        .replacingOccurrences(of: "made-up-round-1", with: "made-up-round-2")
+    line.give(try #require(LiveSeat.frame(second)))
+    line.give(.message(try reply("view-revealed-compare")))
+    #expect(line.seat.wakeAt == 0.6)
+    #expect(line.seat.countdown == 3)
+    line.give(.message(try reply("view-finished")))
+    #expect(line.seat.wakeAt == nil)
+}
+
+@Test func liveCountdownRefusalIsImmediate() throws {
+    var line = FakeLine()
+    try line.join()
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.seat.wakeAt == 0.6)
+    line.give(.message(try reply("refused")))
+    #expect(line.seat.fault?.field == "roundId")
+    #expect(line.seat.countdown == nil)
+    #expect(line.seat.wakeAt == 15)
+}
+
 @Test @MainActor func roundAlertOnlyForANewDrawingWhileAway() throws {
     var line = FakeLine()
     try line.join()

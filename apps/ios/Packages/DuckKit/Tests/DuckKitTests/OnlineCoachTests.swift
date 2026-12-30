@@ -33,6 +33,29 @@ private struct Desk {
     }
 }
 
+@Test func liveCountdownCoachWaitsOnlyOnTheLiveTransition() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-coach-waiting"))
+    try desk.receive(sample("view-revealed"))
+    #expect(desk.room.wakeAt == 0.6)
+    #expect(desk.room.countdown == 3)
+    desk.give(.pause)
+    try desk.join()
+    try desk.receive(sample("view-revealed"))
+    #expect(desk.room.wakeAt == 15)
+}
+
+@Test func liveCountdownDoesNotCoverACoachRefusal() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-coach-waiting"))
+    try desk.receive(sample("refused"))
+    try desk.receive(sample("view-revealed"))
+    #expect(desk.room.fault?.field == "roundId")
+    #expect(desk.room.countdown == nil)
+}
+
 @Test func onlineCoachRefusalSurvivesView() throws {
     var desk = Desk()
     try desk.join()

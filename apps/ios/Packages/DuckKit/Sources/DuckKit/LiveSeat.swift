@@ -51,7 +51,27 @@ public struct LiveSeat: Sendable {
     private var packedMaps: Set<String> = []
     public var waiting: Bool { (pending != nil || sending) && status == .online }
     public var held: Bool { pending != nil && status != .online }
-    public var wakeAt: Double? { [deadline, pingAt, retryAt].compactMap { $0 }.min() }
+    public var wakeAt: Double? { [deadline, pingAt, retryAt, beats.first].compactMap { $0 }.min() }
+
+    // Only count a transition seen on this line. A first view is a snapshot, even with a saved drawing.
+    private var seenReveals: Set<String> = []
+    private var beats: [Double] = []
+    public var countdown: Int? { beats.isEmpty ? nil : beats.count }
+
+    private mutating func prepareView(_ next: ServerMsg.View, at now: Double) {
+        let previous: String?
+        if case .waiting(let round, _, _, _) = coachPage { previous = round.id }
+        else { previous = view?.roundID }
+        let sameRound = status == .online && previous == next.roundID
+        if !sameRound { fault = nil }
+        if case .revealed(let shown, _, _) = next {
+            let first = seenReveals.insert(shown.round.id).inserted
+            if sameRound && !first { return } // Keep the original beats through a correction.
+            beats = sameRound ? [now + 0.6, now + 1.2, now + 1.8] : []
+        } else {
+            beats = []
+        }
+    }
 
     private let code: String
     private var token: String?
@@ -149,7 +169,11 @@ public struct LiveSeat: Sendable {
         if case .message(.view(let page)) = event, welcomed, page.includesMatch { hasMatch = true }
         if case .coachView(let page) = event, coaching, welcomed, page.includesMatch(packed: packedMaps) { hasMatch = true }
         if !Self.mayShow(madeUp: !hasMatch, at: wall) { return endMatch() }
-        defer { if pending == nil { reasonDraft = nil } }
+        defer {
+            if pending == nil { reasonDraft = nil }
+            if fault != nil || status != .online || view == nil { beats = [] }
+            else { beats.removeAll { $0 <= now } }
+        }
         if case .rejoin = event, canRejoin {
             missed = false
             canRejoin = false
@@ -259,13 +283,13 @@ public struct LiveSeat: Sendable {
                 deadline = nil
             case .view(let next):
                 guard welcomed else { return [] }
-                coachPage = nil
-                sending = false
                 if case .drawing(let round, let mine?, _) = next,
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
+                prepareView(next, at: now)
+                coachPage = nil
+                sending = false
                 missed = false
                 let greeting = status == .joining
-                if greeting || view?.roundID != next.roundID { fault = nil }
                 // The finish has no round ID. A reconnect could have missed a new round.
                 if !greeting, case .finished = next, case .revealed(let shown, _, _) = view {
                     finishedRound = shown
@@ -375,6 +399,8 @@ public struct LiveSeat: Sendable {
     }
 
     private mutating func dropRound() {
+        beats = []
+        seenReveals.removeAll()
         canRejoin = false
         coachPage = nil
         view = nil

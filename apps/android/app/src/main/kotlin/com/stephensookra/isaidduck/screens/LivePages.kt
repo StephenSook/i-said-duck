@@ -295,7 +295,7 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
                     }
                     Text(if (view.myGuess != null) "Your guess is kept on this page. Waiting for the others." else "Waiting for the room to confirm.")
                 }
-                is View.Revealed -> LiveReveal(session.maps, floor, view, seat, state.guess, position) { tableOpen = true }
+                is View.Revealed -> LiveReveal(session.maps, floor, view, state, position, { tableOpen = true })
                 is View.Finished -> JobCard(seat) {
                     Title("Your last line")
                     Text(view.mine?.let(::readable) ?: view.line, style = Type.quote)
@@ -355,14 +355,18 @@ internal fun OneWord(id: String, choices: List<String>, room: ReasonRoom, send: 
 
 @Composable
 internal fun LiveReveal(
-    maps: LiveMaps, content: Floor, view: View.Revealed, seat: Seat?, guess: ClientMsg.Guess?, position: MutableDoubleState, openTable: () -> Unit,
+    maps: LiveMaps, content: Floor, view: View.Revealed, state: SeatState, position: MutableDoubleState,
+    openTable: () -> Unit, actions: @Composable () -> Unit = {},
 ) {
+    val number = state.countdown
+    if (number != null) return CountPrompt(number)
+    val seat = state.seat
     val now = view.now
     val details = remember(now, content) { now.details(content) }
     ResultHeading(details, announce = view.before == null)
     Card {
         Text("\"${readable(now.wording)}\"", style = Type.quote)
-        val dashed = guess?.takeUnless { it.aboutSeat in details.missing }?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
+        val dashed = state.guess?.takeUnless { it.aboutSeat in details.missing }?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
         Replay(content, now, details, seat, dashed, position)
         if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It does not count toward the result.", style = Type.small)
         QuietButton(TableWords.OPEN, onClick = openTable)
@@ -370,11 +374,17 @@ internal fun LiveReveal(
         Results(details, alone = false, me = seat)
         if (now.reasons.isNotEmpty()) Text(Sentences.PLAYERS_SAID, style = Type.strong)
         details.feelLine?.let { Text(it) }
-        for ([seat, reason] in now.reasons) {
+        for ([who, reason] in now.reasons) {
             val basis = if (reason.basis == "chose-it") "I chose this" else "I took it this way"
-            Text("Seat ${seat.number}: \"${readable(reason.word)}\". $basis.", style = Type.small)
+            Text("Seat ${who.number}: \"${readable(reason.word)}\". $basis.", style = Type.small)
         }
     }
+    Comparison(maps, view, details, seat)
+    actions()
+}
+
+@Composable
+private fun Comparison(maps: LiveMaps, view: View.Revealed, details: RevealDetails, seat: Seat?) {
     val before = view.before ?: return
     val control = view.control
     val old = maps.earlier(before) ?: return

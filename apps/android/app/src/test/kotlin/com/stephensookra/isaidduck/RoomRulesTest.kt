@@ -5,6 +5,7 @@ import com.stephensookra.isaidduck.nearby.*
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.live.LiveAnswer
 import com.stephensookra.isaidduck.room.live.Status
+import com.stephensookra.isaidduck.room.live.countNumber
 import com.stephensookra.isaidduck.room.Point
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*

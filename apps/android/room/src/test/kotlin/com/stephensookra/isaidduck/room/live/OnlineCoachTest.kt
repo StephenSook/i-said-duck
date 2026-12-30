@@ -29,6 +29,29 @@ class OnlineCoachTest {
         assertEquals(1, sent.size)
     }
 
+    @Test fun countdownCoachWaitsOnlyOnTheLiveTransition() {
+        join()
+        events.message(fixture("view-coach-waiting"))
+        events.message(fixture("view-revealed"))
+        assertTrue(600L in timers)
+        assertEquals(3, desk.state.countdown)
+        desk.close()
+        sent.clear()
+        join()
+        events.message(fixture("view-revealed"))
+        assertFalse(600L in timers)
+        assertNull(desk.state.countdown)
+    }
+
+    @Test fun countdownDoesNotCoverACoachRefusal() {
+        join()
+        events.message(fixture("view-coach-waiting"))
+        events.message(fixture("refused"))
+        events.message(fixture("view-revealed"))
+        assertEquals("roundId", desk.state.fault?.field)
+        assertNull(desk.state.countdown)
+    }
+
     @Test fun refusalSurvivesView() {
         join()
         events.message(fixture("view-writing"))

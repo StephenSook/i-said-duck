@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
@@ -67,6 +68,28 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             override fun send(text: String) = sent.add(text)
             override fun close() = Unit
         }
+    }
+
+    private fun finishCount() {
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1800))
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun stillCountdownKeepsBackAndSpeaksOnceUntilRefused() {
+        android.provider.Settings.Global.putFloat(page.activity.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        drawingRoom()
+        page.runOnIdle { events.message(message("view-revealed").toString()) }
+        val prompt = page.onNodeWithContentDescription("Pick up your phones. 3, 2, 1.")
+        assertEquals(LiveRegionMode.Polite, prompt.fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
+        sees("Back")
+        doesNotSee("Replay time")
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(600))
+        prompt.assertExists()
+        page.runOnIdle { events.message(message("refused").toString()) }
+        prompt.assertDoesNotExist()
+        sees("Read the new words and draw again.")
+        sees("Replay time")
     }
 
     private var wall = java.time.LocalDate.of(2027, 1, 1).toEpochDay() * 86_400_000L
@@ -169,6 +192,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         doesNotSee("The dashed line")
         doesNotSee("The coach asked for")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
+        finishCount()
         sees("Seat 2 leaves")
         sees("The dashed line is your guess for seat 2. It does not count toward the result.")
         sees("Your guess for seat 2 ends near The corner.")
@@ -202,6 +226,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = guess.draft))))
             events.message(message("view-revealed").toString())
         }
+        finishCount()
         val map = page.onNode(hasContentDescription("Your guess for seat 2", substring = true))
         val pixels = map.performScrollTo().captureToImage().toPixelMap()
         val x = (pixels.width * dot.x / world.size.w).toInt()
@@ -233,6 +258,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Waiting for the others.")
         doesNotSee("Your guess is kept")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
+        finishCount()
         sees("Seat 2 leaves")
         doesNotSee("The dashed line")
         page.runOnIdle { session.player.close() }
@@ -253,6 +279,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         doesNotSee("Seat 2 leaves")
         assertTrue(sent.all { "\"hello\"" in it })
         page.runOnIdle { events.message(message("view-revealed").toString()) }
+        finishCount()
         sees("Your guess for seat 2 is to stay.")
         sees("Seat 2 leaves")
         page.runOnIdle { second.player.close() }
@@ -642,6 +669,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         drawingRoom()
         fun show(name: String) = page.runOnIdle { events.message(message(name).toString()) }
         show("view-revealed")
+        finishCount()
         sees("Seat 1 has the job.")
         val slider = page.onNodeWithContentDescription("Replay time")
         slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(3f)) }
@@ -733,6 +761,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         drawingRoom()
         doesNotSee("Open table")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
+        finishCount()
         press("Open table")
         doesNotSee("You drew every answer")
         doesNotSee("All five are you")
@@ -889,6 +918,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees(offer)
         doesNotSee("Seat 1 leaves")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
+        finishCount()
         doesNotSee(hint)
         doesNotSee(offer)
         sees("Seat 5: no answer.")

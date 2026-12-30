@@ -40,14 +40,14 @@ struct LiveRoom: View {
                     Button("Try again") { line.maps.retry() }.buttonStyle(.main)
                     Text(player.coaching ? "If it fails again, open a new room." : "If it fails again, ask the coach to open a new room.")
                 } footer: { EmptyView() }
-            } else if player.coaching {
-                OnlineCoach(line: line)
-            } else if let seat = player.seat, let view = player.view {
-                screen(view, seat: seat)
-            } else {
-                Page(tone: Look.sun) {
-                    ProgressView().frame(maxWidth: .infinity)
+            } else if let number = player.countdown {
+                Page(tone: Look.paleSky) {
+                    PickUpPrompt(number: number).frame(maxWidth: .infinity)
                 } footer: { EmptyView() }
+            } else if let page = player.coachPage {
+                OnlineCoach(line: line, page: page)
+            } else {
+                screen
             }
         }
         .modifier(RoomExtras(player: player.coaching || player.status == .stopped ? nil : player.view?.notice, live: line))
@@ -57,6 +57,12 @@ struct LiveRoom: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             if player.hasMatch { line.handle(.tick) }
         }
+        .onChange(of: player.countdown) { _, number in
+            guard number == 3 else { return }
+            var message = AttributedString(PickUpPrompt.title + ". 3, 2, 1.")
+            message.accessibilitySpeechAnnouncementPriority = .low
+            AccessibilityNotification.Announcement(message).post()
+        }
         .onChange(of: player.fault) { _, fault in
             if let fault, player.coaching { AccessibilityNotification.Announcement(fault.why + " " + fault.fix).post() }
         }
@@ -64,15 +70,15 @@ struct LiveRoom: View {
     }
 
     // Keep the drawing's identity until the round changes or the server confirms the lock.
-    @ViewBuilder private func screen(_ view: ServerMsg.View, seat: Seat) -> some View {
-        switch view {
-        case .waiting, .lobby:
+    @ViewBuilder private var screen: some View {
+        switch (player.view, player.seat) {
+        case (.waiting, let seat?), (.lobby, let seat?):
             Page(tone: Look.sun, waitingForRoom: true) {
                 Head(seat: seat)
                 Title(text: "You are seat \(seat.rawValue)")
                 Text("Waiting for the coach's words.").font(.quote)
             } footer: { EmptyView() }
-        case .drawing(let current, let mine, let reason):
+        case (.drawing(let current, let mine, let reason), let seat?):
             if let mine {
                 if reason == nil {
                     OneWord(round: current.round, busy: line.player.held || line.player.waiting) {
@@ -85,19 +91,24 @@ struct LiveRoom: View {
                 Draw(round: current.round, seat: seat, locked: [], endsAt: current.roundEndsAt, live: line)
                     .id(current.round.id)
             }
-        case .guessing(let current, let about, let guess):
+        case (.guessing(let current, let about, let guess), let seat?):
             if guess != nil { LockedArrow(round: current.round, seat: seat, draft: nil) }
             else {
                 Draw(round: current.round, seat: about, locked: [], endsAt: current.roundEndsAt, live: line, guessing: true)
                     .id(current.round.id)
             }
-        case .revealed(let now, let before, let control):
+        case (.revealed(let now, let before, let control), _):
             if let floor = line.maps.current {
-                LiveReveal(now: now, before: before, control: control, seat: seat, floor: floor, guess: player.revealGuess).id(now.round.id)
+                LiveReveal(now: now, before: before, control: control, floor: floor).id(now.round.id)
             }
-        case .finished(let all, let card, let mine):
+        case (.finished(let all, let card, _), nil):
+            RoomCard(title: "Your last line", words: all, feelLine: card.feelLine,
+                     share: [all, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"))
+        case (.finished(let all, let card, let mine), let seat?):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
                      detail: mine != nil ? "For everyone: \(all)" : nil, feelLine: card.feelLine, seat: seat)
+        default:
+            Page(tone: Look.sun) { ProgressView("Joining") } footer: { EmptyView() }
         }
     }
 }
@@ -185,9 +196,8 @@ struct LiveBar: View {
 private struct LiveReveal: View {
     let now: LiveShown
     let before, control: LiveShown?
-    let seat: Seat?
     let floor: LiveMap
-    let guess: LiveSeat.Guess?
+    private var seat: Seat? { line.player.seat }
     @Environment(RoomLine.self) private var line
     @State private var table = false
     @State private var finishing = false
@@ -216,7 +226,7 @@ private struct LiveReveal: View {
                 TableScreen(table: clock, solo: false) { table = false }
             } else {
                 Page(tone: Look.paleSky) {
-                    RevealBoard(now: facts, me: seat, onlineCoach: line.player.coaching, guess: guess, clock: clock, position: $position) {
+                    RevealBoard(now: facts, me: seat, onlineCoach: line.player.coaching, guess: line.player.revealGuess, clock: clock, position: $position) {
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }
@@ -322,6 +332,7 @@ private extension RoomLine {
 
 private struct OnlineCoach: View {
     let line: RoomLine
+    let page: CoachPage
     @State private var selected: Seat?
 
     private func share(_ link: URL, _ number: Int) -> some View {
@@ -334,7 +345,7 @@ private struct OnlineCoach: View {
     }
 
     @ViewBuilder var body: some View {
-        switch line.player.coachPage {
+        switch page {
         case .lobby(let seats, let habits):
             Page(tone: Look.paleSky, maxWidth: 760) {
                 Title(text: seats.allSatisfy(\.joined) ? "All five are in" : "Open the five seats")
@@ -383,16 +394,6 @@ private struct OnlineCoach: View {
                 }
             }
             .onChange(of: locked) { AccessibilityNotification.Announcement("\(locked) of 5 locked").post() }
-        case nil:
-            if case .revealed(let now, let before, let control) = line.player.view, let floor = line.maps.current {
-                LiveReveal(now: now, before: before, control: control, seat: nil, floor: floor, guess: nil)
-                    .id(now.round.id)
-            } else if case .finished(let all, let card, _) = line.player.view {
-                RoomCard(title: "Your last line", words: all, feelLine: card.feelLine,
-                         share: [all, card.feelLine, Sentences.cardGuide, line.player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"))
-            } else {
-                Page(tone: Look.sun) { ProgressView("Joining") } footer: { EmptyView() }
-            }
         }
     }
 }
