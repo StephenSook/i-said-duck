@@ -62,6 +62,7 @@ public struct Ribbon: Identifiable, Sendable {
 /// The finished round with the map lying flat and time going up. The same numbers as web/src/table/model.ts.
 public struct TableModel: Sendable {
     public let world: World
+    let madeUpMap: String?
     public let spot: [Point]
     /// The second the entry comes.
     public let start: Double
@@ -94,6 +95,8 @@ public struct TableModel: Sendable {
 
     private init(content: some PlayingMap, reveal: RevealFacts, entry: Double, covered: Double, visits: [SpotReading.Visit]) {
         world = content.world
+        let scene = reveal.round.scene
+        madeUpMap = scene.madeUp && world.madeUp ? (scene.map ?? world.name) : nil
         spot = reveal.round.notes.spot
         start = entry
         limit = start + content.constants.openWindow
