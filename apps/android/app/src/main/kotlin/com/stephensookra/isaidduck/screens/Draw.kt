@@ -145,7 +145,9 @@ fun Draw(
             floor.world.markedSpot(round.scene, seat, round.notes.spot, round.notes.spotLevel, floor.world.places)
         }
     }
-    val routes = places + listOfNotNull(extra)
+    // The named places of a room arrive a moment later. A list that starts with the spot alone would be the wrong list.
+    val waiting = places.isEmpty() && floor.world.places.isNotEmpty()
+    val routes = if (waiting) places else places + listOfNotNull(extra)
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
         DragHint(game, guessing)

@@ -33,5 +33,8 @@ fun Constants.toolAt(path: List<Point>, spot: List<Point>, sameLevel: Boolean = 
         walked += length
     }
     val share = if (walked == 0.0) 0.0 else minOf(1.0, best / walked)
-    return if (path.at(share).insideRing(spot, abilityReach)) share else 1.0
+    if (path.at(share).insideRing(spot, abilityReach)) return share
+    // A spot can have corners, so a point further from the middle can still be in reach.
+    val first = path.distanceToRing(spot, abilityReach) ?: return 1.0
+    return minOf(1.0, first / walked)
 }
