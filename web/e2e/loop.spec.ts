@@ -107,7 +107,7 @@ test('a player who cannot answer gives the laptop to the coach', async ({ page }
   await sayWhy(page, 'clear')
   await page.getByRole('button', { name: 'Seat 2' }).click()
   await page.getByLabel(/No drawing/).selectOption({ index: 1 })
-  const drawn = await page.getByLabel(/No drawing/).inputValue()
+  await expect(page.locator('[data-arrow="2"]')).toBeVisible()
   await give.dblclick() // the second press must not show the arrows
   await expect(page.getByLabel('Phone, seat 2')).toHaveCount(0)
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
@@ -119,7 +119,8 @@ test('a player who cannot answer gives the laptop to the coach', async ({ page }
   }
   await coach.getByRole('button', { name: 'Back to seat 2' }).press('Enter')
   await expect(page.getByRole('button', { name: 'Seat 2' })).toBeFocused()
-  await expect(page.getByLabel(/No drawing/)).toHaveValue(drawn)
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  await expect(lock(page)).toBeDisabled()
   await enter(give)
   await enter(coach.getByRole('button', { name: 'Show it with 1 of 5' }))
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)

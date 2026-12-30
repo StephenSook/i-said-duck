@@ -1,3 +1,5 @@
+import type { PackedRoom } from './snapshot.ts'
+
 // Small notes kept in this tab only. Nothing here leaves the browser.
 const memory = new Map<string, string>()
 const brokenDrafts = new Map<string, string>()
@@ -44,6 +46,19 @@ export function keptKeys() {
 
 export function forgetMatching(pattern: RegExp) {
   for (const key of keptKeys()) if (pattern.test(key)) keep(key, null)
+}
+
+export function hasWork(room: PackedRoom, form: string) {
+  if (room.now.answers?.length || room.shown?.length) return true
+  const draft = kept<{ text?: string } | string>(`duck-words-${room.id}-${form}`)
+  const words = typeof draft === 'string' ? draft : draft?.text
+  return typeof words === 'string' && !!words.trim()
+}
+
+export function unfinishedTable() {
+  const table = kept<{ room: PackedRoom; turn: { demo: boolean } }>('duck-together')
+  const room = table?.room
+  return !!room?.now && table?.turn?.demo === false && room.phase !== 'finished' && hasWork(room, room.now.id)
 }
 
 export const sentenceSlot = 'duck-sentences'

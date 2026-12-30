@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { answerAllFive, fits, lock, press } from './help.ts'
+import { answerAllFive, enter, fits, lock, pick, press } from './help.ts'
 
 const url = '/?habit=teapots-courtyard-defence-turret'
 test('play both sides of the wording change and take one change home', async ({ page, context }) => {
@@ -82,6 +82,36 @@ test('play both sides of the wording change and take one change home', async ({ 
   await expect(page.getByLabel('Opponent').locator('option:checked')).toHaveText('The Geese')
 })
 
+test('attackers can switch empty seats and show just the locked arrows', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(url)
+  await page.getByLabel('Pass between five players').check()
+  await press(page, 'Draw what you would do')
+  await pick(page, 'Bakery door')
+  await expect(page.locator('[data-arrow="1"]')).toBeVisible()
+  const third = page.getByRole('button', { name: 'Take seat 3' })
+  await expect(third).toBeEnabled()
+  await enter(third)
+  await expect(page.getByText('Seat 3 of 5')).toBeVisible()
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  await expect(page.getByText(/Show it with/)).toHaveCount(0)
+  await press(page, 'Stay here')
+  await enter(lock(page))
+  await expect(page.getByText('Seat 1 of 5')).toBeVisible()
+  await expect(lock(page)).toBeDisabled()
+  await enter(page.getByRole('link', { name: 'I Said Duck, first page' }))
+  await enter(page.getByRole('dialog').getByRole('button', { name: 'Go on' }))
+  await expect(page.getByRole('button', { name: 'Seat 3 taken' })).toBeDisabled()
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    await fits(page)
+  }
+  await press(page, 'Show it with 1 of 5')
+  await expect(page.locator('.reveal [data-arrow]')).toHaveCount(1)
+  await expect(page.locator('.reveal [data-arrow="3"]')).toBeVisible()
+})
+
 test('five players pass one device without seeing the previous answer', async ({ page }) => {
   await page.goto(url)
   await page.getByLabel('Pass between five players').check({ timeout: 5000 })
@@ -91,7 +121,7 @@ test('five players pass one device without seeing the previous answer', async ({
   await answerAllFive(page, ['Bakery door'])
   await expect(page.getByText('Seat 2 of 5')).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
-  await expect(page.getByText(/Show it with/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show it with 1 of 5' })).toBeVisible()
   for (let seat = 2; seat <= 5; seat++) {
     await expect(page.getByText(`Seat ${seat} of 5`)).toBeVisible()
     await press(page, 'Stay here')

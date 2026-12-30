@@ -1,0 +1,32 @@
+# Practice ways out, December 30
+
+I worked outside Air because Stephen assigned this build to Codex in a copy of the public repo.
+
+## Request and changes
+
+I checked the four reports against the web code before editing. All four paths existed. The tests use made-up practice rounds (`madeUp: true`).
+
+- **4.** Saved blocked a visit after a lost reply or an old visitor key that returned only the closed round. "Draw it again" clears that visit and its drafts. The page warns that both arrows could count. The visitor must lock a new arrow. The server and the tab storage requirement stay the same.
+- **5.** Together disabled the other seats until a player gave a reason. Now any unanswered seat can take the laptop. Passing to a seat or the coach clears the unlocked drawing. A locked arrow stays even without a reason. The attackers can also change seats and use "Show it with 1 of 5" after one answer. Unlocked drawings in that mode stay only on the current pad.
+- **6.** The worker knew only exact file addresses. After a failed connection, it now opens the kept first page for visits to `/together`, `/?practice`, `/?habit=...` and `/?recording=...`. It keeps every server reply, including errors. The new rule skips other sites, live rooms, saved sessions, judge links and requests from scripts.
+- **9.** Together replaced its saved room on a menu visit. The logo cleared the tab's practice work. Both now offer "Go on" and "Start over" before replacing an unfinished shared round with answers or a sentence of the group's own. The logo also checks the attackers' passing mode. Back and reload keep the handoff. A typed Together address still starts fresh.
+
+## Checks
+
+- I wrote tests first. On the old code, the worker ignored the practice navigation, the shared pad lacked the partial reveal, and the saved turn without a reason reopened at the wrong seat. Tests for the new visit reset and unfinished round checks failed because those functions did not exist. They passed after the changes.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test` and `git diff --check` passed. Vitest passed 2,087 tests and skipped one. All 41 phone script tests passed.
+- `pnpm check` passed releases and art. The sandbox blocked the local tsx pipe at the facts step. I used `node --import tsx` to run the facts, words, look, scenes, test routes, size and leak checks. They passed. The size check measured 139,162 bytes before the first button and 19,786 bytes for drawing. No limits changed. No new timers.
+
+## Not checked
+
+Playwright listed 174 cases in the six changed browser suites. Vite could not listen on port 4391 before or after the changes. The sandbox also blocked the Cloudflare test workers. Requests for approval failed. No browser or server tests ran.
+
+I could not check the four widths, keyboard, reduced motion, real offline reloads or a live timeout in a browser. I did not inspect the server's visitor limit. Recovery uses the current tab's storage. It does not restore a closed tab. I did not deploy or commit.
+
+## After the agent
+- We ran what its sandbox could not: `pnpm check`, and the six browser test files at laptop and phone size. All passed.
+- The question about an unfinished round could be opened twice when the page drew itself again. It now opens once.
+
+**Not checked:** a real phone. No person has reviewed the code.
+
+Commits: 8b3f909014f6, f3a137342936
