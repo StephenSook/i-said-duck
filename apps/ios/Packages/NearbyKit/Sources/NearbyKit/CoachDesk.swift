@@ -16,7 +16,7 @@ import Observation
     private var cardKey: CardKey?
     private var cardLines: Set<UUID> = []
     private var packet: String?
-    private var readyLines: Set<UUID> = []
+    private var readyLines: [UUID: Int] = [:]
 
     public init(line: any NearbyLine = BluetoothLine()) throws {
         self.line = line
@@ -44,8 +44,9 @@ import Observation
     }
 
     // Phones request the card but never acknowledge delivery. A drop removes the request.
+    // One phone can have two lines for a while, so count seats and not lines.
     public var shouldConfirmClose: Bool {
-        state.page == .finished && (!state.missing.isEmpty || cardLines.count < state.phonesIn)
+        state.page == .finished && (!state.missing.isEmpty || Set(cardLines.compactMap { readyLines[$0] }).count < state.phonesIn)
     }
 
     public func end() {
@@ -143,7 +144,7 @@ import Observation
         case let .got(id, text):
             guard let number = numbers[id] else { return }
             if text.hasPrefix(CardKey.prefix) {
-                if readyLines.contains(id), let cardKey, text == CardKey.request(cardKey.id),
+                if readyLines[id] != nil, let cardKey, text == CardKey.request(cardKey.id),
                    cardLines.insert(id).inserted, let packet { line.send(packet, to: id) }
                 return
             }
@@ -158,12 +159,12 @@ import Observation
                         taken.insert(index + 1)
                     }
                 }
-                if step.fault == nil, PlayerRoom.isKeyReply(text) { readyLines.insert(id) }
+                if step.fault == nil, let seat = PlayerRoom.keySeat(text) { readyLines[id] = seat }
                 return step
             }
         case .gone(let id):
             cardLines.remove(id)
-            readyLines.remove(id)
+            readyLines[id] = nil
             guard let number = numbers.removeValue(forKey: id) else { return }
             apply { try $0.lost(line: number) }
         }

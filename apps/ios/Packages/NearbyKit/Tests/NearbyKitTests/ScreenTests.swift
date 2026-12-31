@@ -526,6 +526,29 @@ private final class Changed: @unchecked Sendable { var yes = false }
     }
 }
 
+@Test @MainActor func twoLinesFromOnePhoneCannotStandInForAnother() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    try t.start()
+    try t.lockAll()
+    t.air.run()
+    t.lines[0].drop(keepAtCoach: true)
+    t.lines[0].connect(t.host)
+    t.air.run()
+    t.lines[1].drop()
+    t.air.run()
+    try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
+    t.air.run()
+    #expect(t.players[0].state.card != nil)
+    #expect(t.players[1].state.card == nil)
+    #expect(t.desk.shouldConfirmClose)
+    t.lines[0].finishOldDrop()
+    t.lines[1].connect(t.host)
+    t.air.run()
+    #expect(t.players[1].state.card != nil)
+    #expect(!t.desk.shouldConfirmClose)
+}
+
 @Test @MainActor func twoPlayersOpenOneAtATimeThenFinish() throws {
     let t = try Practice(2)
     defer { t.finish() }
