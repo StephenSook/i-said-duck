@@ -2,7 +2,7 @@
 
 Tool: Claude Code, outside Air. The session was started from a terminal. Air is not in use on this computer.
 
-Commits: bd4d1e33
+Commits: bd4d1e33 ac2aa567 2d7897fc b38d3a44 ba5e606a
 
 Asked, from Pravin: a run of the 20 rooms on the live site finished every room, but 23 of 149 joins failed on the first try and the script did not say why. Record the reason, the step and the times of every failed join. Add an option that plays the same 20 rooms one after another. Test both on a local server first. All rounds are made up (`madeUp: true`).
 
@@ -32,7 +32,13 @@ Asked, from Pravin: a run of the 20 rooms on the live site finished every room, 
 
 The script waits 10 seconds for an answer and the page waits 5, so the times in the list are not what a player waits.
 
+**After CI and Greptile's review, the same day**
+- CI failed on two of the new tests, and it was a real fault. CI runs Node 22.22.0, as `.node-version` says. The laptop ran Node 24.12.0. On Node 22 a line that fails before it opens says "error" but never closes, so the script waited for its whole time limit. Now it ends at once on both. The tests passed on both versions.
+- A comparison site that sends its answer in small pieces for ever could keep the script from deleting its rooms. Now each look has 10 seconds in all, and the rooms are deleted before anybody waits for it. The new test hung without the fix.
+- `--beside` with another site needs `--stephen-agreed` too, also when the rooms are on this computer. The new test failed without the fix.
+- Local runs on both Node versions, with spoiled joins and a site that never stops sending, finished all 20 rooms. One of these four runs said that 2 rooms were not cleaned up. The server's own log shows 20 deletes and 20 checks that found nothing. The last look at those 2 rooms took longer than its 5 seconds on a busy laptop.
+
 **Not done, and what this does not say**
 - The 23 failed joins of the earlier run were not recorded, so we can only suppose that they had the same cause.
-- No run was made without the VPN or from another network.
+- No run was made without the VPN or from another network. Pravin decided to leave it, because one room at a time had no failed join.
 - No person has reviewed the code.
