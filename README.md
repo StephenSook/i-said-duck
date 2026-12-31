@@ -22,7 +22,7 @@ The habit map shows where a team's players stand when they set traps, in how man
 
 On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. Scripts also ran the coach's side there from a real iPhone 17 Pro and a real Pixel 10, with five web players.
 
-The Android app is a download under **Releases** on this page. Its rounds are made up. The iPhone app is not public yet.
+The iPhone app opens through TestFlight. The Android app is a download under **Releases** on this page. Both links are in `JUDGES.md`, and their rounds are made up.
 
 ## Run it
 

@@ -148,6 +148,11 @@ export function Judges() {
           </li>
         ))}
       </ol>
+      <p className="my-4 flex flex-wrap items-center gap-x-4 gap-y-2"><b>On a phone</b>
+        <a className="toggle" href="https://testflight.apple.com/join/Z1QVZPKu">iPhone app</a>
+        <a className="toggle" href="https://github.com/StephenSook/i-said-duck/releases">Android app</a>
+        <span>TestFlight opens the iPhone app. Both have made-up rounds.</span>
+      </p>
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>

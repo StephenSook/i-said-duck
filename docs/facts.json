@@ -140,11 +140,11 @@
     {"id": "old-node", "kind": "promise", "say": "It now stops with a plain message", "proof": [{"file": "pnpm-workspace.yaml", "find": "engineStrict: true"}]},
     {"id": "tool-qodana", "kind": "tool", "say": "Qodana", "proof": [{"file": ".github/workflows/qodana.yml", "find": "JetBrains/qodana-action@"}]},
     {"id": "tool-pycharm", "kind": "tool", "say": "PyCharm", "proof": [{"file": "docs/agent-tasks/2026-12-29-editors.md", "find": "| PyCharm 2026.3.2 |"}]},
-    {"id": "tool-rustrover", "kind": "tool", "say": "RustRover", "proof": [{"file": "docs/agent-tasks/2026-12-29-editors.md", "find": "| RustRover 2026.3.3 |"}]}
+    {"id": "tool-rustrover", "kind": "tool", "say": "RustRover", "proof": [{"file": "docs/agent-tasks/2026-12-29-editors.md", "find": "| RustRover 2026.3.3 |"}]},
+    {"id": "tool-testflight", "kind": "tool", "say": "TestFlight", "proof": [{"file": "docs/SERVICES.md", "find": "| Apple | TestFlight | Stephen |"}]}
   ],
   "missing": [
     {"id": "film", "say": "The film"},
-    {"id": "apps", "say": "The iPhone app to install"},
     {"id": "real-data", "say": "Match data on the open site"},
     {"id": "people", "say": "Sessions with people"},
     {"id": "live-rooms", "say": "Live rooms on several devices"},
