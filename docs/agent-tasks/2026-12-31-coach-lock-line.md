@@ -30,3 +30,5 @@ Both phone apps received the lock time, hash and goals, but dropped them before 
 - No iOS app build, simulator run or real phone layout check was done.
 - No real room or live server was checked.
 - No commit was made, as requested.
+
+Commits: 6f12beeefb12
