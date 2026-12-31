@@ -71,7 +71,7 @@ test('the coach can keep or reopen a seat and return to a draft', async ({ page 
   await expect.poll(() => requests).toBe(2)
   answer(replacement)
   const current = (code = replacement) => seat.evaluate((el, invite) =>
-    el.querySelector('a')?.hash === '#' + invite && el.querySelector('.door-code')?.textContent === invite &&
+    el.querySelector('a')?.hash === '#' + invite && !el.querySelector('.door-code') &&
     !location.href.includes(invite.split('.')[1]!) && !!el.querySelector('svg path'), ticket.roomId + '.' + code)
   await expect.poll(current).toBe(true)
   update()

@@ -307,7 +307,7 @@ it('changes the invite on every coach page and retires it as soon as the seat jo
       const qr = row.match(/<path d="([^"]+)"/)?.[1]
       expect(!!qr && qr !== previous).toBe(true)
       previous = qr!
-      expect(row.split(room.id + '.' + code).length).toBe(3)
+      expect(row.split(room.id + '.' + code).length).toBe(2) // only in the link: nobody types it
       expect(recentCoach()?.seatCodes[1] === code).toBe(true)
     }
     render({ ...writing, seats: [2] })
