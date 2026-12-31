@@ -16,6 +16,8 @@ export const offline: Plugin = {
       for (const [name, file] of Object.entries(bundle)) {
         if (name === 'index.html' && file.type === 'asset') add('/', file.source)
         if (!/^assets\/[\w.-]+-[\w-]{8}\.(?:js|css|svg|webp|json)$/.test(name)) continue
+        // The recording is requested only when someone presses its button.
+        if (name.startsWith('assets/clips-') && name.endsWith('.json')) continue
         if (name.endsWith('.json') && (file.type !== 'asset' ||
           !file.originalFileNames.some(path => path.startsWith('../content/made-up/')))) continue
         add('/' + name, file.type === 'chunk' ? file.code : file.source)

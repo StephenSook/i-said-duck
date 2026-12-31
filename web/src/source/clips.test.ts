@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { soloFiles } from '../habits/testing.ts'
+import { pondClips, soloFiles } from '../habits/testing.ts'
 import { MATCH_ENDS } from './matchEnd.ts'
 import { names, readSeason } from './read.ts'
-import type { Clips } from './clips.ts'
+import { checkAfter, clipListing } from './clips.ts'
 
 const address = '/solo/paper/'
 const url = 'https://duck.test' + address + 'season/clips.json'
@@ -15,8 +14,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 function standIn(madeUp: boolean, indexed = true) {
   const files = soloFiles(false)
-  const film: Clips = JSON.parse(readFileSync(new URL('../../../content/made-up/season/clips.json', import.meta.url), 'utf8'))
-  if (indexed) Object.assign(files.season, { clipIndex: JSON.parse(JSON.stringify(film), (k, v) => k === 'players' ? undefined : v) })
+  const film = pondClips()
+  if (indexed) Object.assign(files.season, { clipIndex: clipListing(film) })
   film.madeUp = madeUp
   const requests: string[] = []
   const state = { film, requests, status: 200, version: 'paper' }
@@ -51,6 +50,18 @@ test.each([true, false])('lazy, versioned clips match the season flag %s in both
   state.film.madeUp = madeUp
   delete state.film.clips[Object.keys(state.film.clips)[0]!]
   await expect(load()).rejects.toThrow()
+})
+
+test.each(['dates', 'opponents', 'singleRounds', 'roundPairs'] as const)('no recording of a round without the %s permission', key => {
+  const files = soloFiles(false)
+  const film = pondClips()
+  const ids = Object.keys(film.after!)
+  const data = { madeUp: true, practice: files.scenes, worlds: { [files.world.name]: files.world } } as unknown as Parameters<typeof checkAfter>[1]
+  const listing = { ...clipListing(film), after: ids }
+  expect(() => checkAfter(listing, data)).not.toThrow()
+  const permissions = { dates: true, opponents: true, singleRounds: true, roundPairs: true, [key]: false }
+  expect(() => checkAfter(listing, { ...data, permissions })).toThrow()
+  expect(() => checkAfter({ ...listing, after: [] }, { ...data, permissions })).not.toThrow()
 })
 
 test('a season without an index offers nothing', async () => {

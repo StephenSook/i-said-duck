@@ -19,10 +19,8 @@ const failed = 'The next page did not load. Check your connection and press agai
 let play: typeof import('./Steps.tsx') | undefined
 const Steps = later<SessionProps>(async () => {
   play = await import('./Steps.tsx')
-  // Warm the result map for offline practice without holding up the first seat.
-  const warm = () => { void import('../reveal/Picture.tsx').catch(() => { /* The reveal retries. */ }) }
-  if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1000 })
-  else warm()
+  if (window.requestIdleCallback) window.requestIdleCallback(play.warmMap, { timeout: 1000 })
+  else void play.warmMap()
   return Session
 })
 let restore: typeof import('../local/pack.ts').restore | undefined
@@ -32,8 +30,9 @@ const Resume = later<SessionProps>(async () => {
   return Session
 })
 // A link or a reload that opens on a result asks for every file it needs at once.
+const after = () => import('./After.tsx')
 const withResult = async (first: Promise<unknown>) => {
-  await Promise.all([first, import('./After.tsx')])
+  await Promise.all([first, after()])
   await play!.rest()
   return Session
 }
@@ -49,7 +48,7 @@ const OtherMaps = later(async () => {
 const chooseRound: Options['choose'] = (id, scene) => selected ? exampleFor(selected.examples, id, scene) : maps?.practice(id, scene) ?? madeUp
 
 const Tour = later(() => import('./Tour.tsx').then(m => m.Tour))
-const Example = later(() => import('./After.tsx').then(m => m.Example))
+const Example = later(() => after().then(m => m.Example))
 const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
   function RecordedPractice() { return <Practice choose={() => recordings} /> },
 ))

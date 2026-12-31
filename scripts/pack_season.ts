@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { checkedClips, clipStem, type ClipIndex } from '../web/src/source/clips.ts'
+import { checkedClips, clipListing, clipStem, type ClipIndex } from '../web/src/source/clips.ts'
 import { brokenFiles } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
 import { ExampleError } from '../web/src/source/examples.ts'
@@ -53,8 +53,7 @@ function checkBalance({ total, counts }: ReturnType<typeof practiceBalance>, dry
 
 export function indexClips(file: unknown, { data, clipIndex }: Season): ClipIndex {
   try {
-    const clips = checkedClips(file, data, clipIndex)
-    return JSON.parse(JSON.stringify(clips, (key, value) => key === 'players' && Array.isArray(value) ? undefined : value))
+    return clipListing(checkedClips(file, data, clipIndex))
   } catch {
     throw new Refusal('Check the agents, positions and rounds in season/clips.json against this season.')
   }

@@ -178,6 +178,65 @@ def args(root, to):
     ]
 
 
+def test_after_uses_only_approved_seats_and_public_ids(copy, sample):
+    folder = copy / "counts"
+    settings = copy / "settings.json"
+    save(settings, read(settings) | {"clips": True})
+    _, rounds = made_up.read_season(sample).loaded()
+    rows = []
+    for half in read(folder / "candidates/example-1.json")[0]["rounds"]:
+        key = half["private"]["round"]
+        scene = half["record"]["scene"]
+        attack = rounds.filter(
+            *(pl.col(c) == v for c, v in zip(load.ROUND, key, strict=True)), pl.col("side") == "attack"
+        ).row(0, named=True)
+        players = dict(zip(attack["agents"], attack["players"], strict=True))
+        for p in scene["players"]:
+            if p["ours"]:
+                for t in (0, 1):
+                    rows.append((*key, players[p["agent"]], scene["freezeSecond"] + t, p["x"] + t, p["y"]))
+    tracks = pl.DataFrame(rows, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row")
+    tracks.write_parquet(folder / "positions_map.parquet")
+    site = copy / "output"
+    assert page.main([*args(copy, site), "--after-tables", str(sample / "tables")]) == 0
+    film = read(site / "season/clips.json")
+    ids = ["solo-1", "solo-2"]
+    assert list(film["after"]) == ids
+    assert read(site / "season/habits.json")["clipIndex"]["after"] == ids
+    for r in read(site / "scenes.json"):
+        scene = r["scene"]
+        assert film["after"][scene["id"]]["players"] == [
+            {"seat": p["seat"], "track": [[0, p["x"], p["y"]], [1, p["x"] + 1, p["y"]]]}
+            for p in scene["players"]
+            if p["ours"]
+        ]
+
+
+def test_after_leaves_out_a_team_we_may_not_name(copy, sample):
+    """The ten-second clips have this rule. The recording of a whole round needs it too."""
+    folder = copy / "counts"
+    keys = [h["private"]["round"] for h in read(folder / "candidates/example-1.json")[0]["rounds"]]
+    halves = read(folder / "candidates/example-1.json")[0]["rounds"]
+    records = [
+        h["record"] | {"scene": h["record"]["scene"] | {"id": f"solo-{i}"}} for i, h in enumerate(halves)
+    ]
+    by_scene = {f"solo-{i}": tuple(key) for i, key in enumerate(keys)}
+    seen = []
+
+    def ask(**rules):
+        seen.clear()
+        page.after_freeze(folder, sample / "tables", records, by_scene, rules)
+        return len(seen)
+
+    real, page.clips.after = page.clips.after, lambda picks, *_: seen.extend(picks) or {}
+    try:
+        assert ask(teams=[], clipsWithoutName=False) == 0
+        assert ask(teams=[], clipsWithoutName=True) == 2
+        assert ask(teams=read(copy / "settings.json")["teams"], clipsWithoutName=False) == 2
+    finally:
+        page.clips.after = real
+
+
 def test_whole_line(sample, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(load, "REPO", sample / "repo")
     out, packed = tmp_path / "site", tmp_path / "v1"

@@ -9,6 +9,7 @@ import math
 import random
 import sys
 
+import numpy as np
 import polars as pl
 
 import answers
@@ -176,6 +177,36 @@ def season_answers(found, casts, rounds, groups=None, comparisons=None):
     return answers.find_answers(found, casts, rounds, no_plants, groups=groups, comparisons=comparisons)
 
 
+def made_up_after(records, places):
+    """Script five made-up walks along the same routes each practice map offers."""
+    picks, rounds, steps = [], [], []
+    for n, record in enumerate(records):
+        scene = record["scene"]
+        key = ("made-up", 1, scene["map"], n)
+        start, end = scene["freezeSecond"], record["roundEndsAt"]
+        seats = {i: f"walker-{i}" for i in range(1, 6)}
+        picks.append((scene["id"], key, start, seats))
+        rounds.append((*key, scene["map"], start + end))
+        centre = np.mean([[p["x"], p["y"]] for p in record["spot"]], axis=0)
+        routes = sorted(places[scene["id"]], key=lambda p: math.dist(centre, (p["at"]["x"], p["at"]["y"])))
+        # One goes to the ring. The others head for different landmarks.
+        for seat, destination in enumerate(routes[:2] + routes[2 + n % 3 : 5 + n % 3], 1):
+            route = destination["routeFrom"][str(seat)]
+            xy = np.array([[p["x"], p["y"]] for p in route])
+            length = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+            at = np.arange(end + 1)
+            distance = np.minimum(at / (record["entryAt"] + seat - 1), 1) * length[-1]
+            x, y = (np.interp(distance, length, axis) for axis in xy.T)
+            steps.extend(
+                (*key, seats[seat], start + t, a, b) for t, (a, b) in enumerate(zip(x, y, strict=True))
+            )
+    games = pl.DataFrame(rounds, schema=[*load.ROUND, "map", "live_seconds"], orient="row")
+    positions = pl.DataFrame(
+        steps, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row"
+    )
+    return clips.after(picks, games, positions)
+
+
 def page_files() -> dict[str, str]:
     """What the habit page reads. The season's numbers come out of the same code as the real ones."""
     s, pond = made_up.read_season(), pondside()
@@ -226,7 +257,12 @@ def page_files() -> dict[str, str]:
         last[h["id"]] = {"date": DAYS[-1], "agentPlayed": h["agent"] in POND_LINEUPS[-1]}
     season = made_up.CONTENT / "season"
     scenes = json.loads((season / "scenes.json").read_text())
-    scenes += json.loads((season / "rooftops.json").read_text())["scenes"]
+    roof = json.loads((season / "rooftops.json").read_text())
+    scenes += roof["scenes"]
+    pond_scenes = json.loads((made_up.CONTENT / "scenes.json").read_text())
+    places = json.loads((made_up.CONTENT / "places.json").read_text())
+    places.update(json.loads((season / "places.json").read_text()))
+    film["after"] = made_up_after(pond_scenes + scenes, places | roof["places"])
     played = {scene["habitId"] for scene in scenes}
     second = "swans-pondside-alarm"
     own = [
