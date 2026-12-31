@@ -66,7 +66,7 @@ export function How() {
                 <p className="m-0">{say}</p>
                 {seat === 5 && <div className="my-2 flex flex-wrap gap-3"><Link to="/peek" className="toggle">Try to peek</Link><Link to="/cheat" className="toggle">Try to cheat</Link></div>}
                 {result && (
-                  <details className="print:[&::details-content]:[content-visibility:visible]">
+                  <details id={seat === 1 ? 'marked-reader' : undefined} className="print:[&::details-content]:[content-visibility:visible]">
                     <summary className="min-h-12 cursor-pointer py-3 font-bold print:hidden">See the test: {score(result.text)}</summary>
                     <div className="mt-2">
                       <p className="m-0 font-bold">{result.text}</p>

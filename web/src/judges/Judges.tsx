@@ -13,6 +13,7 @@ import '../ui/how.css'
 // Read from the log, the records and JUDGES.md when the site is built.
 declare const __JUDGE_GUIDE__: ReturnType<typeof import('../../../scripts/judges.ts')['judgeGuide']>
 declare const __LEAK_COUNTS__: ReturnType<typeof import('./leaks.ts')['leakCounts']>
+declare const __MARKED_READER_RESULT__: string
 declare const __BUILD_ID__: string | null
 const guide = __JUDGE_GUIDE__
 const leakCounts = __LEAK_COUNTS__
@@ -112,6 +113,7 @@ export function Judges() {
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
         I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
       </p>
+      <p className="note"><b>What we missed </b>{__MARKED_READER_RESULT__} <Link className="inline-flex min-h-12 items-center underline" to="/how#marked-reader">See it on How it works</Link></p>
       {entry === 'asking' && <p className="card" role="status">Opening the private link.</p>}
       {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
       {entry === 'cut' && <p className="card" role="alert">That private link is not whole. Copy all of it and open it again.</p>}

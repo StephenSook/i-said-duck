@@ -187,6 +187,7 @@ export function Tour() {
         </> : done ? <>
           <a className="button" href="/">Try it yourself</a>
           <a className="toggle" href="/coach">Open a coach room</a>
+          <a className="toggle" href="/habits">See the habit map</a>
         </> : <>
           {!ended && !still && <button className="toggle" onClick={() => { pause(!paused); skip(false) }}>{paused ? 'Resume' : 'Pause'}</button>}
           {!ended && <button className="button" onClick={() => skip(true)}>Next</button>}
