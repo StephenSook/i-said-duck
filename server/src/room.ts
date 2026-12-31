@@ -318,6 +318,7 @@ export class Room extends DurableObject<Env> {
     enter(seat, token)
     if (state.phase === 'lobby') return this.show(['coach', 'screen', ...SEATS])
     this.show([seat], ws)
+    if (state.phase === 'writing') this.show(['coach']) // her page says who is in
   }
 
   private prove(seat: Seat) {

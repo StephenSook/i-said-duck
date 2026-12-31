@@ -14,6 +14,7 @@ async function isOut(t: Table, old: Phone, code: string) {
   await expect(again(t, { seatCode: code })).rejects.toThrow('does not open this room')
 }
 const others = (seat: Seat) => SEATS.filter((s) => s !== seat).map((s) => String(mark(s)))
+const seats = async (coach: Phone) => { const view = await coach.now(); return view.phase === 'writing' ? view.seats : view.phase }
 type Line = { deserializeAttachment(): { role: unknown } }
 /** The room's own end of the line of one seat. */
 const lineOf = (ctx: DurableObjectState, seat: Seat) => ctx.getWebSockets().find((ws) => (ws as unknown as Line).deserializeAttachment().role === seat)!
@@ -234,5 +235,50 @@ describe('the new code itself', () => {
     everything.coach = t.coach.heard.filter((h) => JSON.parse(h).type !== 'new-code').join('\n')
     expect(everything.sessions).toContain(made.id)
     expect(Object.entries(everything).filter(([, text]) => codes.some((code) => text.includes(code))).map(([where]) => where)).toEqual([])
+  })
+})
+
+describe('who is in, on the page where the coach writes', () => {
+  it('has the seats as numbers, and follows who joins and who changes phones', async () => {
+    const room = await makeRoom()
+    const coach = await Phone.join(room.roomId, { token: room.coachToken })
+    const screen = await Phone.join(room.roomId, { seatCode: room.screenCode })
+    const second = await Phone.join(room.roomId, { seatCode: room.seatCodes[1]! })
+    const { view } = await coach.ask({ type: 'pick', habitId: HABIT.id })
+    expect(view).toMatchObject({ phase: 'writing', seats: [2] })
+    for (const phone of [screen, second]) await phone.sync()
+
+    const heard = coach.heard.length
+    await Phone.join(room.roomId, { seatCode: room.seatCodes[0]! })
+    await expect.poll(() => coach.heard.length).toBe(heard + 1) // without asking
+    expect(await seats(coach)).toEqual([1, 2])
+    const code = await newCode(coach, 2)
+    expect(await seats(coach)).toEqual([1])
+    await Phone.join(room.roomId, { seatCode: code })
+    expect(await seats(coach)).toEqual([1, 2])
+    expect(await seats(await Phone.join(room.roomId, { token: room.coachToken }))).toEqual([1, 2]) // a reload
+    expect(await screen.sync()).toEqual([])
+    for (const phone of [screen, second]) expect(phone.heard.slice(-1).join()).not.toMatch(/"seats"/)
+  })
+  it('keeps the habits until a round has been shown, and never their later counts', async () => {
+    const t = await sitDown()
+    const lobby = await t.coach.now()
+    const { view } = await t.coach.ask({ type: 'pick', habitId: HABIT.id })
+    if (lobby.phase !== 'lobby' || view.phase !== 'writing') throw new Error(view.phase)
+    expect(view.habits).toEqual(lobby.habits)
+    expect(JSON.stringify(view)).not.toMatch(/"later"|"state"/)
+    const back = await again(t, { token: t.coach.token })
+    expect(await back.now()).toEqual(view)
+    await back.ask({ type: 'seal', roundId: 'round-1', wording: 'Go now.', goals: GOALS })
+    await waitThirtySeconds(t)
+    await back.ask(reveal)
+    const next = await back.ask({ type: 'next', roundId: 'round-1' })
+    expect(next.view).toMatchObject({ phase: 'writing', seats: SEATS })
+    expect(next.view).not.toHaveProperty('habits')
+  })
+  it('is for the coach only: players and the big screen still get one bare waiting page', async () => {
+    const t = await sitDown()
+    await t.coach.ask({ type: 'pick', habitId: HABIT.id })
+    for (const phone of [t.screen, ...t.players]) expect(await phone.now()).toEqual({ phase: 'waiting-for-coach' })
   })
 })

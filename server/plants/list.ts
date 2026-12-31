@@ -271,7 +271,7 @@ export const PLANTS: Plant[] = [
   { id: 'TM17', where: 'teammate guess', what: 'A player who has not locked can guess',
     edits: [[rules, "if (!now.answers.some((a) => a.seat === seat)) return refuse('role', 'Lock your arrow first.', 'Then guess.')", "if (!now.answers.length) return refuse('role', 'Lock your arrow first.', 'Then guess.')"]] },
 
-  // A new code for a seat.
+  // A new code for a seat, and who is in on the page where the coach writes.
   { id: 'NC1', where: 'new seat code', what: 'A player can make a new code for any seat',
     edits: [[rules, "['pick', 'new-code', 'seal'", "['pick', 'seal'"]] },
   { id: 'NC2', where: 'new seat code', what: 'The old code still opens the seat',
@@ -302,4 +302,14 @@ export const PLANTS: Plant[] = [
     edits: [[room, 'keep(this.env.DB, this.saved.state, made', 'keep(this.env.DB, { ...this.saved.state, id: this.saved.keys.seats[3].code ?? this.saved.state.id }, made']] },
   { id: 'NC15', where: 'new seat code', what: 'Every screen gets a message in the middle of a round when somebody changes phones',
     edits: [[room, "this.show(state.phase === 'lobby' ? ['coach', 'screen', ...SEATS] : ['coach'])", "this.show(['coach', 'screen', ...SEATS])"]] },
+  { id: 'NC16', where: 'new seat code', what: 'The writing page does not follow who joins',
+    edits: [[room, "    if (state.phase === 'writing') this.show(['coach']) // her page says who is in\n", '']] },
+  { id: 'NC17', where: 'new seat code', what: 'The writing page says that all five are in',
+    edits: [[view, 'seats: state.seats.filter((s) => s.joined).map((s) => s.seat)', 'seats: state.seats.map((s) => s.seat)']] },
+  { id: 'NC18', where: 'new seat code', what: 'Players and the big screen see who is in while the coach writes',
+    edits: [[view, "if (!coach) return { phase: 'waiting-for-coach' }", "if (!coach) return { phase: 'waiting-for-coach', seats: state.seats.filter((s) => s.joined).map((s) => s.seat) } as View"]] },
+  { id: 'NC19', where: 'new seat code', what: 'The habits on the writing page have their later counts',
+    edits: [[view, '...(!state.shown.length && { habits: rounds.habits.map(earlyOnly) })', '...(!state.shown.length && { habits: rounds.habits })']] },
+  { id: 'NC20', where: 'new seat code', what: 'The writing page still offers the habits after a round has been shown',
+    edits: [[view, '...(!state.shown.length && { habits: rounds.habits.map(earlyOnly) })', 'habits: rounds.habits.map(earlyOnly)']] },
 ]
