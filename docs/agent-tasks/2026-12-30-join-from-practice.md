@@ -29,6 +29,6 @@ I worked outside JetBrains Air because this task ran through the repository agen
 - We read the whole change and kept it as it was.
 - Codex read the change and found one fault. On Android the join page took the place of the practice, so "Back" lost a word that was chosen but not sent. The practice now waits underneath until a room is joined. The new test failed on the old code and passes now.
 - The tests open the join page and come back. They do not join a room from a practice.
-- The iPhone tests on a simulator found one old test beside it. It still asked for a time on a round that is too close to call. The app has given only the reason since an earlier change, so we fixed the test.
+- The iPhone tests on a simulator found one old test beside it. It still asked for a time on a round that is too close to call. The app has given no time there since an earlier change, so we fixed the test.
 
 Commits: d38a45f6798d, 3e4854f04cb4, ebeea9513ce4
