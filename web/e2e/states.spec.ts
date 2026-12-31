@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fits, lock, openTabs, pick, press, sayIt, sayWhy, watch, whole } from './help.ts'
+import { finish, fits, lock, openTabs, pick, press, sayIt, sayWhy, TAB, watch, whole } from './help.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
@@ -136,6 +136,50 @@ function walk() {
 
 test.describe('double press', () => {
   test.use({ hasTouch: true })
+  for (const [map, habit, how] of [
+    ['Pondside', 'geese-pondside-alarm', 'Enter'],
+    ['Rooftops', 'kettles-rooftops-defence-alarmbot', 'touch'],
+    ['Courtyard', 'teapots-courtyard-defence-turret', 'mouse'],
+  ] as const) {
+    test('practise the missed goal once from ' + map + ' by ' + how, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const choices: string[] = []
+      page.on('request', r => { if (/\/assets\/NextRound-/.test(r.url())) choices.push(r.url()) })
+      await page.goto('/?habit=' + habit)
+      if (map === 'Courtyard') await page.getByLabel('Way in').selectOption({ label: 'Bakery door' })
+      await press(page, 'Draw what you would do')
+      await press(page, 'Stay here')
+      await lock(page).click()
+      await press(page, 'Show it with 1 of 5')
+      await press(page, 'Finish with these words')
+      expect(choices).toEqual([])
+      if (map === 'Courtyard') {
+        await page.getByLabel('What will we change on defence?').fill('Move the turret.')
+        await press(page, 'Make the card')
+      } else await finish(page)
+      const next = button(page, 'Try a new round')
+      await expect(next).toBeVisible()
+      expect(choices).toHaveLength(1)
+      await expect(page.locator('.print')).toContainText('The missed goal was one person clearing the spot. This round needs it too.')
+      await next.focus()
+      await page.keyboard.press(TAB)
+      await expect(button(page, 'Another team')).toBeFocused()
+      for (const width of [320, 390, 768, 360, 1366]) {
+        await page.setViewportSize({ width, height: 768 })
+        await fits(page)
+      }
+      if (how === 'touch') await page.setViewportSize({ width: 360, height: 640 })
+      await walk().twice(page, 'Try a new round', how)
+      await expect(page).toHaveURL(map === 'Pondside' ? /round=roof-1&step=draw/ : /round=pond-1&step=draw/)
+      await expect(lock(page)).toBeDisabled()
+      await expect(page.locator('main')).toContainText(/of \d+ rounds, .* to /)
+      await expect(page.locator('main')).not.toContainText(/out of date|later matches|answers you would/i)
+      await expect(page.locator('[data-arrow]')).toHaveCount(0)
+      await pick(page, map === 'Pondside' ? 'Roof hatch' : 'The corner')
+      await expect(lock(page)).toBeEnabled()
+    })
+  }
+
   for (const how of ['Enter', 'touch', 'mouse']) {
     test('Try to peek asks once and offers solo practice by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -294,6 +338,9 @@ test.describe('double press', () => {
         if (where === 'solo') {
           await twice(p, 'Delete card')
           await expect(button(p, 'Save this card')).toBeVisible()
+          await twice(p, 'Try a new round')
+          await expect(lock(p)).toBeDisabled()
+          await p.goBack()
         }
         await twice(p, restart)
       }
