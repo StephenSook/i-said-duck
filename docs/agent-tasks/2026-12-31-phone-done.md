@@ -33,3 +33,9 @@ Solo and online rooms use the finished card. Without internet, both coaches have
 I added 11 cases from the web function, bringing the shared file to 23. I saw the new Swift checks fail on the old code for cards, print and online rooms. All 321 DuckKit tests then passed. NearbyExample passed a syntax check. I read the Kotlin twice. I could not run Gradle.
 
 Vitest passed 2,226 tests and skipped one. All 64 mobile script tests passed. The sandbox blocked the tsx pipe in `pnpm check` and Playwright on port 4391. Both permission requests failed. The build and other checks passed separately except the separate server suite, which I did not run. I did not check full apps, devices, late answers, browser widths, keyboard use or reduced motion.
+
+## After the task
+
+Commits: 327b3664d90c, e88d18c988d0
+
+Claude Code read both passes and ran what the sandbox could not. Android passed 368 cases and the website passed the shared cases. The seven card tests passed on a large and a small iPhone simulator. Real phones and screen readers were not checked.
