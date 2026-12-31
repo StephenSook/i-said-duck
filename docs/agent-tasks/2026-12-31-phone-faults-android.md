@@ -20,3 +20,14 @@ I wrote regression tests first. The sandbox blocked Gradle's cache lock before a
 Separate source checks failed before and passed after for all 11 findings. `pnpm check` stopped at a blocked tsx pipe. Automatic review rejected both escalation requests with "approval request failed".
 
 TypeScript, lint, facts, words, look, scenes, test routing and `git diff --check` passed separately. No device or emulator ran. Recents timing, camera loss, Bluetooth delivery, NFC and layout still need device checks.
+
+## After Codex
+
+Claude Code read the whole change, built the app and ran every Android test and lint: 607 tests passed. An automatic security check and a second Codex read it too. Then Claude Code changed two things.
+
+- A copied key message could push a player's phone out of a nearby room. Now a new line never removes an older one, and the coach's page counts phones. The new test failed on the first version.
+- A phone that stays three seconds after the last line was sent has it, and may hang up without a warning.
+
+Left as it is: a lock may be sent once more after a restart, and the room ignores the second one. On Android 12 and older the picture of a seat code in its own window may still show.
+
+Commits: 585a44fc9767, 5d6cc686b202, ac79d6af394a

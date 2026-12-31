@@ -18,3 +18,16 @@ I saw the new Swift or screen source tests fail first for each finding, then pas
 - Swift package tests passed 317 in DuckKit and 61 of 68 in NearbyKit. One Keychain check and six player setups failed. All five focused card tests passed.
 - Repo lint, facts, words, Swift parsing and diff checks passed. pnpm test passed 2,181 with one skip. All 64 iOS script tests passed.
 - The sandbox blocked pnpm check at the tsx pipe. Approval failed. The app cannot build here. No device, switcher picture, Bluetooth, scan, tap, VoiceOver, keyboard, motion or width checks.
+
+## After Codex
+
+Claude Code read the whole change, built the app and ran the tests again: 317 in DuckKit and 69 in NearbyKit pass, all of them. A second Codex, which had not seen the code, read it too. Then Claude Code changed four things.
+
+- The closing question counts phones, not lines. One phone can have two lines after a bad reconnect. A phone that stays three seconds after the last line was sent has it, and may hang up.
+- "Your arrow did not lock." stays after one more reconnect.
+- A drawing from an older app version is dropped with a message, not in silence.
+- Every page of an online room has the plain cover, and so have the seat codes.
+
+On an iPhone simulator the picture that iOS keeps of the drawing page is one plain colour, and the page is back when the app opens again. No real iPhone was used.
+
+Commits: a77721ca5567, 009db2dbe866, d8e58b0591a1, 4a0db7429098
