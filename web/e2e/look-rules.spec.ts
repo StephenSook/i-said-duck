@@ -587,7 +587,7 @@ function coverage(opened: Set<string>) {
   const missed = pages().filter((path) => !opened.has(path))
   if (missed.length) throw Error('unvisited route ' + missed.join(', '))
 }
-const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/peek', '/privacy', '/judges', '/saved', '*'] }
+const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/peek', '/cheat', '/privacy', '/judges', '/saved', '*'] }
 test('every page belongs to a walk', () => coverage(new Set(Object.values(WALKED).flat())))
 
 test.describe('with reduced motion', () => {
@@ -764,6 +764,9 @@ test.describe('with reduced motion', () => {
     await open('/look/kit', 'Motion kit')
     await open('/how', 'How it works')
     await open('/peek', button(page, 'Open a practice room'))
+    await open('/cheat', button(page, 'Peek'))
+    await press(page, 'Make up a lock')
+    await w.see(page, 'a cheat stopped', page.getByRole('heading', { name: 'Stopped' }))
     await open('/privacy', page.locator('h1'))
     await open('/judges', page.locator('h1').first())
     await open('/saved', 'This session is missing or was deleted.')

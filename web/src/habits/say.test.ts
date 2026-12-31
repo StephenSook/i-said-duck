@@ -1,12 +1,19 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import * as rule from './rule.ts'
-import { boxLine, empty, held, holds, moves, nice, oldNotes, rate, sentence, sure, when } from './say.ts'
+import { boxLine, empty, held, holds, moves, nice, oldNotes, rate, sentence, sure, watchTime, when } from './say.ts'
 import { box, habit, shipped } from './testing.ts'
 import { check } from './count.ts'
 
 const data = shipped()
 const count = (hits: number, rounds: number, series = 2) => ({ hits, rounds, series, from: '2031-03-01', to: '2031-03-05' })
+
+test('watch time rounds the total to the nearest minute', () => {
+  expect(watchTime(15)).toBe('under a minute')
+  expect(watchTime(48 * 60 + 29)).toBe('48 min')
+  expect(watchTime(59 * 60 + 30)).toBe('1 h')
+  expect(watchTime(2 * 3600 + 13 * 60 + 30)).toBe('2 h 14 min')
+})
 
 test('every empty sentence is a different sentence', () => {
   const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }

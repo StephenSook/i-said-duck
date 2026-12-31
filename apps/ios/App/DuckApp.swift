@@ -204,7 +204,14 @@ struct Loop: View {
 
     var body: some View {
         GeometryReader { window in
-            ZStack { page.id(key).transition(.opacity).environment(\.startOver, begun ? { replacePractice = true } : nil) }
+            ZStack {
+                page.id(key).transition(.opacity).environment(\.startOver, begun ? { action in
+                    switch action {
+                    case .joinRoom: game.joining = true
+                    case .startOver: replacePractice = true
+                    }
+                } : nil).environment(\.covered, game.joining)
+            }
                 .modifier(RoomExtras(screen: game.joining ? nil : game.room.bigScreen.hidingEdits(game.editedSentence),
                                      locked: locked, firstPage: firstPage))
                 .alert("Start over and replace this practice?", isPresented: $replacePractice) {

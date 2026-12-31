@@ -10,6 +10,9 @@ import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 
+// Both pages come in one file, so the first page has one name less to carry. The game of the other page still waits for that page.
+export { Cheat } from './Cheat.tsx'
+
 export function Screens({ screens }: { screens: PeekScreen[] }) {
   return (
     <section className="card min-w-0 self-start" aria-labelledby="screens">

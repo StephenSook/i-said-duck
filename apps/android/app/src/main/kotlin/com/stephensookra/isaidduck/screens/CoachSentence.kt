@@ -41,6 +41,7 @@ internal fun CoachSentence(label: String, words: String, edit: (String) -> Unit)
     var note by remember { mutableStateOf<String?>(null) }
     val current by rememberUpdatedState(words)
     val change by rememberUpdatedState(edit)
+    val seen by rememberUpdatedState(LocalSeen.current)
     fun cancel() {
         val previous = mic
         mic = null
@@ -84,8 +85,10 @@ internal fun CoachSentence(label: String, words: String, edit: (String) -> Unit)
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) listen() else note = "Microphone off. You can still type."
+        if (granted) { if (seen) listen() } else note = "Microphone off. You can still type."
     }
+    // Another page over this one ends the listening, so the microphone never stays on out of sight.
+    LaunchedEffect(seen) { if (!seen) cancel() }
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) cancel() }
         activity.lifecycle.addObserver(observer)

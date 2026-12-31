@@ -1,6 +1,6 @@
 """Independent checks on raw round keys. Only aggregates go to the page."""
 
-from math import dist
+from math import dist, fsum
 from statistics import median
 
 from scipy.spatial import cKDTree
@@ -27,11 +27,33 @@ def recount(s, early, later, others, hits, events, center):
         "sameEvent": bool(names),
         "wider": count(peers, lambda i: any(dist(x, center) <= 4.0000000001 for _, x in events.get(i, ()))),
     }
+    lengths = {key: [s.duration[i] for i, _ in group] for key, group in (("early", early), ("later", later))}
+    if all(value is not None and 0 < value <= 300 for group in lengths.values() for value in group):
+        watch = {key: round(fsum(values)) for key, values in lengths.items()}
+        if all(watch.values()):
+            result["watch"] = watch
     if s.gear:
         result["full"] = {
             key: count([pair for pair in group if s.gear.get(pair[0], 0) >= 17500], hits.__contains__)
             for key, group in (("early", early), ("later", later), ("others", others))
         }
+    after = {outcome: {"early": [], "later": []} for outcome in ("won", "lost")}
+    for part, group in (("early", early), ("later", later)):
+        for i, team in group:
+            key = (*i[:-1], i[-1] - 1)
+            before = s.rounds.get(key)
+            side = "attacker_id" if s.rounds[i]["attacker_id"] == team else "defender_id"
+            if before is None or before[side] != team or not s.people.get((key, team)):
+                continue
+            winner = before["winner_id"]
+            if winner in (before["attacker_id"], before["defender_id"]):
+                after["won" if winner == team else "lost"][part].append((i, team))
+    result["after"] = {
+        outcome: {
+            part: count(rows, hits.__contains__) if len(rows) >= 10 else None for part, rows in parts.items()
+        }
+        for outcome, parts in after.items()
+    }
     return result
 
 
@@ -76,7 +98,7 @@ def picks(s, side, devices):
                     first[i] = min(first.get(i, second), second)
             usual = median(first[i] for i in mine if i in first)
             limit = usual if usual > 40 else 0
-            kept = {i for i in pool if s.duration[i] >= limit}
+            kept = {i for i in pool if (s.duration[i] or -1) >= limit}
             mine &= kept
             if len(mine) < 30 or len({i[:2] for i in mine}) < 2:
                 short = True
@@ -99,7 +121,7 @@ def picks(s, side, devices):
         late = {
             i
             for i, t in s.roster[board, side, devices[device]].items()
-            if t == team and s.starts[i[:2]] >= cut and s.duration[i] >= limit
+            if t == team and s.starts[i[:2]] >= cut and (s.duration[i] or -1) >= limit
         }
         if len(late) >= 10:
             dates = [str(s.starts[i[:2]].date()) for i in late]

@@ -106,7 +106,10 @@ internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
         }
         host != null -> key(session) { CoachScreen(rounds, host, session::coachAction, session::close, session::restart) }
         player != null -> PlayerScreen(rounds, player, session::playerAction, session::leave, session::close)
-        else -> Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
+        else -> Page(ROOM, Paint.sun, null, footer = {}) {
+            Text(if (session.coach) ROOM else ROOM_NOTICE)
+            QuietButton("Back", onClick = session::close)
+        }
     }
 }
 

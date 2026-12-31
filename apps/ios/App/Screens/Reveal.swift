@@ -278,6 +278,7 @@ struct Replay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CoachBoard.self) private var board: CoachBoard?
     @Environment(\.scenePhase) private var phase
+    @Environment(\.covered) private var covered
     @State private var drawn = 0.0
     @State private var playing = false
     @State private var pulse = 0
@@ -311,6 +312,7 @@ struct Replay: View {
             .accessibilityValue(TableWords.spoken(clock, at: second, following: nil, status: frame.status))
             .accessibilityAdjustableAction { seek(second + ($0 == .increment ? 1 : -1)) }
             .onChange(of: phase) { if phase != .active { playing = false } }
+            .onChange(of: covered) { if covered { playing = false } }
             .onChange(of: reduceMotion) { if reduceMotion { playing = false } }
             .onDisappear { playing = false }
             // A running task holds the old clock. Resume at the same second with the new tick rules.

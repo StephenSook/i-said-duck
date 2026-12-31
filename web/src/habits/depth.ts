@@ -12,10 +12,13 @@ type Spot = { at: Point; hits: number } | null
 export type Next = { early: Spot; later: Spot; compared: number; lower: number; excluded: number }
 export type NewSpot = Pick<Habit, 'team' | 'map' | 'side' | 'ability' | 'early' | 'later'> & { at: Point }
 export type Picks = { ours: number; plain: number; tried: number; short: number; empty: number; from: string; to: string }
+export type After = Record<'won' | 'lost', Record<'early' | 'later', Count | null>>
 export type HabitCheck = {
   moreThanChance: boolean; small: string; large: string; earlier: string
   teamTries?: number; tries?: number; sameEvent?: boolean; wider?: Count | null
+  watch?: { early: number; later: number }
   full?: Record<'early' | 'later' | 'others', Count | null>
+  after?: After
 }
 export type Stand = NewSpot & Pick<Habit, 'agent' | 'others' | 'state'> &
   Pick<HabitCheck, 'moreThanChance' | 'small' | 'large' | 'earlier'>
