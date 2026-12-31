@@ -192,9 +192,10 @@ export function recentCoach(roomId?: string | null) {
 
 // Only the requesting line gets the new code. A null lobby code alone cannot restore an invite.
 export function updateTicket(roomId: string,
-  event: number[] | Extract<View, { phase: 'lobby' }> | Extract<ClientMsg | ServerMsg, { type: 'new-code' }>, current?: CoachTicket) {
+  event: number[] | Extract<View, { phase: 'lobby' }> | Extract<ClientMsg | ServerMsg, { type: 'new-code' }>, current?: CoachTicket, unsaved = false) {
   const row = recentCoach(roomId)
-  const ticket = row ?? current
+  // After a refused save the page knows more than the browser kept.
+  const ticket = unsaved ? current : row ?? current
   if (!ticket || ticket.roomId !== roomId) return
   const invites = { ...ticket.invites }
   let joined = ticket.joined ?? []
