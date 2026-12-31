@@ -28,6 +28,31 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         return result.controls
     }
 
+    private fun inspectFirstScreen(name: String): Int {
+        val controls = inspect(name)
+        val nodes = page.onAllNodes(SemanticsMatcher("screen reader nodes") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("$name had no heading", nodes.any { it.config.contains(SemanticsProperties.Heading) })
+        val images = nodes.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Image }
+        assertTrue("$name exposed a picture without words", images.all {
+            it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any(String::isNotBlank)
+        })
+        return controls
+    }
+
+    /** What a map leaves out when it is read aloud. Without these words somebody who cannot see it cannot use it. */
+    private fun missingWords(said: String, needed: List<Regex>) = needed.filterNot { it.containsMatchIn(said) }.map { it.pattern }
+
+    private fun checkMapWords(name: String, vararg needed: String) {
+        val maps = page.onAllNodes(SemanticsMatcher("spoken map") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { it.startsWith("Map of ") }
+        assertEquals("$name should have one map with words", 1, maps.size)
+        assertEquals("$name: the map does not say", emptyList<String>(), missingWords(maps.single(), needed.map(::Regex)))
+        needed.forEach { part ->
+            val cut = maps.single().replace(Regex(part), "")
+            assertEquals("$name: the check must miss $part", listOf(part), missingWords(cut, listOf(Regex(part))))
+        }
+    }
+
     /** Four planted faults and one good control. Each fault must be reported, so the check itself cannot stop working unseen. */
     @Test fun theCheckReportsEachKindOfFault() {
         fun control(words: String?, size: Int) = Modifier.size(size.dp).semantics {
@@ -142,5 +167,50 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.runOnIdle { fontScale.floatValue = 2f }
         controls += practiceAt(2f)
         assertTrue("The whole run checked only $controls controls", controls >= 60)
+    }
+
+    @Test fun firstScreensHaveNamesHeadingsAndSpokenMaps() {
+        nearbyFile(page.activity).clear()
+        val content = page.activity.bundled()
+        page.setContent { Look { App(content) } }
+
+        var walked = 0
+        var controls = 0
+        controls += inspectFirstScreen("Start screen")
+        walked++
+        checkMapWords("Start screen", """They set up at \w+""")
+
+        if (content.examples.size > 1) {
+            page.onNode(hasContentDescription("Map, ", substring = true)).performScrollTo().performClick()
+            page.waitForIdle()
+            controls += inspectFirstScreen("Map choices")
+            walked++
+            page.onNode(hasText(content.mapName) and hasAnyAncestor(isPopup())).performClick()
+            page.waitForIdle()
+        }
+
+        val opponent = content.choices().first().let { content.opening(it.scene.id).label }
+        page.onNode(hasContentDescription("Opponent, ", substring = true)).performScrollTo().performClick()
+        page.waitForIdle()
+        controls += inspectFirstScreen("Opponent choices")
+        walked++
+        page.onNode(hasText(opponent) and hasAnyAncestor(isPopup())).performClick()
+        page.waitForIdle()
+
+        press("About")
+        controls += inspectFirstScreen("About")
+        walked++
+        press("Close")
+        press("Use my words")
+        press("Draw what you would do")
+        controls += inspectFirstScreen("Draw what you would do")
+        walked++
+        checkMapWords(
+            "Draw what you would do", """You are seat 1, \w+""", """You know about one opponent, \w+""",
+            """They set up at \w+""", """Use the lists below to choose a place and a time\.""",
+        )
+
+        assertEquals("The walkthrough did not visit every requested screen", 5, walked)
+        assertTrue("The walkthrough checked no controls", controls > 0)
     }
 }

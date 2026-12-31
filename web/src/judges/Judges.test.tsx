@@ -26,7 +26,7 @@ const leakCounts = {
 vi.stubGlobal('__BUILD_ID__', null)
 vi.stubGlobal('__JUDGE_GUIDE__', guide)
 vi.stubGlobal('__LEAK_COUNTS__', leakCounts)
-const { Judges, openLink, leaveLink } = await import('./Judges.tsx')
+const { Judges, openLink, leaveLink, featuredTaskHashes } = await import('./Judges.tsx')
 
 it('only leaves the judge visit after the server sends the browser back home', async () => {
   const ask = vi.fn<typeof fetch>()
@@ -67,7 +67,18 @@ it('puts the habit map first and keeps all judging points, records and limits vi
   expect.soft(html.split('</ol>')[0]!.includes(`Air or Junie ran ${guide.tasks.length} of ${guide.total} tasks`)).toBe(true)
   expect.soft(html.match(/Air or Junie/g)).toHaveLength(1)
   expect.soft(guide.missing.join(' ')).toContain('Most work ran outside JetBrains tools')
-  expect(html).not.toContain('<details')
+  const featured = featuredTaskHashes.map(hash => {
+    const matches = guide.tasks.filter(task => task.commit.startsWith(hash))
+    expect(matches, `Expected one guide task for ${hash}`).toHaveLength(1)
+    return matches[0]!
+  })
+  const other = guide.tasks.filter(task => !featured.includes(task))
+  const built = html.split('<section aria-labelledby="built">')[1]!.split('</section>')[0]!
+  expect([...built.matchAll(/\/blob\/main\/docs\/agent-tasks\/([^"?]+)/g)].map(([, record]) => record))
+    .toEqual([...featured, ...other].map(task => task.record))
+  expect(built).toContain(`<details class="card codes"><summary>See the other ${other.length} tasks</summary>`)
+  expect(built).not.toContain('<details open')
+  expect([...built.matchAll(/<details\b/g)]).toHaveLength(1)
   const list = html.split('Not done yet</h2>')[1]
   expect(list?.match(/<li>/g)).toHaveLength(guide.missing.length)
 })

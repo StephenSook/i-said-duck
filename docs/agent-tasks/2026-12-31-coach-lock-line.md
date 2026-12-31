@@ -27,12 +27,11 @@ Both phone apps received the lock time, hash and goals, but dropped them before 
 
 ## Not checked
 
-- No iOS app build, simulator run or real phone layout check was done.
-- No real room or live server was checked.
+- Junie did not build the iPhone app or look at a phone. That came after, see below.
 - No commit was made, as requested.
 
 ## After Junie
 
-Claude Code read the change, built both apps and coached a live room of two rounds on a Pixel 10 with browsers as the players. The line was there in both rounds, each with its own code. The made-up time in the tests is built from its parts now, because our leak scan refuses an exact time. On an iPhone the line has only been built and tested, not looked at.
+Claude Code read the change, built both apps and coached a live room of two rounds on a Pixel 10 with browsers as the players. The line was there in both rounds, each with its own code. The made-up time in the tests is built from its parts now, because our leak scan refuses an exact time. Then an iPhone 17 Pro simulator coached a whole live room of two rounds, up to the card and the deleted session, and the line was there too. No real iPhone was used.
 
 Commits: 6f12beeefb12
