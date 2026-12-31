@@ -69,9 +69,10 @@ test('watch picks show broad setting times only when a round has one', () => {
   const data = shipped()
   const h = data.habits.find(h => h.id === id)!
   const picks = watchFirst(h.boxes.filter(b => b.part === 'early').map(b => ({ ...b, there: b.hit })), middle(h.spot))
-  for (const [pick, window] of picks.map((pick, i) => [pick, ['s0to20', 's20to40', 'after', null][i]] as const)) {
+  const windows = ['s0to20', 's20to40', 'after', null] as const
+  for (const [i, pick] of picks.entries()) {
     const box = h.boxes.find(b => b.match === pick.box.match && b.roundNumber === pick.box.roundNumber)!
-    box.window = window
+    box.window = windows[i]!
   }
   const page = render('', data)
   for (const line of ['When: in the first 20 seconds', 'When: 20 to 40 seconds in', 'When: later than 40 seconds in'])
