@@ -370,10 +370,14 @@ describe('doors', () => {
   it('one phone sends 200 messages and the others still finish', async () => {
     const t = await sitDown()
     await startRound(t)
+    const start = Date.now()
     for (let i = 0; i < 200; i++) t.players[0]!.send({ type: 'reveal', roundId: 'round-1' })
     for (const seat of [2, 3, 4, 5] as const) expect((await lock(t, seat)).refused).toBeNull()
     await waitThirtySeconds(t)
     expect((await t.coach.ask(reveal)).view.phase).toBe('revealed')
-    expect(t.players[0]!.heard.length).toBeLessThan(120)
+    // The room lets 30 through at once and 5 more each second, so a slow computer rightly hears more.
+    // Each one that gets through brings at most two replies, and the round itself sends a few views.
+    const seconds = (Date.now() - start) / 1000
+    expect(t.players[0]!.heard.length).toBeLessThan(2 * (30 + 5 * seconds) + 20)
   })
 })
