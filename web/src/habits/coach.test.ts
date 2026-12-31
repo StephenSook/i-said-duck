@@ -24,7 +24,7 @@ test('pick the closest hit, a miss, another opponent and the newest remaining ro
 
 test('the miss comes from the same match as the first pick when that match has one', () => {
   const at = (roundNumber: number, date: string, hit: boolean, x: number) =>
-    ({ ...box({ roundNumber, date, opponent: 'Mugs', stood: { x, y: 1 } }), there: hit, hit })
+    ({ ...box({ roundNumber, date, match: date, opponent: 'Mugs', stood: { x, y: 1 } }), there: hit, hit })
   const old = [at(4, '2026-01-02', true, 0), at(6, '2026-01-02', false, 9)]
   const later = [at(9, '2026-01-20', false, 9), at(3, '2026-01-20', true, 5)]
   const two = (rows: typeof old) => watchFirst(rows, { x: 0, y: 1 }).slice(0, 2).map(r => [r.box.date, r.box.roundNumber, r.why])
@@ -32,4 +32,6 @@ test('the miss comes from the same match as the first pick when that match has o
     ['2026-01-02', 4, 'Closest to the centre'], ['2026-01-02', 6, 'Miss, same match'],
   ])
   expect(two([old[0]!, ...later])[1]).toEqual(['2026-01-20', 9, 'Miss'])
+  // The same two teams, twice on one day.
+  expect(two([old[0]!, { ...old[1]!, match: 'the second' }])[1]).toEqual(['2026-01-02', 6, 'Miss'])
 })
