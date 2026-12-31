@@ -82,9 +82,6 @@ internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
             }
         }
         activity.lifecycle.addObserver(observer)
-        if (granted && allowed() && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            session.active(true)
-        }
         onDispose {
             activity.lifecycle.removeObserver(observer)
             session.active(false)

@@ -145,7 +145,7 @@ private fun ReplayTime(table: Table, position: MutableDoubleState, seek: (Double
     Slider(
         at.toFloat(),
         { seek(if (it >= table.end.toFloat()) table.end else it.toDouble()) },
-        Modifier.semantics {
+        Modifier.semantics(mergeDescendants = true) {
             contentDescription = "Replay time"
             val positions = table.ribbons.joinToString(". ") {
                 "Seat ${it.arrow.seat.number}. ${TableWords.position(table.world, it, at)}"

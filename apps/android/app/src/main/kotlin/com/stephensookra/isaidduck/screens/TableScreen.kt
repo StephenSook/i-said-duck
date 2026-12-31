@@ -85,7 +85,7 @@ internal fun TableScreen(
             Slider(
                 second.toFloat(),
                 { second = (round(it * 100.0) / 100).coerceIn(0.0, table.end) },
-                Modifier.semantics {
+                Modifier.semantics(mergeDescendants = true) {
                     contentDescription = "Time"
                     val seats = table.ribbons.filter { selected == 0 || it.arrow.seat.number == selected }
                     val positions = seats.joinToString(". ") {
