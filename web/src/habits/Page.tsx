@@ -187,6 +187,8 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const next = on === 'later' && !seen.narrowed && habit.state === 'dead' && !smallSample(habit) &&
     data.permissions?.dates !== false && habit.early.from && count.from
     ? data.depth?.newSpots?.find(s => fits(s, habit) && s.early.from && s.later.from) : undefined
+  // It stands under the map, where there is room. Among the words it made the card jump when the later matches opened.
+  const instead = look.later && !seen.narrowed && went(habit, data)
   return (
     <div className="hb-side">
       <HabitMap world={world} marks={[...marks, ...loose]}
@@ -197,6 +199,7 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           {(['early', 'later'] as Part[]).map((p) => <button key={p} type="button" aria-pressed={on === p} onClick={() => go({ ...look, on: p })}>{partName(seen[p], p)}</button>)}
         </div>
       ) : <p className="hb-legend">Each number: rounds they used it there. Darker is more often.</p>}</div>
+      {instead && <p className="mt-2 mb-0 font-bold">{instead}</p>}
     </div>
   )
 }
@@ -346,7 +349,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
         {look.later && later.rounds > 0 && (narrowed
           ? <p>Clear the extra filters to check the habit.</p>
           : <>
-              <p data-state={habit.state}><b>{state.word}</b> {state.more} <span className="font-bold">{went(habit, data)}</span></p>
+              <p data-state={habit.state}><b>{state.word}</b> {state.more}</p>
               <SpotSize data={data} habit={habit} />
               {changed && <p>{'The answer changes if "Later" starts one match earlier.'}</p>}
             </>)}
