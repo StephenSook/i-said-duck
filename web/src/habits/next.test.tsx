@@ -6,6 +6,8 @@ import { Boxes, RoundTable } from './Rounds.tsx'
 import { habitText, ourText } from './Sheet.tsx'
 import { habit, shipped, soloFiles } from './testing.ts'
 import { seasonOf } from '../source/season.ts'
+import { middle } from './cluster.ts'
+import { watchFirst } from './coach.ts'
 
 const id = 'swans-pondside-alarm'
 const render = (query = '', data = shipped()) => renderToStaticMarkup(
@@ -60,6 +62,29 @@ test('only counts with individual rounds lead to Every round', () => {
   const page = render('&later=1', data)
   expect(page).toContain('<small>rounds</small>')
   expect(page).not.toMatch(/#hb-rounds|Only the misses|Used anywhere on this map/)
+  expect(page).not.toMatch(/When: in the first 20 seconds|When: 20 to 40 seconds in|When: later than 40 seconds in/)
+})
+
+test('watch picks show broad setting times only when a round has one', () => {
+  const data = shipped()
+  const h = data.habits.find(h => h.id === id)!
+  const picks = watchFirst(h.boxes.filter(b => b.part === 'early').map(b => ({ ...b, there: b.hit })), middle(h.spot))
+  for (const [pick, window] of picks.map((pick, i) => [pick, ['s0to20', 's20to40', 'after', null][i]] as const)) {
+    const box = h.boxes.find(b => b.match === pick.box.match && b.roundNumber === pick.box.roundNumber)!
+    box.window = window
+  }
+  const page = render('', data)
+  for (const line of ['When: in the first 20 seconds', 'When: 20 to 40 seconds in', 'When: later than 40 seconds in'])
+    expect(page).toContain(line)
+  expect(page.match(/When:/g)).toHaveLength(3)
+  expect(page).not.toMatch(/When: \d+ seconds in/)
+  const last = picks.at(-1)!.box
+  const missing = h.boxes.find(b => b.match === last.match && b.roundNumber === last.roundNumber)!
+  missing.window = 'buy'
+  expect(render('', data).match(/When:/g)).toHaveLength(3)
+  missing.window = null
+  data.permissions = { dates: true, singleRounds: false, opponents: true, roundPairs: false }
+  expect(render('', data)).not.toContain('When:')
 })
 
 test('only the open, gone habit counts later uses anywhere, once per round', () => {

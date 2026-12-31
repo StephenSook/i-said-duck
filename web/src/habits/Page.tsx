@@ -43,6 +43,8 @@ export function Page({ data }: { data: HabitData }) {
   const asked = query.get('habit')
   const lost = !!asked && !data.habits.some(h => h.id === asked)
   const [more, setMore] = useState(() => ['agent', 'patch', 'when', 'weapon', 'comp'].some((k) => query.get(k)))
+  const [score, setScore] = useState({ right: 0, total: 0, answered: new Set<string>() })
+  const [scoredGuess, setScoredGuess] = useState('')
   const top = useRef<HTMLElement>(null)
   const showSheet = query.get('sheet') === '1'
   const trigger = useRef<HTMLButtonElement>(null)
@@ -68,7 +70,20 @@ export function Page({ data }: { data: HabitData }) {
   /** Another view from further down the page: go there, and go up to it. */
   const visit = (next: Look) => { go(next, true); scrollTo({ top: 0 }); top.current?.focus({ preventScroll: true }) }
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
+  const recordGuess = (id: string, guess: string, answer: Habit['state']) => {
+    if (answer === 'unclear') return
+    setScoredGuess(id)
+    setScore(current => {
+      if (current.answered.has(id)) return current
+      return {
+        right: current.right + Number(guess === (answer === 'alive' ? 'Still there' : 'Gone')),
+        total: current.total + 1,
+        answered: new Set(current.answered).add(id),
+      }
+    })
+  }
   const now = 'habit' in seen ? seen.habit?.id ?? '' : ''
+  useEffect(() => { setScoredGuess('') }, [now])
   const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
   const lastMatch = look.later && seen.kind === 'habit' && lastMatchLine(seen.habit, data)
   // A note tells both numbers, so it waits while its own later matches are still shut.
@@ -81,7 +96,7 @@ export function Page({ data }: { data: HabitData }) {
         <div className="hb-main">
           <div className="hb-words" aria-live="polite">
             {lost && <p className="m-0 font-bold">That link names a habit we do not have.{seen.kind !== 'empty' && ' Here is another one.'}</p>}
-            {seen.kind === 'habit' && <HabitWords key={now} look={look} seen={seen} data={data} go={go} />}
+            {seen.kind === 'habit' && <HabitWords key={now} look={look} seen={seen} data={data} go={go} score={score} showScore={scoredGuess === now && score.answered.has(now)} recordGuess={recordGuess} />}
             {seen.kind === 'stand' && <StandWords look={look} stand={seen.stand} data={data} go={go} />}
             {seen.kind === 'weapon' && <WeaponWords view={seen.view} data={data} />}
             {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={visit} visit={(h) => visit(to(h))} />}
@@ -288,7 +303,11 @@ function CloseCounts({ habit, data }: { habit: Habit; data: HabitData }) {
   return <p className="m-0 text-base">Almost even at {first} ({early.hits}) and {other} ({second.hits}) in {early.rounds} rounds, {span(early)}.</p>
 }
 
-function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void }) {
+function HabitWords({ look, seen, data, go, score, showScore, recordGuess }: {
+  look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void
+  score: { right: number; total: number }; showScore: boolean
+  recordGuess: (id: string, guess: string, answer: Habit['state']) => void
+}) {
   const { habit, early, later, narrowed } = seen
   const state = holds(habit)
   const earlyShort = shortPeriod(seen, 'early')
@@ -345,7 +364,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           <summary className="min-h-12 cursor-pointer py-3 font-bold">Guess</summary>
           {asking && <div className="flex flex-wrap gap-2">
             {['Still there', 'Gone'].map(word => <button type="button" className="toggle" key={word}
-              onClick={() => { setGuess(word); open() }}>{word}</button>)}
+              onClick={() => { setGuess(word); recordGuess(habit.id, word, habit.state); open() }}>{word}</button>)}
           </div>}
         </details>}
       </div>
@@ -353,7 +372,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
         {look.later && later.rounds > 0 && (narrowed
           ? <p>Clear the extra filters to check the habit.</p>
           : <>
-              <p data-state={habit.state}><b>{state.word}</b> {state.more}</p>
+              <p data-state={habit.state}><b>{state.word}</b> {state.more}{showScore && !narrowed && habit.state !== 'unclear' && <span className="ml-1 font-bold" role="status">You called {score.right} of {score.total} right.</span>}</p>
               <SpotSize data={data} habit={habit} />
               {changed && <p>{'The answer changes if "Later" starts one match earlier.'}</p>}
             </>)}
