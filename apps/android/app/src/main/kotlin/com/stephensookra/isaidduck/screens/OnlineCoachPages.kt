@@ -254,6 +254,7 @@ private fun RoundChoices(coach: OnlineCoach, choices: List<CoachPage.Choice>, pi
 @Composable
 private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
     val choices = coach.state.coachHabits
+    Title("Write the words")
     if (choices != null) {
         var picking by remember { mutableStateOf(false) }
         QuietButton(if (picking) "Cancel" else "Pick another round") { picking = !picking }
