@@ -66,7 +66,6 @@ import com.stephensookra.isaidduck.Toggle
 import com.stephensookra.isaidduck.cardPicture
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.room.ClientMsg
-import com.stephensookra.isaidduck.room.caption
 import com.stephensookra.isaidduck.room.counts
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.RevealDetails
@@ -208,7 +207,7 @@ fun CardPage(game: Game, page: View.Finished) {
         JobCard(page.line.assignedSeat) {
             Title(page.title, 48.sp)
             Text(page.text, style = Type.quote)
-            for (line in page.caption) Text(line)
+            for (line in card.caption) Text(line)
             page.oldPlan?.let { Text(it) }
             CardCounts(card)
             Text(Sentences.PLAYERS, Modifier.semantics { heading() }, style = Type.strong)
@@ -241,6 +240,7 @@ internal fun NearbyCardPage(
                 Text(mine, Modifier.semantics { heading() }, style = Type.quote)
             }
             Text(card.text, style = Type.quote)
+            for (line in card.caption) Text(line)
             CardCounts(card)
             Text(Sentences.CARD_GUIDE, style = Type.small)
             Text(Sentences.MADE_UP, style = Type.small)

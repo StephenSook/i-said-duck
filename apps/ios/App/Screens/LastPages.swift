@@ -177,7 +177,7 @@ struct CardPage: View {
                     if nearby { Text(card.title).font(.strong) }
                 }
                 Text(card.text).font(.quote)
-                ForEach(card.caption, id: \.self) { Text($0) }
+                ForEach(card.caption, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
                 Text(Sentences.counts).font(.strong).accessibilityAddTraits(.isHeader)
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {

@@ -55,9 +55,14 @@ export function Also({ habit, box, data, later }: { habit: Habit; box: RoundBox;
   const [query] = useSearchParams()
   if (!box.date || !box.opponent || box.roundNumber === null || (box.part === 'later' && !later) ||
     data.permissions?.dates === false || data.permissions?.opponents === false || data.permissions?.singleRounds === false) return null
-  // Match labels start over for each habit.
+  // Match labels start over for each habit, so a round is known by its date, opponent, number and lineup.
+  // A lineup lasts a whole match. Two matches in one day with the same lineup cannot be told apart.
+  const sameDay = (b: RoundBox) => b.date === box.date && b.opponent === box.opponent
+  if (data.habits.some(h => h.team === habit.team && h.map === habit.map && h.side === habit.side &&
+    new Set(h.boxes.filter(sameDay).map(b => b.match)).size > 1)) return null
   const others = data.habits.filter(h => h.id !== habit.id && h.team === habit.team && h.map === habit.map && h.side === habit.side &&
-    h.boxes.some(b => (later || b.part === 'early') && b.hit && b.date === box.date && b.opponent === box.opponent && b.roundNumber === box.roundNumber))
+    h.boxes.some(b => (later || b.part === 'early') && b.hit && sameDay(b) && b.roundNumber === box.roundNumber &&
+      b.comp.length > 0 && b.comp.length === box.comp.length && b.comp.every(agent => box.comp.includes(agent))))
   if (!others.length) return null
   const link = (id: string) => {
     const params = new URLSearchParams({ habit: id })

@@ -102,6 +102,9 @@ class LiveSeatTest {
                 line.events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(View.Finished(sent, card, null))))
                 val end = assertIs<View.Finished>(player.state.display(madeUp))
                 assertEquals(if (gap) sent else field("expected"), end.line, field("round"))
+                if (field("round") == "team") {
+                    assertEquals(!gap && field("card") == "ignore", end.doneMeans != null)
+                }
             }
         }
     }

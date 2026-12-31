@@ -128,6 +128,7 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
                             JobCard(null) {
                                 Title("Your last line")
                                 Text(view.line, style = Type.quote)
+                                view.doneMeans?.let { Text(it) }
                                 view.feelLine?.let { Text(it) }
                                 Text(Sentences.CARD_GUIDE, style = Type.small)
                                 ShareTextButton(view.shareText + if (coach.madeUp) "\n${Sentences.MADE_UP}" else "")

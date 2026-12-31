@@ -53,14 +53,16 @@ data class SeatState(
         var team = view.line
         var personal = view.mine.takeUnless { view.card.newPlan }
         var feelLine = view.feelLine
+        var doneMeans = view.doneMeans
         if (finishedRound != null) {
             val facts = finishedRound.details(content)
             feelLine = facts.feelLine
             val habit = finishedRound.habit
+            doneMeans = facts.doneMeans(content.world, finishedRound.scene.map, habit?.id ?: finishedRound.notes.habitId, view.card)
             val changedSeat = facts.result == GoalResult.Met && finishedRound.reading.arrivals.isNotEmpty() &&
                 view.card.assignedSeat?.let { it !in facts.clears } == true
             // The room already includes any correction the coach made.
-            if (finishedRound.coachReading == null && habit != null && habit.id != "teapots-courtyard-defence-turret" &&
+            if (finishedRound.coachReading == null && habit != null && habit.id != Sentences.OUR_TURRET &&
                 (view.card.newPlan || changedSeat || facts.result == GoalResult.Uncertain || facts.reason != null)
             ) {
                 team = SoloView.Finished(view.card, habit, facts.result, reason = facts.reason).text(facts.clears)
@@ -69,14 +71,13 @@ data class SeatState(
                 personal = view.card.playerLine(seat, finishedRound, content.world, facts)
             }
         }
-        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team }, feelLine = feelLine)
+        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team }, feelLine = feelLine, doneMeans = doneMeans)
     }
 }
 
 private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, facts: RevealDetails): String? {
     if (shown.scene.map != world.name || world.places.isEmpty()) return null
-    fun place(point: Point) = world.nearestPlace(point).replaceFirst(Regex("^The "), "the ")
-    val spot = place(shown.notes.spot.middle)
+    val spot = world.spotName(shown.notes.spot, shown.scene.map)
     val answer = shown.answers.find { it.seat == seat }
     val end = answer?.path?.last()?.let(world::stop)
     return playerLine(seat, spot, end, answer?.hold == true, shown.habit?.state == Habit.State.Dead, facts.calledNotClearing,

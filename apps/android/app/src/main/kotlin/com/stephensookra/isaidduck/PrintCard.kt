@@ -23,12 +23,12 @@ import kotlin.math.roundToInt
 
 internal const val NEARBY_ROOM = "Room with no internet"
 
-// The nearby copy takes only the final sentence and the made-up habit.
-internal class CardCopy(val text: String, val habit: Habit, val solo: View.Finished? = null) {
+internal class CardCopy(val text: String, val habit: Habit, val solo: View.Finished? = null, doneMeans: String? = null) {
     constructor(page: View.Finished) : this(page.text, page.habit, page)
 
     val title = solo?.title ?: NEARBY_ROOM
-    val shareText = solo?.shareText ?: (listOf(title, text, Sentences.COUNTS, habit.stillTrue) +
+    val caption = solo?.caption ?: listOfNotNull(doneMeans)
+    val shareText = solo?.shareText ?: (listOf(title, text) + caption + listOf(Sentences.COUNTS, habit.stillTrue) +
         habit.countLines + Sentences.MADE_UP + habit.watchLines).joinToString("\n")
 }
 
@@ -95,8 +95,8 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: CardCopy, world: World)
         height = 0f
         add("I Said Duck   /   ${world.name}   /   ${card.title}", 12, bold = true, gap = 10)
         add(card.text, points, bold = true, gap = 10)
+        for (line in card.caption) add(line)
         if (solo != null && shown != null) {
-            for (line in solo.caption) add(line)
             solo.oldPlan?.let { add(it) }
             add("Coach: ${shown.wording}", 14, gap = 10)
             val wide = if (points >= 20) 300f else 240f
