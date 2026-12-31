@@ -102,7 +102,7 @@ export function Judges() {
         }}>Go back to made-up rounds</a>
         {failed && <p role="alert">Could not leave. Try again.</p>}
       </div>}
-      {note && <div className="my-6"><Finding note={note} data={selected!.data}>
+      {note && <div className="my-4"><Finding note={note} data={selected!.data}>
         <Link className="button justify-self-start" to={`/habits?habit=${note.habit.id}&later=1`}>Show it on the map</Link>
       </Finding></div>}
       <nav aria-label="Examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
