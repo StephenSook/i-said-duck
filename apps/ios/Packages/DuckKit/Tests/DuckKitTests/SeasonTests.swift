@@ -560,6 +560,8 @@ extension SeasonTests {
         _ = player.step(.message(.welcome(.one, "made-up")), at: 1)
         let reasons = #""reasons":[{"seat":1,"reason":{"word":"Go","basis":"chose-it","feel":"guessing"}}]"#
         let raw = madeUpRound.replacing("Orchard", with: content.world.name).replacing(#""reasons":[]"#, with: reasons)
+            .replacing(#""goals":[]"#, with: #""goals":[{"how":"clear-with-ability","who":"any"}]"#)
+            .replacing(#""goalsMet":[]"#, with: #""goalsMet":[false]"#)
         let reveal = try view(#"{"type":"view","view":{"phase":"revealed","now":\#(raw),"before":null,"control":null}}"#)
         guard case .revealed(let now, _, _) = reveal else { Issue.record("Missing reveal"); return }
         let summary = try #require(now.reveal(in: content).feelLine)
@@ -574,6 +576,8 @@ extension SeasonTests {
         let widget = maps.sync(&player, saved: saved)
         guard case .finished(let team, let card, _) = player.view else { Issue.record("Missing finish"); return }
         #expect(card.feelLine == (connected ? summary : nil))
+        let place = content.world.spotName(now.round.notes.spot, map: now.round.scene.map)
+        #expect(card.doneMeans == (connected ? "Done means: at least one person clears \(place) with an ability." : nil))
         #expect(!team.contains(summary))
         #expect(widget?.text == team)
     }

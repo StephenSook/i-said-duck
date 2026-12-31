@@ -1,0 +1,17 @@
+{
+  "madeUp": true,
+  "cases": [
+    {"scene": "pond-1", "goals": ["ignore", "clear-with-ability"], "moves": ["clear"], "line": "Done means: one person clears the corner with an ability."},
+    {"scene": "pond-1", "goals": ["clear-with-ability", "go-around"], "moves": ["walk", "stay", "stay", "stay", "stay"], "line": "Done means: everyone goes around the corner."},
+    {"scene": "pond-1", "goals": ["go-around", "ignore"], "moves": ["stay", "stay", "stay", "stay", "stay"], "line": "Done means: nobody spends anything on the corner."},
+    {"scene": "pond-1", "goals": ["ignore", "go-around"], "moves": ["walk", "stay", "stay", "stay", "stay"], "line": "Done means: nobody spends anything on the corner."},
+    {"scene": "pond-1", "goals": ["go-around", "clear-with-ability"], "moves": ["walk"], "line": "Done means: everyone goes around the corner or one person clears the corner with an ability."},
+    {"scene": "pond-1", "goals": ["ignore", "clear-with-ability", "go-around"], "moves": ["clear", "clear", "stay", "stay", "stay"], "line": "Done means: nobody spends anything on the corner or one person clears the corner with an ability or everyone goes around the corner."},
+    {"scene": "pond-3", "goals": ["ignore"], "moves": ["stay"], "line": "Done means: nobody spends anything on Far shed."},
+    {"scene": "court-1", "goals": ["clear-with-ability"], "moves": ["stay"], "line": "Done means, for the attackers: one person clears Our turret with an ability."},
+    {"scene": "pond-1", "goals": ["clear-with-ability"], "moves": ["stay"], "map": "Other", "line": "Done means: one person clears the spot with an ability."},
+    {"scene": "pond-1", "goals": ["go-around"], "moves": [], "map": "empty", "line": "Done means: everyone goes around the spot."},
+    {"scene": "pond-1", "goals": ["any"], "moves": ["clear", "clear"], "line": "Done means: at least one person clears the corner with an ability."},
+    {"scene": "pond-1", "goals": [], "moves": ["stay"], "line": ""}
+  ]
+}

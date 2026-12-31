@@ -5,12 +5,21 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.print.PrintAttributes
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
+import com.stephensookra.isaidduck.screens.NearbyCardPage
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
 class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
@@ -83,6 +92,27 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    @Config(qualifiers = "w320dp-h568dp-mdpi")
+    @Test fun goalWrapsAtDoubleTextSize() {
+        val data = content
+        val record = data.scenes.first()
+        val shown = data.shown("practice", record.scene.id, "Check it.", Kind.First,
+            listOf(Goal.Ignore, Goal.OneClears, Goal.GoAround),
+            listOf(Answer(Seat(1), stayOn(record.scene.dot(Seat(1))))))
+        val done = requireNotNull(shown.doneMeans)
+        val habit = data.habits.first { it.id == record.habitId }
+        val card = CardCopy("Wait at the gate.", habit, doneMeans = done)
+        page.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+                Look { NearbyCardPage(card, data.world, exit = {}, mine = "") }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        page.onNodeWithText(done).performScrollTo().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        assertTrue(layouts.single().lineCount > 1)
+        assertFalse(layouts.single().hasVisualOverflow)
+    }
+
     @Test fun coachReadingOnPaper() {
         val card = finish(Sentences.FIRST, LastLine(leftOpen = true), false, CoachReading(null))
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
@@ -96,7 +126,14 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         for (pick in listOf(false, true)) {
             val card = finish("Keep watch.", draft.cardJob(TeamPlan.Ignore, pick), true)
             val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
-            assertTrue(card.text in words)
+            val done = "Done means: nobody spends anything on the corner."
+            val nearby = CardCopy(card.text, card.habit, doneMeans = card.shown?.doneMeans)
+            val paper = Paper(PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+            val print = drawCard(Canvas(), paper.area, nearby, content.world).blocks.joinToString("\n") { it.text }
+            for (text in listOf(words, card.shareText, print, nearby.shareText)) {
+                assertTrue("${card.text}\n$done\n" in text)
+                assertEquals(1, text.lines().count { it == done })
+            }
             val picture = cardPicture(page.activity, CardCopy(card), content.world)
             assertEquals("image/png", picture.type)
             val uri = requireNotNull(picture.clipData).getItemAt(0).uri

@@ -80,7 +80,8 @@ public struct NearbyExample {
             }
         }
         let safe = !values.contains { round.wording.contains($0) }
-        return (CardSheet(nearby: card.text, habit: habit, shown: safe ? shown : nil), card)
+        let done = shown?.doneMeans ?? unscored(round, signed: state.signedRound, goals: state.goalsJSON)
+        return (CardSheet(nearby: card.text, habit: habit, shown: safe ? shown : nil, doneMeans: done), card)
     }
 
     @MainActor public func bigScreen(_ desk: CoachDesk, visibleRound: String? = nil) -> BigScreen {
@@ -139,13 +140,27 @@ public struct NearbyExample {
         return read(state.round, signed: state.roundJson, goals: goals, answers: state.answers)
     }
 
-    private func read(_ live: LiveRound?, signed: String?, goals: String?, answers: [LiveAnswer]) -> Shown? {
-        guard let round = live?.round, let fields = rounds[round.scene.id],
-              allowsVerdict(stored: try? json(fields), signed: signed), !answers.isEmpty,
-              let goals, let marks: [[String: String]] = try? decode(goals),
-              var room = Room(content: content, sceneID: round.scene.id) else { return nil }
+    public func cardGoal(_ state: PlayerState) -> String? {
+        guard state.page == .reveal, case .opened(let goals) = state.goals, let round = state.round?.round else { return nil }
+        return read(state)?.doneMeans ?? unscored(round, signed: state.roundJson, goals: goals)
+    }
+
+    private func unscored(_ round: Round, signed: String?, goals: String?) -> String? {
+        guard let choices = marks(round, signed: signed, goals: goals),
+              let record = content.scenes.first(where: { $0.scene.id == round.scene.id }) else { return nil }
+        return round.doneMeans(in: content.world, goals: choices, habitID: record.habitId)
+    }
+
+    private func marks(_ round: Round, signed: String?, goals: String?) -> [Goal]? {
+        guard let fields = rounds[round.scene.id], allowsVerdict(stored: try? json(fields), signed: signed),
+              let goals, let marks: [[String: String]] = try? decode(goals) else { return nil }
         let choices = marks.compactMap { mark in Goal.allCases.first { $0.fields == mark } }
-        guard choices.count == marks.count else { return nil }
+        return choices.count == marks.count ? choices : nil
+    }
+
+    private func read(_ live: LiveRound?, signed: String?, goals: String?, answers: [LiveAnswer]) -> Shown? {
+        guard let round = live?.round, !answers.isEmpty, let choices = marks(round, signed: signed, goals: goals),
+              var room = Room(content: content, sceneID: round.scene.id) else { return nil }
         do {
             try room.send(round.wording, goals: choices)
             for answer in answers {

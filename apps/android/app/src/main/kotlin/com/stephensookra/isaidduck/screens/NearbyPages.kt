@@ -237,7 +237,10 @@ internal fun CoachScreen(
             }
         }
         LaunchedEffect(card) { saveWidgetLine(context, nearbyLine(card)) }
-        return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, requestExit,
+        val done = remember(card, signed, goals, room?.answersJson, room?.seats) {
+            if (room != null && round != null) rounds.cardGoal(signed, round, goals, room.answersJson, room.seats.orEmpty()) else null
+        }
+        return NearbyCardPage(CardCopy(card.text, rounds.habit(record), doneMeans = done), rounds.content.world, requestExit,
             digits = if (room?.digits != null) ({ showDigits = true }) else null)
     }
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
@@ -523,13 +526,19 @@ internal fun PlayerScreen(
         }
     }
     if (!view.stopped && (view.digitsConfirmed || view.card != null) && room?.digits != null && round != null && room.seats != null && view.shown) {
+        val result = room.goals
+        val goals = if (result is CoachGoals.Opened) openedGoals(result.goalsJson) else emptyList()
         view.card?.let { card ->
             // A late opening can change the seat list after the coach made this card.
             val personal = card.personal[seat.number - 1]
             val mine = if (room.locked) personal.replace(NO_ARROW, LATE_ARROW) else personal
             val record = rounds.content.scenes.find { it.scene.id == round.scene.id }
             if (record != null) {
-                return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine, fault = view.fault)
+                val done = remember(card, signed, goals, room.answersJson, room.seats) {
+                    rounds.cardGoal(signed, round, goals, room.answersJson, room.seats.orEmpty())
+                }
+                val copy = CardCopy(card.text, rounds.habit(record), doneMeans = done)
+                return NearbyCardPage(copy, rounds.content.world, { leaving = true }, mine, fault = view.fault)
             }
             return Page(ROOM, Paint.night, null, footer = {}) {
                 JobCard(null) {
@@ -541,8 +550,6 @@ internal fun PlayerScreen(
                 }
             }
         }
-        val result = room.goals
-        val goals = if (result is CoachGoals.Opened) openedGoals(result.goalsJson) else emptyList()
         return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,
             goals, seat, room.phonesIn ?: 0, counted, notice = {
                 notice()

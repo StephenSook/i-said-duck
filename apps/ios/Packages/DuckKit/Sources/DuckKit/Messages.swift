@@ -296,6 +296,7 @@ public enum ServerMsg: Decodable, Sendable {
         public let leftOpen: Bool
         public let early, later, others: Count
         public internal(set) var feelLine: String?
+        public internal(set) var doneMeans: String?
         private enum CodingKeys: CodingKey { case who, withWhat, when, skipIf, leftOpen, early, later, others }
 
         var plan: LastLine { LastLine(who: who, withWhat: withWhat, when: when, skipIf: skipIf, leftOpen: leftOpen) }

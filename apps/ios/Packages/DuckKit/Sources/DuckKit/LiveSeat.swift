@@ -156,10 +156,11 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         if let shown = finishedRound {
             let facts = shown.reveal(in: content)
             card.feelLine = facts.feelLine
+            card.doneMeans = facts.doneMeans(in: content.world, habitID: shown.habit?.id ?? shown.round.notes.habitId)
             let changedSeat = facts.result == .met && !shown.reading.arrivals.isEmpty &&
                 plan.assignedSeat.map { !facts.clears.contains($0) } == true
             // The room already includes any correction the coach made.
-            if shown.coachReading == nil, let habit = shown.habit, habit.id != "teapots-courtyard-defence-turret",
+            if shown.coachReading == nil, let habit = shown.habit, habit.id != Sentences.ourTurret,
                plan.newPlan || changedSeat || facts.result == .uncertain || facts.reason != nil {
                 team = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason).text(clears: facts.clears)
             }
@@ -485,12 +486,9 @@ private extension ServerMsg.View {
 private extension LastLine {
     func playerLine(_ seat: Seat, shown: LiveShown, world: World, facts: RevealFacts) -> String? {
         guard shown.map == world.name, !world.places.isEmpty else { return nil }
-        func place(_ point: Point) -> String {
-            let name = world.nearestPlace(to: point)
-            return name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name
-        }
+        let spot = world.spotName(shown.round.notes.spot, map: shown.map)
         let draft = shown.answers.first { $0.seat == seat }?.draft
-        return playerLine(seat, spot: place(shown.round.notes.middle), end: draft?.path.last.map(world.stop),
+        return playerLine(seat, spot: spot, end: draft?.path.last.map(world.stop),
                           hold: draft?.hold == true, refused: shown.seats.contains { $0.seat == seat && $0.state == "refused" },
                           dead: shown.habit?.state == .dead, called: facts.calledNotClearing,
                           cleared: facts.clears.contains(seat))

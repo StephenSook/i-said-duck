@@ -10,6 +10,8 @@ extension Opening {
 
 /// The website keeps the sentences in web/src/ui/Sentence.tsx and CoachForms.tsx, and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
+    static let ourTurret = "teapots-courtyard-defence-turret"
+
     public static func singleLine(_ text: String) -> String {
         String(text.map { $0.isNewline ? " " : $0 })
     }
@@ -225,7 +227,7 @@ public struct Rewords {
 extension Shown {
     public var rewords: Rewords {
         let thing = habit.ability.lowercased()
-        guard habit.id != "teapots-courtyard-defence-turret", round.wording == Sentences.firstWords(thing)
+        guard habit.id != Sentences.ourTurret, round.wording == Sentences.firstWords(thing)
         else { return Rewords(who: [], when: nil, initial: round.wording) }
         let when = Sentences.timedWords(thing)
         if coachReading == .unsure { return Rewords(who: [], when: when, initial: when) }
@@ -250,6 +252,7 @@ extension Shown {
                            closeCall: result == .uncertain && reason == nil ? explanation : nil)
     }
     public var goalLine: String { reveal.goalLine }
+    public var doneMeans: String? { reveal.doneMeans(in: world, habitID: habit.id) }
     public var missingLine: String? { reveal.missingLine }
     public var spoken: String { reveal.spoken }
 }
@@ -329,6 +332,27 @@ func calledSeat(_ wording: String) -> Seat? {
     return Seat(rawValue: number)
 }
 
+extension World {
+    func spotName(_ spot: [Point], map: String?) -> String {
+        guard map == name, !places.isEmpty, !spot.isEmpty else { return "the spot" }
+        let place = nearestPlace(to: spot.middle)
+        return place.hasPrefix("The ") ? "the " + place.dropFirst(4) : place
+    }
+}
+
+extension Round {
+    public func doneMeans(in world: World, goals: [Goal], habitID: String?, clearOne: [Bool] = []) -> String? {
+        guard !goals.isEmpty else { return nil }
+        let spot = world.spotName(notes.spot, map: scene.map)
+        let words = goals.indices.map { i in
+            let any = goals[i] == .oneClears && clearOne.indices.contains(i) && !clearOne[i]
+            return (any ? "at least " : "") + goals[i].rawValue.lowercased().replacing(/\bit\b/, with: spot)
+        }
+        let side = habitID == Sentences.ourTurret ? ", for the attackers" : ""
+        return "Done means\(side): \(words.joined(separator: " or "))."
+    }
+}
+
 public struct RevealFacts: Equatable, Sendable {
     public let round: Round
     public let arrows: [Shown.Arrow]
@@ -349,6 +373,22 @@ public struct RevealFacts: Equatable, Sendable {
     public private(set) var coachReading: CoachReading?
     var original: [Seat]?
     public private(set) var closeCall: String?
+
+    func doneMeans(in world: World, habitID: String?) -> String? {
+        let matched: Goal = switch team {
+        case .ignore: .ignore
+        case .goAround: .goAround
+        case nil: .oneClears
+        }
+        let met = goals.indices.first {
+            result == .met && goals[$0] == matched && goalsMet.indices.contains($0) && goalsMet[$0]
+        }
+        if let met {
+            let one = !clearOne.indices.contains(met) || clearOne[met]
+            return round.doneMeans(in: world, goals: [matched], habitID: habitID, clearOne: [one])
+        }
+        return round.doneMeans(in: world, goals: goals, habitID: habitID, clearOne: clearOne)
+    }
 
     public var ourLine: String? {
         guard coachReading != nil else { return nil }
@@ -580,7 +620,8 @@ extension Card {
         let facts = shown.reveal
         let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : facts.groupLine(alone: true)
         let seen = seenBefore ? "You saw this round before." : shown.kind == .first ? "Your first look in this session." : "A different round."
-        return facts.caption + [facts.feelLine, "\(group) \(seen)"].compactMap { $0 }
+        let done = facts.doneMeans(in: shown.world, habitID: shown.habit.id)
+        return [done].compactMap { $0 } + facts.caption + [facts.feelLine, "\(group) \(seen)"].compactMap { $0 }
     }
 
     public var oldPlan: String? {
@@ -626,8 +667,7 @@ extension Card {
 
     public func personalLines(in world: World, refused: Set<Seat> = []) -> [String] {
         guard let shown else { return [] }
-        func place(_ name: String) -> String { name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name }
-        let spot = place(world.nearestPlace(to: shown.round.notes.middle))
+        let spot = world.spotName(shown.round.notes.spot, map: shown.round.scene.map)
         let facts = shown.reveal
         return Seat.allCases.map { seat in
             let arrow = shown.arrows.first { $0.seat == seat }

@@ -157,6 +157,7 @@ data class Shown(
         coachReading = coachReading, original = if (coachReading != null && original.sure) originalClears else null,
         feelCount = feelCount,
     )
+    val doneMeans get() = details.doneMeans(content.world, scene.map, habit.id)
     val missing get() = details.missing
 }
 

@@ -124,11 +124,11 @@ struct LiveRoom: View {
                 LiveReveal(now: now, before: before, control: control, floor: floor).id(now.round.id)
             }
         case (.finished(let all, let card, _), nil):
-            RoomCard(title: "Your last line", words: all, feelLine: card.feelLine,
-                     share: [all, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"), session: line.finishedSession)
+            RoomCard(title: "Your last line", words: all, doneMeans: card.doneMeans, feelLine: card.feelLine,
+                     share: [all, card.doneMeans, card.feelLine, Sentences.cardGuide, player.hasMatch ? nil : Sentences.madeUp].compactMap { $0 }.joined(separator: "\n"), session: line.finishedSession)
         case (.finished(let all, let card, let mine), let seat?):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
-                     detail: mine != nil ? "For everyone: \(all)" : nil, feelLine: card.feelLine, seat: seat)
+                     detail: mine != nil ? "For everyone: \(all)" : nil, doneMeans: card.doneMeans, feelLine: card.feelLine, seat: seat)
         default:
             Page(tone: Look.sun) { ProgressView("Joining") } footer: { EmptyView() }
         }
@@ -145,7 +145,7 @@ struct MapSource: View {
 
 struct RoomCard: View {
     let title, words: String
-    var detail, feelLine, share: String?
+    var detail, doneMeans, feelLine, share: String?
     var seat: Seat?
     var session: CoachSession?
 
@@ -155,6 +155,7 @@ struct RoomCard: View {
                 Title(text: title)
                 Text(words).font(.quote).fixedSize(horizontal: false, vertical: true)
                 if let detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
+                if let doneMeans { Text(doneMeans).fixedSize(horizontal: false, vertical: true) }
                 if let feelLine { Text(feelLine) }
                 Text(Sentences.cardGuide).font(.small)
                 if let share { ShareLink("Share this card", item: share).buttonStyle(.quiet) }

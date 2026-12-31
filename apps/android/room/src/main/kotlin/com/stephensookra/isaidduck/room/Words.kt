@@ -13,6 +13,7 @@ import kotlin.math.roundToInt
 val Opening.openingRing: String get() = "$ability, ${early.hits} of ${early.rounds}"
 
 object Sentences {
+    internal const val OUR_TURRET = "teapots-courtyard-defence-turret"
     const val COACH_CREDIT = "The coach read it this way."
     const val CANNOT_TELL = "The coach cannot tell."
     const val FINISH = "Finish with these words"
@@ -54,7 +55,7 @@ data class Rewords(val who: List<NamedSeat>, val whenWords: String?, val initial
 
 internal fun rewords(wording: String, habit: Habit, arrows: List<Shown.Arrow>, visits: List<Visit>, clears: List<Seat>, unsure: Boolean): Rewords {
     val thing = habit.ability.lowercase()
-    if (habit.id == "teapots-courtyard-defence-turret" || wording != Sentences.firstWords(thing)) {
+    if (habit.id == Sentences.OUR_TURRET || wording != Sentences.firstWords(thing)) {
         return Rewords(emptyList(), null, wording)
     }
     val whenWords = "Somebody clear the $thing right away."
@@ -181,6 +182,11 @@ internal fun toolReason(timely: List<Shown.Arrow>, device: String?): String? {
     return "$who use a smoke or a flash. Neither finds the $thing."
 }
 
+internal fun World.spotName(spot: List<Point>, map: String?): String {
+    if (map != name || places.isEmpty() || spot.isEmpty()) return "the spot"
+    return nearestPlace(spot.middle).replaceFirst(Regex("^The "), "the ")
+}
+
 /** The room supplies its reading. Solo works it out on the phone. Both show the same facts. */
 data class RevealDetails(
     private val wording: String, val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
@@ -202,6 +208,21 @@ data class RevealDetails(
         val first = matches.firstOrNull { it != Goal.GoAround || !stayedPut }
         return TeamPlan.entries.find { it.goal == first }
     }
+    internal fun doneMeans(world: World, map: String?, habitId: String?): String? {
+        if (goals.isEmpty()) return null
+        val place = world.spotName(spot, map)
+        val matched = team?.goal ?: Goal.OneClears
+        val met = goals.indices.firstOrNull {
+            result == GoalResult.Met && goals[it] == matched && goalsMet.getOrNull(it) == true
+        }
+        val words = (if (met == null) goals.indices else met..met).joinToString(" or ") { i ->
+            val prefix = if (goals[i] == Goal.OneClears && clearOne.getOrNull(i) == false) "at least " else ""
+            prefix + Regex("\\bit\\b").replace(goals[i].say.lowercase()) { place }
+        }
+        val side = if (habitId == Sentences.OUR_TURRET) ", for the attackers" else ""
+        return "Done means$side: $words."
+    }
+
     val calledNotClearing = if (result == GoalResult.Met && clears.isNotEmpty() &&
         goals.indices.any { goals[it] == Goal.OneClears && goalsMet.getOrNull(it) == true }
     ) calledSeat(wording)?.takeUnless { it in clears } else null
@@ -409,7 +430,7 @@ val View.Finished.caption: List<String> get() {
         now.kind == Kind.First -> "Your first look in this session."
         else -> "A different round."
     }
-    return now.details.caption + "$group $seen"
+    return listOfNotNull(now.doneMeans) + now.details.caption + "$group $seen"
 }
 
 val View.Finished.oldPlan get() = if (habit.state == Habit.State.Dead && !line.newPlan && !line.leftOpen) "The plan was: ${line.text}" else null
@@ -459,8 +480,7 @@ fun View.Finished.playerLines(world: World): List<String> =
 
 fun View.Finished.personalLines(world: World, refused: Set<Seat> = emptySet()): List<String> {
     val now = shown ?: return emptyList()
-    fun place(name: String) = if (name.startsWith("The ")) "the " + name.drop(4) else name
-    val spot = place(world.nearestPlace(now.notes.spot.middle))
+    val spot = world.spotName(now.notes.spot, now.scene.map)
     return Seat.all.map { seat ->
         val arrow = now.arrows.find { it.seat == seat }
         line.playerLine(seat, spot, arrow?.let { world.stop(it.draft.path.last()) }, arrow?.draft?.hold == true,
