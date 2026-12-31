@@ -3,7 +3,8 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { selected } from '../source/index.ts'
 import { exampleFor, madeUp, headers, type Content } from '../content.ts'
-import type { apply, Room } from '../local/room.ts'
+import type { Room } from '../local/room.ts'
+import type { StepProps } from './Steps.tsx'
 import { SEATS, newRoom, writingView } from '../local/setup.ts'
 import { endVisit } from '../local/keep.ts'
 import { isOpening, restoreOpening } from '../local/snapshot.ts'
@@ -33,17 +34,17 @@ const Resume = later<SessionProps>(async () => {
 })
 // A link or a reload that opens on a result asks for every file it needs at once.
 const after = () => import('./After.tsx')
-const withResult = async (first: Promise<unknown>) => {
-  await Promise.all([first, after()])
+const withResult = (page: typeof Steps) => later<SessionProps>(async () => {
+  await Promise.all([page.first(), after()])
   await play!.rest()
   return Session
-}
-const Result = later<SessionProps>(() => withResult(Steps.first()))
-const ResumeResult = later<SessionProps>(() => withResult(Resume.first()))
+})
+const Result = withResult(Steps)
+const ResumeResult = withResult(Resume)
 
 // Keep the season off the critical path of the ordinary first page.
 let maps: typeof import('./OtherMaps.tsx') | undefined
-const OtherMaps = later(async () => {
+export const OtherMaps = later(async () => {
   maps = await import('./OtherMaps.tsx')
   return maps.OtherMaps
 })
@@ -142,11 +143,11 @@ export function Round({ step, link, go, start, WayIn, together, tour }: ReturnTy
     setFault(null)
   }, [where, drawing, tour])
 
-  const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
+  const tell = useCallback<StepProps['tell']>(async (role, msg, from = step) => {
     if (busy.current || !play) return
     busy.current = true
     try {
-      await play.advance(role, msg, { step, link, go, entry, setWaiting, setFault, failed })
+      await play.advance(role, msg, { step: from, link, go, entry, setWaiting, setFault, failed })
     } finally {
       busy.current = false
     }
@@ -188,9 +189,9 @@ export function Round({ step, link, go, start, WayIn, together, tour }: ReturnTy
   useEffect(() => {
     if (!Steps.here()) void Steps.first().catch(() => { /* begin retries with the form still open */ })
   }, [])
-  const restart = (habitId?: string) => {
-    if (!habitId) endVisit()
-    void navigate(habitId ? '/?habit=' + encodeURIComponent(habitId) : '/together')
+  const restart = (to?: string) => {
+    if (!to) endVisit()
+    void navigate(to ?? '/together')
   }
   const chooseRecording = (recordingId: string) => go({ room: { ...room, now: { ...room.now, recordingId } }, side }, 'replace')
   const opening = coach.phase === 'writing' && !room.shown.length

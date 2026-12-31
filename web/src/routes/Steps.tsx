@@ -18,16 +18,11 @@ import { day, readable } from '../ui/words.ts'
 const replay = () => import('../local/replay.ts')
 const nothing = () => ({ default: () => <></> })
 const DrawingVoice = lazy(() => import('../reveal/CoachVoice.tsx').catch(nothing))
-async function sharedStep(room: Room, link: StepLink): Promise<Step> {
-  if (link.step === 'draw' && !link.prior) return { room, side: '' }
-  return (await replay()).sharedStep(room, link)
-}
 
 export { viewFor, recordingFor }
 
 // Only a fresh result goes into the sentence list. Back and reload must not restore a deleted one.
 const fresh = new WeakSet<Room>()
-const rememberResult = (room: Room) => fresh.add(room)
 export const takeResult = (room: Room) => fresh.delete(room)
 
 // Applying a move is needed only once the drawing pad is here.
@@ -38,19 +33,20 @@ export async function advance(role: Parameters<typeof apply>[1], msg: Parameters
   const { step, link, go, entry, setWaiting, setFault, failed } = session
   const { room } = step
   const from = entry()
+  const seal = msg.type === 'seal'
+  const salt = seal ? secret() : ''
+  const hash = seal ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
   const recording = recordingFor(room)
+  // Validate a visitor's arrow as usual, but only open the recorded answers.
+  const next = recording && msg.type === 'reveal' ? { room } : apply(room, role, msg, { now: Date.now(), salt, hash })
+  if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
   if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
-    // The visitor's arrow never enters this room, but it must be one that the room would take.
-    const tried = msg.type === 'lock' ? apply(room, role, msg, { now: Date.now() }) : null
-    if (tried && 'refused' in tried) {
-      return setFault(`${tried.refused.why} ${tried.refused.fix}`)
-    }
     setWaiting(true)
     try {
       const { recordedRoom } = await replay()
       const result = await recordedRoom(room, recording)
       if (entry() === from) {
-        rememberResult(result)
+        fresh.add(result)
         go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
       }
     } catch {
@@ -60,21 +56,17 @@ export async function advance(role: Parameters<typeof apply>[1], msg: Parameters
     }
     return
   }
-  const seal = msg.type === 'seal'
-  const salt = seal ? secret() : ''
-  const hash = seal ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
-  const next = apply(room, role, msg, { now: Date.now(), salt, hash })
-  if (seal && link && 'room' in next) {
-    const shared = await sharedStep(next.room, link).catch(() => null)
+  if (seal && link) {
+    const shared: Step | null = link.step === 'draw' && !link.prior ? { room: next.room, side: '' }
+      : await replay().then(m => m.sharedStep(next.room, link)).catch(() => null)
     if (entry() !== from) return
     if (!shared) return setFault(failed)
     go(shared, 'replace')
     return
   }
-  if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
   // Replace the question with the reveal so Back still returns to the last pad.
   const result = msg.type === 'reason' ? afterLock(next.room) : next.room
-  if (result.phase === 'revealed') rememberResult(result)
+  if (result.phase === 'revealed') fresh.add(result)
   const replace = msg.type === 'lock'
     ? result.passing || result.now.answers.length < SEATS.length
     : !room.passing && room.phase === 'drawing' && room.now.answers.length === SEATS.length
@@ -91,14 +83,14 @@ const SeatPicker = lazy(() => import('../ui/SeatPicker.tsx').then(m => ({ defaul
 const Five = lazy(() => figures().then(m => ({ default: m.Five }), nothing))
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
-type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
+type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2], start?: Step) => unknown
 
 export type StepProps = {
   together?: boolean
   take?: (seat: Seat) => void
   onRead: (room: Room) => void
   chooseRecording: (id: string) => void
-  room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string) => void
+  room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (to?: string) => void
 }
 
 export function Steps(props: StepProps) {
