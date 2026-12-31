@@ -1,0 +1,8 @@
+{
+ "madeUp": true,
+ "about": "The coach asks for a new code for one seat, because its player changed phones.",
+ "msg": {
+  "type": "new-code",
+  "seat": 3
+ }
+}
