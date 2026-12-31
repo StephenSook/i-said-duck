@@ -1,11 +1,11 @@
-# Fix main after the "Try to cheat" page
+# Make room for the "Try to cheat" page
 
-Tool: Claude Code, outside Air. Stephen saw the merge and asked for a look.
+Tool: Claude Code, outside Air. Stephen asked for a look.
 
 ## What was wrong
 
-- Pull request 126 went into main with two red browser jobs. Its page was not in the list of the reading tests.
-- It met another change there. Each fitted the size limit of the first page alone. Together they were 71 bytes over: 140,071 of 140,000 in GitHub's build.
+- Two changes met on main: the new page and our new habit map. Each fitted the size limit of the first page alone. Together they were 71 bytes over: 140,071 of 140,000 in GitHub's build.
+- The new page was not yet in the page lists of the reading and look tests, so two browser jobs were red.
 - If you pressed a cheat and left while the game still loaded, the round still ran and could freeze the next page.
 - The slow phone test used a tool that only Chromium has.
 
@@ -16,7 +16,7 @@ Tool: Claude Code, outside Air. Stephen saw the merge and asked for a look.
 - Closing the page drops a round that still waits. A new test holds the game back, leaves the page, lets the game in and checks that no round ran.
 - The slow phone test skips other browsers.
 - The page has a drawing before the first press, as every other page has.
-- The page for judges has a "Try to cheat" button, with the cheat that we cannot stop.
+- The page for judges has a "Try to cheat" button, and says that there is one cheat we cannot stop.
 - Our first fix for that did not work. The page was only hidden while the next one loaded, and the round ran in that gap. The new test showed it.
 
 ## Checks
