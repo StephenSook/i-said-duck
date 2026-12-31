@@ -32,6 +32,19 @@ def recounts(t, cases):
         mine, theirs = (t.rounds[k].to_numpy() for k in ("loadout", "their_loadout"))
         if np.any(np.isfinite(mine) & np.isfinite(theirs)):
             full = (mine >= FULL_MONEY) & (theirs >= FULL_MONEY)
+    keys = [
+        (*game, board, team, side, number)
+        for *game, board, team, side, number in t.rounds.select(
+            *load.GAME, "map", "team_id", "side", "round_number"
+        ).iter_rows()
+    ]
+    previous = {key: i for i, key in enumerate(keys)}
+    won = t.rounds["won"].to_list()
+    after = [None] * len(keys)
+    for i, key in enumerate(keys):
+        before = previous.get((*key[:-1], key[-1] - 1))
+        if before is not None and won[before] is not None:
+            after[i] = "won" if won[before] else "lost"
 
     out = {}
     for c in cases:
@@ -54,11 +67,21 @@ def recounts(t, cases):
         if watch := watch_time(t.live, base):
             row["watch"] = watch
         if full is not None:
+            eligible = {part: rows[full[rows]] for part, rows in base.items()}
+            eligible_hits = {part: hits[part][full[hits[part]]] for part in base}
             row["full"] = {}
-            for part, rows in base.items():
-                kept = rows[full[rows]]
-                count = rule._count(t, hits[part][full[hits[part]]], kept)
+            for part in base:
+                kept = eligible[part]
+                count = rule._count(t, eligible_hits[part], kept)
                 row["full"][part] = count.out() if count.rounds else None
+            row["after"] = {}
+            for result in ("won", "lost"):
+                row["after"][result] = {}
+                for part in ("early", "later"):
+                    kept = eligible[part][np.array([after[i] == result for i in eligible[part]])]
+                    counted = eligible_hits[part][np.isin(eligible_hits[part], kept)]
+                    count = rule._count(t, counted, kept)
+                    row["after"][result][part] = count.out() if count.rounds else None
         out[c.habit_id] = row
     return out
 

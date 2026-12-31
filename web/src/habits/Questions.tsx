@@ -48,6 +48,7 @@ function fromBoxes(habit: Habit, part: 'early' | 'later') {
 export function Elsewhere(props: Props & { later: boolean }) {
   const { habit, data, later } = props
   const full = data.depth?.checks?.[habit.id]?.full
+  const after = data.depth?.checks?.[habit.id]?.after
   if (data.permissions?.dates === false || !habit.early.from) return null
   return <>
     <OtherSpot {...props} />
@@ -62,6 +63,26 @@ export function Elsewhere(props: Props & { later: boolean }) {
           return <span key={part}>{label}, {count ? `${rate(count)}, ${when(count)}` : 'no rounds'}.</span>
         })}
       </div>
+      {after && <details>
+        <summary className="min-h-12 cursor-pointer py-3 font-bold">Do they do it after a lost round too?</summary>
+        <div className="hb-answer">
+          <b>First matches</b>
+          {(['won', 'lost'] as const).map(result => {
+            const count = after[result].early
+            return <span key={result}>After a {result} round, {count && count.rounds >= LATER_ROUNDS
+              ? `${rate(count)}, ${when(count)}` : 'Too few rounds to say'}.</span>
+          })}
+          {later && <>
+            <b>Later matches</b>
+            {(['won', 'lost'] as const).map(result => {
+              const count = after[result].later
+              return <span key={result}>After a {result} round, {count && count.rounds >= LATER_ROUNDS
+                ? `${rate(count)}, ${when(count)}` : 'Too few rounds to say'}.</span>
+            })}
+          </>}
+          <span>The first round of each half is left out.</span>
+        </div>
+      </details>}
     </details>}
   </>
 }

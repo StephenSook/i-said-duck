@@ -172,6 +172,49 @@ def test_no_gear_records_and_too_few_live_rounds():
     assert not compare.compare(s)[2]
 
 
+def test_full_gear_counts_after_same_side_wins_and_losses():
+    s = made_up.Season()
+    for day in range(5):
+        s.match(
+            "Cups",
+            "Pots",
+            day,
+            uses={
+                ("Cups", "turret"): made_up.always(10, 10),
+                ("Pots", "turret"): made_up.always(30, 30),
+            },
+        )
+    first_match = s.rows["maps"][0]["series_id"]
+    for row in s.rows["rounds"]:
+        if row["series_id"] != first_match:
+            continue
+        if row["round_number"] in (2, 6):
+            row["winner_id"] = "Pots"
+        if row["round_number"] == 5:
+            row["side_schedule_ok"] = False
+
+    table = habits.Table(*s.loaded(), "defence")
+    cases = habits._cases(table)
+    case = next(c for c in cases if c.habit_id == "cups-yard-defence-turret")
+    checked = questions.recounts(table, cases)
+    row = checked[case.habit_id]
+    assert row["after"] == {
+        "won": {
+            "early": {"hits": 40, "rounds": 40, "series": 4, "from": "2031-03-01", "to": "2031-03-04"},
+            "later": {"hits": 11, "rounds": 11, "series": 1, "from": "2031-03-05", "to": "2031-03-05"},
+        },
+        "lost": {
+            "early": {"hits": 2, "rounds": 2, "series": 1, "from": "2031-03-01", "to": "2031-03-01"},
+            "later": None,
+        },
+    }
+    second_half = checked["pots-yard-defence-turret"]["after"]
+    assert second_half["won"]["early"]["rounds"] == 44
+    assert second_half["won"]["later"]["rounds"] == 11
+    assert second_half["lost"] == {"early": None, "later": None}
+    assert not compare.compare(s)[2]
+
+
 def test_comparison_rejects_changed_counts(monkeypatch):
     from second import holders
     from second import questions as other

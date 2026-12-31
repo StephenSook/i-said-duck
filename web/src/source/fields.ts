@@ -144,11 +144,16 @@ const repeat = { moreThanChance: flag, small: verdict, large: verdict, earlier: 
 const stand = fields<Stand>({
   ...team, ...ability, ...repeat, at: metre, early: count, later: count, others: count, state: one('alive', 'dead', 'unclear'),
 })
+const after = fields({
+  won: fields({ early: nullable(count), later: nullable(count) }),
+  lost: fields({ early: nullable(count), later: nullable(count) }),
+})
 const watchSeconds = integer(1, Number.MAX_SAFE_INTEGER)
 const checks = withAny(repeat, {
   watch: fields({ early: watchSeconds, later: watchSeconds }),
   tries: integer(1), teamTries: integer(1), wider: nullable(count), sameEvent: flag,
   full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
+  after,
 })
 const picks = fields<Picks>({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay })
 const depth = optional({
@@ -163,7 +168,11 @@ const depth = optional({
   }),
   checks: dictionary(v => {
     const r = v as HabitCheck
-    return checks(v) && (r.teamTries ?? 0) <= (r.tries ?? 0) && (r.wider === undefined) === (r.sameEvent === undefined)
+    return checks(v) && (r.teamTries ?? 0) <= (r.tries ?? 0) &&
+      (r.wider === undefined) === (r.sameEvent === undefined) && (!r.after || !!r.full && (['early', 'later'] as const).every(part => {
+        const rounds = (r.after!.won[part]?.rounds ?? 0) + (r.after!.lost[part]?.rounds ?? 0)
+        return r.full![part] ? rounds <= r.full![part]!.rounds : rounds === 0
+      }))
   }),
   picks: v => {
     const r = v as Picks
@@ -260,7 +269,9 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...(evidence?.common ?? []).flatMap(r => [r.early, r.others]),
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
-    ...Object.values(evidence?.checks ?? {}).flatMap(r => [r.wider, ...Object.values(r.full ?? {})]),
+    ...Object.values(evidence?.checks ?? {}).flatMap(r => [
+      r.wider, ...Object.values(r.full ?? {}), ...Object.values(r.after ?? {}).flatMap(group => Object.values(group)),
+    ]),
     ...Object.values(d.weapons.mainPlayer).map(r => r.change),
   ]
   requireValid(counts.every(c => !c || !!c.from === dates))
