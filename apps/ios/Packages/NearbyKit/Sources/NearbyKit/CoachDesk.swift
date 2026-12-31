@@ -15,6 +15,8 @@ import Observation
     private var numbers: [UUID: Int64] = [:]
     private var cardKey: CardKey?
     private var cardLines: Set<UUID> = []
+    private var given: [Int: (line: UUID, at: ContinuousClock.Instant)] = [:]
+    var settling = Duration.seconds(3)
     private var packet: String?
     private var readyLines: [UUID: Int] = [:]
 
@@ -43,10 +45,10 @@ import Observation
         }
     }
 
-    // Phones request the card but never acknowledge delivery. A drop removes the request.
+    // No phone says that its copy arrived. One that stays three seconds after the send has it, and may then hang up for good.
     // One phone can have two lines for a while, so count seats and not lines.
     public var shouldConfirmClose: Bool {
-        state.page == .finished && (!state.missing.isEmpty || Set(cardLines.compactMap { readyLines[$0] }).count < state.phonesIn)
+        state.page == .finished && given.values.count { $0.at.duration(to: .now) >= settling } < state.phonesIn
     }
 
     public func end() {
@@ -54,6 +56,7 @@ import Observation
         numbers.removeAll()
         readyLines.removeAll()
         cardLines.removeAll()
+        given.removeAll()
         packet = nil
         cardKey = nil
         room = nil
@@ -93,7 +96,12 @@ import Observation
         packet = message
         state.card = sheet
         state.page = .finished
-        for id in cardLines { line.send(message, to: id) }
+        for id in cardLines { give(message, to: id) }
+    }
+
+    private func give(_ message: String, to id: UUID) {
+        line.send(message, to: id)
+        if let seat = readyLines[id] { given[seat] = (id, .now) }
     }
 
     public func startRound(_ json: String, goals: String) {
@@ -145,7 +153,7 @@ import Observation
             guard let number = numbers[id] else { return }
             if text.hasPrefix(CardKey.prefix) {
                 if readyLines[id] != nil, let cardKey, text == CardKey.request(cardKey.id),
-                   cardLines.insert(id).inserted, let packet { line.send(packet, to: id) }
+                   cardLines.insert(id).inserted, let packet { give(packet, to: id) }
                 return
             }
             apply { room in
@@ -163,6 +171,7 @@ import Observation
                 return step
             }
         case .gone(let id):
+            given = given.filter { $1.line != id || $1.at.duration(to: .now) >= settling }
             cardLines.remove(id)
             readyLines[id] = nil
             guard let number = numbers.removeValue(forKey: id) else { return }

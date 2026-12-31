@@ -516,13 +516,16 @@ private final class Changed: @unchecked Sendable { var yes = false }
         t.lines[0].connect(t.host)
         #expect(t.desk.shouldConfirmClose)
         t.air.run()
+        #expect(t.desk.shouldConfirmClose) // Sent, but it may still be on its way.
+        t.desk.settling = .zero
         #expect(!t.desk.shouldConfirmClose)
         let card = try #require(t.players[0].state.card)
         #expect(card.personal[0] == "Your arrow did not reach the coach in time.")
         #expect(card.personal[2] == "No arrow from you in this one.")
         if count == 2 { #expect(card.personal[1] == "Stay where you start.") }
         t.lines[0].drop()
-        #expect(t.desk.shouldConfirmClose)
+        t.air.run()
+        #expect(!t.desk.shouldConfirmClose) // It has its card, so it may hang up.
     }
 }
 
@@ -541,6 +544,7 @@ private final class Changed: @unchecked Sendable { var yes = false }
     t.air.run()
     #expect(t.players[0].state.card != nil)
     #expect(t.players[1].state.card == nil)
+    t.desk.settling = .zero
     #expect(t.desk.shouldConfirmClose)
     t.lines[0].finishOldDrop()
     t.lines[1].connect(t.host)
@@ -775,6 +779,7 @@ func nearbyEmptyHeading(_ first: SeatState) throws {
     try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
     t.air.run()
     #expect(t.lines.map(\.cardMessages) == [1, 0, 1])
+    t.desk.settling = .zero
     #expect(t.desk.shouldConfirmClose)
     #expect(t.players[1].state.round?.round.wording == Sentences.first)
     #expect(t.players[1].state.page == .reveal)
