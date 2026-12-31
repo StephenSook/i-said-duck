@@ -32,7 +32,11 @@ function lastMatchLine(h: Habit, data: HabitData) {
   return match.agentPlayed ? `They played ${where}.` : `They did not play ${where}, so this may not come up.`
 }
 
-export function Page({ data }: { data: HabitData }) {
+const noScore = { right: 0, total: 0, answered: new Set<string>() }
+export const useScore = () => useState(noScore)
+
+/** The habit page keeps the score, so a look at Us or Both does not lose it. */
+export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof useScore> }) {
   const [query, setQuery] = useSearchParams()
   // Real matches open on what our own team should know first. No round of it is played, so its later matches give nothing away.
   const first = data.madeUp ? undefined : firstNote(data)
@@ -43,7 +47,8 @@ export function Page({ data }: { data: HabitData }) {
   const asked = query.get('habit')
   const lost = !!asked && !data.habits.some(h => h.id === asked)
   const [more, setMore] = useState(() => ['agent', 'patch', 'when', 'weapon', 'comp'].some((k) => query.get(k)))
-  const [score, setScore] = useState({ right: 0, total: 0, answered: new Set<string>() })
+  const own = useScore()
+  const [score, setScore] = kept ?? own
   const [scoredGuess, setScoredGuess] = useState('')
   const top = useRef<HTMLElement>(null)
   const showSheet = query.get('sheet') === '1'

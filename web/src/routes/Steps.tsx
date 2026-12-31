@@ -24,6 +24,9 @@ async function sharedStep(room: Room, link: StepLink): Promise<Step> {
 
 export { viewFor, recordingFor }
 
+// Warm only the result map once drawing starts. Recordings wait for a press.
+export const warmMap = () => import('../reveal/Picture.tsx').catch(() => { /* The reveal retries. */ })
+
 // Only a fresh result goes into the sentence list. Back and reload must not restore a deleted one.
 const fresh = new WeakSet<Room>()
 const rememberResult = (room: Room) => fresh.add(room)
