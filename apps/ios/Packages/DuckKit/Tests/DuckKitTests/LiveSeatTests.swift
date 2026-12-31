@@ -308,8 +308,11 @@ private func reply(_ name: String) throws -> ServerMsg {
                     line.give(.message(try reply("welcome")))
                 }
                 line.give(.message(.view(.finished(sent, card, nil))))
-                guard case .finished(let text, _, _) = line.seat.display(in: content) else { Issue.record("Missing card"); return }
+                guard case .finished(let text, let end, _) = line.seat.display(in: content) else { Issue.record("Missing card"); return }
                 #expect(text == (gap ? sent : expected))
+                if row["round"] == "team" {
+                    #expect((end.doneMeans != nil) == (!gap && row["card"] == "ignore"))
+                }
             }
         }
     }

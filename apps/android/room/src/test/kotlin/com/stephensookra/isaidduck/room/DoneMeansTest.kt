@@ -7,6 +7,7 @@ import kotlin.test.*
 class DoneMeansTest {
     @Serializable private data class Row(
         val scene: String, val goals: List<String>, val moves: List<String>, val line: String, val map: String? = null,
+        val card: String? = null,
     )
     @Serializable private data class Cases(val madeUp: Boolean, val cases: List<Row>)
 
@@ -35,11 +36,26 @@ class DoneMeansTest {
                 else -> content.world
             }
             val facts = shown.details.copy(clearOne = row.goals.map { it != "any" })
-            assertEquals(row.line, facts.doneMeans(world, shown.scene.map, record.habitId).orEmpty())
+            val seat = LastLine("Seat 1", "a drone", "now", "they move it")
+            val plan = when (row.card) {
+                null -> LastLine()
+                "open" -> seat.copy(leftOpen = true)
+                "seat" -> seat
+                "pick" -> seat.cardJob(TeamPlan.Ignore, true)
+                "ignore" -> seat.cardJob(TeamPlan.Ignore, false)
+                "go-around" -> seat.cardJob(TeamPlan.GoAround, false)
+                else -> error("Unknown card ${row.card}")
+            }
+            assertEquals(row.line, facts.doneMeans(world, shown.scene.map, record.habitId, plan).orEmpty())
             if (row.map == null && "any" !in row.goals) {
-                val card = shown.card(LastLine(leftOpen = true))
+                val card = shown.card(plan)
                 assertEquals(listOf(row.line).filter { it.isNotEmpty() }, card.caption.filter { it.startsWith("Done means") })
                 assertTrue(card.shareText.startsWith((listOf(card.text) + card.caption).joinToString("\n")))
+                if (row.card != null) {
+                    val keep = plan.leftOpen || shown.goals.size == 1
+                    assertEquals(if (keep) row.line else "", shown.nearbyDoneMeans(card.text).orEmpty())
+                    assertNull(shown.nearbyDoneMeans("Wait here."))
+                }
             }
         }
     }

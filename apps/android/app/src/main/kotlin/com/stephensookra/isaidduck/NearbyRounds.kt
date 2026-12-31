@@ -132,8 +132,8 @@ internal class NearbyRounds(val content: Content, scenes: String, selected: Stri
         return reading(text, round, goals, answers)
     }
 
-    fun cardGoal(text: String?, round: LiveRound, goals: List<Goal>, answers: String, seats: List<SeatState>): String? =
-        reading(text, round, goals, openedMoves(round.id, answers, seats))?.doneMeans
+    fun cardGoal(text: String?, round: LiveRound, goals: List<Goal>, answers: String, seats: List<SeatState>, card: NearbyCard): String? =
+        reading(text, round, goals, openedMoves(round.id, answers, seats))?.nearbyDoneMeans(card.text)
 
     private fun reading(text: String?, round: LiveRound, goals: List<Goal>, answers: List<LiveAnswer>): Shown? {
         val record = content.scenes.firstOrNull { it.scene.id == round.scene.id } ?: return null

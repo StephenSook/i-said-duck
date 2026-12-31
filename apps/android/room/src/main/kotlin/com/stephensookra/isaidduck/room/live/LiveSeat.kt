@@ -58,7 +58,7 @@ data class SeatState(
             val facts = finishedRound.details(content)
             feelLine = facts.feelLine
             val habit = finishedRound.habit
-            doneMeans = facts.doneMeans(content.world, finishedRound.scene.map, habit?.id ?: finishedRound.notes.habitId)
+            doneMeans = facts.doneMeans(content.world, finishedRound.scene.map, habit?.id ?: finishedRound.notes.habitId, view.card)
             val changedSeat = facts.result == GoalResult.Met && finishedRound.reading.arrivals.isNotEmpty() &&
                 view.card.assignedSeat?.let { it !in facts.clears } == true
             // The room already includes any correction the coach made.

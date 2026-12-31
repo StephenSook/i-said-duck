@@ -7,7 +7,7 @@ import Testing
         struct Row: Decodable {
             let scene, line: String
             let goals, moves: [String]
-            let map: String?
+            let map, card: String?
         }
         let madeUp: Bool
         let cases: [Row]
@@ -38,12 +38,30 @@ import Testing
                           walls: floor.walls, places: row.map == "empty" ? [] : floor.places)
         var facts = shown.reveal
         facts.clearOne = row.goals.map { $0 != "any" }
-        #expect((facts.doneMeans(in: world, habitID: habit.id) ?? "") == row.line)
+        let seat = LastLine(who: "Seat 1", withWhat: "a drone", when: "now", skipIf: "they move it")
+        let plan: LastLine = switch row.card {
+        case nil: LastLine()
+        case "open": LastLine(who: seat.who, leftOpen: true)
+        case "seat": seat
+        case "pick": seat.cardJob(.ignore, pick: true)
+        case "ignore": seat.cardJob(.ignore, pick: false)
+        case "go-around": seat.cardJob(.goAround, pick: false)
+        default: throw CocoaError(.coderInvalidValue)
+        }
+        #expect((facts.doneMeans(in: world, habitID: habit.id, plan: plan) ?? "") == row.line)
         if row.map == nil && !row.goals.contains("any") {
-            let card = Card(line: LastLine(leftOpen: true), habit: habit, result: shown.result, shown: shown)
+            let card = Card(line: plan, habit: habit, result: shown.result, shown: shown, reason: shown.reason)
             let lines = CardSheet(card, world: world).caption
             #expect(lines.filter { $0.hasPrefix("Done means") } == (row.line.isEmpty ? [] : [row.line]))
-            #expect(card.shareText.hasPrefix(([card.text] + lines).joined(separator: "\n")))
+            #expect(card.shareText.hasPrefix(([card.text] + card.caption).joined(separator: "\n")))
+            if row.card != nil {
+                let nearby = CardSheet(nearby: card.text, habit: habit, shown: shown)
+                let keep = plan.leftOpen || goals.count == 1
+                #expect(nearby.caption == (keep && !row.line.isEmpty ? [row.line] : []), "\(card.text)")
+                #expect(shown.nearbyDoneMeans("Wait here.") == nil)
+                let unscored = round.nearbyDoneMeans(plan.text, in: world, goals: goals, habitID: habit.id)
+                #expect((unscored ?? "") == (keep ? row.line : ""))
+            }
         }
     }
 }

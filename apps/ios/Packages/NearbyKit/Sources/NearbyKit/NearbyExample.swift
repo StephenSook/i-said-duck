@@ -55,14 +55,17 @@ public struct NearbyExample {
         let shown = read(state)
         let refused = Set(state.refused.compactMap { Seat(rawValue: Int($0.seat)) })
         let text: String
+        let done: String?
         var personal: [String]
         if let shown {
             let decision = try shown.nearbyCard(plan)
             text = decision.text
+            done = shown.doneMeans(for: decision.line)
             personal = decision.personalLines(in: content.world, refused: refused)
         } else {
             guard plan.leftOpen else { throw Refusal.leaveOpen }
             text = LastLine(leftOpen: true).text
+            done = unscored(round, signed: state.signedRound, goals: state.goalsJSON, text: text)
             personal = Seat.allCases.map { seat in
                 if refused.contains(seat) { return "Your arrow was refused." }
                 return state.answers.contains { $0.seat == seat } ? "" : "No arrow from you in this one."
@@ -80,7 +83,6 @@ public struct NearbyExample {
             }
         }
         let safe = !values.contains { round.wording.contains($0) }
-        let done = shown?.doneMeans ?? unscored(round, signed: state.signedRound, goals: state.goalsJSON)
         return (CardSheet(nearby: card.text, habit: habit, shown: safe ? shown : nil, doneMeans: done), card)
     }
 
@@ -142,13 +144,15 @@ public struct NearbyExample {
 
     public func cardGoal(_ state: PlayerState) -> String? {
         guard state.page == .reveal, case .opened(let goals) = state.goals, let round = state.round?.round else { return nil }
-        return read(state)?.doneMeans ?? unscored(round, signed: state.roundJson, goals: goals)
+        guard let card = state.card else { return nil }
+        if let shown = read(state) { return shown.nearbyDoneMeans(card.text) }
+        return unscored(round, signed: state.roundJson, goals: goals, text: card.text)
     }
 
-    private func unscored(_ round: Round, signed: String?, goals: String?) -> String? {
+    private func unscored(_ round: Round, signed: String?, goals: String?, text: String) -> String? {
         guard let choices = marks(round, signed: signed, goals: goals),
               let record = content.scenes.first(where: { $0.scene.id == round.scene.id }) else { return nil }
-        return round.doneMeans(in: content.world, goals: choices, habitID: record.habitId)
+        return round.nearbyDoneMeans(text, in: content.world, goals: choices, habitID: record.habitId)
     }
 
     private func marks(_ round: Round, signed: String?, goals: String?) -> [Goal]? {

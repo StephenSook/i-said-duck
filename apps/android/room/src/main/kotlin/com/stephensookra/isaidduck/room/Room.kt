@@ -157,7 +157,22 @@ data class Shown(
         coachReading = coachReading, original = if (coachReading != null && original.sure) originalClears else null,
         feelCount = feelCount,
     )
-    val doneMeans get() = details.doneMeans(content.world, scene.map, habit.id)
+    fun doneMeans(plan: LastLine) = details.doneMeans(content.world, scene.map, habit.id, plan)
+
+    // A nearby player gets words only. Match the fixed start, never the coach's free text.
+    fun nearbyDoneMeans(text: String): String? {
+        val open = LastLine(leftOpen = true)
+        if (text == open.text || text == View.Finished(open, habit, result, reason = reading.reason).text) {
+            return doneMeans(open)
+        }
+        val fits = when (goals.singleOrNull()) {
+            Goal.Ignore -> text.startsWith(TeamPlan.Ignore.line + " ")
+            Goal.GoAround -> text.startsWith(TeamPlan.GoAround.line + " ")
+            Goal.OneClears -> Regex("""^(The coach chose [Ss]eat [1-5]\. )?[Ss]eat [1-5] checks it with """).containsMatchIn(text)
+            null -> false
+        }
+        return if (fits) doneMeans(open) else null
+    }
     val missing get() = details.missing
 }
 

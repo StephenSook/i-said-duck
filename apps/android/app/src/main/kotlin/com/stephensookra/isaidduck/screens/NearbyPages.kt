@@ -224,6 +224,7 @@ internal fun CoachScreen(
     var scene by rememberSaveable { mutableStateOf(rounds.first.scene.id) }
     val signed = view.roundJson
     val round = remember(signed) { rounds.read(signed) }
+    var coachGoal by rememberSaveable(round?.id) { mutableStateOf<String?>(null) }
     val record = rounds.content.scenes.first { it.scene.id == scene }
     val context = LocalContext.current.applicationContext
     var showDigits by rememberSaveable { mutableStateOf(false) }
@@ -237,10 +238,7 @@ internal fun CoachScreen(
             }
         }
         LaunchedEffect(card) { saveWidgetLine(context, nearbyLine(card)) }
-        val done = remember(card, signed, goals, room?.answersJson, room?.seats) {
-            if (room != null && round != null) rounds.cardGoal(signed, round, goals, room.answersJson, room.seats.orEmpty()) else null
-        }
-        return NearbyCardPage(CardCopy(card.text, rounds.habit(record), doneMeans = done), rounds.content.world, requestExit,
+        return NearbyCardPage(CardCopy(card.text, rounds.habit(record), doneMeans = coachGoal), rounds.content.world, requestExit,
             digits = if (room?.digits != null) ({ showDigits = true }) else null)
     }
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
@@ -276,7 +274,7 @@ internal fun CoachScreen(
         if (finishing) {
             fun back() { finishing = false }
             BackHandler(onBack = ::back)
-            return NearbyLastLine(rounds, view, round, goals, act, ::back)
+            return NearbyLastLine(rounds, view, round, goals, act, ::back) { coachGoal = it }
         }
         val next = rounds.remaining(view.played + current.scene.id, current).firstOrNull()
         return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,
@@ -412,7 +410,7 @@ internal fun CoachScreen(
 @Composable
 private fun NearbyLastLine(
     rounds: NearbyRounds, view: DeskView, round: LiveRound, goals: List<Goal>,
-    act: (CoachDesk.() -> Unit) -> Unit, back: () -> Unit,
+    act: (CoachDesk.() -> Unit) -> Unit, back: () -> Unit, keepGoal: (String?) -> Unit,
 ) {
     val room = requireNotNull(view.room)
     val seats = room.seats.orEmpty()
@@ -448,8 +446,16 @@ private fun NearbyLastLine(
             refusal = Step.Refused("phase", "Keep the room code off the card.", "Take it out of your sentence.")
             return@LastLineForm false
         }
+        val done = if (decision != null) {
+            decision.shown?.doneMeans(decision.line)
+        } else {
+            rounds.cardGoal(view.roundJson, round, goals, room.answersJson, seats, card)
+        }
         act {
-            if (state.roundJson == view.roundJson && state.room?.answersJson == room.answersJson) finish(card)
+            if (state.roundJson == view.roundJson && state.room?.answersJson == room.answersJson) {
+                finish(card)
+                if (state.card === card) keepGoal(done)
+            }
         }
         true
     }
@@ -535,7 +541,7 @@ internal fun PlayerScreen(
             val record = rounds.content.scenes.find { it.scene.id == round.scene.id }
             if (record != null) {
                 val done = remember(card, signed, goals, room.answersJson, room.seats) {
-                    rounds.cardGoal(signed, round, goals, room.answersJson, room.seats.orEmpty())
+                    rounds.cardGoal(signed, round, goals, room.answersJson, room.seats.orEmpty(), card)
                 }
                 val copy = CardCopy(card.text, rounds.habit(record), doneMeans = done)
                 return NearbyCardPage(copy, rounds.content.world, { leaving = true }, mine, fault = view.fault)

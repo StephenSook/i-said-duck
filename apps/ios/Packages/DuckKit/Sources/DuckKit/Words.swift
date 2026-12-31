@@ -252,7 +252,17 @@ extension Shown {
                            closeCall: result == .uncertain && reason == nil ? explanation : nil)
     }
     public var goalLine: String { reveal.goalLine }
-    public var doneMeans: String? { reveal.doneMeans(in: world, habitID: habit.id) }
+    public func doneMeans(for plan: LastLine) -> String? {
+        reveal.doneMeans(in: world, habitID: habit.id, plan: plan)
+    }
+
+    public func nearbyDoneMeans(_ text: String) -> String? {
+        let open = LastLine(leftOpen: true)
+        if text == open.text || text == Card(line: open, habit: habit, result: result, reason: reason).text {
+            return doneMeans(for: open)
+        }
+        return round.nearbyDoneMeans(text, in: world, goals: goals, habitID: habit.id)
+    }
     public var missingLine: String? { reveal.missingLine }
     public var spoken: String { reveal.spoken }
 }
@@ -341,7 +351,21 @@ extension World {
 }
 
 extension Round {
-    public func doneMeans(in world: World, goals: [Goal], habitID: String?, clearOne: [Bool] = []) -> String? {
+    // A nearby player gets words only. Match the fixed start, never the coach's free text.
+    public func nearbyDoneMeans(_ text: String, in world: World, goals: [Goal], habitID: String?) -> String? {
+        if text != LastLine(leftOpen: true).text {
+            guard goals.count == 1, let goal = goals.first else { return nil }
+            let fits = switch goal {
+            case .ignore: text.hasPrefix(TeamPlan.ignore.line + " ")
+            case .goAround: text.hasPrefix(TeamPlan.goAround.line + " ")
+            case .oneClears: text.starts(with: #/^(The coach chose [Ss]eat [1-5]\. )?[Ss]eat [1-5] checks it with /#)
+            }
+            guard fits else { return nil }
+        }
+        return doneMeans(in: world, goals: goals, habitID: habitID)
+    }
+
+    fileprivate func doneMeans(in world: World, goals: [Goal], habitID: String?, clearOne: [Bool] = []) -> String? {
         guard !goals.isEmpty else { return nil }
         let spot = world.spotName(notes.spot, map: scene.map)
         let words = goals.indices.map { i in
@@ -374,20 +398,22 @@ public struct RevealFacts: Equatable, Sendable {
     var original: [Seat]?
     public private(set) var closeCall: String?
 
-    func doneMeans(in world: World, habitID: String?) -> String? {
-        let matched: Goal = switch team {
-        case .ignore: .ignore
-        case .goAround: .goAround
-        case nil: .oneClears
+    func doneMeans(in world: World, habitID: String?, plan: LastLine) -> String? {
+        func job(_ team: TeamPlan?) -> Goal {
+            switch team {
+            case .ignore: .ignore
+            case .goAround: .goAround
+            case nil: .oneClears
+            }
         }
+        let matched = job(team)
         let met = goals.indices.first {
             result == .met && goals[$0] == matched && goalsMet.indices.contains($0) && goalsMet[$0]
         }
-        if let met {
-            let one = !clearOne.indices.contains(met) || clearOne[met]
-            return round.doneMeans(in: world, goals: [matched], habitID: habitID, clearOne: [one])
-        }
-        return round.doneMeans(in: world, goals: goals, habitID: habitID, clearOne: clearOne)
+        let wanted = plan.leftOpen || plan.who.isEmpty || habitID == Sentences.ourTurret ? nil : job(plan.team)
+        let indices = goals.indices.filter { (met == nil || met == $0) && (wanted == nil || wanted == goals[$0]) }
+        return round.doneMeans(in: world, goals: indices.map { goals[$0] }, habitID: habitID,
+                               clearOne: indices.map { !clearOne.indices.contains($0) || clearOne[$0] })
     }
 
     public var ourLine: String? {
@@ -620,7 +646,7 @@ extension Card {
         let facts = shown.reveal
         let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : facts.groupLine(alone: true)
         let seen = seenBefore ? "You saw this round before." : shown.kind == .first ? "Your first look in this session." : "A different round."
-        let done = facts.doneMeans(in: shown.world, habitID: shown.habit.id)
+        let done = facts.doneMeans(in: shown.world, habitID: shown.habit.id, plan: line)
         return [done].compactMap { $0 } + facts.caption + [facts.feelLine, "\(group) \(seen)"].compactMap { $0 }
     }
 

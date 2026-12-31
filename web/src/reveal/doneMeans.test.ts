@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { practice } from '../local/courtyard.ts'
+import { cardJob } from '../local/lines.ts'
 import { apply, newRoom, recordOf, SEATS } from '../local/room.ts'
 import { GOALS } from '../ui/words.ts'
 import { doneMeans } from './say.ts'
@@ -25,6 +26,16 @@ it('matches the card lines shared with both phones', () => {
     const result = apply(room, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
     if ('refused' in result) throw Error(result.refused.why)
     const world = row.map === 'empty' ? { ...content.world, places: [] } : { ...content.world, name: row.map ?? content.world.name }
-    expect(doneMeans(result.room.shown[0]!, world), JSON.stringify(row)).toBe(row.line)
+    const shown = result.room.shown[0]!
+    const { early, later, others } = shown.habit
+    const seat = { who: 'Seat 1', withWhat: 'a drone' }
+    const jobs = {
+      open: seat, seat, pick: cardJob('ignore', seat, true),
+      ignore: cardJob('ignore', seat, false), 'go-around': cardJob('go-around', seat, false),
+    }
+    const job = row.card ? jobs[row.card as keyof typeof jobs] : undefined
+    if (row.card && !job) throw Error(row.card)
+    const card = job && { early, later, others, ...job, when: 'now', skipIf: 'they move it', leftOpen: row.card === 'open' }
+    expect.soft(doneMeans(shown, world, card), JSON.stringify(row)).toBe(row.line)
   }
 })

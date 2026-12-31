@@ -99,7 +99,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val shown = data.shown("practice", record.scene.id, "Check it.", Kind.First,
             listOf(Goal.Ignore, Goal.OneClears, Goal.GoAround),
             listOf(Answer(Seat(1), stayOn(record.scene.dot(Seat(1))))))
-        val done = requireNotNull(shown.doneMeans)
+        val done = requireNotNull(shown.doneMeans(LastLine(leftOpen = true)))
         val habit = data.habits.first { it.id == record.habitId }
         val card = CardCopy("Wait at the gate.", habit, doneMeans = done)
         page.setContent {
@@ -127,12 +127,12 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             val card = finish("Keep watch.", draft.cardJob(TeamPlan.Ignore, pick), true)
             val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
             val done = "Done means: nobody spends anything on the corner."
-            val nearby = CardCopy(card.text, card.habit, doneMeans = card.shown?.doneMeans)
+            val nearby = CardCopy(card.text, card.habit, doneMeans = card.shown?.nearbyDoneMeans(card.text))
             val paper = Paper(PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
             val print = drawCard(Canvas(), paper.area, nearby, content.world).blocks.joinToString("\n") { it.text }
             for (text in listOf(words, card.shareText, print, nearby.shareText)) {
-                assertTrue("${card.text}\n$done\n" in text)
-                assertEquals(1, text.lines().count { it == done })
+                assertEquals(!pick, "${card.text}\n$done\n" in text)
+                assertEquals(if (pick) 0 else 1, text.lines().count { it.startsWith("Done means") })
             }
             val picture = cardPicture(page.activity, CardCopy(card), content.world)
             assertEquals("image/png", picture.type)

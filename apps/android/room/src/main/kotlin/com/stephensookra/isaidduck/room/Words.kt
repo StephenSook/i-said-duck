@@ -208,14 +208,17 @@ data class RevealDetails(
         val first = matches.firstOrNull { it != Goal.GoAround || !stayedPut }
         return TeamPlan.entries.find { it.goal == first }
     }
-    internal fun doneMeans(world: World, map: String?, habitId: String?): String? {
-        if (goals.isEmpty()) return null
-        val place = world.spotName(spot, map)
+    internal fun doneMeans(world: World, map: String?, habitId: String?, plan: LastLine): String? {
         val matched = team?.goal ?: Goal.OneClears
         val met = goals.indices.firstOrNull {
             result == GoalResult.Met && goals[it] == matched && goalsMet.getOrNull(it) == true
         }
-        val words = (if (met == null) goals.indices else met..met).joinToString(" or ") { i ->
+        val wanted = if (plan.leftOpen || plan.who.isEmpty() || habitId == Sentences.OUR_TURRET) null
+            else plan.team?.goal ?: Goal.OneClears
+        val indices = goals.indices.filter { (met == null || met == it) && (wanted == null || wanted == goals[it]) }
+        if (indices.isEmpty()) return null
+        val place = world.spotName(spot, map)
+        val words = indices.joinToString(" or ") { i ->
             val prefix = if (goals[i] == Goal.OneClears && clearOne.getOrNull(i) == false) "at least " else ""
             prefix + Regex("\\bit\\b").replace(goals[i].say.lowercase()) { place }
         }
@@ -430,7 +433,7 @@ val View.Finished.caption: List<String> get() {
         now.kind == Kind.First -> "Your first look in this session."
         else -> "A different round."
     }
-    return listOfNotNull(now.doneMeans) + now.details.caption + "$group $seen"
+    return listOfNotNull(now.doneMeans(line)) + now.details.caption + "$group $seen"
 }
 
 val View.Finished.oldPlan get() = if (habit.state == Habit.State.Dead && !line.newPlan && !line.leftOpen) "The plan was: ${line.text}" else null

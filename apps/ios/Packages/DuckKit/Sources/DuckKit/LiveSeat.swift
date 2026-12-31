@@ -156,7 +156,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         if let shown = finishedRound {
             let facts = shown.reveal(in: content)
             card.feelLine = facts.feelLine
-            card.doneMeans = facts.doneMeans(in: content.world, habitID: shown.habit?.id ?? shown.round.notes.habitId)
+            card.doneMeans = facts.doneMeans(in: content.world, habitID: shown.habit?.id ?? shown.round.notes.habitId, plan: plan)
             let changedSeat = facts.result == .met && !shown.reading.arrivals.isEmpty &&
                 plan.assignedSeat.map { !facts.clears.contains($0) } == true
             // The room already includes any correction the coach made.
