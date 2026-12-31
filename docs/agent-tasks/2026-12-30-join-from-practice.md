@@ -1,0 +1,25 @@
+# Join a room from practice
+
+I worked outside JetBrains Air because this task ran through the repository agent interface.
+
+## What was wrong
+
+- During an unfinished practice, only "Start over" was available. A coach had to replace the round before joining a room.
+
+## What changed
+
+- Each phone's existing page callback now carries JoinRoom or StartOver. Join uses the same flags as the first page. Start over still opens its existing confirmation.
+- The quiet "Join a room" button sits directly above "Start over" with the same colour. Both use the existing 48 dp or 48 pt touch area.
+- The tests open the join screen and return to the same seat and one-of-five reveal.
+
+## Checks
+
+- I added the Android regression before the fix. It failed because "Join a room" was missing from the kept seat. After the fix, the focused test passed and checked the reveal before and after Back.
+- `./gradlew -q --max-workers=3 :app:testDebugUnitTest :app:lintRelease` passed. The focused `TableScreenTest.aStartedRoundHasAWayBackToTheFirstPage` also passed after the final test assertions.
+- `swift test --package-path ../ios/Packages/DuckKit` passed 302 tests. `xcodegen` and the requested quiet `xcodebuild build-for-testing` command completed with exit code 0 and compiled the iPhone UI tests.
+- `pnpm check` completed with exit code 0. It logged a storage error from `server/test/sessions.test.ts`, but the server test suite reported 217 passed and no failure. Vitest reported 2,140 passed and 1 skipped. The iOS script tests reported 56 passed.
+- `git diff --check` passed.
+
+## Not checked
+
+- I did not run the iPhone UI test or test either app on a physical phone.

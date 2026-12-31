@@ -55,6 +55,8 @@ struct Title: View {
 /// The widest a page gets, however wide the window is.
 let pageWidth: CGFloat = 1180
 
+enum PracticeAction { case joinRoom, startOver }
+
 /// A coloured page: the header, what is on it, and one main button that is always on screen.
 struct Page<Main: View, Footer: View>: View {
     let tone: Color
@@ -100,7 +102,8 @@ struct Page<Main: View, Footer: View>: View {
                 main
                 RoomButtons(waiting: waitingForRoom).foregroundStyle(tone == Look.night ? .white : Look.ink)
                 if let startOver {
-                    Button("Start over", action: startOver).buttonStyle(.quiet).foregroundStyle(tone == Look.night ? .white : Look.ink)
+                    Button("Join a room") { startOver(.joinRoom) }.buttonStyle(.quiet).foregroundStyle(tone == Look.night ? .white : Look.ink)
+                    Button("Start over") { startOver(.startOver) }.buttonStyle(.quiet).foregroundStyle(tone == Look.night ? .white : Look.ink)
                 }
                 if textSize.isAccessibilitySize { bottom }
             }
@@ -254,8 +257,8 @@ extension EnvironmentValues {
     @Entry var windowBottom: CGFloat = 0
     /// Inside `SideBySide`: whether there are two columns.
     @Entry var twoColumns = false
-    /// The way out of a practice round that is not finished. The first page, the card and every room have their own.
-    @Entry var startOver: (() -> Void)?
+    /// Actions on a practice round that is not finished. The first page, the card and every room have their own.
+    @Entry var startOver: ((PracticeAction) -> Void)?
 }
 
 /// Two columns when there is room, one above the other when there is not.
