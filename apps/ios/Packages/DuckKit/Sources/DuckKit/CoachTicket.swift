@@ -133,8 +133,11 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         return value
     }
 
-    public func spokenCode(_ place: ServerMsg.Place) -> String? {
-        code(place)?.map(String.init).joined(separator: " ")
+    public func spokenCode(_ place: ServerMsg.Place, includeRoom: Bool = false) -> String? {
+        guard let seat = code(place)?.map(String.init).joined(separator: " ") else { return nil }
+        guard includeRoom else { return seat }
+        let room = invite.room.map(String.init).joined(separator: " ")
+        return "Room \(room). Seat code \(seat)."
     }
 
     public func link(_ place: ServerMsg.Place) -> URL? {

@@ -361,7 +361,7 @@ struct Loop: View {
         case .drawing(let drawing):
             if let seat = drawing.next {
                 Draw(round: drawing.round, seat: seat, locked: drawing.locked, endsAt: game.room.endsAt, soloID: game.room.drawingID)
-            } else { AllLocked() }
+            } else { AllLocked().background { SwitcherCover() } }
         case .revealed(let now, let before):
             switch game.page {
             case .arrows: Reveal(now: now, before: before)

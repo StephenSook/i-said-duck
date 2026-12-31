@@ -43,6 +43,11 @@ import Observation
         }
     }
 
+    // Phones request the card but never acknowledge delivery. A drop removes the request.
+    public var shouldConfirmClose: Bool {
+        state.page == .finished && (!state.missing.isEmpty || cardLines.count < state.phonesIn)
+    }
+
     public func end() {
         line.close()
         numbers.removeAll()

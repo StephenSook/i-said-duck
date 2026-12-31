@@ -2,7 +2,39 @@ import ActivityKit
 import DuckKit
 import NearbyKit
 import SwiftUI
+import UIKit
 import WidgetKit
+
+// Cover this window before the system takes its picture, including any open menu.
+struct SwitcherCover: UIViewRepresentable {
+    func makeUIView(context: Context) -> Watcher { Watcher() }
+    func updateUIView(_ view: Watcher, context: Context) {}
+
+    final class Watcher: UIView {
+        private let cover = UIView()
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            uncover()
+            guard let scene = window?.windowScene else { return }
+            center.addObserver(self, selector: #selector(conceal), name: UIScene.willDeactivateNotification, object: scene)
+            center.addObserver(self, selector: #selector(uncover), name: UIScene.didActivateNotification, object: scene)
+            if scene.activationState != .foregroundActive { conceal() }
+        }
+
+        @objc private func conceal() {
+            guard let window else { return }
+            cover.frame = window.bounds
+            cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            cover.backgroundColor = UIColor(Look.paper)
+            window.addSubview(cover)
+        }
+
+        @objc private func uncover() { cover.removeFromSuperview() }
+    }
+}
 
 extension LastCardFile {
     static func save(_ line: FinishedLine?) {

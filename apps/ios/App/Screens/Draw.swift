@@ -83,6 +83,9 @@ struct Draw: View {
             }
         }
         .onAppear(perform: restore)
+        .background {
+            if live == nil && nearby == nil { SwitcherCover() }
+        }
     }
 
     private func lock(_ reason: Reason?) {

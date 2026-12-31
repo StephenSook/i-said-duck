@@ -54,17 +54,25 @@ public struct NearbyExample {
               let values = privateValues(round, digits: state.digits, codes: codes) else { throw RoomFault.unreadable }
         let shown = read(state)
         let refused = Set(state.refused.compactMap { Seat(rawValue: Int($0.seat)) })
-        let card: NearbyCard
+        let text: String
+        var personal: [String]
         if let shown {
             let decision = try shown.nearbyCard(plan)
-            card = NearbyCard(text: decision.text, personal: decision.personalLines(in: content.world, refused: refused))
+            text = decision.text
+            personal = decision.personalLines(in: content.world, refused: refused)
         } else {
             guard plan.leftOpen else { throw Refusal.leaveOpen }
-            card = NearbyCard(text: LastLine(leftOpen: true).text, personal: Seat.allCases.map { seat in
+            text = LastLine(leftOpen: true).text
+            personal = Seat.allCases.map { seat in
                 if refused.contains(seat) { return "Your arrow was refused." }
                 return state.answers.contains { $0.seat == seat } ? "" : "No arrow from you in this one."
-            })
+            }
         }
+        // A late opening can change the reveal after the card has been signed.
+        for (index, status) in zip(personal.indices, state.seats ?? []) where status == .lockedNotOpened {
+            personal[index] = NearbyCard.lateArrow
+        }
+        let card = NearbyCard(text: text, personal: personal)
         for text in [card.text] + card.personal {
             let compact = text.filter { !$0.isWhitespace }
             if text.contains("isaidduck-nearby:") || values.contains(where: { compact.contains($0) }) {
@@ -148,6 +156,16 @@ public struct NearbyExample {
             if case .revealed(let shown, _) = room.view { return shown }
         } catch { return nil }
         return nil
+    }
+}
+
+extension NearbyCard {
+    static let lateArrow = "Your arrow did not reach the coach in time."
+
+    // An older coach sends the unanswered line even when this phone locked.
+    public func line(for seat: Seat, locked: Bool) -> String {
+        let line = personal[seat.rawValue - 1]
+        return locked ? line.replacingOccurrences(of: "No arrow from you in this one.", with: Self.lateArrow) : line
     }
 }
 

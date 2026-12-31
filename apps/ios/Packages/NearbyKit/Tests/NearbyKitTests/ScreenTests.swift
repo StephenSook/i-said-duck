@@ -484,6 +484,48 @@ private final class Changed: @unchecked Sendable { var yes = false }
     }
 }
 
+// madeUp: true
+@Test func lateArrowFromAnOlderCoach() {
+    let missing = "No arrow from you in this one."
+    let refused = "Your arrow was refused."
+    let card = NearbyCard(text: "Wait.", personal: [missing, refused, "Wait. " + missing, "", ""])
+    #expect(card.line(for: .one, locked: false) == missing)
+    #expect(card.line(for: .two, locked: true) == refused)
+    #expect(card.line(for: .three, locked: true) == "Wait. Your arrow did not reach the coach in time.")
+}
+
+@Test @MainActor func lateArrowOnTheFinalCard() throws {
+    for count in [1, 2] {
+        let t = try Practice(count)
+        defer { t.finish() }
+        try t.start()
+        try t.lockAll()
+        if count == 2 {
+            t.players[1].openAnyway()
+            t.air.run()
+        }
+        t.players[0].openAnyway()
+        t.lines[0].drop()
+        t.air.run()
+        t.desk.goOn()
+        t.air.run()
+        try #require(t.desk.state.seats?.first == .lockedNotOpened)
+        #expect(!t.desk.shouldConfirmClose)
+        try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
+        #expect(t.desk.shouldConfirmClose)
+        t.lines[0].connect(t.host)
+        #expect(t.desk.shouldConfirmClose)
+        t.air.run()
+        #expect(!t.desk.shouldConfirmClose)
+        let card = try #require(t.players[0].state.card)
+        #expect(card.personal[0] == "Your arrow did not reach the coach in time.")
+        #expect(card.personal[2] == "No arrow from you in this one.")
+        if count == 2 { #expect(card.personal[1] == "Stay where you start.") }
+        t.lines[0].drop()
+        #expect(t.desk.shouldConfirmClose)
+    }
+}
+
 @Test @MainActor func twoPlayersOpenOneAtATimeThenFinish() throws {
     let t = try Practice(2)
     defer { t.finish() }
@@ -710,6 +752,7 @@ func nearbyEmptyHeading(_ first: SeatState) throws {
     try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
     t.air.run()
     #expect(t.lines.map(\.cardMessages) == [1, 0, 1])
+    #expect(t.desk.shouldConfirmClose)
     #expect(t.players[1].state.round?.round.wording == Sentences.first)
     #expect(t.players[1].state.page == .reveal)
 }

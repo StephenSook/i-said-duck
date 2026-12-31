@@ -73,6 +73,10 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         else { previous = view?.roundID }
         let sameRound = status == .online && previous == next.roundID
         if !sameRound { fault = nil }
+        if fault == Self.lockFailed {
+            if case .drawing(_, nil, _) = next { return }
+            fault = nil
+        }
         if case .revealed(let shown, _, _) = next {
             let first = seenReveals.insert(shown.round.id).inserted
             if sameRound && !first { return } // Keep the original beats through a correction.
@@ -98,6 +102,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     // The view consumes pending before SavedPlay sees the transition.
     private(set) var pendingLockRound: String?
     private var lockSends = 0
+    private static let lockFailed = Refusal(field: "lock", why: "Your arrow did not lock.", fix: "Tap Lock again.")
 
     public init(code: String, token: String? = nil) {
         self.code = code
@@ -371,6 +376,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         default: return nil
         }
         switch page {
+        case .drawing(let current, nil, _) where id == current.round.id && lockSends >= 2:
+            return Self.lockFailed
         case .drawing(let current, _, _), .guessing(let current, _, _):
             if id == current.round.id { return nil }
             return Refusal(field: "roundId", why: "The words changed.", fix: "Read the new words and draw again.")
