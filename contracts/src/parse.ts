@@ -203,7 +203,7 @@ const view = tagged<View, 'phase'>('phase', {
   }),
   revealed: obj<Phase<'revealed'>>({ phase: oneOf('revealed'), now: shown, before: orNull(shown), control: orNull(shown) }),
   guessing: obj<Phase<'guessing'>>({
-    phase: oneOf('guessing'), round, aboutSeat: seat, myGuess: orNull((raw, at) => parseDraft(raw, at)),
+    phase: oneOf('guessing'), round, aboutSeat: seat, myGuess: orNull(parseDraft),
   }),
   finished: obj<Phase<'finished'>>({ phase: oneOf('finished'), line: any, card, mine: orNull(any) }),
 })
