@@ -160,7 +160,7 @@ test.describe('double press', () => {
       const next = button(page, 'Try a new round')
       await expect(next).toBeVisible()
       expect(choices).toHaveLength(1)
-      await expect(page.locator('.print')).toContainText('The missed goal was one person clearing the spot. This round needs it too.')
+      await expect(page.locator('.print')).toContainText('The job was one person clearing the spot. It did not happen this time. The next round needs it too.')
       await next.focus()
       await page.keyboard.press(TAB)
       await expect(button(page, 'Another team')).toBeFocused()

@@ -43,7 +43,7 @@ export function NextRound({ room, tell }: Pick<StepProps, 'room' | 'tell'>) {
     tell('coach', seal, step)
   }
   return <>
-    <p className="m-0 w-full">The missed goal was {missed[next.goal.how]}. This round needs it too.</p>
+    <p className="m-0 w-full">The job was {missed[next.goal.how]}. It did not happen this time. The next round needs it too.</p>
     <button type="button" className="toggle" onClick={start}>Try a new round</button>
   </>
 }

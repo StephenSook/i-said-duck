@@ -76,3 +76,9 @@ The solo files are `scenes.json`, `season/rooftops.json` and `season/scenes.json
 The sandbox denied Vite permission to listen on `127.0.0.1:4391`. Requests to run outside the sandbox failed. Playwright listed 12 focused cases across the three maps and the defence card. None ran in a browser. Loading order, keyboard, touch, mouse, reduced motion, 48 px buttons and widths 320, 360, 390, 768 and 1366 remain unverified. I did not run the separate server suite or measure on the other computer.
 
 After building, run `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line states.spec.ts us-round.spec.ts`.
+
+## After the task
+
+Commits: 3b129d042ba2
+
+Claude Code read the change, ran what the sandbox could not and made the line plainer. The full check passed. In a browser, 104 tests passed on a laptop and a small phone. After the new words, the six mouse tests for this part passed on a laptop. Real phones and screen readers were not checked. The phone apps do not have this button.
