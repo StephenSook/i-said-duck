@@ -91,7 +91,7 @@ test('misses hide hits in both views and leave the count for the whole match', (
   const h = habit([[2, 3]])
   const boxes = h.boxes.map(b => ({ ...b, there: b.hit }))
   const props = { data, boxes, map: h.map, misses: true }
-  const row = renderToStaticMarkup(<Boxes {...props} />)
+  const row = renderToStaticMarkup(<Boxes {...props} habit={h} later={false} />)
   const table = renderToStaticMarkup(<RoundTable {...props} />)
   for (const html of [row, table]) {
     expect(html).toContain('2 of 3 rounds')

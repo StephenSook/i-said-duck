@@ -1,6 +1,6 @@
-import type { Count, Habit, WeaponView } from '@duck/contracts'
+import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { MapView } from '../map/MapView.tsx'
 import { WatchClip } from './Clip.tsx'
 import { ourTurret } from '../us.ts'
@@ -10,14 +10,69 @@ import type { HabitData } from './join.ts'
 import { question, turn } from './film.ts'
 import { middle } from './cluster.ts'
 import { watchFirst } from './coach.ts'
-import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, mainKey, rate, roundExamples, span, totalPeriod, when } from './say.ts'
+import { WINDOW, action, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, mainKey, rate, roundExamples, span, totalPeriod, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
 function group(boxes: Box[]) {
   const out = new Map<string, Box[]>()
-  for (const b of boxes) out.set(`${b.part} ${b.match}`, [...(out.get(`${b.part} ${b.match}`) ?? []), b])
+  for (const b of boxes) {
+    const key = `${b.part} ${b.match}`
+    const list = out.get(key)
+    if (list) list.push(b)
+    else out.set(key, [b])
+  }
   return [...out]
+}
+
+export function MatchStrip({ boxes, pick }: { boxes: Box[]; pick: (name: string) => void }) {
+  if (!boxes.length || boxes.some(b => !b.date)) return null
+  const matches = group(boxes).map(([name, list]) => ({ name, part: list[0]!.part, count: countOf(list) }))
+    .sort((a, b) => a.part.localeCompare(b.part) || a.count.from.localeCompare(b.count.from) ||
+      a.name.localeCompare(b.name, 'en', { numeric: true }))
+  const newest = matches.slice(-8)
+  return <section aria-label="By match" className="hb-strip">
+    {matches.length > 8 && <b>Newest 8 matches</b>}
+    {(['early', 'later'] as const).map(part => {
+      const rows = newest.filter(m => m.part === part)
+      return rows.length > 0 && <div key={part}>
+        <b>{part === 'early' ? 'First' : 'Later'}</b>
+        {rows.map(({ name, count }) => {
+          const fraction = count.hits + '/' + count.rounds
+          const width = 100 * count.hits / count.rounds + '%'
+          return <button type="button" key={name} aria-label={span(count) + ', ' + rate(count)} onClick={() => pick(name)}>
+            <b>{fraction}</b>
+            <span aria-hidden="true" className="block h-1 w-full bg-pale-sky"><span className="block h-full bg-deep-sky" style={{ width }} /></span>
+            <span>{day(count.from, false)}</span>
+          </button>
+        })}
+      </div>
+    })}
+  </section>
+}
+
+export function Also({ habit, box, data, later }: { habit: Habit; box: RoundBox; data: HabitData; later: boolean }) {
+  const [query] = useSearchParams()
+  if (!box.date || !box.opponent || box.roundNumber === null || (box.part === 'later' && !later) ||
+    data.permissions?.dates === false || data.permissions?.opponents === false || data.permissions?.singleRounds === false) return null
+  // Match labels start over for each habit.
+  const others = data.habits.filter(h => h.id !== habit.id && h.team === habit.team && h.map === habit.map && h.side === habit.side &&
+    h.boxes.some(b => (later || b.part === 'early') && b.hit && b.date === box.date && b.opponent === box.opponent && b.roundNumber === box.roundNumber))
+  if (!others.length) return null
+  const link = (id: string) => {
+    const params = new URLSearchParams({ habit: id })
+    for (const key of ['own', 'keep']) for (const value of query.getAll(key)) params.append(key, value)
+    return '/habits?' + params
+  }
+  return <div className="grid">
+    <b>In this round they also did:</b>
+    {others.map(h => <Link key={h.id} className="inline-flex min-h-12 items-center font-bold underline"
+      to={link(h.id)} onClick={e => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+        document.querySelector<HTMLElement>('[data-seen]')?.focus({ preventScroll: true })
+        scrollTo({ top: 0 })
+      }}>{action(h, data)}</Link>)}
+  </div>
 }
 
 function RoundDetails({ line }: { line: ReturnType<typeof boxLine> | null }) {
@@ -100,13 +155,16 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
 /** One box for each round. Press one to see which round it was. */
 type RoundList = { boxes: Box[]; map: string; data: HabitData; misses: boolean }
 
-export function Boxes({ boxes, map, data, misses }: RoundList) {
+type MatchList = Omit<RoundList, 'map'> & { habit: Habit; later: boolean }
+
+export function Boxes({ boxes, target, ...props }: MatchList & { target?: string }) {
   const [open, setOpen] = useState('')
-  const { all, expand, close, list: root } = useMore(`[data-match]:nth-child(${SHOWN + 1}) button`)
-  const groups = group(boxes).filter(([, list]) => !misses || list.some(b => !b.hit))
-  const shown = all ? groups : groups.slice(0, SHOWN)
+  const groups = group(boxes).filter(([, list]) => !props.misses || list.some(b => !b.hit))
+  const limit = Math.max(SHOWN, groups.findIndex(([key]) => key === target) + 1)
+  const { all, expand, close, list: root } = useMore(`[data-match]:nth-child(${limit + 1}) button`)
+  const shown = all ? groups : groups.slice(0, limit)
   const [first, ...rest] = shown.map(([key, list]) => (
-    <Match key={key} name={key} boxes={list} misses={misses} map={map} data={data} open={open} onOpen={setOpen} />
+    <Match key={key} name={key} boxes={list} {...props} open={open} onOpen={setOpen} />
   ))
   if (!first) return <p className="m-0">No misses.</p>
   return (
@@ -115,13 +173,14 @@ export function Boxes({ boxes, map, data, misses }: RoundList) {
       {!!rest.length && <details className="hb-fold hb-matches">
         <summary>More matches</summary>
         {rest}
-        {groups.length > SHOWN && !all && <button type="button" className="button mt-4" data-more="" onClick={expand}>Show all {many(groups.length, 'match', 'matches')}</button>}
+        {groups.length > limit && !all && <button type="button" className="button mt-4" data-more="" onClick={expand}>Show all {many(groups.length, 'match', 'matches')}</button>}
       </details>}
     </div>
   )
 }
 
-function Match({ name, boxes, misses, map, data, open, onOpen }: RoundList & { name: string; open: string; onOpen: (key: string) => void }) {
+function Match({ name, boxes, misses, data, habit, later, open, onOpen }: MatchList & { name: string; open: string; onOpen: (key: string) => void }) {
+  const { map } = habit
   const list = misses ? boxes.filter(b => !b.hit) : boxes
   const row = useRef<HTMLDivElement>(null)
   const [stop, setStop] = useState(0)
@@ -155,6 +214,7 @@ function Match({ name, boxes, misses, map, data, open, onOpen }: RoundList & { n
         ))}
       </div>
       <RoundDetails line={line} />
+      {picked >= 0 && <Also habit={habit} box={list[picked]!} data={data} later={later} />}
     </div>
   )
 }
