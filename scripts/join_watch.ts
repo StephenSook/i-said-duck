@@ -45,10 +45,13 @@ export class Attempt {
   private welcomed = false
   private refused: string | null = null
   private closed = 0
+  private broken = false
   constructor(url: string) {
     lines.set(this.id, this)
     this.ws = new WebSocket(`${url}?try=${this.id}`)
     this.ws.addEventListener('open', () => { this.opened = true })
+    // Node 22, which CI runs, never closes a line that failed before it opened. It only says "error", and the line looks as if it still connects.
+    this.ws.addEventListener('error', () => { this.broken = !this.opened; if (this.broken) lines.delete(this.id) })
     this.ws.addEventListener('close', (e) => { this.closed = e.code; lines.delete(this.id) })
   }
   heard(msg: ServerMsg) {
@@ -56,7 +59,7 @@ export class Attempt {
     if (msg.type === 'refused') this.refused = /^[a-zA-Z]{1,20}$/.test(msg.field) ? msg.field : 'unknown'
   }
   /** Nothing better can come on this line. */
-  get over() { return this.refused !== null || this.ws.readyState >= WebSocket.CLOSING }
+  get over() { return this.refused !== null || this.broken || this.ws.readyState >= WebSocket.CLOSING }
   /** Ask before hanging up, or our own goodbye looks like the reason. */
   failure(): Pick<Failed, 'step' | 'why' | 'ms'> {
     const step: Step = this.welcomed ? 'waiting for the first page' : this.opened ? 'waiting for the key' : this.reached ? 'waiting for the line to open' : 'reaching the site'
@@ -65,7 +68,7 @@ export class Attempt {
         : this.error ? `network error ${this.error}`
           : this.closed === 1006 ? 'cut off without a reason, code 1006'
             : this.closed ? `closed with code ${this.closed}`
-              : this.ws.readyState >= WebSocket.CLOSING ? 'closed without a code yet' : 'timed out'
+              : this.broken || this.ws.readyState >= WebSocket.CLOSING ? 'broken off without a code' : 'timed out'
     return { step, why, ms: performance.now() - this.start }
   }
 }

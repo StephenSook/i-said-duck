@@ -29,7 +29,11 @@ let server: Server
 let site = ''
 const sockets = new Set<Socket>()
 beforeAll(async () => {
-  server = createServer((request, reply) => { reply.statusCode = request.url === '/broken' ? 503 : 200; reply.end('ok') })
+  server = createServer((request, reply) => {
+    // Never silent for long, so only a limit on the whole answer can end it.
+    if (request.url === '/drip') { const drip = setInterval(() => reply.write('.'), 20); reply.on('close', () => clearInterval(drip)); return }
+    reply.statusCode = request.url === '/broken' ? 503 : 200; reply.end('ok')
+  })
   server.on('connection', (s) => sockets.add(s))
   server.on('upgrade', (request, socket) => { key = request.headers['sec-websocket-key']!; plans[new URL(request.url!, 'http://x').pathname.slice(1)]!(socket as Socket) })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
