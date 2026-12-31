@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { names as stems, readSeason } from '../web/src/source/read.ts'
-import { soloFiles } from '../web/src/habits/testing.ts'
+import { pondClips as movie, soloFiles } from '../web/src/habits/testing.ts'
 import type { Documents } from '../web/src/source/fields.ts'
 import type { RoundsFile } from '../contracts/src/parse.ts'
 import * as scan from './leak_scan.ts'
@@ -492,14 +492,13 @@ test('a point is held against its own map, not the largest one, and a round on a
 })
 
 const clipName = 'season/clips.json'
-const movie = () => JSON.parse(readFileSync('content/made-up/' + clipName, 'utf8')) as import('../web/src/source/clips.ts').Clips
 
 test('packs and uploads a tenth file with an index and no walks in the first download', () => {
   writeFileSync(join(from, clipName), JSON.stringify(movie()))
   const result = pack()
   expect(result.stdout, result.stderr).toBe('Packed 10 files.\n')
   const index = JSON.parse(readFileSync(join(to, 'season/habits.json'), 'utf8')).clipIndex
-  expect(index).toBeDefined()
+  expect(index.after).toEqual(Object.keys(movie().after!))
   expect(JSON.stringify(index)).not.toContain('players')
   const { db, files } = fakeDb()
   expect(pushSeason(['--from', to, '--send'], { db, say: vi.fn() })).toBe(0)

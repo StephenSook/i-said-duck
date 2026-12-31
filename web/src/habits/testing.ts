@@ -26,6 +26,14 @@ export function plantStand(tried: Files['tried']) {
   return stand
 }
 
+// A one-map upload includes only the recordings for the scenes it ships.
+export function pondClips() {
+  const film = read('season/clips') as import('../source/clips.ts').Clips
+  const scenes = read('scenes') as import('../content.ts').PracticeRecord[]
+  if (film.after) film.after = Object.fromEntries(Object.entries(film.after).filter(([id]) => scenes.some(r => r.scene.id === id)))
+  return film
+}
+
 export const shipped = () => join(files(), recounts)
 
 /** Nine made-up files, including the original one-map format. */

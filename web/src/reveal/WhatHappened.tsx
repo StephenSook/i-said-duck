@@ -1,0 +1,72 @@
+import type { Point } from '@duck/contracts'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { inSpot } from '@duck/reader'
+import { useEffect, useMemo, useState } from 'react'
+import type { LocalShown } from '../local/room.ts'
+import { Arrows } from '../map/Arrows.tsx'
+import { curveOf } from '../map/curve.ts'
+import { Dot, MapView, Spot } from '../map/MapView.tsx'
+import type { World } from '../map/route.ts'
+import type { After } from '../source/clips.ts'
+import { loadClips } from '../source/clipSource.ts'
+import { mayShow } from '../source/matchEnd.ts'
+import { useStill } from '../ui/motion.ts'
+import { useReplay } from './PlayBack.tsx'
+
+export function positionsAt({ players }: After, at: number) {
+  return players.flatMap(({ seat, track }) => {
+    const last = track.findLast(([t]) => t <= at)
+    return last && at <= last[0] + 2 ? [{ seat, x: last[1], y: last[2] }] : []
+  })
+}
+
+export function nearLine({ players, end }: After, spot: Point[]) {
+  const gaps = players.some(({ track }) => track.some(([t], i) => (track[i + 1]?.[0] ?? end) > t + 2))
+  const times = players.flatMap(({ track }) => {
+    const first = track.find(([, x, y]) => inSpot({ x, y }, spot, constants.abilityReach))
+    return first ? [first[0]] : []
+  })
+  if (!times.length) return gaps ? 'Nobody came near the spot on screen. At least one track has gaps.'
+    : `Nobody came near the spot in these ${end} seconds.`
+  const count = `${times.length} of ${players.length} came near the spot.`
+  return `${gaps ? 'At least ' : ''}${count} ${gaps ? 'The first we saw' : 'The first'} at ${Math.min(...times)} s.`
+}
+
+type Props = { shown: LocalShown; world: World; still: boolean }
+
+export default function WhatHappened(props: Props) {
+  const { id, madeUp } = props.shown.scene
+  const [film, setFilm] = useState<After | null>()
+  useEffect(() => {
+    const stop = new AbortController()
+    void loadClips(stop.signal).then(file => {
+      if (!stop.signal.aborted) setFilm(file?.madeUp === madeUp && mayShow(madeUp, Date.now()) ? file.after?.[id] ?? null : null)
+    })
+    return () => stop.abort()
+  }, [id, madeUp])
+  if (!film) return <p role="status">{film === null ? 'This recording is unavailable.' : 'Getting the recording.'}</p>
+  return <Playback {...props} film={film} />
+}
+
+function Playback({ shown, world, still, film }: Props & { film: After }) {
+  const clock = useReplay(film.end, { autoplay: !still, step: useStill(), pace: 1 })
+  const at = Math.floor((clock.at ?? 0) * 10) / 10
+  const dots = positionsAt(film, clock.at ?? 0)
+  const spot = shown.notes.spot
+  const line = useMemo(() => nearLine(film, spot), [film, spot])
+  const arrows = useMemo(() => shown.answers.map(a => ({ ...a, curve: curveOf(a.path, world, spot) })), [shown, world, spot])
+  return <div className="grid min-w-0 gap-3">
+    <p className="m-0">This is what happened. It is not the right answer.</p>
+    <MapView world={world} markers={dots} showNames={false} label={dots.length ? 'Seats ' + dots.map(d => d.seat).join(', ') : 'No positions.'}>
+      <Spot part="ring" points={spot} word="" />
+      <g opacity={0.3}><Arrows arrows={arrows} /></g>
+      {dots.map(p => <Dot key={p.seat} at={p} seat={p.seat} name={String(p.seat)} />)}
+    </MapView>
+    <p className="m-0">{line}</p>
+    <label className="grid">
+      <span>{shown.scene.madeUp && 'Made-up round. '}Second <b>{at}</b> of {film.end}</span>
+      <input {...clock.slider} autoFocus aria-label="Round time" aria-valuetext={`${at} seconds after the freeze`} />
+    </label>
+    {clock.button}
+  </div>
+}

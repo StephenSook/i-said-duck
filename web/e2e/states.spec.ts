@@ -217,6 +217,11 @@ test.describe('double press', () => {
       const room = walk()
       const twice = (p: Page, name: string) => (p === page ? solo : room).twice(p, name, how)
       const play = async (p: Page) => {
+        if (p === page || p === coach) {
+          await twice(p, 'What happened in this round')
+          await expect(button(p, 'What happened in this round')).toHaveAttribute('aria-pressed', 'true')
+          await expect(p.getByRole('slider', { name: 'Round time' })).toBeVisible()
+        }
         await twice(p, 'Where the player stood')
         await expect(button(p, 'Where the player stood')).toHaveAttribute('aria-pressed', 'true')
         await twice(p, 'Play it back')

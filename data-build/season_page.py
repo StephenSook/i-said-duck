@@ -13,8 +13,11 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import polars as pl
+
 import answers
 import build_all
+import clips
 import load
 import mark_known
 import scenes
@@ -419,7 +422,7 @@ def check_players(half, known):
         )
 
 
-def approved(folder, practice, sample, left):
+def approved(folder, practice, sample, left, keys_by_scene):
     known = read(folder / "known.json", "known.json")
     approvals = read(folder / "approved.json", "approved.json")
     paths = sorted((folder / "candidates").glob("*-*.json"))
@@ -466,6 +469,7 @@ def approved(folder, practice, sample, left):
         start = len(records) + 1
         for i, r in enumerate((a, b)):
             scene = r["scene"] | {"madeUp": sample, "id": f"solo-{start + i}"}
+            keys_by_scene[scene["id"]] = tuple(halves[i]["private"]["round"])
             records.append(
                 r
                 | {
@@ -489,7 +493,31 @@ def last_matches(kept, matches, events):
     }
 
 
-def prepare(folder, drawn, rules, data, sample):
+def after_freeze(folder, tables, records, keys_by_scene):
+    """Pair each approved seat with its agent on the attacking team, even in a reordered second round."""
+    try:
+        inputs = {
+            name: pl.read_parquet(tables / f"{name}.parquet")
+            for name in ("series", "maps", "rounds", "player_round")
+        }
+        rounds, _ = load.team_rounds(inputs)
+        attacks = rounds.filter(pl.col("side") == "attack")
+        lineups = {row[:4]: row[4:] for row in attacks.select(*load.ROUND, "agents", "players").iter_rows()}
+        picks = []
+        for record in records:
+            scene = record["scene"]
+            key = keys_by_scene[scene["id"]]
+            agents, players = lineups[key]
+            by_agent = dict(zip(agents, players, strict=True))
+            need(len(by_agent) == len(players) == 5, "Check the attacking lineup.")
+            seats = {p["seat"]: by_agent[p["agent"]] for p in scene["players"] if p["ours"]}
+            picks.append((scene["id"], key, scene["freezeSecond"], seats))
+        return clips.after(picks, attacks, pl.scan_parquet(folder / "positions_map.parquet"))
+    except pl.exceptions.PolarsError:
+        raise Stop("Check the lineup and position tables.") from None
+
+
+def prepare(folder, drawn, rules, data, sample, after_tables=None):
     left = Counter(
         dict.fromkeys(
             (
@@ -524,7 +552,10 @@ def prepare(folder, drawn, rules, data, sample):
         worlds.sort(key=lambda w: w["name"] not in used)
     first = worlds[0]["name"] if worlds else None
     practice = [h for h in kept if h["map"] == first]
-    records = approved(folder, {h["id"] for h in kept}, sample, left) if rules["roundPairs"] else []
+    keys_by_scene = {}
+    records = (
+        approved(folder, {h["id"] for h in kept}, sample, left, keys_by_scene) if rules["roundPairs"] else []
+    )
     playable = {r["scene"]["map"] for r in records}
     own = rules["ownTeam"]
     totals = {"files": 0, "maps": 0, "habits": 0, "scenes": 0, "leftOut": dict(left)}
@@ -599,8 +630,11 @@ def prepare(folder, drawn, rules, data, sample):
                 clip = film["clips"].get(key, {}).get(match, {}).get(number)
                 if clip:
                     selected.setdefault(key, {}).setdefault(match, {})[number] = clip
-        if selected:
+        after = after_freeze(folder, after_tables, records, keys_by_scene) if after_tables and records else {}
+        if selected or after:
             docs["clips"] = {"madeUp": sample, "clips": selected}
+            if after:
+                docs["clips"]["after"] = after
     result = subprocess.run(
         ["node", "--experimental-strip-types", "scripts/season_walks.ts"],
         cwd=ROOT,
@@ -652,7 +686,7 @@ def run(args):
     need(args.settings, "Missing --settings file.")
     data = counts(folder, args.made_up)
     rules = settings(args.settings, data)
-    files, totals = prepare(folder, args.drawn, rules, data, args.made_up)
+    files, totals = prepare(folder, args.drawn, rules, data, args.made_up, args.after_tables)
     if target:
         with TemporaryDirectory(dir=target.parent) as tmp:
             stage = Path(tmp)
@@ -669,6 +703,7 @@ def main(words=None):
     parser.add_argument("--from", dest="source", type=Path, default=os.getenv("DUCK_OUT"))
     parser.add_argument("--drawn", type=Path)
     parser.add_argument("--settings", type=Path)
+    parser.add_argument("--after-tables", type=Path, help="Private lineup tables for approved round clips.")
     parser.add_argument("--made-up", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--to", type=Path)

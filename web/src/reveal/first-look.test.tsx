@@ -5,6 +5,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { readArrows } from '@duck/reader'
 import type { Shown } from '@duck/contracts'
 import { sample } from '../content.ts'
+import { shipped } from '../habits/testing.ts'
+import * as source from '../source/index.ts'
+import { MATCH_ENDS } from '../source/matchEnd.ts'
 import { newRoom, SEATS, viewFor } from '../local/room.ts'
 import { Start } from '../routes/Start.tsx'
 import { practice } from '../table/practice.ts'
@@ -19,6 +22,7 @@ import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
 import { CardView } from './CardView.tsx'
 import { Reveal } from './Reveal.tsx'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { cardText, goalLine, summary } from './say.ts'
 import { drawCard } from './save.ts'
 
@@ -42,6 +46,36 @@ function reveal(s: Shown, big = false) {
   return render(<MemoryRouter><Reveal world={sample.world} shown={s} alone big={big} /></MemoryRouter>)
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+it('offers the recording only for a listed solo or practice round, never in a live room', () => {
+  const s = round()
+  const label = 'What happened in this round'
+  vi.stubGlobal('__CLIP_INDEX__', { madeUp: true, clips: {} })
+  expect(reveal(s)).not.toContain(label)
+  vi.stubGlobal('__CLIP_INDEX__', { madeUp: true, clips: {}, after: [s.scene.id] })
+  expect(reveal(s)).toContain(label)
+  expect(render(<MemoryRouter><Reveal shown={s} world={sample.world} group="Example" /></MemoryRouter>)).not.toContain(label)
+  expect(render(<MemoryRouter><Reveal shown={s} world={sample.world} mine={1} /></MemoryRouter>)).not.toContain(label)
+  expect(reveal(s, true)).not.toContain(label)
+  expect(render(<MemoryRouter><InLiveRoom value><Reveal shown={s} world={sample.world} /></InLiveRoom></MemoryRouter>)).not.toContain(label)
+  vi.stubGlobal('__CLIP_INDEX__', { madeUp: true, clips: {}, after: ['another'] })
+  expect(reveal(s)).not.toContain(label)
+})
+
+it('labels a match recording without asking for it on reveal', () => {
+  const s = round()
+  s.scene = { ...s.scene, madeUp: false }
+  const loadClips = vi.fn()
+  const clipIndex = { madeUp: false, clips: {}, after: [s.scene.id] }
+  const selected = vi.spyOn(source, 'selected', 'get').mockReturnValue({ content: sample, examples: [sample], data: shipped(), clipIndex, loadClips })
+  const now = vi.spyOn(Date, 'now').mockReturnValue(MATCH_ENDS - 1)
+  try {
+    expect(reveal(s)).toContain('What they really did')
+    now.mockReturnValue(MATCH_ENDS)
+    expect(reveal(s)).not.toContain('What they really did')
+    expect(loadClips).not.toHaveBeenCalled()
+  } finally { selected.mockRestore(); now.mockRestore() }
+})
 
 it('offers a follow button only for seats with a path', () => {
   const shown = round()

@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { soloFiles } from '../habits/testing.ts'
+import { pondClips, soloFiles } from '../habits/testing.ts'
 import { MATCH_ENDS } from './matchEnd.ts'
 import { names, readSeason } from './read.ts'
-import type { Clips } from './clips.ts'
+import { clipListing } from './clips.ts'
 
 const address = '/solo/paper/'
 const url = 'https://duck.test' + address + 'season/clips.json'
@@ -15,8 +14,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 function standIn(madeUp: boolean, indexed = true) {
   const files = soloFiles(false)
-  const film: Clips = JSON.parse(readFileSync(new URL('../../../content/made-up/season/clips.json', import.meta.url), 'utf8'))
-  if (indexed) Object.assign(files.season, { clipIndex: JSON.parse(JSON.stringify(film), (k, v) => k === 'players' ? undefined : v) })
+  const film = pondClips()
+  if (indexed) Object.assign(files.season, { clipIndex: clipListing(film) })
   film.madeUp = madeUp
   const requests: string[] = []
   const state = { film, requests, status: 200, version: 'paper' }
