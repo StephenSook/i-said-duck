@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { pondClips, soloFiles } from '../habits/testing.ts'
 import { MATCH_ENDS } from './matchEnd.ts'
 import { names, readSeason } from './read.ts'
-import { clipListing } from './clips.ts'
+import { checkAfter, clipListing } from './clips.ts'
 
 const address = '/solo/paper/'
 const url = 'https://duck.test' + address + 'season/clips.json'
@@ -50,6 +50,18 @@ test.each([true, false])('lazy, versioned clips match the season flag %s in both
   state.film.madeUp = madeUp
   delete state.film.clips[Object.keys(state.film.clips)[0]!]
   await expect(load()).rejects.toThrow()
+})
+
+test.each(['dates', 'opponents', 'singleRounds', 'roundPairs'] as const)('no recording of a round without the %s permission', key => {
+  const files = soloFiles(false)
+  const film = pondClips()
+  const ids = Object.keys(film.after!)
+  const data = { madeUp: true, practice: files.scenes, worlds: { [files.world.name]: files.world } } as unknown as Parameters<typeof checkAfter>[1]
+  const listing = { ...clipListing(film), after: ids }
+  expect(() => checkAfter(listing, data)).not.toThrow()
+  const permissions = { dates: true, opponents: true, singleRounds: true, roundPairs: true, [key]: false }
+  expect(() => checkAfter(listing, { ...data, permissions })).toThrow()
+  expect(() => checkAfter({ ...listing, after: [] }, { ...data, permissions })).not.toThrow()
 })
 
 test('a season without an index offers nothing', async () => {

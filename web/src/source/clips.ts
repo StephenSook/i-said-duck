@@ -40,12 +40,15 @@ function checkPlayers({ players }: Clip, habit: Habit, box: RoundBox, data: Habi
     (!i || t > track[i - 1]![0]) && inWorld({ x, y }, data.worlds[habit.map]!)))
 }
 
-type Rounds = Pick<HabitData, 'practice' | 'worlds' | 'madeUp'>
+type Rounds = Pick<HabitData, 'practice' | 'worlds' | 'madeUp' | 'permissions'>
 
 export function checkAfter(file: ClipIndex | Clips, data: Rounds, index?: ClipIndex | Clips) {
   const ids = Array.isArray(file.after) ? file.after : Object.keys(file.after ?? {})
   check(file.madeUp === data.madeUp && (Object.keys(file.clips).length || ids.length))
   check(new Set(ids).size === ids.length)
+  // A recording is one round of one match. It needs every permission that the other single rounds need.
+  const allow = data.permissions
+  check(!ids.length || [allow?.dates, allow?.opponents, allow?.singleRounds, allow?.roundPairs].every(ok => ok !== false))
   for (const id of ids) {
     if (index) check(Array.isArray(index.after) ? index.after.includes(id) : Object.hasOwn(index.after ?? {}, id))
     const scene = data.practice.find(r => r.scene?.id === id)?.scene

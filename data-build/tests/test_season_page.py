@@ -212,6 +212,31 @@ def test_after_uses_only_approved_seats_and_public_ids(copy, sample):
         ]
 
 
+def test_after_leaves_out_a_team_we_may_not_name(copy, sample):
+    """The ten-second clips have this rule. The recording of a whole round needs it too."""
+    folder = copy / "counts"
+    keys = [h["private"]["round"] for h in read(folder / "candidates/example-1.json")[0]["rounds"]]
+    halves = read(folder / "candidates/example-1.json")[0]["rounds"]
+    records = [
+        h["record"] | {"scene": h["record"]["scene"] | {"id": f"solo-{i}"}} for i, h in enumerate(halves)
+    ]
+    by_scene = {f"solo-{i}": tuple(key) for i, key in enumerate(keys)}
+    seen = []
+
+    def ask(**rules):
+        seen.clear()
+        page.after_freeze(folder, sample / "tables", records, by_scene, rules)
+        return len(seen)
+
+    real, page.clips.after = page.clips.after, lambda picks, *_: seen.extend(picks) or {}
+    try:
+        assert ask(teams=[], clipsWithoutName=False) == 0
+        assert ask(teams=[], clipsWithoutName=True) == 2
+        assert ask(teams=read(copy / "settings.json")["teams"], clipsWithoutName=False) == 2
+    finally:
+        page.clips.after = real
+
+
 def test_whole_line(sample, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(load, "REPO", sample / "repo")
     out, packed = tmp_path / "site", tmp_path / "v1"

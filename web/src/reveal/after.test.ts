@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { sample, type PracticeRecord } from '../content.ts'
 import type { After } from '../source/clips.ts'
-import { nearLine, positionsAt } from './WhatHappened.tsx'
+import { momentsOf, nearLine, positionsAt } from './WhatHappened.tsx'
 
 test('the five made-up walkers never all pass near the spot', () => {
   const read = (file: string) => JSON.parse(readFileSync(new URL(`../../../content/made-up/season/${file}.json`, import.meta.url), 'utf8'))
@@ -39,4 +39,14 @@ test('a gap across the ring gives no arrival or dot until the next sample', () =
   expect(positionsAt(film, 2)).toContainEqual({ seat: 1, x: 6, y: 12 })
   expect(positionsAt(film, 2.1)).toHaveLength(4)
   expect(positionsAt(film, 4)).toContainEqual({ seat: 1, x: 18, y: 12 })
+})
+
+test('a full recording plays, and a thin one is a list of its own moments', () => {
+  const film = recording()
+  expect(momentsOf(film)).toBeNull()
+  film.end = 6.1
+  expect(momentsOf(film)).toEqual([0, 2, 4])
+  film.end = 4
+  for (const p of film.players) p.track = [[0, 6, 12], [3.4, 7, 12]]
+  expect(momentsOf(film)).toEqual([0, 3.4])
 })

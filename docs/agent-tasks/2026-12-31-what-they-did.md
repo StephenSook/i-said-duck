@@ -29,4 +29,6 @@ New tests failed first on missing builder, option, schema, button and replay. Th
 
 Claude Code read the change and ran the replay, clip, offline and state pages in a browser on a laptop and a small phone: 62 passed.
 
+Then Claude Code tried it on match files, on one computer. Those files note a place only when something happens, so no round had a sample at the freeze and most had long gaps. The first version kept none of them. Now second 0 is the place on the page, and a thin recording is a list of its moments with a Next moment button. It never draws a walk that nobody recorded. A security check also found that the recording skipped two rules the ten-second clips follow. A round of a team we may not name now stays out, and so does a recording in a season that may not show single rounds. Both have tests.
+
 Commits: 171aefbec4e4

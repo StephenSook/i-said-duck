@@ -30,6 +30,12 @@ def test_after_uses_seats_rounds_forward_and_stops_at_the_round_end():
         }
     }
     assert not clips.after(picks, rounds, positions.filter(pl.col("player_id") != seats[1]))
+    # A match file with no sample at the freeze starts from the place on the page.
+    late = positions.filter(pl.col("round_seconds") != 10.0)
+    assert not clips.after(picks, rounds, late)
+    stood = {"solo-1": {i: (7, i) for i in seats}}
+    film = clips.after(picks, rounds, late, stood)["solo-1"]
+    assert [p["track"][:2] for p in film["players"]] == [[[0, 7, i], [0.1, 10, i + 1]] for i in seats]
 
 
 def test_clips_match_the_rounds_on_the_page():

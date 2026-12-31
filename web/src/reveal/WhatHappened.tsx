@@ -1,7 +1,7 @@
-import type { Point } from '@duck/contracts'
+import type { Point, Seat } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { inSpot } from '@duck/reader'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { LocalShown } from '../local/room.ts'
 import { Arrows } from '../map/Arrows.tsx'
 import { curveOf } from '../map/curve.ts'
@@ -48,10 +48,44 @@ export default function WhatHappened(props: Props) {
   return <Playback {...props} film={film} />
 }
 
-function Playback({ shown, world, still, film }: Props & { film: After }) {
-  const clock = useReplay(film.end, { autoplay: !still, step: useStill(), pace: 1 })
+/** The moments the recording has, when it is too thin to play. Drawing the walk between them would be a guess. */
+export function momentsOf({ players, end }: After) {
+  const times = [...new Set(players.flatMap(({ track }) => track.map(([t]) => t)))].sort((a, b) => a - b)
+  return times.some((t, i) => (times[i + 1] ?? end) > t + 2) ? times : null
+}
+
+type Film = Props & { film: After }
+
+function Playback(props: Film) {
+  const moments = useMemo(() => momentsOf(props.film), [props.film])
+  return moments ? <Moments {...props} moments={moments} /> : <Smooth {...props} />
+}
+
+function Smooth(props: Film) {
+  const clock = useReplay(props.film.end, { autoplay: !props.still, step: useStill(), pace: 1 })
   const at = Math.floor((clock.at ?? 0) * 10) / 10
-  const dots = positionsAt(film, clock.at ?? 0)
+  return <Picture {...props} at={at} dots={positionsAt(props.film, clock.at ?? 0)}
+    slider={<input {...clock.slider} autoFocus aria-label="Round time" aria-valuetext={`${at} seconds after the freeze`} />}
+    button={clock.button} />
+}
+
+function Moments({ moments, ...props }: Film & { moments: number[] }) {
+  const [now, setNow] = useState(0)
+  const at = moments[now]!
+  const last = now === moments.length - 1
+  const dots = props.film.players.flatMap(({ seat, track }) => track.filter(([t]) => t === at).map(([, x, y]) => ({ seat, x, y })))
+  return <Picture {...props} at={at} dots={dots}
+    slider={<input className="slider min-w-0" type="range" min={0} max={moments.length - 1} step={1} value={now} autoFocus
+      onChange={e => setNow(Number(e.target.value))} aria-label="Round time" aria-valuetext={`${at} seconds after the freeze`} />}
+    button={<>
+      <button type="button" className="toggle" onClick={() => setNow(last ? 0 : now + 1)}>{last ? 'Start over' : 'Next moment'}</button>
+      <p className="m-0">The recording has {moments.length} moments. We do not know where they walked in between.</p>
+    </>} />
+}
+
+function Picture({ shown, world, film, at, dots, slider, button }: Film & {
+  at: number; dots: { seat: Seat; x: number; y: number }[]; slider: ReactNode; button: ReactNode
+}) {
   const spot = shown.notes.spot
   const line = useMemo(() => nearLine(film, spot), [film, spot])
   const arrows = useMemo(() => shown.answers.map(a => ({ ...a, curve: curveOf(a.path, world, spot) })), [shown, world, spot])
@@ -65,8 +99,8 @@ function Playback({ shown, world, still, film }: Props & { film: After }) {
     <p className="m-0">{line}</p>
     <label className="grid">
       <span>{shown.scene.madeUp && 'Made-up round. '}Second <b>{at}</b> of {film.end}</span>
-      <input {...clock.slider} autoFocus aria-label="Round time" aria-valuetext={`${at} seconds after the freeze`} />
+      {slider}
     </label>
-    {clock.button}
+    {button}
   </div>
 }

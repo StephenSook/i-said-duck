@@ -114,8 +114,12 @@ def _tracks(keys, positions):
     return tracks
 
 
-def after(picks, rounds: pl.DataFrame, positions: pl.DataFrame | pl.LazyFrame) -> dict:
-    """Each pick is a public scene id, private round key, freeze second and seat-to-player map."""
+def after(picks, rounds: pl.DataFrame, positions: pl.DataFrame | pl.LazyFrame, stood=None) -> dict:
+    """Each pick is a public scene id, private round key, freeze second and seat-to-player map.
+
+    `stood` holds where the round on the page puts each seat at the freeze. A match file often has no
+    sample at that exact moment, so second 0 is the place the five already saw.
+    """
     if not picks:
         return {}
     games = {row[:4]: row[4:] for row in rounds.select(*load.ROUND, "map", "live_seconds").iter_rows()}
@@ -137,6 +141,8 @@ def after(picks, rounds: pl.DataFrame, positions: pl.DataFrame | pl.LazyFrame) -
         players = []
         for seat, player in sorted(seats.items()):
             samples = tracks[key, start, player]
+            if stood:
+                samples = {0: stood[scene][seat]} | {t: at for t, at in samples.items() if t > 0}
             if 0 not in samples:
                 break
             players.append({"seat": seat, "track": [[t, x, y] for t, (x, y) in samples.items()]})

@@ -493,8 +493,11 @@ def last_matches(kept, matches, events):
     }
 
 
-def after_freeze(folder, tables, records, keys_by_scene):
-    """Pair each approved seat with its agent on the attacking team, even in a reordered second round."""
+def after_freeze(folder, tables, records, keys_by_scene, rules):
+    """Pair each approved seat with its agent on the attacking team, even in a reordered second round.
+
+    A round of a team we may not name stays out, like its ten-second clip, unless the settings allow it.
+    """
     try:
         inputs = {
             name: pl.read_parquet(tables / f"{name}.parquet")
@@ -502,17 +505,23 @@ def after_freeze(folder, tables, records, keys_by_scene):
         }
         rounds, _ = load.team_rounds(inputs)
         attacks = rounds.filter(pl.col("side") == "attack")
-        lineups = {row[:4]: row[4:] for row in attacks.select(*load.ROUND, "agents", "players").iter_rows()}
-        picks = []
+        lineups = {
+            row[:4]: row[4:] for row in attacks.select(*load.ROUND, "agents", "players", "team").iter_rows()
+        }
+        picks, stood = [], {}
         for record in records:
             scene = record["scene"]
             key = keys_by_scene[scene["id"]]
-            agents, players = lineups[key]
+            need(key in lineups, "Check the attacking lineup.")
+            agents, players, team = lineups[key]
+            if team not in rules["teams"] and not rules["clipsWithoutName"]:
+                continue
             by_agent = dict(zip(agents, players, strict=True))
             need(len(by_agent) == len(players) == 5, "Check the attacking lineup.")
             seats = {p["seat"]: by_agent[p["agent"]] for p in scene["players"] if p["ours"]}
+            stood[scene["id"]] = {p["seat"]: (p["x"], p["y"]) for p in scene["players"] if p["ours"]}
             picks.append((scene["id"], key, scene["freezeSecond"], seats))
-        return clips.after(picks, attacks, pl.scan_parquet(folder / "positions_map.parquet"))
+        return clips.after(picks, attacks, pl.scan_parquet(folder / "positions_map.parquet"), stood)
     except pl.exceptions.PolarsError:
         raise Stop("Check the lineup and position tables.") from None
 
@@ -630,7 +639,9 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
                 clip = film["clips"].get(key, {}).get(match, {}).get(number)
                 if clip:
                     selected.setdefault(key, {}).setdefault(match, {})[number] = clip
-        after = after_freeze(folder, after_tables, records, keys_by_scene) if after_tables and records else {}
+        after = {}
+        if after_tables and records:
+            after = after_freeze(folder, after_tables, records, keys_by_scene, rules)
         if selected or after:
             docs["clips"] = {"madeUp": sample, "clips": selected}
             if after:
