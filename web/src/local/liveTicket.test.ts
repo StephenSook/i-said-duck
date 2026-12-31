@@ -14,7 +14,7 @@ function storage() {
   const data: Record<string, string> = {}
   Object.defineProperties(data, {
     getItem: { value: (key: string) => data[key] ?? null },
-    setItem: { value: (key: string, value: string) => { data[key] = value } },
+    setItem: { value: (key: string, value: string) => { data[key] = value }, configurable: true },
     removeItem: { value: (key: string) => { delete data[key] } },
   })
   return data
@@ -38,8 +38,8 @@ function coachLine() {
     events = heard
     return { send(msg) { if (msg.type !== 'hello') sends++; return online }, close() {} }
   } })
-  const update = () => events.message({ type: 'view', view: { phase: 'lobby', habits: [], seats: SEATS.map((seat, i) =>
-    ({ seat, joined: seat === 2, code: seat === 2 ? null : ticket.seatCodes[i]! })) } })
+  const update = (first: string | null = ticket.seatCodes[0]!) => events.message({ type: 'view', view: { phase: 'lobby', habits: [], seats: SEATS.map((seat, i) =>
+    ({ seat, joined: seat === 2, code: seat === 2 ? null : seat === 1 ? first : ticket.seatCodes[i]! })) } })
   const greet = () => {
     events.open()
     events.message({ type: 'welcome', role: 'coach', token: ticket.coachToken })
@@ -430,6 +430,23 @@ it('stores only joined seat numbers without extending the coach ticket', () => {
   expect(recentCoach()?.joined).toEqual([1, 5])
   vi.advanceTimersByTime(1)
   expect(recentCoach()).toBeNull()
+})
+
+it('keeps a new code on the open page when the browser refuses to save it', () => {
+  const { link, events, update } = coachLine()
+  const stores = [localStorage, sessionStorage]
+  const set = (use: Storage['setItem'][]) => stores.forEach((store, i) => Object.defineProperty(store, 'setItem', { value: use[i], configurable: true }))
+  const put = stores.map(store => store.setItem)
+  set(stores.map(() => () => { throw Error('full') }))
+  link.send({ type: 'new-code', seat: 1 })
+  events.message({ type: 'new-code', seat: 1, code: code(8) })
+  update(null)
+  expect(link.get().ticket!.seatCodes[0]).toBe(code(8))
+  expect(link.get().saved).toBe(false)
+  set(put)
+  update(null)
+  expect(recentCoach()!.seatCodes[0]).toBe(code(8))
+  expect(link.get().saved).toBe(true)
 })
 
 it('retires the coach ticket only once the delete key can be read back', () => {

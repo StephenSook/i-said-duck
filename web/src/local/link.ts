@@ -79,7 +79,7 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
   let justRefused = false   // the view after a refusal must not wipe the reason
   const set = (change: Partial<LinkState>) => { state = { ...state, ...change }; for (const tell of listeners) tell() }
 
-  const seats = (event: Parameters<typeof updateTicket>[1]) => updateTicket(roomId, event, state.ticket ?? ticket)
+  const seats = (event: Parameters<typeof updateTicket>[1]) => updateTicket(roomId, event, state.ticket ?? ticket, !!state.ticket && !state.saved)
 
   const wire = dial(roomId, {
     mismatch(season) { set({ ...JOINING, at: 'refused', mismatch: season }) },
