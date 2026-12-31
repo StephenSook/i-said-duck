@@ -56,6 +56,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     }
     public private(set) var fault: Refusal?
     private var sending = false
+    private var asked: CoachAction?
     private var packedMaps: Set<String> = []
     public var waiting: Bool { (pending != nil || sending) && status == .online }
     public var held: Bool { pending != nil && status != .online }
@@ -215,10 +216,11 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             status = .online
             view = nil
             coachPage = page.opening(after: coachPage, at: wall)
-            if pendingCode == nil { deadline = nil; sending = false }
+            if pendingCode == nil, !sending || asked?.answered(by: page) != false { deadline = nil; sending = false }
         case .command(let action):
             guard coaching, status == .online, !sending, action.fits(coachPage, view, habits: coachHabits, at: wall) else { return [] }
             if case .newCode(let seat) = action { pendingCode = seat }
+            asked = action
             sending = true
             fault = nil
             deadline = now + 5

@@ -46,6 +46,13 @@ sealed class CoachAction(private val type: String, private val id: String? = nul
         }
     }
 
+    /** Another person's news may come first. The coach waits for the page that answers their own message. */
+    internal fun answeredBy(page: CoachPage) = when (this) {
+        is Pick -> page is CoachPage.Waiting || (page is CoachPage.Writing && page.notes.habitId == habitId)
+        is Seal -> page !is CoachPage.Writing
+        else -> true
+    }
+
     internal fun text() = buildJsonObject {
         put("type", type)
         id?.let { put("roundId", it) }

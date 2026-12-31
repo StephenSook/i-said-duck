@@ -441,6 +441,30 @@ private struct Desk {
     #expect(effects.isEmpty && desk.room.status == .online)
 }
 
+@Test func aPlayerWhoJoinsDoesNotEndTheCoachsWait() throws {
+    let writing = try sample("view-writing-seats", "new-code")
+    let joined = writing.replacingOccurrences(of: "[1,2,4]", with: "[1,2,3,4]")
+    let other = writing.replacingOccurrences(of: "made-up-habit-1", with: "made-up-habit-0")
+    #expect(joined != writing)
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(other)
+    let pick = CoachAction.pick("made-up-habit-0")
+    #expect(desk.give(.command(pick)) == [.post(pick)])
+    try desk.receive(joined)
+    #expect(desk.room.waiting && desk.room.wakeAt == 5)
+    let seal = CoachAction.seal("made-up-round-1", "Wait here.", [.oneClears])
+    #expect(desk.give(.command(seal)).isEmpty)
+    try desk.receive(other)
+    #expect(!desk.room.waiting)
+    #expect(desk.give(.command(seal)) == [.post(seal)])
+    try desk.receive(joined)
+    #expect(desk.room.waiting)
+    try desk.receive(sample("view-coach-waiting"))
+    #expect(!desk.room.waiting)
+}
+
+// madeUp: true
 @Test func onlyTheRequestedReplyEndsTheWait() throws {
     let action = CoachAction.newCode(.three)
     let ask = try JSONSerialization.jsonObject(with: Data(sample("ask", "new-code").utf8)) as? NSDictionary

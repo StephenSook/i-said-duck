@@ -118,6 +118,7 @@ class LiveSeat(
         }
     private val seenReveals = mutableSetOf<String>()
     private var missed = false
+    private var asked: CoachAction? = null
     private var tries = 0
     private var lockSends = if (initial.pending is ClientMsg.Lock) 1 else 0
     private var current: Attempt? = null
@@ -179,6 +180,7 @@ class LiveSeat(
         if (current == null || !action.fits(state, now())) return
         val seat = (action as? CoachAction.NewCode)?.seat
         if (seat != null) replaceCode(seat, null)
+        asked = action
         state = state.copy(sending = true, pendingCode = seat, fault = null)
         current?.say(action.text())
     }
@@ -353,14 +355,15 @@ class LiveSeat(
                         if (reply.page.includesMatch(packedMaps) || reply.habits?.any { it.map !in packedMaps } == true) hasMatch = true
                         checkTime()
                         if (current !== this) return
-                        if (state.pendingCode == null) answered()
+                        val waits = state.pendingCode != null || (state.sending && asked?.answeredBy(reply.page) == false)
+                        if (!waits) answered()
                         missed = false
                         cancelCount()
                         waitingRound = (reply.page as? CoachPage.Waiting)?.round?.id
                         if (reply.page is CoachPage.Waiting) reply.page.openAfter(state.coachPage, now())
                         state = state.copy(status = Status.Online, coachPage = reply.page, view = null, countdown = null,
                             coachSeats = reply.seats, coachHabits = reply.habits,
-                            sending = state.pendingCode != null, fault = state.fault.takeIf { state.status == Status.Online })
+                            sending = waits, fault = state.fault.takeIf { state.status == Status.Online })
                         return
                     }
                     is CoachReply.Shared -> reply.message

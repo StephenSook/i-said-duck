@@ -151,7 +151,7 @@ sealed interface View {
 }
 
 @Serializable
-data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
+data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0, val habitId: String? = null) {
     init {
         require(text.length <= 2048 && spotLevel in -9..9)
         require(spot.size in 3..512 && spot.all { it.inBounds })

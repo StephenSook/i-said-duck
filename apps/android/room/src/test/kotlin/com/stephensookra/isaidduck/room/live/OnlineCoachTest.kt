@@ -73,6 +73,30 @@ class OnlineCoachTest {
         }
     }
 
+    @Test fun aPlayerWhoJoinsDoesNotEndTheCoachsWait() {
+        join()
+        val writing = fixture("view-writing-seats", "new-code")
+        val joined = writing.replace("[1,2,4]", "[1,2,3,4]")
+        val other = writing.replace("made-up-habit-1", "made-up-habit-0")
+        assertNotEquals(writing, joined)
+        events.message(other)
+        desk.command(CoachAction.Pick("made-up-habit-0"))
+        events.message(joined)
+        assertTrue(desk.state.sending && desk.state.coachSeats == setOf(1, 2, 3, 4))
+        sent.clear()
+        val seal = CoachAction.Seal("made-up-round-1", "Wait here.", listOf(Goal.OneClears))
+        desk.command(seal)
+        assertTrue(sent.isEmpty())
+        events.message(other)
+        assertFalse(desk.state.sending)
+        desk.command(seal)
+        assertEquals(1, sent.size)
+        events.message(joined)
+        assertTrue(desk.state.sending)
+        events.message(fixture("view-coach-waiting"))
+        assertFalse(desk.state.sending)
+    }
+
     @Test fun onlyTheRequestedReplyEndsTheWait() {
         join()
         val action = CoachAction.NewCode(Seat(3))

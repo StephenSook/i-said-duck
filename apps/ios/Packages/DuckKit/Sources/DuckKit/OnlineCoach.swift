@@ -83,6 +83,15 @@ public enum CoachPage: Sendable {
 }
 
 extension CoachAction {
+    /// Another person's news may come first. The coach waits for the page that answers their own message.
+    func answered(by page: CoachPage) -> Bool {
+        switch (self, page) {
+        case (.pick(let id), .writing(let round, _)): round.notes.habitId == id
+        case (.pick, .lobby), (.seal, .writing): false
+        default: true
+        }
+    }
+
     func fits(_ page: CoachPage?, _ view: ServerMsg.View?, habits: [CoachPage.Choice]? = nil, at now: Date) -> Bool {
         switch (self, page, view) {
         case (.newCode, _, _): true
