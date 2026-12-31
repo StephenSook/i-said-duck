@@ -4,6 +4,8 @@ import { expect, test } from 'vitest'
 import { OwnPage, Page } from './Page.tsx'
 import { sheetNote } from './coach.ts'
 import { find, nearest, read } from './count.ts'
+import { splitRounds } from './own.ts'
+import { LATER_ROUNDS } from './rule.ts'
 import { habit, shipped } from './testing.ts'
 
 const swans = 'habit=swans-pondside-alarm'
@@ -12,6 +14,57 @@ const render = (query: string, data = shipped()) => renderToStaticMarkup(
     {query.includes('view=us') ? <OwnPage data={data} /> : <Page data={data} />}
   </MemoryRouter>,
 )
+
+test('every match date splits all our hits and rounds, including that day on the second side', () => {
+  const data = shipped()
+  expect(data.madeUp).toBe(true)
+  expect(data.habits.length).toBeGreaterThan(0)
+  for (const h of data.habits) {
+    expect(h.boxes.length).toBeGreaterThan(0)
+    for (const date of new Set(h.boxes.map(b => b.date!))) {
+      const { before, since } = splitRounds(h.boxes, date)
+      expect(before.rounds + since.rounds).toBe(h.early.rounds + h.later.rounds)
+      expect(before.hits + since.hits).toBe(h.early.hits + h.later.hits)
+      expect(before.to < date).toBe(true)
+      expect(since.from).toBe(date)
+    }
+  }
+})
+
+test('Us warns only below the round limit on either side, including an empty first group', () => {
+  const show = (first: number, last: number, day = '02') => {
+    const h = habit([[2, first]], [[1, last]])
+    const data = { ...shipped(), habits: [h], ownTeam: h.team }
+    return render('view=us&since=2031-03-' + day, data).split('Did we change?</summary>')[1]?.split('</details>')[0]
+  }
+  const n = LATER_ROUNDS
+  expect(show(n, n)).toContain(`2 of ${n} rounds before Mar 2, 2031. 1 of ${n} rounds since.`)
+  expect(show(n, n)).not.toContain('Too few rounds to tell.')
+  expect(show(n - 1, n)).toContain('Too few rounds to tell.')
+  expect(show(n, n - 1)).toContain('Too few rounds to tell.')
+  expect(show(n, n, '01')).toContain(`0 of 0 rounds before Mar 1, 2031. 3 of ${n * 2} rounds since. Too few rounds to tell.`)
+})
+
+test('only Us offers the split, with visible dates and complete boxes and a strict date in the link', () => {
+  const data = shipped()
+  const query = 'view=us&own=The+Swans&' + swans + '&since='
+  const valid = query + '2030-05-10'
+  expect(render(valid, data)).toMatch(/<details[^>]* open=""><summary>Did we change\?<\/summary>.*rounds before May 10, 2030\./)
+  for (const bad of ['2030-05-11', '2030-02-30', '2030-5-10', '2030-05-10x', '2030-05-10&since=2030-05-10']) {
+    const html = render(query + bad, data)
+    expect(html).toContain('<details class="hb-fold"><summary>Did we change?')
+    expect(html).not.toContain('rounds since.')
+  }
+  const closed = render(swans + '&since=2030-05-10', data)
+  expect(closed).toContain('Open the later')
+  expect(closed).not.toMatch(/Did we change|data-later=/)
+  for (const key of ['dates', 'singleRounds']) {
+    const permissions = { dates: true, singleRounds: true, opponents: true, roundPairs: true, [key]: false }
+    expect(render(valid, { ...data, permissions })).not.toContain('Did we change?')
+  }
+  data.habits.find(h => h.team === 'The Swans')!.boxes[0]!.date = null
+  expect(render(valid, data)).not.toContain('Did we change?')
+})
 
 test('Us opens the same second spot counts as Them', () => {
   const own = render('view=us&own=The+Swans')

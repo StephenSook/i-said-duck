@@ -7,16 +7,32 @@ export const hideMarks = `${marks}, [data-over] { visibility:hidden!important } 
 
 /**
  * The browser can change the window for a moment while it takes a picture of a whole page. A map that measures itself then draws
- * its marks for that window, and the picture shows neither state. Take it again. A map that never rests is a fault.
+ * its marks for that window, and the picture shows neither state. On a slow computer that happens on every try. So hold each map
+ * at the size it has now, and take the picture again if one still changes. A map that never rests is a fault.
  */
 export async function restingPicture(page: Page, options: PageScreenshotOptions) {
   // Three tries were not enough once on a busy computer. More tries let nothing through: only a picture of a map at rest counts.
   for (let i = 0; i < 8; i++) {
-    const watch = await page.evaluateHandle(() => {
+    const watch = await page.evaluateHandle(async () => {
+      const maps = [...document.querySelectorAll<SVGSVGElement>('svg.map')]
+      const held = maps.map(map => ({ map, was: map.getAttribute('style'), width: getComputedStyle(map).width, height: getComputedStyle(map).height }))
+      for (const { map, width, height } of held) {
+        for (const [name, size] of [['width', width], ['height', height], ['max-width', 'none'], ['max-height', 'none']] as const) map.style.setProperty(name, size, 'important')
+      }
+      // Rounding the size can move a mark by a hair. Let that pass first.
+      await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))
       const seen = { redrawn: 0 }
       const observer = new MutationObserver(list => { seen.redrawn += list.length })
-      for (const map of document.querySelectorAll('svg.map')) observer.observe(map, { subtree: true, childList: true, attributes: true })
-      return { stop: () => { seen.redrawn += observer.takeRecords().length; observer.disconnect(); return seen.redrawn } }
+      for (const map of maps) observer.observe(map, { subtree: true, childList: true, attributes: true })
+      return { stop: () => {
+        seen.redrawn += observer.takeRecords().length
+        observer.disconnect()
+        for (const { map, was } of held) {
+          if (was === null) map.removeAttribute('style')
+          else map.setAttribute('style', was)
+        }
+        return seen.redrawn
+      } }
     })
     const picture = await page.screenshot(options)
     const redrawn = await watch.evaluate(w => w.stop())

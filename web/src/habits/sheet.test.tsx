@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- exercise the habit page without a browser
 import { MemoryRouter } from 'react-router'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { habitText } from './Sheet.tsx'
 import { totalPeriod } from './say.ts'
 import { Page } from './Page.tsx'
@@ -22,6 +22,7 @@ test('only a clean change between whole matches names the last and first opponen
     const h = habit([[hits[0], 8], [hits[1], 8]], [[hits[2], 8], [hits[3], 8]], { state: 'unclear' })
     h.boxes.reverse()
     data.habits = [h]
+    data.lastMatch = undefined
     expect(render('habit=' + h.id + '&later=1', data).includes('First match without it')).toBe(changes)
     for (const b of h.boxes) b.date = null
     expect(render('habit=' + h.id + '&later=1', data)).not.toContain('Last match with it')
@@ -32,6 +33,7 @@ test('the newest miss follows the open rounds and the video question changes whe
   const data = shipped()
   const h = habit([[2, 3], [1, 4]], [[0, 6]], { state: 'dead' })
   data.habits = [h]
+  data.lastMatch = undefined
   const query = 'habit=' + h.id
   const early = render(query, data)
   expect(early).toContain('Without it Mar 2, 2031, Mugs, Courtyard, Round 4')
@@ -68,6 +70,7 @@ test('when the season supplies an answer to an attack habit it names the defendi
 
 test('one opponent and map, three live habits by lower bound, then only the gone ones', () => {
   const data = shipped()
+  data.lastMatch = undefined
   data.habits = ['turret', 'trapwire', 'spycam', 'alarmbot', 'shear', 'trademark'].map((ability, i) =>
     habit([[9, 15], [8, 15]], [[i === 4 ? 0 : 6, 12]], { id: ability, ability, range: [i / 10, 0.9],
       state: i === 4 ? 'dead' : i === 5 ? 'unclear' : 'alive' }))
@@ -79,9 +82,46 @@ test('one opponent and map, three live habits by lower bound, then only the gone
   expect(sheet).toContain('Only what they do at least twice as often as other teams.')
   expect(sheet).toMatch(/alarmbot.*spycam.*trapwire.*Stop planning for these.*shear/)
   expect(sheet).not.toMatch(/turret|trademark|Other set|Rooftops/)
+  const fewer = render('habit=turret&sheet=1&keep=alarmbot&keep=trapwire', data).split('Back to map').at(-1)!
+  expect(fewer.match(/Who checks it:/g)).toHaveLength(2)
+  expect(fewer).not.toMatch(/turret|Stop planning/)
+  expect(fewer).toMatch(/alarmbot.*trapwire.*Left out.*spycam.*Put back.*shear.*Put back/)
+  const blank = render('habit=turret&sheet=1&keep=', data).split('Back to map').at(-1)!
+  expect(blank.match(/Put back/g)).toHaveLength(4)
+  expect(blank).not.toMatch(/Who checks it|Stop planning|Leave out/)
   const none = render('team=Other&map=rooftops&sheet=1', data).split('Back to map').at(-1)!
   expect(none).toContain('No habits to list')
   expect(none).not.toContain('twice as often')
+})
+
+test('the sheet uses the first spot rule and the newest card saved for this habit', () => {
+  const data = shipped()
+  const id = 'geese-pondside-alarm'
+  const h = data.habits.find(h => h.id === id)!
+  const sheet = () => render('habit=' + id + '&sheet=1', data).split('Back to map').at(-1)!
+  expect(sheet()).toContain('If not here: near Back yard, 7 of 50 rounds, Jan 10 to Apr 10, 2030.')
+  expect(sheet()).not.toContain('Our words:')
+  const card = { madeUp: true, habit: id, title: '', count: '' }
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify([
+    { ...card, id: 'new', saved: '2031-04-02', line: 'Watch the gate.' },
+    { ...card, id: 'old', saved: '2031-04-01', line: 'Old words.' },
+    { ...card, id: 'other', saved: '2031-04-03', habit: 'other', line: 'Other words.' },
+  ]) })
+  try {
+    expect(sheet()).toContain('Our words: Watch the gate. (2 cards saved)')
+    expect(sheet()).not.toMatch(/Old words|Other words/)
+    expect(render('habit=' + id, data)).not.toContain('Watch the gate.')
+  } finally { vi.unstubAllGlobals() }
+  h.early.series = 1
+  expect(sheet()).not.toContain('If not here:')
+  h.early.series = 4
+  data.permissions = { dates: true, singleRounds: false, opponents: true, roundPairs: false }
+  expect(sheet()).toContain('If not here:')
+  data.depth!.next![id]!.early!.hits = 1
+  expect(sheet()).not.toContain('If not here:')
+  data.depth!.next![id]!.early!.hits = 7
+  data.permissions = { dates: false, singleRounds: true, opponents: true, roundPairs: false }
+  expect(sheet()).not.toContain('If not here:')
 })
 
 test('copy has the two counts, comparison and three findable rounds in plain text', () => {

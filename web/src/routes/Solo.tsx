@@ -32,8 +32,9 @@ const Resume = later<SessionProps>(async () => {
   return Session
 })
 // A link or a reload that opens on a result asks for every file it needs at once.
+const after = () => import('./After.tsx')
 const withResult = async (first: Promise<unknown>) => {
-  await Promise.all([first, import('./After.tsx')])
+  await Promise.all([first, after()])
   await play!.rest()
   return Session
 }
@@ -49,7 +50,7 @@ const OtherMaps = later(async () => {
 const chooseRound: Options['choose'] = (id, scene) => selected ? exampleFor(selected.examples, id, scene) : maps?.practice(id, scene) ?? madeUp
 
 const Tour = later(() => import('./Tour.tsx').then(m => m.Tour))
-const Example = later(() => import('./After.tsx').then(m => m.Example))
+const Example = later(() => after().then(m => m.Example))
 const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
   function RecordedPractice() { return <Practice choose={() => recordings} /> },
 ))

@@ -28,13 +28,14 @@ export function chatEnding({ watch = [], retry, madeUp }: ReturnType<typeof card
   }
   return lines.join('\n')
 }
-export type SavedCard = ReturnType<typeof cardFor> & { saved: string; mark?: Mark; marked?: string; job?: typeof jobs[number] }
+export type SavedCard = ReturnType<typeof cardFor> & { saved: string; done?: string; mark?: Mark; marked?: string; job?: typeof jobs[number] }
 
 export function loadCards(): SavedCard[] | null {
   try {
     const rows = JSON.parse(localStorage.getItem(slot) ?? '[]')
     return Array.isArray(rows) && rows.every((r: SavedCard) => r && typeof r.madeUp === 'boolean' &&
       [r.id, r.habit, r.line, r.title, r.count, r.saved].every(x => typeof x === 'string') &&
+      (r.done === undefined || typeof r.done === 'string') &&
       (r.watch === undefined || Array.isArray(r.watch) && r.watch.every(x => typeof x === 'string')) &&
       (r.retry === undefined || r.madeUp && r.retry && typeof r.retry.round === 'string' && typeof r.retry.words === 'string') &&
       (r.job === undefined || jobs.includes(r.job)) &&

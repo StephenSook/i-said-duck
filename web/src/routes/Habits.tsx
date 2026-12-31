@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router'
 import { HowCounted } from '../habits/HowCounted.tsx'
-import { Page, OwnPage } from '../habits/Page.tsx'
+import { Page, OwnPage, useScore } from '../habits/Page.tsx'
 import { ourHabits } from '../habits/own.ts'
 import { Waiting } from '../habits/Waiting.tsx'
 import { useHabits } from '../habits/useHabits.ts'
@@ -19,6 +19,7 @@ export function Habits() {
   const both = query.get('view') === 'both'
   const own: Record<string, string> = query.has('own') ? { own: query.get('own')! } : {}
   const [load, again] = useHabits()
+  const score = useScore()
   const ready = load.is === 'ready' ? load.data : null
   function compare(show: boolean) {
     const next = us ? new URLSearchParams(own) : new URLSearchParams(query)
@@ -57,7 +58,7 @@ export function Habits() {
       </div>
       {!ready ? <Waiting load={load as Exclude<typeof load, { is: 'ready' }>} again={again} />
         : both ? <Suspense fallback={<p role="status">Getting both teams</p>}><Both data={ready} /></Suspense>
-        : us ? <OwnPage data={ready} /> : <Page data={ready} />}
+        : us ? <OwnPage data={ready} /> : <Page data={ready} kept={score} />}
     </Shell>
   )
 }

@@ -3,24 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
 import { useReplay } from '../reveal/PlayBack.tsx'
-import { clipFor, clipUseAt, type Clip, type ClipIndex, type Clips } from '../source/clips.ts'
+import { clipFor, clipUseAt, type Clip, type Clips } from '../source/clips.ts'
 import { mayShow } from '../source/matchEnd.ts'
-import { selected } from '../source/index.ts'
+import { availableClips, loadClips } from '../source/clipSource.ts'
 import { useStill } from '../ui/motion.ts'
 import type { HabitData } from './join.ts'
 import { many, nice } from './say.ts'
 
 export { clipFor, type Clips }
-declare const __CLIP_INDEX__: ClipIndex | null
-
-let download: Promise<Clips | null> | undefined
-function bundledClips() {
-  const urls = import.meta.glob<string>('../../../content/made-up/season/clips.json',
-    { query: '?url&no-inline', import: 'default', eager: true })
-  const url = Object.values(urls)[0]
-  if (!url) return null
-  return download ??= fetch(url).then(res => res.ok ? res.json() as Promise<Clips> : null).catch(() => null)
-}
 
 export function WatchClip({ habit, box, data, children }: {
   habit: Habit; box: RoundBox; data: HabitData; children: ReactNode
@@ -29,17 +19,13 @@ export function WatchClip({ habit, box, data, children }: {
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
   const world = data.worlds[habit.map]
-  const index = selected ? selected.clipIndex : typeof __CLIP_INDEX__ === 'undefined' ? null : __CLIP_INDEX__
-  if (!world || clip === null || !mayShow(data.madeUp, Date.now()) ||
-    (selected ? !selected.loadClips : !data.madeUp) || !clipFor(index, habit, box, data.madeUp)) return children
+  if (!world || clip === null || !clipFor(availableClips(data.madeUp), habit, box, data.madeUp)) return children
   if (clip) return <PlayerView clip={clip} habit={habit} world={world} />
   const open = async () => {
     if (pending.current) return
     const stop = new AbortController()
     pending.current = stop
-    const file = selected
-      ? await selected.loadClips?.(AbortSignal.any([stop.signal, AbortSignal.timeout(8000)])).catch(() => null)
-      : await bundledClips()
+    const file = await loadClips(stop.signal)
     if (stop.signal.aborted) return
     const found = clipFor(file, habit, box, data.madeUp)
     setClip(found?.players?.length && mayShow(data.madeUp, Date.now()) ? found : null)

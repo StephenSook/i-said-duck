@@ -34,7 +34,7 @@ export type HabitData = Picks & {
 }
 
 export type Files = {
-  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'approvedBy' | 'pickedBecause'>>)[] }
+  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'scene' | 'approvedBy' | 'pickedBecause'>>)[] }
   season: Picks & { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions; lastMatch?: HabitData['lastMatch'] }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }

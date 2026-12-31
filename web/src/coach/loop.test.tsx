@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { sample } from '../content.ts'
 import { CardView } from '../reveal/CardView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
+import { doneMeans } from '../reveal/say.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
 import { practice } from '../table/practice.ts'
 import { Bar } from '../ui/Bar.tsx'
@@ -47,6 +48,48 @@ it('offers to keep the final line on this device', () => {
   const card = { early, later, others, who: '', withWhat: '', when: '', skipIf: '', leftOpen: true }
   const html = render(<MemoryRouter><CardView world={sample.world} shown={shown} roomId="test" line="Leave it open." card={card} /></MemoryRouter>)
   expect(html.includes('Save this card')).toBe(true)
+})
+
+it('states the goal at the marked spot without assigning an empty seat', () => {
+  const shown = round()
+  const { early, later, others } = shown.habit
+  const card = { early, later, others, who: '', withWhat: '', when: '', skipIf: '', leftOpen: true }
+  const view = () => render(<MemoryRouter><CardView world={sample.world} shown={shown} roomId="test" line="Leave it open." card={card} /></MemoryRouter>)
+  shown.answers = []
+  expect(view()).toContain('Done means: one person clears the corner with an ability.')
+  shown.goals = [{ ...GOALS[0]!.goal, who: 'any' }]
+  expect(view()).toContain('Done means: at least one person clears the corner with an ability.')
+  shown.goals = [GOALS[1]!.goal]
+  expect(view()).toContain('Done means: everyone goes around the corner.')
+  shown.goals = [GOALS[2]!.goal]
+  expect(view()).toContain('Done means: nobody spends anything on the corner.')
+  shown.goals = []
+  expect(view()).not.toContain('Done means')
+})
+
+it('a job the coach changed never stands beside another goal', () => {
+  const shown = round()
+  const { early, later, others } = shown.habit
+  const job = { early, later, others, who: 'Seat 2', withWhat: 'the drone', when: 'first', skipIf: '', leftOpen: false }
+  const done = (card: typeof job) => doneMeans(shown, sample.world, card)
+  shown.answers = []
+  shown.goals = GOALS.map(g => g.goal)
+  expect(done(job)).toBe('Done means: one person clears the corner with an ability.')
+  expect(done({ ...job, who: 'Everyone', withWhat: 'a way around' })).toBe('Done means: everyone goes around the corner.')
+  expect(done({ ...job, who: '', leftOpen: true })).toContain(' or ')
+  shown.goals = [GOALS[2]!.goal]
+  expect(done(job)).toBe('')
+  expect(done({ ...job, who: 'Everyone', withWhat: 'no ability here' })).toBe('Done means: nobody spends anything on the corner.')
+})
+
+it('reopens a saved goal beside a card saved before goals were included', () => {
+  const old = { ...cardFor(round(), 'Wait for the signal.'), saved: new Date().toISOString() }
+  const done = 'Done means: everyone goes around the corner.'
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify([old, { ...old, id: 'next', done }]) })
+  const html = render(<SavedCards />)
+  expect(html.match(/Wait for the signal\./g)).toHaveLength(2)
+  expect(html.match(/Done means:/g)).toHaveLength(1)
+  expect(html).toContain(done)
 })
 
 it('links both menus to the coach room', () => {

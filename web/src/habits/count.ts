@@ -294,8 +294,16 @@ function fromBoxes(habit: Habit, part: 'early' | 'later') {
   return best
 }
 
-/** The busiest spot in the rounds without the ability here. */
+/** Undefined means too little evidence. Null means we looked and found no other spot. */
 export function nextSpot(habit: Habit, data: HabitData, part: 'early' | 'later') {
+  const count = habit[part]
+  if (data.permissions?.dates === false || !count.from || !count.to) return undefined
+  if (part === 'early' ? count.rounds < EARLY_ROUNDS || count.series < EARLY_MATCHES : count.rounds < LATER_ROUNDS)
+    return undefined
   const row = data.depth?.next?.[habit.id]
+  if (data.permissions?.singleRounds === false) {
+    const spot = row?.[part]
+    return spot && spot.hits > 1 ? spot : null
+  }
   return row ? row[part] : fromBoxes(habit, part)
 }

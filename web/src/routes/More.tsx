@@ -100,6 +100,13 @@ export function How() {
           </tbody>
         </table>
         {!selected?.tests && <p className="note">Print the table with <code>pnpm -s tests:count</code></p>}
+        <details className="mt-4">
+          <summary className="min-h-12 cursor-pointer py-3 font-bold">What we tried and dropped</summary>
+          <ul className="m-0 grid gap-2 pl-6">
+            <li>We used just how often it happened in early rounds. Our model scored higher on later defence habits.</li>
+            <li>We mixed in other teams' results. Our model still scored higher on later defence habits. We kept the mix for attack.</li>
+          </ul>
+        </details>
       </section>
       <SeasonEvidence data={season} />
       <div className="mt-16 pt-6">

@@ -10,6 +10,7 @@ import season from '../content/made-up/season/habits.json' with { type: 'json' }
 import choices from '../content/made-up/season/choices.json' with { type: 'json' }
 import roof from '../content/made-up/season/rooftops.json' with { type: 'json' }
 import { sample } from './src/sample.ts'
+import { clipListing } from './src/source/clips.ts'
 import { examplesFor } from './src/source/examples.ts'
 import { readerReport } from '../scripts/count_reader.ts'
 import { judgeGuide, publicTests } from '../scripts/judges.ts'
@@ -37,8 +38,7 @@ export default defineConfig(({ command, isPreview }) => {
   const { text, guesses } = readerReport()
   // Keep only the round index in the page. The walks are a separate, optional download.
   const clips = resolve(import.meta.dirname, '../content/made-up/season/clips.json')
-  const index = existsSync(clips) ? JSON.parse(readFileSync(clips, 'utf8'), (key, value) =>
-    key === 'players' ? undefined : value) : null
+  const index = existsSync(clips) ? clipListing(JSON.parse(readFileSync(clips, 'utf8'))) : null
   const leaks = leakCounts(readFileSync(resolve(import.meta.dirname, '../server/plants/README.md'), 'utf8'))
   const checkReader: Plugin = {
     name: 'check-reader-count',
@@ -83,6 +83,9 @@ export default defineConfig(({ command, isPreview }) => {
       rolldownOptions: { output: { codeSplitting: { groups: [
         { name: 'Solo', test: /\/(routes\/Solo|ui\/Broken)\.tsx$/, priority: 2 },
         { name: 'Figures', test: /\/art\/Figures\.tsx$/, priority: 1 },
+        // Each small file of its own adds a name to the lists that every page reads first.
+        { name: 'clipSource', test: /\/source\/(clipSource|bundledClips|clips|matchEnd)\.ts$/ },
+        { name: 'maps', test: /\/(OtherMaps|recordingMaps|maps)\.tsx?$/ },
         { name: 'Pad', test: /\/(draw\/(DrawPad|Why)|local\/(recorded|fingerprint)|ui\/Seats)\.tsx?$/ },
       ] } } },
     },

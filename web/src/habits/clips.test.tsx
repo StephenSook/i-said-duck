@@ -4,6 +4,8 @@ import { expect, test, vi } from 'vitest'
 import { clipFor, ClipFrame, clipTime, WatchClip, type Clips } from './Clip.tsx'
 import { roundExamples } from './say.ts'
 import * as source from '../source/index.ts'
+import { bundledClips } from '../source/bundledClips.ts'
+import { clipListing } from '../source/clips.ts'
 import { MATCH_ENDS } from '../source/matchEnd.ts'
 import { seasonOf } from '../source/season.ts'
 import { shipped, soloFiles } from './testing.ts'
@@ -13,6 +15,21 @@ const film: Clips = JSON.parse(readFileSync(new URL('../../../content/made-up/se
 const habit = data.habits.find(h => h.id === 'teapots-courtyard-defence-turret')!
 const early = habit.boxes.filter(b => b.part === 'early')
 const [box, other] = roundExamples(early)
+
+test('the shipped recordings match the scene list and older files still load', async () => {
+  const index = clipListing(film)
+  expect(index.after?.length).toBeGreaterThan(0)
+  expect(JSON.stringify(index)).not.toContain('"track"')
+  const old = { madeUp: true, clips: film.clips }
+  try {
+    vi.stubGlobal('fetch', async () => Response.json(film))
+    await expect(bundledClips(index)).resolves.toEqual(film)
+    await expect(bundledClips(clipListing(old))).rejects.toThrow()
+    vi.stubGlobal('fetch', async () => Response.json(old))
+    await expect(bundledClips(index)).rejects.toThrow()
+    await expect(bundledClips(clipListing(old))).resolves.toEqual(old)
+  } finally { vi.unstubAllGlobals() }
+})
 
 test('the clock uses the round start for a device set before play', () => {
   const time = (hit: boolean, at: number) => clipTime({ hit, useAt: null }, 'turret', at)
@@ -90,7 +107,7 @@ test('an uploaded round needs server support, a matching index and time left', (
   const render = () => renderToStaticMarkup(<WatchClip data={season.data} habit={habit} box={box!}>Still map</WatchClip>)
   try {
     vi.stubGlobal('__CLIP_INDEX__', film)
-    season.clipIndex = { ...film, madeUp: false }
+    season.clipIndex = clipListing({ ...film, madeUp: false })
     expect(render()).toBe('Still map')
     season.loadClips = request
     expect(render()).toContain('Watch these 10 seconds')

@@ -59,6 +59,62 @@ test('guess with a key, see the count and lose the guess on reload', async ({ pa
   await expect(page.locator('[data-later]')).not.toContainText('Your guess')
 })
 
+test('a clear guess scores once, stays on this page and resets on reload', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire')
+  const card = page.getByRole('region', { name: 'The habit', exact: true })
+  await expect(page.locator('main')).not.toContainText('You called')
+  await enter(page.locator('summary').filter({ hasText: 'Guess' }))
+  await enter(page.getByRole('button', { name: 'Gone', exact: true }))
+  const answer = await page.locator('[data-state]').getAttribute('data-state')
+  expect(['alive', 'dead']).toContain(answer)
+  await expect(page.locator('[data-later]')).toContainText('Your guess: Gone')
+  const score = `You called ${answer === 'dead' ? 1 : 0} of 1 right.`
+  await expect(page.locator('[data-state]')).toContainText(score)
+  const withScore = (await card.boundingBox())!.height
+  const scoreLine = page.locator('[data-state] [role="status"]')
+  await scoreLine.evaluate(el => el.setAttribute('hidden', ''))
+  const withoutScore = (await card.boundingBox())!.height
+  await scoreLine.evaluate(el => el.removeAttribute('hidden'))
+  expect(withScore - withoutScore).toBeLessThanOrEqual(25)
+
+  await page.goBack()
+  await expect(page.locator('[data-later]')).toHaveCount(0)
+  await expect(page.locator('main')).not.toContainText('You called')
+  const otherGuess = page.getByRole('button', { name: 'Still there', exact: true })
+  if (!await otherGuess.isVisible()) await enter(page.locator('summary').filter({ hasText: 'Guess' }))
+  await enter(otherGuess)
+  await expect(page.locator('[data-later]')).toContainText('Your guess: Still there')
+  await expect(page.locator('[data-state]')).toContainText(score)
+
+  // A look at our own habits keeps the score, and the same habit still counts once.
+  await enter(page.getByRole('button', { name: 'Us', exact: true }))
+  await expect(page.locator('h1')).toContainText('habits')
+  await enter(page.getByRole('button', { name: 'Them', exact: true }))
+  await expect(page.locator('main')).not.toContainText('You called')
+  if (!await otherGuess.isVisible()) await enter(page.locator('summary').filter({ hasText: 'Guess' }))
+  await enter(otherGuess)
+  await expect(page.locator('[data-state]')).toContainText(/You called \d of [12] right\./)
+  const habit = new URL(page.url()).searchParams.get('habit')
+  if (habit === 'lanterns-courtyard-defence-trapwire') await expect(page.locator('[data-state]')).toContainText(score)
+  else await expect(page.locator('[data-state]')).toContainText('of 2 right.')
+
+  await page.reload()
+  await expect(page.locator('main')).not.toContainText('You called')
+  await expect(page.locator('[data-later]')).not.toContainText('Your guess')
+})
+
+test('no guess and an unclear answer do not show a score', async ({ page }) => {
+  await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire&later=1')
+  await expect(page.locator('main')).not.toContainText('You called')
+  await page.goto('/habits?habit=kettles-rooftops-defence-alarmbot')
+  await enter(page.locator('summary').filter({ hasText: 'Guess' }))
+  await enter(page.getByRole('button', { name: 'Still there', exact: true }))
+  await expect(page.locator('[data-state]')).toHaveAttribute('data-state', 'unclear')
+  await expect(page.locator('main')).not.toContainText('You called')
+})
+
 test('both counts focus Every round and misses only filter the boxes and table', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/habits?habit=geese-pondside-alarm')

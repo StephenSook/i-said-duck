@@ -12,10 +12,50 @@ import made_up
 import made_up_page
 
 
+def test_after_uses_seats_rounds_forward_and_stops_at_the_round_end():
+    key = ("made-up", 1, "game", 1)
+    seats = {i: f"actor-{6 - i}" for i in range(1, 6)}
+    rounds = pl.DataFrame([(*key, "pond", 15.0)], schema=[*load.ROUND, "map", "live_seconds"], orient="row")
+    rows = [(*key, who, t, 10.2, i + 0.8) for i, who in seats.items() for t in (9.9, 10.0, 10.01, 14.4, 15.1)]
+    positions = pl.DataFrame(rows, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row")
+    picks = [("solo-1", key, 10, seats)]
+    result = clips.after(picks, rounds, positions.lazy())
+    assert result == {
+        "solo-1": {
+            "map": "pond",
+            "end": 5,
+            "players": [
+                {"seat": i, "track": [[0, 10, i + 1], [0.1, 10, i + 1], [4.4, 10, i + 1]]} for i in seats
+            ],
+        }
+    }
+    assert not clips.after(picks, rounds, positions.filter(pl.col("player_id") != seats[1]))
+    # A match file with no sample at the freeze starts from the place on the page.
+    late = positions.filter(pl.col("round_seconds") != 10.0)
+    assert not clips.after(picks, rounds, late)
+    stood = {"solo-1": {i: (7, i) for i in seats}}
+    film = clips.after(picks, rounds, late, stood)["solo-1"]
+    assert [p["track"][:2] for p in film["players"]] == [[[0, 7, i], [0.1, 10, i + 1]] for i in seats]
+
+
 def test_clips_match_the_rounds_on_the_page():
     page = made_up_page.page_files()
     doc = json.loads(page["season/clips.json"])
     assert doc["madeUp"] is True
+    records = json.loads((made_up.CONTENT / "scenes.json").read_text())
+    records += json.loads((made_up.FOLDER / "scenes.json").read_text())
+    records += json.loads((made_up.FOLDER / "rooftops.json").read_text())["scenes"]
+    assert doc["after"].keys() == {r["scene"]["id"] for r in records}
+    for r in records:
+        scene = r["scene"]
+        clip = doc["after"][scene["id"]]
+        assert clip["end"] == min(20, r["roundEndsAt"])
+        assert clip["map"] == scene["map"]
+        assert [p["seat"] for p in clip["players"]] == [1, 2, 3, 4, 5]
+        for player in clip["players"]:
+            start = next(p for p in scene["players"] if p["seat"] == player["seat"])
+            assert player["track"][0] == [0, start["x"], start["y"]]
+            assert player["track"][-1][0] == clip["end"]
     found = json.loads((made_up.FOLDER / "habits.json").read_text())["habits"]
     maps = made_up.read_maps()
     assert doc["clips"].keys() == {h["id"] for h in found}

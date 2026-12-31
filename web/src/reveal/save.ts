@@ -8,7 +8,7 @@ import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { share } from '../ui/words.ts'
-import { cardCaption, countPlans, feelLine, habitCounts, lineSource, type CardRecording } from './say.ts'
+import { cardCaption, countPlans, doneMeans, feelLine, habitCounts, lineSource, type CardRecording } from './say.ts'
 
 const WIDE = 1200
 const EDGE = 72
@@ -60,6 +60,8 @@ export async function drawCard(world: World, title: string, line: string, card: 
   if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone, shown.answers.length) + ' Courtyard, near Bakery door.', width))
   font(26, 700)
   const group = example ? [] : cardCaption(shown, alone, sawBefore, recording, line).split('\n').flatMap(row => wrap(row, width))
+  const done = doneMeans(shown, world, card)
+  if (done) group.unshift(...wrap(done, width))
   const scale = (WIDE - EDGE * 2) / world.size.w
   const gone = shown.habit.state === 'dead' && !newPlan(card)
   const plan = gone && !card.leftOpen ? wrap('The plan was: ' + finalLine(card), width) : []

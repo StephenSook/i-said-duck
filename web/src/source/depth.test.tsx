@@ -68,8 +68,9 @@ test('the counts after a won and a lost round, and the later ones only when the 
 
   row.after!.won.later = later
   const opened = render('&later=1')
-  expect(opened).toContain('After a won round: 0 of 11 rounds, Mar 5, 2031, 1 match.')
-  expect(opened).toContain('After a lost round: too few rounds to say.')
+  expect(opened).toContain('Later matches</b><span>Too few rounds to say.</span>')
+  expect(opened.match(/After a (won|lost) round:/g)).toHaveLength(2)
+  expect(opened.match(/A gap this small can be chance\./g)).toHaveLength(1)
 })
 
 test('the counts after a won and a lost round never hold more than the habit itself, and a season may leave them out', () => {

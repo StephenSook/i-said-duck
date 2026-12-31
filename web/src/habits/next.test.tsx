@@ -60,6 +60,27 @@ test('only counts with individual rounds lead to Every round', () => {
   const page = render('&later=1', data)
   expect(page).toContain('<small>rounds</small>')
   expect(page).not.toMatch(/#hb-rounds|Only the misses|Used anywhere on this map/)
+  expect(page).not.toMatch(/, (in the first 20 seconds|20 to 40 seconds in|later than 40 seconds in)/)
+})
+
+test('watch picks say when in the round it was set, and only where we saw it', () => {
+  const data = shipped()
+  const h = data.habits.find(h => h.id === id)!
+  const early = h.boxes.filter(b => b.part === 'early')
+  const lines = () => [...render('', data).matchAll(/<li><b>([^<]+)<\/b>([^<]*)<\/li>/g)].map(m => m[1] + m[2]!)
+  for (const [window, words] of [['s0to20', 'in the first 20 seconds'], ['s20to40', '20 to 40 seconds in'], ['after', 'later than 40 seconds in']] as const) {
+    for (const b of early) b.window = window
+    const closest = lines().find(l => l.startsWith('Closest'))!, miss = lines().find(l => l.startsWith('Miss'))!
+    expect(closest).toMatch(new RegExp(`Round \\d+, ${words}$`))
+    expect(miss).toMatch(/Round \d+$/)
+  }
+  for (const window of ['buy', null] as const) {
+    for (const b of early) b.window = window
+    expect(lines().find(l => l.startsWith('Closest'))).toMatch(/Round \d+$/)
+  }
+  for (const b of early) b.window = 's0to20'
+  data.permissions = { dates: true, singleRounds: false, opponents: true, roundPairs: false }
+  expect(render('', data)).not.toContain('in the first 20 seconds')
 })
 
 test('only the open, gone habit counts later uses anywhere, once per round', () => {
@@ -91,7 +112,7 @@ test('misses hide hits in both views and leave the count for the whole match', (
   const h = habit([[2, 3]])
   const boxes = h.boxes.map(b => ({ ...b, there: b.hit }))
   const props = { data, boxes, map: h.map, misses: true }
-  const row = renderToStaticMarkup(<Boxes {...props} />)
+  const row = renderToStaticMarkup(<Boxes {...props} habit={h} later={false} />)
   const table = renderToStaticMarkup(<RoundTable {...props} />)
   for (const html of [row, table]) {
     expect(html).toContain('2 of 3 rounds')

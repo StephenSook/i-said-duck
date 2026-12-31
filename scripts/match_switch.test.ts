@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { pondClips } from '../web/src/habits/testing.ts'
+import { clipListing } from '../web/src/source/clips.ts'
 import { names } from '../web/src/source/read.ts'
 import type { Database } from './match_db.ts'
 import { checkSite, matchSwitch as run, type Tools } from './match_switch.ts'
@@ -160,8 +162,8 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
   // A room gets its maps without the rest of that file, as the server sends them.
   const floors = () => { const { madeUp, maps } = JSON.parse(text('maps')) as Record<string, unknown>; return JSON.stringify({ madeUp, maps }) }
   const match = (body: string) => body.replace(/"madeUp":\s*true/g, '"madeUp":false')
-  const film = match(readFileSync('content/made-up/season/clips.json', 'utf8'))
-  const clipIndex = JSON.parse(film, (key, value) => key === 'players' ? undefined : value)
+  const film = match(JSON.stringify(pondClips()))
+  const clipIndex = clipListing(JSON.parse(film))
   const CODE = 'abcdefghijklmnopqrstu_'
   const JUDGE = 'j'.repeat(22)
   /** With `locked`, the site asks for the judge link. `leak` names one way in that somebody left open. */

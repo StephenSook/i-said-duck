@@ -42,15 +42,15 @@ function Marks({ card, book }: { card: SavedCard; book: ReturnType<typeof useCar
   </div>
 }
 
-export function useTeamCard(shown: Shown, line: string, solo: boolean) {
+export function useTeamCard(shown: Shown, line: string, solo: boolean, done: string) {
   const book = useCards()
   const draft = cardFor(shown, line, solo ? shown.wording : undefined)
   const saved = book.cards.find(c => c.id === draft.id && c.line === line)
   return {
-    ending: () => markText(saved) + chatEnding(draft),
+    ending: () => (done && '\n' + done) + markText(saved) + chatEnding(draft),
     controls: <div className="grid gap-2">
       {saved ? <Marks card={saved} book={book} /> : <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <button type="button" className="toggle" onClick={() => book.update({ ...draft, saved: new Date().toISOString() })}>Save this card</button>
+        <button type="button" className="toggle" onClick={() => book.update({ ...draft, done, saved: new Date().toISOString() })}>Save this card</button>
         <span className="text-base">Open it after the match in Coach room on this browser. Leave names out.</span>
       </div>}
       {book.fault}
@@ -63,7 +63,7 @@ function Reopened({ card, book }: { card: SavedCard; book: ReturnType<typeof use
   const label = card.title + (card.madeUp ? ' (made up)' : '')
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText([label, card.line, card.count, CARD_USE].join('\n') + markText(card) + chatEnding(card))
+      await navigator.clipboard.writeText([label, card.line, card.done, card.count, CARD_USE].filter(Boolean).join('\n') + markText(card) + chatEnding(card))
       setMessage('Copied.')
     } catch { setMessage('Copy did not work. Select the line and copy it by hand.') }
   }
@@ -71,6 +71,7 @@ function Reopened({ card, book }: { card: SavedCard; book: ReturnType<typeof use
     <summary>{localDate(card.saved)}. {label}</summary>
     <div className="grid gap-3">
       <b className="typed text-xl">{card.line}</b>
+      {card.done && <span className="typed">{card.done}</span>}
       <span>{card.count} {CARD_USE}</span>
       <Marks card={card} book={book} />
       <button type="button" className="button justify-self-start" onClick={copy}>Copy for team chat</button>
