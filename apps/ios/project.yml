@@ -101,6 +101,10 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     postBuildScripts:
       - name: Remove test-only local network access from Release
+        # Named as an input, so Xcode writes the list first. Without it this step can run too early and change nothing.
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        basedOnDependencyAnalysis: false
         script: |
           [ "$CONFIGURATION" = "Release" ] || exit 0
           # A second build can find a list that is clean already.
