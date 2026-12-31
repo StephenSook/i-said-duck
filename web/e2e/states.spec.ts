@@ -143,8 +143,6 @@ test.describe('double press', () => {
   ] as const) {
     test('practise the missed goal once from ' + map + ' by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      const choices: string[] = []
-      page.on('request', r => { if (/\/assets\/NextRound-/.test(r.url())) choices.push(r.url()) })
       await page.goto('/?habit=' + habit)
       if (map === 'Courtyard') await page.getByLabel('Way in').selectOption({ label: 'Bakery door' })
       await press(page, 'Draw what you would do')
@@ -152,14 +150,12 @@ test.describe('double press', () => {
       await lock(page).click()
       await press(page, 'Show it with 1 of 5')
       await press(page, 'Finish with these words')
-      expect(choices).toEqual([])
       if (map === 'Courtyard') {
         await page.getByLabel('What will we change on defence?').fill('Move the turret.')
         await press(page, 'Make the card')
       } else await finish(page)
       const next = button(page, 'Try a new round')
       await expect(next).toBeVisible()
-      expect(choices).toHaveLength(1)
       await expect(page.locator('.print')).toContainText('The job was one person clearing the spot. It did not happen this time. The next round needs it too.')
       await next.focus()
       await page.keyboard.press(TAB)
@@ -177,6 +173,29 @@ test.describe('double press', () => {
       await expect(page.locator('[data-arrow]')).toHaveCount(0)
       await pick(page, map === 'Pondside' ? 'Roof hatch' : 'The corner')
       await expect(lock(page)).toBeEnabled()
+    })
+  }
+
+  for (const without of ['a connection', 'storage']) {
+    test('practise the missed goal on another map without ' + without, async ({ page, context }) => {
+      if (without === 'storage') await page.addInitScript(() => { Storage.prototype.setItem = () => { throw Error('blocked') } })
+      await page.goto('/')
+      await page.waitForLoadState('networkidle')
+      await press(page, 'Draw what you would do')
+      await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      if (without === 'a connection') await context.setOffline(true)
+      await press(page, 'Stay here')
+      await lock(page).click()
+      await press(page, 'Show it with 1 of 5')
+      await press(page, 'Finish with these words')
+      await finish(page)
+      await press(page, 'Try a new round')
+      await expect(page).toHaveURL(/round=roof-1&step=draw/)
+      await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+      await pick(page, 'Roof hatch')
+      await expect(lock(page)).toBeEnabled()
+      await context.setOffline(false)
     })
   }
 

@@ -1,14 +1,16 @@
 // The screens after the last arrow. Steps.tsx asks for them once seat 1 can draw.
-import { Suspense, useContext, useEffect, type ReactNode } from 'react'
+import { useContext, useEffect, type ReactNode } from 'react'
 import type { Shown } from '@duck/contracts'
 import { rememberSentence, reviseSentence } from '../local/library.ts'
 import { MAX_ROUNDS, recordOf, scored, readRound, type ReadRound } from '../local/room.ts'
-import { later } from '../ui/later.tsx'
 import { rewrites, runLabel } from '../local/recorded.ts'
 import { dates, GOALS, habitLine, share } from '../ui/words.ts'
 import { takeResult, type StepProps } from './Steps.tsx'
 import { anotherHabit } from '../local/courtyard.ts'
 import { oldSetup } from '../local/opening.ts'
+import { NextRound } from '../local/NextRound.tsx'
+import { selected } from '../source/index.ts'
+import { OtherMaps } from './Solo.tsx'
 import { shareable } from '../local/share.ts'
 import { countLine } from '../local/replay.ts'
 import { Sentences } from '../local/Sentences.tsx'
@@ -25,7 +27,8 @@ import { Reword } from '../local/Reword.tsx'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
 
-export const NextRound = later(() => import('../local/NextRound.tsx').then(m => m.NextRound))
+// A new round may be on another map. Have its page here before anybody can press the button, also without a connection.
+if (!selected) void OtherMaps.first().catch(() => { /* That page asks again. */ })
 
 export function Example() {
   return <Shell tone="night" title="Made-up example" loops>
@@ -129,7 +132,7 @@ export function After(props: Props) {
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone} canShare={canShare}
           recording={source && { ...source, wording: shown.wording, comparison: mine && countLine(shown, mine) }}>
           {canShare && <CopyRound room={room} />}
-          {!example && !together && <Suspense><NextRound.Page room={room} tell={tell} /></Suspense>}
+          {!example && !together && <NextRound room={room} tell={tell} />}
           {together ? <button type="button" className="toggle" onClick={() => restart()}>Start over</button>
             : other && <button type="button" className="toggle" onClick={() => restart('/?habit=' + encodeURIComponent(other))}>Another team</button>}
         </CardView>

@@ -44,7 +44,7 @@ const ResumeResult = withResult(Resume)
 
 // Keep the season off the critical path of the ordinary first page.
 let maps: typeof import('./OtherMaps.tsx') | undefined
-const OtherMaps = later(async () => {
+export const OtherMaps = later(async () => {
   maps = await import('./OtherMaps.tsx')
   return maps.OtherMaps
 })

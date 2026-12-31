@@ -82,3 +82,5 @@ After building, run `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line states.s
 Commits: 3b129d042ba2
 
 Claude Code read the change, ran what the sandbox could not and made the line plainer. The full check passed. In a browser, 104 tests passed on a laptop and a small phone. After the new words, the six mouse tests for this part passed on a laptop. Real phones and screen readers were not checked. The phone apps do not have this button.
+
+The first run on GitHub then failed two tests that Claude Code had not run here. The button came in its own file when the card opened. Without a connection it never came, and it moved the card in high contrast. A reviewer also found that the new round was lost when the browser keeps nothing. Now the button and the other maps come with the result page. Two new tests, without a connection and without storage, failed on the old code and pass on the new.

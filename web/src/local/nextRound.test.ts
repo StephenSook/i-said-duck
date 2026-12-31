@@ -11,13 +11,11 @@ import { linkOf, type Step } from './useSteps.ts'
 import { practice, practiceMaps } from './courtyard.ts'
 import { goalResult, spotName } from './lines.ts'
 import { roundOf } from './setup.ts'
-import { nextRound, practise } from './NextRound.tsx'
-import { NextRound } from '../routes/After.tsx'
+import { NextRound, nextRound, practise } from './NextRound.tsx'
 import { openingFor } from './opening.ts'
 import { apply, newRoom, recordOf, SEATS, type Room } from './room.ts'
 
 vi.mock('../ui/loops.ts', () => ({ usePaused: () => true, watchIdle: vi.fn() }))
-await NextRound.first()
 
 function reveal(id: string, how: Goal['how'], drone = false, content = practice(null, id)) {
   const room = newRoom(content, { sceneId: id, revealAfter: 0 })
