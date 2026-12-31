@@ -39,6 +39,8 @@ import com.stephensookra.isaidduck.room.Table
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.View.Drawing
 import com.stephensookra.isaidduck.room.jobChange
+import com.stephensookra.isaidduck.room.middle
+import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.room.readable
 
@@ -289,7 +291,7 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
                         view.mine?.let { mine ->
                             MapPicture(
                                 floor.world, view.round.scene, view.round.notes.spot, "They set up here",
-                                Modifier.picture("Your own arrow"), me = mine.seat,
+                                Modifier.picture("Your own arrow. They set up at ${floor.world.nearestPlace(view.round.notes.spot.middle)}."), me = mine.seat,
                                 arrows = listOf(MapArrow(mine.seat, mine.path, mine.stamp, hold = mine.hold)),
                             )
                         }

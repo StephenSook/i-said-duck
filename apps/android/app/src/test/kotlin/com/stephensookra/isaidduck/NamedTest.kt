@@ -1,16 +1,26 @@
 package com.stephensookra.isaidduck
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.nearby.nearbyFile
 import com.stephensookra.isaidduck.nearby.nearbyPermissions
+import com.stephensookra.isaidduck.room.*
+import com.stephensookra.isaidduck.room.live.*
+import com.stephensookra.isaidduck.room.live.View as LiveView
+import com.stephensookra.isaidduck.screens.LivePages
+import com.stephensookra.isaidduck.screens.OnlineCoachPages
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,7 +41,7 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private fun inspectFirstScreen(name: String): Int {
         val controls = inspect(name)
         val nodes = page.onAllNodes(SemanticsMatcher("screen reader nodes") { true }, useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue("$name had no heading", nodes.any { it.config.contains(SemanticsProperties.Heading) })
+        assertTrue("$name had no heading:\n$everythingSaid", nodes.any { it.config.contains(SemanticsProperties.Heading) })
         val images = nodes.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Image }
         assertTrue("$name exposed a picture without words", images.all {
             it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any(String::isNotBlank)
@@ -44,13 +54,161 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     private fun checkMapWords(name: String, vararg needed: String) {
         val maps = page.onAllNodes(SemanticsMatcher("spoken map") { true }, useUnmergedTree = true).fetchSemanticsNodes()
-            .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { it.startsWith("Map of ") }
+            .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+            .filter { it.startsWith("Map of ") || it.startsWith("They set up at ") || Regex("(?i)\\barrows?\\b").containsMatchIn(it) }
         assertEquals("$name should have one map with words", 1, maps.size)
         assertEquals("$name: the map does not say", emptyList<String>(), missingWords(maps.single(), needed.map(::Regex)))
         needed.forEach { part ->
             val cut = maps.single().replace(Regex(part), "")
             assertEquals("$name: the check must miss $part", listOf(part), missingWords(cut, listOf(Regex(part))))
         }
+    }
+
+    @Test fun liveRoomPagesHaveNamesHeadingsAndSafeMapWords() {
+        val content = page.activity.bundled()
+        val record = content.scenes.first()
+        val scene = record.scene
+        val world = content.world
+        val habits = content.habits.associateBy { it.id }
+        val habit = requireNotNull(habits[record.habitId])
+        val notes = LiveNotes("A made-up note for this test.", habit.early, record.spot, record.spotLevel, record.habitId)
+        val roundId = "named-test-round"
+        val round = LiveRound(roundId, scene, notes, "Help the ducks by the gate.", record.roundEndsAt)
+        val otherPlace = content.places.getValue(scene.id).first {
+            it.name != world.nearestPlace(notes.spot.middle) && it.routeFrom[Seat(2)] != null
+        }
+        val otherDestination = world.location(otherPlace.at)
+        val answers = listOf(Seat(1), Seat(2)).map { seat ->
+            val place = if (seat == Seat(2)) otherPlace else content.places.getValue(scene.id).first {
+                it.name != otherPlace.name && it.routeFrom[seat] != null
+            }
+            LiveAnswer(seat, roundId, place.routeFrom.getValue(seat), 0.0, null, 0)
+        }
+        val arrowDestinations = answers.map { world.location(it.path.last()) }
+
+        // NamedTest.practiceAt already audits the player join page as "Join a room with no server".
+        val expectedPages = listOf(
+            "Coach room start", "Coach writing page", "Coach waiting page", "Coach reveal",
+            "Player drawing page", "Player page after lock", "Player reveal",
+        )
+        val walked = mutableListOf<String>()
+        var controls = 0
+        fun audit(name: String) {
+            controls += inspectFirstScreen(name)
+            walked += name
+        }
+        fun checkNoOtherArrow(name: String) {
+            assertFalse("$name spoke another player's destination $otherDestination:\n$everythingSaid", otherDestination in everythingSaid)
+        }
+        fun checkCoachHasNoArrows(name: String) {
+            arrowDestinations.forEach { destination ->
+                assertFalse("$name spoke a player's destination $destination:\n$everythingSaid", destination in everythingSaid)
+            }
+        }
+
+        val site = "https://duck.example"
+        val keys = "cdefghi".map { it.toString().repeat(22) }
+        val room = ViewModelProvider(page.activity)[LiveRoom::class.java]
+        var events: Events? = null
+        room.dial = { _, listener ->
+            events = listener
+            object : Line {
+                override fun send(text: String) = true
+                override fun close() = Unit
+            }
+        }
+        val ticket = CoachTicket(site, keys[0], keys[1], keys.drop(2), System.currentTimeMillis())
+        assertTrue(room.store(page.activity).saveCoach(ticket))
+        room.hostOnline(page.activity, content, site)
+        val coach = requireNotNull(room.coach)
+        val showingPlayer = mutableStateOf(false)
+        page.setContent {
+            Look {
+                if (showingPlayer.value) LivePages(content) {} else OnlineCoachPages(coach) {}
+            }
+        }
+        press("Go back to your room")
+        page.runOnIdle {
+            requireNotNull(events).apply {
+                open()
+                message("""{"type":"welcome","role":"coach","token":"${keys[1]}"}""")
+                message("""{"type":"view","view":{"phase":"lobby","seats":${Json.encodeToString(Seat.all.map { LiveView.Lobby.Place(it, false, null) })},"habits":[]}}""")
+            }
+        }
+        audit("Coach room start")
+        checkCoachHasNoArrows("Coach room start")
+
+        page.runOnIdle {
+            requireNotNull(events).message(
+                """{"type":"view","view":{"phase":"writing","roundId":"$roundId","scene":${Json.encodeToString(scene)},"notes":${Json.encodeToString(notes)},"before":null,"seats":[1,2,3,4,5],"habits":[]}}""",
+            )
+        }
+        audit("Coach writing page")
+        checkMapWords("Coach writing page", Regex.escape("They set up at ${world.nearestPlace(notes.spot.middle)}"))
+        checkCoachHasNoArrows("Coach writing page")
+
+        page.runOnIdle {
+            requireNotNull(events).message(
+                """{"type":"view","view":{"phase":"coach-waiting","round":${Json.encodeToString(round)},"lockedCount":5,"reasonCount":2,"revealFrom":"2000-01-01T00:00:00Z","goals":[]}}""",
+            )
+        }
+        audit("Coach waiting page")
+        checkCoachHasNoArrows("Coach waiting page")
+        val shown = LiveShown(
+            roundId, scene, notes, round.wording, answers,
+            LiveShown.Reading(emptyList(), answers.map { LiveShown.Arrival(3.0, it.seat) }, true, emptyList()),
+            emptyList(), emptyList(), record.entryAt,
+        )
+        val reveal = LiveView.Revealed(shown, null, null)
+        page.runOnIdle { requireNotNull(events).message(Json.encodeToString<ServerMsg>(ServerMsg.Page(reveal))) }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1800))
+        audit("Coach reveal")
+        checkMapWords("Coach reveal", Regex.escape(otherDestination))
+
+        room.leave()
+        page.runOnIdle { showingPlayer.value = true }
+        room.receive("$site/play#${keys[0]}.${keys[1]}", site)
+        assertTrue("The made-up player invite was not accepted", room.incoming != null)
+        room.connect(content, room.store(page.activity), requireNotNull(room.incoming))
+        page.waitForIdle()
+        page.runOnIdle {
+            requireNotNull(events).apply {
+                open()
+                message(Json.encodeToString<ServerMsg>(ServerMsg.Welcome(Seat(1), "fake-player-token")))
+                message(Json.encodeToString<ServerMsg>(ServerMsg.Page(LiveView.Drawing(round, null, null))))
+            }
+        }
+        audit("Player drawing page")
+        checkMapWords(
+            "Player drawing page",
+            Regex.escape("You are seat 1, ${world.location(scene.dot(Seat(1)))}"),
+            Regex.escape("You know about one opponent, ${world.location(scene.players.first { it.seat == null }.at)}"),
+            Regex.escape("They set up at ${world.nearestPlace(notes.spot.middle)}"),
+        )
+        checkNoOtherArrow("Player drawing page")
+
+        val mine = answers.first()
+        val reason = Reason("duck", "took-it-this-way")
+        page.runOnIdle {
+            requireNotNull(events).message(Json.encodeToString<ServerMsg>(ServerMsg.Page(LiveView.Drawing(round, mine, reason))))
+        }
+        audit("Player page after lock")
+        checkMapWords(
+            "Player page after lock",
+            "Your own arrow",
+            Regex.escape("They set up at ${world.nearestPlace(notes.spot.middle)}"),
+        )
+        checkNoOtherArrow("Player page after lock")
+
+        page.runOnIdle { requireNotNull(events).message(Json.encodeToString<ServerMsg>(ServerMsg.Page(reveal))) }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1800))
+        audit("Player reveal")
+        checkMapWords("Player reveal", Regex.escape(otherDestination))
+
+        assertEquals("The walkthrough did not visit every listed live-room page", expectedPages, walked)
+        assertTrue("The walkthrough checked only $controls controls across ${walked.size} pages", controls > walked.size)
+        println("Audited ${walked.size} uncovered live-room pages and $controls controls")
+        room.leave()
     }
 
     /** Four planted faults and one good control. Each fault must be reported, so the check itself cannot stop working unseen. */
