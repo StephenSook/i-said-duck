@@ -40,6 +40,7 @@ PONDSIDE = [
      "elsewhere": [(53, 27), (38, 9), (62, 34)], "others": [2, 16, 0, 1, 0, 9, 2, 0]},
 ]  # fmt: skip
 REST = ["Fixer", "Scout", "Fogger", "Runner"]
+POND_LINEUPS = [[*REST, "Baker" if m in (1, 4) else "Spark"] for m in range(len(DAYS))]
 
 
 def _count(hits: int, rounds: int, series: int, start: str = DAYS[0], end: str = DAYS[-1]) -> dict:
@@ -61,7 +62,7 @@ def _habit(p: dict, rng: random.Random) -> dict:
                 "roundNumber": n + 1 if m % 2 == 0 else n + 13, "stood": at if used else None,
                 "event": "Made-up Cup", "patch": "0.1" if m < 2 else "0.2", "opponent": AGAINST[m],
                 "agent": "Fixer", "weapon": made_up.USUAL[n % 12],
-                "comp": [*REST, "Baker" if m in (1, 4) else "Spark"],
+                "comp": POND_LINEUPS[m],
                 "window": rng.choice(["buy", "buy", "s0to20"]) if used else None,
             })  # fmt: skip
             if used and m < 4:
@@ -205,6 +206,9 @@ def page_files() -> dict[str, str]:
         for side in ("defence", "attack")
     }
     depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
+    lineups = rounds.select(*made_up.LATER_LINEUP).vstack(pl.DataFrame([made_up.LATER_LINEUP]))
+    matches = build_all.last_matches(lineups, (c for cases, _, _ in by_side.values() for c in cases))
+    last = season_page.last_matches(found, matches, ["Made-up Cup"])
     picks = [
         pick
         for side, (cases, _, _) in by_side.items()
@@ -219,6 +223,7 @@ def page_files() -> dict[str, str]:
         del row["events"]  # season_page.py reads the names and drops them too
     for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
         depth["next"][h["id"]] = next_spots.pondside(h, plan)
+        last[h["id"]] = {"date": DAYS[-1], "agentPlayed": h["agent"] in POND_LINEUPS[-1]}
     season = made_up.CONTENT / "season"
     scenes = json.loads((season / "scenes.json").read_text())
     scenes += json.loads((season / "rooftops.json").read_text())["scenes"]
@@ -234,7 +239,8 @@ def page_files() -> dict[str, str]:
     ]
     return {
         "habits.json": _saved(habits=pond["habits"]),
-        "season/habits.json": _saved(ownTeam="Teapots", secondHabit=second, ownHabits=own, habits=found),
+        "season/habits.json": _saved(ownTeam="Teapots", secondHabit=second, ownHabits=own,
+                                    lastMatch=last, habits=found),
         "season/clips.json": json.dumps(film, separators=(",", ":")) + "\n",
         "season/choices.json": _saved(secondHabit=second, choices=choices),
         # A practice round needs its own habit only, and a slow phone waits for this file.

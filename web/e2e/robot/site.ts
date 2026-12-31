@@ -25,7 +25,8 @@ function fixture() {
       boxes,
     }
   })
-  return JSON.stringify({ madeUp: true, habits })
+  // The season's other files point at the sample habits, so those stay beside the odd ones.
+  return JSON.stringify({ madeUp: true, habits: [...habits, ...source.habits] })
 }
 
 // Substitute the JSON before Vite bundles it. Never write into the content tree.

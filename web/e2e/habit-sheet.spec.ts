@@ -33,6 +33,23 @@ test('map and big count fit on the first phone screen', async ({ page }) => {
   }
 })
 
+test('the last match waits for the keyboard reveal and fits on the card', async ({ page }) => {
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await open(page, '?habit=lanterns-courtyard-defence-trapwire')
+    const card = page.getByRole('region', { name: 'The habit', exact: true })
+    const line = card.getByText(/They did not play Cypher in the last match we have on Courtyard/)
+    await expect(line).toHaveCount(0)
+    const before = (await card.boundingBox())!.height
+    await enter(card.getByRole('button', { name: 'Open the later match' }))
+    await expect(line).toBeVisible()
+    await fits(page)
+    if (width === 1366) expect((await card.boundingBox())!.height - before).toBeLessThanOrEqual(25)
+    await page.goBack()
+    await expect(line).toHaveCount(0)
+  }
+})
+
 test('keep a hit open beside the newest miss', async ({ page }) => {
   await open(page)
   const rounds = page.getByRole('region', { name: 'See it yourself' })
