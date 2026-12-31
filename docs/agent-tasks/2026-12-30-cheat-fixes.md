@@ -27,4 +27,4 @@ Tool: Claude Code, outside Air. Stephen saw the merge and asked for a look.
 
 - We did not try the page on a real phone.
 
-Commits: a84800d080b4
+Commits: a84800d080b4, 521b5f409d31
