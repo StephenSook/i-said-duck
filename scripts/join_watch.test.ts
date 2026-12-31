@@ -98,3 +98,11 @@ it('looks at other files at the same time and counts what failed', async () => {
   const { seen } = await stop()
   expect(seen).toMatchObject([{ label: 'good', asked: 1, failed: 0, why: [] }, { label: 'bad', asked: 1, failed: 1, why: ['HTTP 503'] }])
 })
+
+it('gives up on a file that keeps coming in small pieces, so it can never hold up the deleting of rooms', async () => {
+  const start = performance.now()
+  const stop = lookBeside([{ label: 'slow', url: `http://${site}/drip` }], 300)
+  const { seen } = await stop()
+  expect(seen).toMatchObject([{ asked: 1, failed: 1, why: ['timed out'] }])
+  expect(performance.now() - start).toBeLessThan(2000)
+})

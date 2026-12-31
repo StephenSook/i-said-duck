@@ -393,7 +393,7 @@ async function main({ site, oneByOne = false, beside }: Options, say: (line: str
     stopped = true
   }
   const took = performance.now() - start
-  const network = await besides()
+  const network = besides() // asks nothing new from here on, and nobody waits for it until the rooms are gone
   const done = rooms.filter((r) => !r.fault)
   if (!other) await Promise.all(rooms.filter((room) => !gone.has(room)).map(async (room) => { gone.set(room, await room.remove()) }))
   if (other) for (const room of rooms) for (const screen of room.screens) screen.hangUp()
@@ -417,8 +417,9 @@ async function main({ site, oneByOne = false, beside }: Options, say: (line: str
   for (const line of tellFailed(joins.failed)) say(line)
   const worked = joins.took.sort((a, b) => a - b)
   say(`Joins that worked: half took ${ms(worked[Math.floor(worked.length / 2)])} or less, the slowest ${ms(worked.at(-1))}. ${worked.filter((t) => t > PAGE_WAITS).length} took over ${PAGE_WAITS / 1000} s, when our page would hang up and try again. At most ${joins.mostAtOnce} were opening at once.`)
-  for (const one of network.seen) say(`Meanwhile, ${one.label}, once a second on a new connection: ${one.failed} of ${one.asked} failed${one.why.length ? ` (${one.why.join(', ')})` : ''}, slowest ${ms(one.slowest)}.`)
-  say(`The longest this script itself stood still: ${ms(network.stalled)}.`)
+  const { seen, stalled } = await network
+  for (const one of seen) say(`Meanwhile, ${one.label}, once a second on a new connection: ${one.failed} of ${one.asked} failed${one.why.length ? ` (${one.why.join(', ')})` : ''}, slowest ${ms(one.slowest)}.`)
+  say(`The longest this script itself stood still: ${ms(stalled)}.`)
   say(`Refused messages: ${refused}, of which ${byFlood} to the player who sent too many.`)
   say(`That player sent ${flood.sent} in ${FLOOD.ms / 1000} seconds: ${flood.answered} were answered, ${flood.warned} were told to wait, and ${flood.sent - flood.answered - flood.warned} got no answer.${alone ? '' : ` ${duringFlood} rooms showed round 1 before it ended.`}`)
   say('Most it can have used of one free day:')

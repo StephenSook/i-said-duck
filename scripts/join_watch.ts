@@ -85,23 +85,24 @@ export function tellFailed(failed: Failed[]): string[] {
 }
 
 export type Beside = { label: string; asked: number; failed: number; slowest: number; why: string[] }
-/** One plain file over a fresh connection each time, so it shares the network with the joins but not our room code. */
-function fetchFresh(url: string): Promise<{ ms: number; why: string }> {
+/** One plain file over a fresh connection each time, so it shares the network with the joins but not our room code.
+ *  The limit is for the whole answer: one that keeps coming in small pieces is never silent, and would go on for ever. */
+function fetchFresh(url: string, limit: number): Promise<{ ms: number; why: string }> {
   const start = performance.now()
   return new Promise((done) => {
-    const end = (why: string) => done({ ms: performance.now() - start, why })
-    const request = (url.startsWith('https:') ? https : http).get(url, { agent: false, timeout: 10_000 }, (reply) => {
+    const end = (why: string) => { clearTimeout(late); done({ ms: performance.now() - start, why }) }
+    const request = (url.startsWith('https:') ? https : http).get(url, { agent: false }, (reply) => {
       reply.resume()
       reply.on('end', () => end(reply.statusCode === 200 ? '' : `HTTP ${reply.statusCode}`))
       reply.on('error', (e) => end(codeOf(e) || 'broken off'))
     })
-    request.on('timeout', () => { end('timed out'); request.destroy() })
     request.on('error', (e) => end(codeOf(e) || 'broken off'))
+    const late = setTimeout(() => { end('timed out'); request.destroy() }, limit)
   })
 }
 
 /** Once a second while the rooms play: is it only the joins that fail, everything on this site, or everything on this computer? */
-export function lookBeside(places: { label: string; url: string }[]) {
+export function lookBeside(places: { label: string; url: string }[], limit = 10_000) {
   const seen: Beside[] = places.map(({ label }) => ({ label, asked: 0, failed: 0, slowest: 0, why: [] }))
   const going = new Set<Promise<void>>()
   const stall = monitorEventLoopDelay({ resolution: 10 })
@@ -109,7 +110,7 @@ export function lookBeside(places: { label: string; url: string }[]) {
   const ask = () => places.forEach(({ url }, i) => {
     const one = seen[i]!
     one.asked++
-    const work = fetchFresh(url).then(({ ms, why }) => {
+    const work = fetchFresh(url, limit).then(({ ms, why }) => {
       one.slowest = Math.max(one.slowest, ms)
       if (why) { one.failed++; if (!one.why.includes(why)) one.why.push(why) }
     }).finally(() => going.delete(work))
