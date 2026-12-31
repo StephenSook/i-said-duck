@@ -228,6 +228,14 @@ CONTENT = Path(__file__).resolve().parents[1] / "content" / "made-up"
 FOLDER = CONTENT / "season"
 TEAMS = ["Teapots", "Lanterns", "Kettles", "Mugs", "Anchors", "Acorns"]
 MAPS = ["courtyard", "rooftops"]
+# Only the lineup is available for this later match. It adds no rounds to the saved counts.
+LATER_LINEUP = {
+    "team_id": "Lanterns",
+    "map": "courtyard",
+    "match_start": FIRST_DAY + timedelta(days=5),
+    "event": "Made-up Cup",
+    "agents": ["killjoy", "sage", "sova", "omen", "jett"],
+}
 DEFENCE = 12
 ATTACKERS_WIN = [
     n for half in (0, DEFENCE) for n in (half + 2, half + 4, half + 5, half + 8, half + 10, half + 11)

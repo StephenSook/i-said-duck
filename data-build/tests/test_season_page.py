@@ -13,6 +13,7 @@ import pytest
 
 import build_all
 import floor
+import habits
 import load
 import made_up
 import mark_known
@@ -311,6 +312,43 @@ def call(root, capsys, *, success=False, **changes):
     assert len(err.splitlines()) == (0 if success else 1)
     assert not any(s in out + err for s in [*made_up.TEAMS, "2031-", "made-up-", "round-", "PlantedName"])
     return json.loads(out) if out else {}, err
+
+
+@pytest.mark.parametrize("side", ["attack", "defence"])
+def test_last_match_uses_either_side_before_filtering_by_agent(side):
+    season = made_up.read_season()
+    cases = habits.count_cases(*season.loaded(), side)
+    case = next(c for c in cases if c.is_habit and c.team == "Teapots" and c.agent == "killjoy")
+    five = ["sage", "cypher", "sova", "omen", "jett"]
+    season.match("Teapots", "Mugs", 6, case.map, agents={"Teapots": five})
+    season.match("Teapots", "Mugs", 7, "yard")
+    _, rounds = season.loaded()
+    # Only the opposite side survived for the newest match on this map.
+    rounds = rounds.filter(pl.col("side") != side).reverse()
+    last = build_all.last_matches(rounds, [case])[case.habit_id]
+    assert last["date"] == "2031-03-07"
+    assert last["agentPlayed"] is False
+
+
+def test_last_match_leaves_out_an_unknown_lineup():
+    casts, rounds = made_up.read_season().loaded()
+    cases = habits.count_cases(casts, rounds, "defence")
+    case = next(c for c in cases if c.team == "Lanterns" and c.is_habit)
+    assert build_all.last_matches(rounds, [case])[case.habit_id]["agentPlayed"] is True
+    latest = (pl.col("team_id") == case.team_id) & (pl.col("match_start").dt.day() == 5)
+    unknown = rounds.with_columns(agents=pl.when(latest).then(None).otherwise(pl.col("agents")))
+    assert build_all.last_matches(unknown, [case]) == {}
+    assert build_all.last_matches(rounds.filter(pl.col("map") != case.map), [case]) == {}
+
+
+def test_last_match_only_for_published_habits_with_dates(copy, capsys):
+    call(copy, capsys, success=True, habitsPerTeam=1)
+    site = copy / "output"
+    season = read(site / "season/habits.json")
+    shown = read(site / "habits.json")["habits"] + season["habits"]
+    assert season["lastMatch"] == {h["id"]: {"date": h["later"]["to"], "agentPlayed": True} for h in shown}
+    call(copy, capsys, success=True, dates=False)
+    assert "lastMatch" not in read(site / "season/habits.json")
 
 
 @pytest.mark.parametrize("limit", [1, 5])

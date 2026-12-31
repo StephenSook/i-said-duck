@@ -1,7 +1,34 @@
 import { expect, test } from 'vitest'
 import { countOf } from './count.ts'
 import { join } from './join.ts'
-import { files, shipped } from './testing.ts'
+import { files, shipped, soloFiles } from './testing.ts'
+import { seasonOf } from '../source/season.ts'
+
+const id = 'lanterns-courtyard-defence-trapwire'
+const match = { date: '2031-03-06', agentPlayed: false }
+
+test.each([
+  { [id]: { ...match, date: '2031-02-29' } },
+  { [id]: { ...match, date: '2031-03-04' } },
+  { [id]: { ...match, agentPlayed: 'false' } },
+  { missing: match },
+  { [id]: { ...match, extra: true } },
+  null, [],
+].map(lastMatch => ({ lastMatch })))('both readers refuse a bad last match %j', ({ lastMatch }) => {
+  const raw = files()
+  const docs = soloFiles(false)
+  Object.assign(raw.season, { lastMatch })
+  Object.assign(docs.season, { lastMatch })
+  expect(() => join(raw)).toThrow()
+  expect(() => seasonOf(docs)).toThrow()
+})
+
+test('the last match can name a habit from either file', () => {
+  const docs = soloFiles(false)
+  const lastMatch = { [id]: match, [docs.habits.habits[0]!.id]: { ...match, agentPlayed: true } }
+  docs.season.lastMatch = lastMatch
+  expect(seasonOf(docs, true).data.lastMatch).toEqual(lastMatch)
+})
 
 test('the made-up files join into one set, and it says it is made up', () => {
   const data = shipped()

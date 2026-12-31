@@ -37,6 +37,15 @@ def test_the_saved_files_are_what_the_code_makes():
         assert got == want, name
 
 
+def test_last_match_can_be_newer_than_the_counted_rounds(page):
+    season = page["season/habits"]
+    habit = next(h for h in season["habits"] if h["id"] == "lanterns-courtyard-defence-trapwire")
+    last = season["lastMatch"][habit["id"]]
+    assert last["date"] > habit["later"]["to"]
+    assert last["agentPlayed"] is False
+    assert season["lastMatch"]["teapots-courtyard-attack-trapwire"]["agentPlayed"] is True
+
+
 def test_each_count_is_its_boxes(every_habit):
     assert len(every_habit) == 14
     for h in every_habit:
