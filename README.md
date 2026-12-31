@@ -16,7 +16,7 @@ Different paths can make a good team plan when the job gets done. We changed the
 
 ## What it finds
 
-The habit map shows where a team sets its traps, in how many rounds, and if they still did it in later matches. An old habit can fade. Then the map crosses out the old count, gives the new one and says where they went. **Practise this** turns a habit into a round to draw.
+The habit map shows where a team's players stand when they set traps, in how many rounds, and if they still did it in later matches. An old habit can fade. Then the map crosses out the old count, gives the new one and says where they went. **Practise this** turns a habit into a round to draw.
 
 ## What works online
 

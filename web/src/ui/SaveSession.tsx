@@ -51,7 +51,7 @@ export function MissingDelete() {
   return <p className="fault m-0" role="alert">This browser could not read the saved details needed to delete a session.</p>
 }
 
-export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: string; coachKey?: string | undefined; boxed?: boolean }) {
+export function SaveSession({ roomId, coachKey, boxed = false, onGone }: { roomId: string; coachKey?: string | undefined; boxed?: boolean; onGone?: () => void }) {
   const [initial] = useState(() => savedFor(roomId))
   const [made, setMade] = useState(() => unsaved.get(roomId) ?? initial.made)
   const [busy, setBusy] = useState(false)
@@ -88,6 +88,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
         moveFocus.current = true
         setMade(null)
         setGone(true)
+        onGone?.()
         setConfirm(false)
       } else {
         const reply = await save(roomId, coachKey!)

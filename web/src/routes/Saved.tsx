@@ -53,13 +53,15 @@ export function Saved() {
   const id = url.hash.slice(1)
   const [seen, setSeen] = useState('')
   const [ended, setEnded] = useState('')
+  // Deleting here also takes the answers off the page.
+  const [deleted, setDeleted] = useState('')
   if (isRoundLink(url)) return <Shell title="Shared practice" tone="sky" bare>
     <SharedRound key={url.hash} link={location.href} />
   </Shell>
   if (id && ended === id) return <MatchOver />
-  return <Shell title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
-    {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} onEnd={setEnded} /> : <Notice>{missing}</Notice>}
-    <Mine key={'mine-' + id} id={id} />
+  return <Shell title="Saved session" tone={seen && seen === id && deleted !== id ? 'night' : 'sun'} bare>
+    {sessionId(id) && deleted !== id ? <Visit key={id} id={id} onSeen={setSeen} onEnd={setEnded} /> : <Notice>{missing}</Notice>}
+    <Mine key={'mine-' + id} id={id} onGone={() => setDeleted(id)} />
   </Shell>
 }
 
@@ -110,11 +112,11 @@ export function RoundResult({ room }: { room: Room | null }) {
 }
 
 /** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
-function Mine({ id }: { id: string }) {
+function Mine({ id, onGone }: { id: string; onGone: () => void }) {
   const [{ room, unreadable }] = useState(() => findSaved(id))
   if (!room && !unreadable) return null
   return <div className="mt-4 grid gap-4">
-    {room ? <><SaveSession roomId={room} boxed /><SessionNotice roomId={room} /></> : <MissingDelete />}
+    {room ? <><SaveSession roomId={room} boxed onGone={onGone} /><SessionNotice roomId={room} /></> : <MissingDelete />}
   </div>
 }
 

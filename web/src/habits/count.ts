@@ -192,7 +192,7 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   const extra = totals || isWeapon(pick.ability) || data.permissions?.singleRounds === false ? () => '' : text
   return {
     ...pick, agent: data.abilities.some((a) => (!pick.ability || a.ability === pick.ability) && a.agent === agent) ? agent : '',
-    patch: extra('patch'), when: extra('when'), weapon: extra('weapon'), comp: extra('comp'),
+    patch: extra('patch'), when: WINDOWS.find(w => w === extra('when')) ?? '', weapon: extra('weapon'), comp: extra('comp'),
     later, on: later && text('on') === 'later' ? 'later' : 'early', table: text('table') === '1',
   }
 }

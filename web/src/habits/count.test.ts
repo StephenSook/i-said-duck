@@ -14,6 +14,11 @@ test('a weapon total never claims an extra filter that cannot change it', () => 
   expect(at('habit=geese-pondside-alarm&weapon=Odin').weapon).toBe('Odin')
 })
 
+test('a time in the link that does not exist is dropped, and never empties a habit', () => {
+  expect(at('habit=geese-pondside-alarm&when=typo')).toEqual(at('habit=geese-pondside-alarm'))
+  expect(at('habit=geese-pondside-alarm&when=buy').when).toBe('buy')
+})
+
 test('counts come from boxes, one part at a time', () => {
   const h = habit([[3, 4], [2, 4]], [[1, 5]])
   expect(countOf(h.boxes, 'early')).toEqual({ hits: 5, rounds: 8, series: 2, from: '2031-03-01', to: '2031-03-02' })
