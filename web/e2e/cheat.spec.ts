@@ -1,6 +1,7 @@
 // Presses every button of "Try to cheat". Each cheat is stopped, and gets through when its one check is taken out.
 import { expect, test, type Page } from '@playwright/test'
 import { phoneLimit } from '../../scripts/check_size.ts'
+import { TAB } from './help.ts'
 
 const CHEATS = [
   { button: 'Peek', stopped: 'You hold 4 fingerprints and no arrow. No screen shows an arrow.', through: 'You hold 4 arrows while seat 5 is still drawing.' },
@@ -58,7 +59,7 @@ test('every button works by keyboard with reduced motion, and nothing is wider t
     await expect(buttons.nth(i)).toHaveAttribute('aria-pressed', 'true')
     await expect(story(page)).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(TAB)
   }
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
   expect(faults).toEqual([])
