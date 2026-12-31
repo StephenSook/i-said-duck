@@ -6,9 +6,7 @@ import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.madeUp
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.*
 import kotlin.test.*
 
 class OnlineCoachTest {
@@ -33,6 +31,20 @@ class OnlineCoachTest {
         events.open()
         events.message(fixture("welcome").replace("\"role\":3", "\"role\":\"coach\""))
         assertEquals(1, sent.size)
+    }
+
+    private val sealed = java.time.LocalDateTime.of(2026, 12, 31, 17, 42, 10).toInstant(java.time.ZoneOffset.UTC)
+    private fun waitingMessage(goals: List<Pair<String, String>>, sealHash: String = "0".repeat(11) + "1" + "0".repeat(52)): String {
+        val message = Json.parseToJsonElement(fixture("view-coach-waiting")).jsonObject
+        val view = message.getValue("view").jsonObject
+        val round = view.getValue("round").jsonObject + mapOf(
+            "sealedAt" to JsonPrimitive(sealed.toString().replace("Z", ".000Z")), "sealHash" to JsonPrimitive(sealHash),
+        )
+        val marks = JsonArray(goals.map { (how, who) ->
+            buildJsonObject { put("how", how); put("who", who); put("grade", "best") }
+        })
+        val waiting = JsonObject(view + mapOf("round" to JsonObject(round), "goals" to marks))
+        return JsonObject(message + ("view" to waiting)).toString()
     }
 
     // madeUp: true
@@ -406,6 +418,42 @@ class OnlineCoachTest {
         assertNull(desk.state.token)
         desk.command(CoachAction.Next(page.round.id))
         assertEquals(2, sent.size)
+    }
+
+    @Test fun waitingShowsOneSealedGoal() {
+        join()
+        events.message(waitingMessage(listOf("clear-with-ability" to "one")))
+        val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
+        assertEquals(listOf(Goal.OneClears), page.goals.map { it.goal })
+        val time = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
+            .format(sealed.atZone(java.time.ZoneId.systemDefault()))
+        assertEquals("Locked at $time, before anyone drew: ${Goal.OneClears.say}. Code 2222 2223", page.lockLine)
+    }
+
+    @Test fun waitingShowsTwoSealedGoals() {
+        join()
+        events.message(waitingMessage(listOf("clear-with-ability" to "one", "go-around" to "any")))
+        val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
+        assertEquals(listOf(Goal.OneClears, Goal.GoAround), page.goals.map { it.goal })
+        val time = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
+            .format(sealed.atZone(java.time.ZoneId.systemDefault()))
+        assertEquals("Locked at $time, before anyone drew: ${Goal.OneClears.say}. ${Goal.GoAround.say}. Code 2222 2223", page.lockLine)
+    }
+
+    @Test fun waitingWithNoGoalsShowsNoLockLine() {
+        join()
+        events.message(waitingMessage(emptyList()))
+        val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
+        assertTrue(page.goals.isEmpty())
+        assertNull(page.lockLine)
+    }
+
+    @Test fun waitingOmitsAnInvalidSealCode() {
+        join()
+        events.message(waitingMessage(listOf("clear-with-ability" to "one"), "not-a-hash"))
+        val line = assertNotNull(assertIs<CoachPage.Waiting>(desk.state.coachPage).lockLine)
+        assertTrue(line.contains("before anyone drew: ${Goal.OneClears.say}."))
+        assertFalse(line.contains("Code"))
     }
 
     @Test fun oldWritingHidesConfidence() {

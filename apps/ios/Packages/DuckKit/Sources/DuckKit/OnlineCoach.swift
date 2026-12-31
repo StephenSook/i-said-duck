@@ -58,7 +58,7 @@ public enum CoachAction: Encodable, Equatable, Sendable {
 public enum CoachPage: Sendable {
     case lobby([ServerMsg.Place], [Choice])
     case writing(Round, LiveShown?)
-    case waiting(Round, locked: Int, said: Int, revealFrom: Date)
+    case waiting(Round, locked: Int, said: Int, revealFrom: Date, lockLine: String?)
 
     public struct Choice: Codable, Identifiable, Sendable {
         public let id, team, map, side, ability: String
@@ -67,17 +67,17 @@ public enum CoachPage: Sendable {
 
     /// The room keeps the real time. A slow phone clock must not hold the button longer than the 30 seconds.
     func opening(after old: CoachPage?, at now: Date) -> CoachPage {
-        guard case .waiting(let round, let locked, let said, let from) = self else { return self }
+        guard case .waiting(let round, let locked, let said, let from, let lockLine) = self else { return self }
         var opens = min(from, now.addingTimeInterval(30))
-        if case .waiting(let same, _, _, let earlier) = old, same.id == round.id { opens = min(opens, earlier) }
-        return .waiting(round, locked: locked, said: said, revealFrom: opens)
+        if case .waiting(let same, _, _, let earlier, _) = old, same.id == round.id { opens = min(opens, earlier) }
+        return .waiting(round, locked: locked, said: said, revealFrom: opens, lockLine: lockLine)
     }
 
     func includesMatch(packed: Set<String>) -> Bool {
         switch self {
         case .lobby(_, let choices): choices.contains { !packed.contains($0.map) }
         case .writing(let round, let before): !round.scene.madeUp || before?.round.scene.madeUp == false
-        case .waiting(let round, _, _, _): !round.scene.madeUp
+        case .waiting(let round, _, _, _, _): !round.scene.madeUp
         }
     }
 }
@@ -98,7 +98,7 @@ extension CoachAction {
         case (.pick(let id), .lobby(_, let choices), _): choices.contains { $0.id == id }
         case (.pick(let id), .writing(let round, _), _): round.notes.habitId != id && habits?.contains { $0.id == id } == true
         case (.seal(let id, _, let goals), .writing(let round, _), _): id == round.id && !goals.isEmpty
-        case (.reveal(let id), .waiting(let round, let locked, _, let from), _):
+        case (.reveal(let id), .waiting(let round, let locked, _, let from, _), _):
             id == round.id && (locked == Seat.allCases.count || now >= from)
         case (.readRound(let id, let choice), _, .revealed(let shown, _, _)):
             id == shown.round.id && !shown.answers.isEmpty && (choice?.clears ?? []).allSatisfy { !shown.missing.contains($0) }
@@ -115,11 +115,48 @@ public struct NewCode: Decodable, Equatable, Sendable, CustomStringConvertible {
     public var description: String { "New code for seat \(seat.rawValue)" }
 }
 
+private struct SealedGoal: Decodable {
+    let how, who: String
+
+    var say: String {
+        switch (how, who) {
+        case ("clear-with-ability", "one"): Goal.oneClears.rawValue
+        case ("go-around", "any"): Goal.goAround.rawValue
+        case ("ignore", "any"): Goal.ignore.rawValue
+        default: how
+        }
+    }
+}
+
+private func sealCode(_ hash: String?) -> String? {
+    guard let hash, hash.range(of: #"^[0-9a-fA-F]{64}$"#, options: .regularExpression) != nil,
+          var value = UInt64(hash.prefix(12), radix: 16) else { return nil }
+    let alphabet = Array("23456789ABCDEFGHJKMNPQRSTUVWXYZ")
+    var code = ""
+    for _ in 0..<8 {
+        code = String(alphabet[Int(value % UInt64(alphabet.count))]) + code
+        value /= UInt64(alphabet.count)
+    }
+    return String(code.prefix(4)) + " " + String(code.suffix(4))
+}
+
+private func lockLine(sealedAt: String?, sealHash: String?, goals: [SealedGoal]) -> String? {
+    guard let sealedAt, !goals.isEmpty,
+          let date = try? Date(sealedAt, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon))
+    else { return nil }
+    let clock = DateFormatter()
+    clock.locale = Locale(identifier: "en_US_POSIX")
+    clock.dateFormat = "h:mm a"
+    let code = sealCode(sealHash).map { " Code \($0)" } ?? ""
+    return "Locked at \(clock.string(from: date)), before anyone drew: \(goals.map(\.say).joined(separator: ". ")).\(code)"
+}
+
 // Only a coach connection can decode these pages. Shared results use the player decoder.
 struct CoachReply: Decodable {
     let event: LiveSeat.Event?
     private enum Key: CodingKey {
         case type, role, token, roomId, view, phase, seats, habits, roundId, scene, notes, before, round, lockedCount, reasonCount, revealFrom
+        case goals, sealedAt, sealHash
     }
 
     init(from decoder: Decoder) throws {
@@ -161,7 +198,12 @@ struct CoachReply: Decodable {
                 let date = try v.decode(String.self, forKey: .revealFrom)
                 guard (0...5).contains(locked), (0...locked).contains(said) else { throw invalid }
                 let from = try Date(date, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon))
-                event = .coachView(.waiting(round.round, locked: locked, said: said, revealFrom: from), nil, nil)
+                let sealed = try v.nestedContainer(keyedBy: Key.self, forKey: .round)
+                let sealedAt = try sealed.decodeIfPresent(String.self, forKey: .sealedAt)
+                let sealHash = try sealed.decodeIfPresent(String.self, forKey: .sealHash)
+                let goals = try v.decodeIfPresent([SealedGoal].self, forKey: .goals) ?? []
+                let lockLine = lockLine(sealedAt: sealedAt, sealHash: sealHash, goals: goals)
+                event = .coachView(.waiting(round.round, locked: locked, said: said, revealFrom: from, lockLine: lockLine), nil, nil)
             case "revealed", "finished": event = .message(try ServerMsg(from: decoder))
             default: throw invalid
             }

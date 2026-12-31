@@ -11,8 +11,10 @@ private func short(_ raw: Data) -> Bool { raw[raw.startIndex] == 0 || raw[raw.st
 
 @Test func ourOwnSignaturesAre64RawBytesAndPass() throws {
     let key = try tools.newKey()
-    var shortOnes = 0
-    for _ in 0..<1_000 {
+    var tries = 0, shortOnes = 0
+    // About one in 128 is short. A fixed 1,000 finds none once in 2,500 runs, so go on until one comes.
+    while tries < 1_000 || (shortOnes == 0 && tries < 20_000) {
+        tries += 1
         let signature = try key.sign(bytes: message)
         #expect(signature.count == 64)
         #expect(try tools.verify(key: key.publicKey(), bytes: message, signature: signature))

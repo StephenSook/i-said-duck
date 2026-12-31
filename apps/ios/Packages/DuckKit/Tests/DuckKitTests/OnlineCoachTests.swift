@@ -9,6 +9,22 @@ private func sample(_ name: String, _ side: String = "server") throws -> String 
     return String(decoding: try JSONSerialization.data(withJSONObject: data?["msg"] as Any), as: UTF8.self)
 }
 
+// madeUp: true
+private let sealed = Calendar(identifier: .iso8601).date(from: DateComponents(timeZone: .gmt, year: 2026, month: 12, day: 31, hour: 17, minute: 42, second: 10))!
+
+private func waitingMessage(_ goals: [[String: String]], sealHash: String = String(repeating: "0", count: 11) + "1" + String(repeating: "0", count: 52)) throws -> String {
+    let data = try JSONSerialization.jsonObject(with: Data(sample("view-coach-waiting").utf8)) as! [String: Any]
+    var view = data["view"] as! [String: Any]
+    var round = view["round"] as! [String: Any]
+    round["sealedAt"] = sealed.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon))
+    round["sealHash"] = sealHash
+    view["round"] = round
+    view["goals"] = goals
+    var message = data
+    message["view"] = view
+    return String(decoding: try JSONSerialization.data(withJSONObject: message), as: UTF8.self)
+}
+
 private struct Desk {
     var room = LiveSeat(coachToken: "made-up-token-3", packedMaps: ["Teapot"])
     var time = 0.0
@@ -286,7 +302,7 @@ private struct Desk {
     var desk = Desk()
     try desk.join()
     try desk.receive(sample("view-coach-waiting"))
-    guard case .waiting(let round, _, _, let from) = desk.room.coachPage else {
+    guard case .waiting(let round, _, _, let from, _) = desk.room.coachPage else {
         Issue.record("Expected the lock count")
         return
     }
@@ -302,6 +318,50 @@ private struct Desk {
     #expect(desk.give(.command(.next(round.id))).isEmpty)
 }
 
+@Test func onlineCoachWaitingShowsTheSealedGoals() throws {
+    let cases: [([[String: String]], String)] = [
+        ([["how": "clear-with-ability", "who": "one"]], "One person clears it with an ability."),
+        ([["how": "clear-with-ability", "who": "one"], ["how": "go-around", "who": "any"]],
+         "One person clears it with an ability. Everyone goes around it.")
+    ]
+    for (goals, words) in cases {
+        var desk = Desk()
+        try desk.join()
+        try desk.receive(waitingMessage(goals))
+        guard case .waiting(_, _, _, _, let line) = desk.room.coachPage else {
+            Issue.record("Expected the lock line on the waiting page")
+            return
+        }
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.dateFormat = "h:mm a"
+        #expect(line == "Locked at \(clock.string(from: sealed)), before anyone drew: \(words) Code 2222 2223")
+    }
+}
+
+@Test func onlineCoachWaitingWithNoGoalsShowsNoLockLine() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(waitingMessage([]))
+    guard case .waiting(_, _, _, _, let line) = desk.room.coachPage else {
+        Issue.record("Expected the waiting page")
+        return
+    }
+    #expect(line == nil)
+}
+
+@Test func onlineCoachWaitingOmitsAnInvalidSealCode() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(waitingMessage([["how": "clear-with-ability", "who": "one"]], sealHash: "not-a-hash"))
+    guard case .waiting(_, _, _, _, let line) = desk.room.coachPage else {
+        Issue.record("Expected the waiting page")
+        return
+    }
+    #expect(line?.contains("before anyone drew: One person clears it with an ability.") == true)
+    #expect(line?.contains("Code") == false)
+}
+
 @Test func onlineCoachOldWritingHidesConfidence() throws {
     var desk = Desk()
     try desk.join()
@@ -314,7 +374,7 @@ private struct Desk {
 @Test func aSlowPhoneClockWaitsThirtySecondsAtMost() throws {
     var desk = Desk()
     let page = try sample("view-coach-waiting")
-    guard case .coachView(.waiting(let round, _, _, let from), _, _) = desk.room.event(page) else {
+    guard case .coachView(.waiting(let round, _, _, let from, _), _, _) = desk.room.event(page) else {
         Issue.record("Missing waiting page")
         return
     }

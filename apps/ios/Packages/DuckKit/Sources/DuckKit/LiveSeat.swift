@@ -69,7 +69,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
 
     private mutating func prepareView(_ next: ServerMsg.View, at now: Double) {
         let previous: String?
-        if case .waiting(let round, _, _, _) = coachPage { previous = round.id }
+        if case .waiting(let round, _, _, _, _) = coachPage { previous = round.id }
         else { previous = view?.roundID }
         let sameRound = status == .online && previous == next.roundID
         // A new connection shows the same round again. The lock still failed.
