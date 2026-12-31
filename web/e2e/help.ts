@@ -37,7 +37,8 @@ export function watch(page: Page, faults: string[] = []) {
 export async function whole(page: Page) {
   // A phone browser grows innerWidth with a page that is too wide, so compare with the screen we asked for.
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page is too wide').toBeLessThanOrEqual(page.viewportSize()!.width)
-  await expect(page.locator('body')).not.toContainText(/NaN|undefined|\[object/)
+  // A copied link stands in a text box as random letters, so NaN counts only at the start of a word.
+  await expect(page.locator('body')).not.toContainText(/(?<![\w-])NaN|undefined|\[object/)
 }
 
 /** The same, and nothing too small to press or to read. */
