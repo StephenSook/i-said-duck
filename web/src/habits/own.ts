@@ -24,7 +24,10 @@ export function ourLine(h: Habit, data: HabitData) {
 }
 
 export function ourNow(h: Habit) {
-  if (!h.boxes.length || !h.later.from) return `Later matches, ${rate(h.later)}. ${span(h.later)}`
+  if (!h.boxes.length || !h.later.from) {
+    const other = h.state === 'alive' && h.roster === 'changed' ? 'Our name or our five changed. ' : ''
+    return `${other}Later matches, ${rate(h.later)}. ${span(h.later)}`
+  }
   if (!h.later.hits) return `Not seen in later matches: ${rate(h.later)}, ${span(h.later)}.`
   const now = { alive: h.roster === 'changed' ? 'It was still there, but our name or our five changed' : 'We still do', dead: 'We rarely do now', unclear: 'It is unclear if we still do' }[h.state]
   return `${now}: ${rate(h.later)}, ${span(h.later)}. ${lastSeen(h.boxes, 'later')}.`
