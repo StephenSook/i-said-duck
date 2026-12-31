@@ -77,6 +77,7 @@ test('play both sides of the wording change and take one change home', async ({ 
   expect(picture).toContain('Attackers against our turret. All five are you.')
   expect(picture).toContain('Answered by you')
   expect(picture).toMatch(/made-up/i)
+  await expect(page.getByRole('button', { name: 'Try a new round' })).toBeVisible()
   await press(page, 'Another team')
   await expect(page.getByLabel('Opponent')).toBeVisible()
   await expect(page.getByLabel('Opponent').locator('option:checked')).toHaveText('The Geese')
