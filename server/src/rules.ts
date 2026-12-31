@@ -83,8 +83,10 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       return { state: { ...state, phase: 'writing', habit, now: fresh(1, record) } }
     }
     // The seat is empty until somebody uses the new code, which the room makes. An arrow that is locked stays, whoever sits there next.
+    // A guess about a teammate was only for the player who made it, so it goes with them.
     case 'new-code':
-      return { state: { ...state, seats: state.seats.map((s) => (s.seat === msg.seat ? { ...s, joined: false, code: null } : s)) } }
+      return update(now.mateGuesses ? { mateGuesses: now.mateGuesses.filter((g) => g.seat !== msg.seat) } : {},
+        { seats: state.seats.map((s) => (s.seat === msg.seat ? { ...s, joined: false, code: null } : s)) })
     case 'seal': {
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()

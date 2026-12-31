@@ -289,7 +289,7 @@ export const PLANTS: Plant[] = [
   { id: 'NC8', where: 'new seat code', what: 'A coach who asks again gets the same code again',
     edits: [[room, 'const code = secret()\n', 'const code = keys.seats[seat].code ?? secret()\n']] },
   { id: 'NC9', where: 'new seat code', what: 'A new code takes away the arrow that was locked in that seat',
-    edits: [[rules, 'return { state: { ...state, seats: state.seats.map((s) => (s.seat === msg.seat ?', 'return { state: { ...state, now: { ...now, answers: now.answers.filter((a) => a.seat !== msg.seat) }, seats: state.seats.map((s) => (s.seat === msg.seat ?']] },
+    edits: [[rules, 'return update(now.mateGuesses ? {', 'return update(1 ? { answers: now.answers.filter((a) => a.seat !== msg.seat) } : now.mateGuesses ? {']] },
   { id: 'NC10', where: 'new seat code', what: 'The new code goes to every page of the coach',
     edits: [[room, "this.send(ws, { type: 'new-code', seat, code })", "for (const page of new Set([ws, ...this.sockets(['coach'])])) this.send(page, { type: 'new-code', seat, code })"]] },
   { id: 'NC11', where: 'new seat code', what: 'The new code is kept with the seats, so the coach\'s lobby holds it',
@@ -312,4 +312,6 @@ export const PLANTS: Plant[] = [
     edits: [[view, '...(!state.shown.length && { habits: rounds.habits.map(earlyOnly) })', '...(!state.shown.length && { habits: rounds.habits })']] },
   { id: 'NC20', where: 'new seat code', what: 'The writing page still offers the habits after a round has been shown',
     edits: [[view, '...(!state.shown.length && { habits: rounds.habits.map(earlyOnly) })', 'habits: rounds.habits.map(earlyOnly)']] },
+  { id: 'NC21', where: 'new seat code', what: 'The next player in the seat gets the guess of the player before',
+    edits: [[rules, 'now.mateGuesses.filter((g) => g.seat !== msg.seat)', 'now.mateGuesses']] },
 ]
