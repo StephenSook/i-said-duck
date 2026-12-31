@@ -17,3 +17,12 @@ Both data-build counters now emit dated win and loss counts for early and later 
 ## Not checked
 
 - I did not open `/habits` in a browser.
+
+## After the agent
+
+- It counted only rounds where both teams had full gear, and put the question inside that one. The question is about all counted rounds, and a team often has less money after a lost round. Both counters now use every counted round. We worked out the numbers in the test by hand.
+- A group with fewer than 10 rounds is never written to the file. A security check asked for this: with single rounds hidden, a group of one could give a round away.
+- In the made-up season the defenders won every round, so the answer was always "too few rounds". The attackers now win six of twelve. Only the new counts changed.
+- We ran all Python tests, Ruff and `pnpm check` again.
+
+Commits: fa21fab951fc, 1ccafc5bde9a
