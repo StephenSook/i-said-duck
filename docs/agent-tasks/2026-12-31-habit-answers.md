@@ -20,3 +20,7 @@ The sample season is marked `madeUp: true`.
 - `pnpm check` stopped at the facts check. The sandbox denied the local pipe for `tsx`. The facts, words, look and scene checks passed directly with `node --import tsx`. Test route checks and 64 iOS script tests passed.
 - `pnpm test` timed out in seven files. With three workers, three files timed out. A serial run of those files passed two. Three cases in `web/src/reveal/no-clash.test.tsx` still exceeded 20 seconds. No limits changed.
 - Playwright listed 21 cases for the changed browser tests. None ran. The sandbox blocked the preview server on port 4391 and approval requests failed. Keyboard focus, touch, double presses, clipboard behavior, reduced motion and layout at 320, 390, 768 and 1366 px remain unchecked in a browser. The first-screen and 25 px checks are unchanged.
+
+After Codex, Claude Code built the site and ran every habit browser file on a laptop and a small phone: 161 passed.
+
+Commits: 1e4b41e6b877
