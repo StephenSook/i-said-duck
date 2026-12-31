@@ -4,7 +4,8 @@ public struct Invite: Sendable {
     public enum Fault: String, Error {
         case closed = "Rooms are not open yet."
         case host = "That link goes to another site. Ask the coach for a player link."
-        case link = "Paste the whole player link from your coach."
+        case link = "Paste the player link or both codes from your coach."
+        case practice = "That is a practice code. Ask the coach for a live room code."
     }
 
     public let socket: URL
@@ -15,35 +16,45 @@ public struct Invite: Sendable {
     public init(_ text: String, site: String, local: Bool) throws(Fault) {
         guard local || !site.isEmpty else { throw .closed }
         let link = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let parts = URLComponents(string: link), let scheme = parts.scheme?.lowercased(),
+        let pieces = link.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        let page: String
+        if pieces.count == 2, !pieces[0].isEmpty {
+            page = String(pieces[0])
+        } else {
+            guard !site.isEmpty, let base = URL(string: site) else { throw .closed }
+            page = base.appending(path: "play").absoluteString
+        }
+        guard let parts = URLComponents(string: page), let scheme = parts.scheme?.lowercased(),
               ["https", "http"].contains(scheme), let host = parts.host?.lowercased(), !host.isEmpty,
               // A port too large for Int also gives nil. Only an omitted port can use the default.
               parts.rangeOfPort == nil || (1...65535).contains(parts.port ?? 0),
-              parts.user == nil, parts.password == nil, parts.query == nil, parts.percentEncodedPath == "/play",
-              let fragment = parts.percentEncodedFragment else { throw .link }
-        let pair = fragment.split(separator: ".", omittingEmptySubsequences: false)
-        guard pair.count == 2, pair.allSatisfy({ $0.count == 22 && $0.allSatisfy {
-            $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_")
-        } }) else { throw .link }
+              parts.user == nil, parts.password == nil, parts.percentEncodedPath == "/play",
+              parts.percentEncodedQuery == nil || parts.percentEncodedQuery == "via=nfc" else { throw .link }
 
         let origin = URLComponents(string: site)
         let trusted = scheme == "https" && origin?.scheme == "https" &&
             host == origin?.host?.lowercased() && (parts.port ?? 443) == (origin?.port ?? 443)
         guard trusted || (local && Self.localHost(host)) else { throw .host }
+        let fragment = pieces[pieces.count - 1].trimmingCharacters(in: .whitespacesAndNewlines)
+        // A dash can also be part of either code. Read both at their full length.
+        guard let pair = fragment.wholeMatch(of: #/([A-Za-z0-9_-]{22})(?:\.|\s+|\s*-\s*)([A-Za-z0-9_-]{22})/#) else {
+            if fragment.wholeMatch(of: #/[A-Za-z0-9_-]{5}(?:\.|[-\s]+)[A-Za-z0-9_]{4}/#) != nil { throw .practice }
+            throw .link
+        }
         // Build a fresh URL from the checked authority. The seat code travels only in hello.
         var endpoint = URLComponents()
         endpoint.scheme = scheme == "https" ? "wss" : "ws"
         endpoint.host = host
         endpoint.port = parts.port
-        endpoint.path = "/api/rooms/\(pair[0])/socket"
+        endpoint.path = "/api/rooms/\(pair.1)/socket"
         guard let url = endpoint.url else { throw .link }
         socket = url
-        room = String(pair[0])
+        room = String(pair.1)
         endpoint.scheme = scheme
         endpoint.path = "/"
         guard let site = endpoint.url else { throw .link }
         self.site = trusted ? site : nil
-        code = String(pair[1])
+        code = String(pair.2)
     }
 
     private static func localHost(_ host: String) -> Bool {
@@ -64,7 +75,8 @@ extension Invite: CustomStringConvertible, CustomDebugStringConvertible {
 extension RoomSite {
     // The local exception is only for a pasted or scanned development link.
     public func universalLink(_ url: URL) throws(Invite.Fault) -> Invite {
-        try Invite(url.absoluteString, site: origin, local: false)
+        guard url.scheme != nil else { throw .link }
+        return try Invite(url.absoluteString, site: origin, local: false)
     }
 }
 

@@ -52,6 +52,44 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
 
     private fun rounds() = NearbyRounds(page.activity.bundled(), page.activity.shared("scenes.json"))
 
+    // madeUp: true
+    @Test fun lateArrowKeepsTheTeamLineAndExplainsTheMiss() {
+        val rounds = rounds()
+        val signed = rounds.make(rounds.first, rounds.firstWords)
+        val missing = "No arrow from you in this one."
+        val card = NearbyCard("Wait.", List(5) { "No change for you. $missing" })
+        var locked by mutableStateOf(false)
+        page.setContent {
+            val seats = List(5) { if (locked && it == 0) SeatState.OPENED_LATE else SeatState.NO_ANSWER }
+            val room = PhoneState(2, "023456", signed, null, locked, null, null, "[]",
+                emptyList(), OwnArrow.FINE, CoachGoals.NotOpened, false, null, emptyList(), emptyList()).copy(seats = seats)
+            Look { PlayerScreen(rounds, PlayerView(1, room, LinkState.READY, null, false, true, card = card), {}, {}) }
+        }
+        sees(missing)
+        page.runOnIdle { locked = true }
+        sees("Your arrow did not reach the coach in time.")
+        doesNotSee(missing)
+        sees("Wait.")
+    }
+
+    @Test fun bothBackButtonsProtectAMissingCard() {
+        val rounds = rounds()
+        val room = CoachState(2, emptyList(), "023456", 1, List(5) { SeatState.NO_ANSWER },
+            "[]", emptyList(), emptyList(), null, emptyList())
+        val desk = DeskView(emptyList(), 1, LinkState.READY, DeskPhase.SHOWN, room,
+            rounds.make(rounds.first, rounds.firstWords), 0, null, card = NearbyCard("Wait.", List(5) { "" }))
+        var exits = 0
+        page.setContent { Look { CoachScreen(rounds, desk, {}, { exits++ }) } }
+        press("Back")
+        sees("Some phones do not have the last line yet.")
+        press("Keep open")
+        assertEquals(0, exits)
+        page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
+        sees("Some phones do not have the last line yet.")
+        press("Close anyway")
+        assertEquals(1, exits)
+    }
+
     @Test fun roomCodesStayOutOfTheDecision() {
         val invite = writeCode("""{"madeUp":true,"room":"example-room","seatCode":"made-up-code","roomKey":"example-key"}""")
         val card = NearbyCard("Wait.", List(5) { "Stay where you start." })

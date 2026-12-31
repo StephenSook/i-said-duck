@@ -64,7 +64,7 @@ struct JoinRoom: View {
                     VStack(alignment: .leading, spacing: 12) {
                         SecureField("Paste the code or link", text: $link)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
-                            .keyboardType(.URL).submitLabel(.join).onSubmit(join)
+                            .keyboardType(.asciiCapable).submitLabel(.join).onSubmit(join)
                             .onChange(of: link) { if !link.isEmpty { fault = nil } }
                             .padding(.horizontal, 12).frame(minHeight: 48)
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))

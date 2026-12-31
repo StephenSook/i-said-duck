@@ -71,6 +71,8 @@ struct LiveRoom: View {
             }
         }
         .modifier(RoomExtras(player: player.coaching || player.status == .stopped ? nil : player.view?.notice, live: line))
+        // Unlocked arrows, a player's own guess and the seat codes are all on these pages.
+        .background { SwitcherCover() }
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
@@ -446,7 +448,7 @@ private struct Invitations: View {
                         show(key, "seat \(n)", visible)
                     }
                 }.buttonStyle(.quiet)
-                if selected == key, let spoken = ticket.spokenCode(visible) {
+                if selected == key, let spoken = ticket.spokenCode(visible, includeRoom: true) {
                     SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key).accessibilityValue(spoken)
                 }
             }.card()

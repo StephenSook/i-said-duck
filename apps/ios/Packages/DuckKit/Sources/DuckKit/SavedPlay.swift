@@ -91,9 +91,14 @@ public final class PlayFiles: PlayStore {
     }
 }
 
+private extension Invite {
+    var tag: Data { Data(SHA256.hash(data: Data(code.utf8))) }
+}
+
 public struct DrawingID: Codable, Equatable, Sendable {
     fileprivate var map: String?
     fileprivate let room: URL?
+    fileprivate let inviteTag: Data?
     fileprivate let round: String
     fileprivate let seat: Seat
     fileprivate let guessingAbout: Seat?
@@ -102,6 +107,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
     public init(round: String, seat: Seat, invite: Invite? = nil, guessingAbout: Seat? = nil) {
         // Invite builds this URL from the origin and room ID only. Never store the invite link.
         room = invite?.socket
+        inviteTag = invite?.tag
         self.round = round
         self.seat = seat
         self.guessingAbout = guessingAbout
@@ -351,8 +357,12 @@ public struct DrawingID: Codable, Equatable, Sendable {
             discard(.liveDrawing, after: Self.drawingLost)
             return []
         }
-        let fresh = rows.filter { !$0.expired }
-        if fresh.count < rows.count && pendingRows[.liveDrawing] == nil { keepDrawings(fresh) }
+        let fresh = rows.filter { !$0.expired && $0.id.inviteTag != nil }
+        if fresh.count < rows.count && pendingRows[.liveDrawing] == nil {
+            // An older app did not write down whose invite it was, so nobody gets that drawing.
+            if rows.contains(where: { !$0.expired && $0.id.inviteTag == nil }) { tell(Self.drawingLost) }
+            keepDrawings(fresh)
+        }
         return fresh
     }
 
@@ -512,14 +522,11 @@ public struct DrawingID: Codable, Equatable, Sendable {
         if write(rows.isEmpty ? nil : try JSONEncoder().encode(rows), to: .locks) { pendingRows[.locks] = nil }
     }
 
-    // Match the invite before the welcome without storing a seat code outside the Keychain.
-    private func tag(_ invite: Invite) -> Data { Data(SHA256.hash(data: Data(invite.code.utf8))) }
-
     public func resume(_ invite: Invite, token: String?) -> LiveSeat {
         var player = LiveSeat(code: invite.code, token: token)
         guard token != nil else { return player }
         let room = locks().filter { $0.id.room == invite.socket }
-        let code = tag(invite)
+        let code = invite.tag
         if let lock = room.first(where: { $0.inviteTag == code }) ?? room.first(where: { $0.inviteTag == nil }) {
             player.restoreLock(seat: lock.id.seat, round: lock.id.round, draft: lock.draft, reason: lock.reason)
         }
@@ -532,7 +539,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
             if lock.id.room != invite.socket { return true }
             if closed { return false }
             if let seat { return lock.id.seat != seat }
-            return lock.inviteTag != tag(invite)
+            return lock.inviteTag != invite.tag
         }
         if others.count != saved.count { keepLocks(others) }
     }
@@ -548,7 +555,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
             let id = DrawingID(round: round, seat: seat, invite: invite)
             let saved = locks()
             if !saved.contains(where: { $0.id == id && $0.draft == draft && $0.reason == reason }) {
-                let row = Drawing(id: id, draft: draft, inviteTag: tag(invite), reason: reason)
+                let row = Drawing(id: id, draft: draft, inviteTag: id.inviteTag, reason: reason)
                 keepLocks(merged([row], with: saved.reversed()).reversed())
             }
             return
@@ -562,6 +569,7 @@ public struct DrawingID: Codable, Equatable, Sendable {
         if player.status == .finished || player.status == .stopped { leave(invite); return }
         guard player.status == .online,
               let id = liveDrawings().first(where: { $0.id.room == invite.socket && $0.id.seat == seat })?.id else { return }
+        if id.inviteTag != invite.tag { removeDrawing(id); return }
         if id == player.drawingID(in: invite) { return }
         if id.guessingAbout == nil && player.seat == id.seat && player.pendingLockRound == id.round {
             removeDrawing(id)

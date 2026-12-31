@@ -176,6 +176,48 @@ class AndroidLiveScreenTest : Hands<MainActivity>(MainActivity::class.java) {
         room.receive(text, site)
     }
 
+    @Test fun nearbyPlayDiscardsAnOnlineInviteImmediately() {
+        press("Play with no internet")
+        val launch = redirect()
+        page.runOnIdle {
+            fakeLine()
+            page.activity.onNewIntent(launch)
+        }
+        sees("Leave nearby play first.")
+        press("OK")
+        assertNull(room.incoming)
+        press("Back")
+        page.waitUntil { "Play with no internet" in everythingSaid }
+        assertNull(room.session)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test @Config(sdk = [26])
+    fun oldPhonesCoverTheDrawingOnlyWhilePaused() {
+        press("Draw what you would do")
+        drag()
+        val activity = page.activity
+        val content = requireNotNull(activity.findViewById<android.view.View>(android.R.id.content))
+        val original = content.foreground
+        val scenario = page.activityRule.scenario
+        scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        assertTrue(content.foreground is android.graphics.drawable.ColorDrawable)
+        assertNotSame(original, content.foreground)
+        scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        assertSame(original, content.foreground)
+        sees("You leave at")
+        assertEquals(0, activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    @Test fun aMarkedAppLinkAlsoWaitsForJoin() {
+        val link = site + suffix
+        deliver(requireNotNull(tagLink(link, site)))
+        page.waitUntil { "Invite link" in everythingSaid }
+        assertEquals(link, room.link)
+        assertNull(room.session)
+        assertTrue(sent.isEmpty())
+    }
+
     @Test fun aTagFillsOnlyTheMaskedFieldAndWaitsForJoin() {
         val link = site + suffix
         val tag = requireNotNull(tagLink(link, site))

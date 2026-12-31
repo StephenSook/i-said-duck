@@ -63,28 +63,39 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
     val state = coach.state
     val maps = coach.maps
     RoomAwake(live = state.status)
-    CompositionLocalProvider(LocalMadeUp provides coach.madeUp, LocalSaveableStateRegistry provides null) {
-        Column(Modifier.fillMaxSize().background(Paint.sun)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+    val fault = state.fault?.let { Step.Refused(it.field, it.why, it.fix) }
+    val page = state.coachPage
+    val view = state.view
+    val floor = maps?.floor
+    val liveList = (page != null || view is View.Revealed) && !state.canRejoin
+    val canShare = ((coach.ready || liveList) && page !is CoachPage.Lobby) || coach.finishedSession?.screenLink != null
+    var sharing by remember(canShare) { mutableStateOf(false) }
+    val controls: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().background(Paint.sun)) {
             if (maps != null) LiveBar(state, leave)
             if (coach.saveFailed) Text("Could not save the room. Keep the app open.", Modifier.padding(horizontal = 16.dp))
-            val fault = state.fault?.let { Step.Refused(it.field, it.why, it.fix) }
-            val page = state.coachPage
-            val view = state.view
-            val floor = maps?.floor
-            val liveList = (page != null || view is View.Revealed) && !state.canRejoin
-            if (((coach.ready || liveList) && page !is CoachPage.Lobby) || coach.finishedSession?.screenLink != null) {
-                var sharing by remember { mutableStateOf(false) }
-                QuietButton("Seats and big screen", Modifier.padding(horizontal = 16.dp)) { sharing = true }
-                if (sharing) androidx.compose.ui.window.Dialog(onDismissRequest = { sharing = false }) {
-                    Page("Seats and big screen", Paint.paleSky, null, footer = {
-                        MainButton("Back") { sharing = false }
-                    }) {
-                        Fault(fault)
-                        Invitations(coach, null)
-                    }
+            if (canShare) QuietButton("Seats and big screen", Modifier.padding(horizontal = 16.dp)) { sharing = true }
+        }
+    }
+    val scroll = bigText()
+    CompositionLocalProvider(
+        LocalMadeUp provides coach.madeUp,
+        LocalSaveableStateRegistry provides null,
+        LocalPageControls provides if (scroll) controls else null,
+    ) {
+        if (sharing) CompositionLocalProvider(LocalPageControls provides null) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { sharing = false }) {
+                Page("Seats and big screen", Paint.paleSky, null, footer = {
+                    MainButton("Back") { sharing = false }
+                }) {
+                    Fault(fault)
+                    Invitations(coach, null)
                 }
             }
+        }
+        Column(Modifier.fillMaxSize().background(Paint.sun)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            if (!scroll) controls()
             if (view is View.Revealed && maps != null && floor != null && !state.canRejoin && !coach.expired) {
                 key(view.now.id) { CoachResult(coach, maps, floor, view, fault) }
             } else key(page?.javaClass, view?.javaClass, state.canRejoin) {
@@ -185,7 +196,10 @@ private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
                     showing = place
                 }
             }
-            if (selected == number) SeatCode(link, "QR code for seat $number. ${ticket.spokenCode(visible)}", follow = true)
+            if (selected == number) {
+                val room = ticket.invite.room.toList().joinToString(" ")
+                SeatCode(link, "QR code for seat $number. Room $room. Code ${ticket.spokenCode(visible)}", follow = true)
+            }
         }
     }
     val number = asking

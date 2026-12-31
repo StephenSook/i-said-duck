@@ -93,6 +93,7 @@ struct NearbyCoach: View {
             .onChange(of: display?.finishedLine) { _, line in
                 if let line { LastCardFile.save(line) }
             }
+            .background { if state.page == .codes { SwitcherCover() } }
             .environment(\.nearbyBar, NearbyBar(desk: desk))
             .preference(key: RoomActivity.self, value: refusal == nil ? state.wake : .outside)
             .onChange(of: finishing) { AccessibilityNotification.ScreenChanged().post() }
