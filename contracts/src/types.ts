@@ -50,7 +50,8 @@ export type SavedSession = { id: string; rounds: Shown[]; card: Card; line: stri
 export type View =
   | { phase: 'lobby'; seats: { seat: Seat; joined: boolean; code: string | null }[]; habits: HabitEarly[] | null }   // only the coach gets the codes, and the habits she can pick from
   | { phase: 'waiting-for-coach' }
-  | { phase: 'writing'; roundId: string; scene: PublicScene; notes: Notes; habit: HabitEarly; before: Shown | null }   // coach only. before = the round being reworded
+  | { phase: 'writing'; roundId: string; scene: PublicScene; notes: Notes; habit: HabitEarly; before: Shown | null
+      seats?: Seat[]; habits?: HabitEarly[] }   // coach only. before = the round being reworded. seats = who has used their code, numbers only. habits = what she can still pick, until a round has been shown
   | { phase: 'drawing'; round: Round; mine: Answer | null; myReason: Reason | null }
   | { phase: 'coach-waiting'; round: Round; lockedCount: number; reasonCount: number; revealFrom: string; goals: Goal[]; habit: HabitEarly }
   | { phase: 'revealed'; now: Shown; before: Shown | null; control: Shown | null }               // control = the same-words group
@@ -63,8 +64,10 @@ export type ClientMsg = { type: 'hello'; seatCode: string } | { type: 'hello'; t
   | { type: 'guess'; roundId: string; aboutSeat: Seat; draft: Draft } | { type: 'skip-guess'; roundId: string }
   | { type: 'coach-reading'; roundId: string; coachReading: Seat[] | 'unsure' | null }         // null takes the correction away
   | { type: 'finish'; roundId: string; who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean }
+  | { type: 'new-code'; seat: Seat }                                                          // coach only. The old code, key and line of that seat stop working
 export type ServerMsg = { type: 'welcome'; role: Role; token: string } | { type: 'view'; view: View }
   | { type: 'refused'; field: string; why: string; fix: string }
+  | { type: 'new-code'; seat: Seat; code: string }                                            // only to the coach's line that asked. Never in a view
 // A room with no server. Changed on December 27 to close four ways to cheat. Pravin and Stephen approved all of it.
 // The two `signature` fields for the fourth, in commit and list, are commit de6ff33.
 export type NearbyMsg = { type: 'join'; seatCode: string; keyHash: string }                    // keyHash covers the room, the seat and the key, and comes before any key is shown

@@ -133,6 +133,7 @@ const clientMsg = tagged<ClientMsg, 'type'>('type', {
     type: oneOf('finish'), roundId: id, who: text(MAX.short), withWhat: text(MAX.short), when: text(MAX.short),
     skipIf: text(MAX.short), leftOpen: flag,
   }),
+  'new-code': obj<Msg<'new-code'>>({ type: oneOf('new-code'), seat }),
 })
 
 // What the server may send. Same strictness: an extra field here is a leak.
@@ -193,7 +194,9 @@ const view = tagged<View, 'phase'>('phase', {
     habits: orNull(list(habitEarly)),
   }),
   'waiting-for-coach': obj<Phase<'waiting-for-coach'>>({ phase: oneOf('waiting-for-coach') }),
-  writing: obj<Phase<'writing'>>({ phase: oneOf('writing'), roundId: any, scene, notes, habit: habitEarly, before: orNull(shown) }),
+  writing: obj<Phase<'writing'>>({
+    phase: oneOf('writing'), roundId: any, scene, notes, habit: habitEarly, before: orNull(shown), seats: maybe(seats), habits: maybe(list(habitEarly)),
+  }),
   drawing: obj<Phase<'drawing'>>({ phase: oneOf('drawing'), round, mine: orNull(answer), myReason: orNull(reason) }),
   'coach-waiting': obj<Phase<'coach-waiting'>>({
     phase: oneOf('coach-waiting'), round, lockedCount: whole(0, 5), reasonCount: whole(0, 5), revealFrom: any, goals: list(goal), habit: habitEarly,
@@ -209,6 +212,7 @@ const serverMsg = tagged<ServerMsg, 'type'>('type', {
   welcome: obj<Reply<'welcome'>>({ type: oneOf('welcome'), role: oneOf<'coach' | 'screen' | Seat>('coach', 'screen', 1, 2, 3, 4, 5), token: any }),
   view: obj<Reply<'view'>>({ type: oneOf('view'), view }),
   refused: obj<Reply<'refused'>>({ type: oneOf('refused'), field: any, why: any, fix: any }),
+  'new-code': obj<Reply<'new-code'>>({ type: oneOf('new-code'), seat, code: any }),
 })
 
 // A room with no server. Phones read these in Rust, so this keeps the shapes in types.ts and in Rust the same.

@@ -4,7 +4,7 @@ import type { ClientMsg, NearbyMsg, ServerMsg, View } from './types.ts'
 import { MAX, ParseError, parseClientMsg, parseNearbyMsg, parseServerMsg } from './parse.ts'
 
 type Example = { name: string; msg: Record<string, unknown> }
-const load = (who: 'client' | 'server' | 'nearby'): Example[] => {
+const load = (who: 'client' | 'server' | 'nearby' | 'new-code'): Example[] => {
   const dir = new URL(`../fixtures/${who}/`, import.meta.url)
   return readdirSync(dir).map((name) => {
     const file = JSON.parse(readFileSync(new URL(name, dir), 'utf8')) as { madeUp: boolean; msg: Record<string, unknown> }
@@ -12,8 +12,10 @@ const load = (who: 'client' | 'server' | 'nearby'): Example[] => {
     return { name, msg: file.msg }
   })
 }
-const client = load('client')
-const server = load('server')
+// The new seat code has its own folder. Tests of the phone apps count the files in the other two, and those apps do not know it yet.
+const newCode = load('new-code')
+const client = [...load('client'), ...newCode.filter((e) => e.name === 'ask.json')]
+const server = [...load('server'), ...newCode.filter((e) => e.name !== 'ask.json')]
 const nearby = load('nearby')
 const lock = client.find((e) => e.name === 'lock.json')!.msg
 
@@ -37,9 +39,9 @@ const refusal = (run: () => unknown): ParseError => {
 describe('one example file per message', () => {
   // These lists fail to compile when a message is added to the contract and not here.
   const clientTypes: Record<ClientMsg['type'], true> = {
-    hello: true, pick: true, lock: true, seal: true, reveal: true, reason: true, next: true, guess: true, 'skip-guess': true, 'coach-reading': true, finish: true,
+    hello: true, pick: true, lock: true, seal: true, reveal: true, reason: true, next: true, guess: true, 'skip-guess': true, 'coach-reading': true, finish: true, 'new-code': true,
   }
-  const serverTypes: Record<ServerMsg['type'], true> = { welcome: true, view: true, refused: true }
+  const serverTypes: Record<ServerMsg['type'], true> = { welcome: true, view: true, refused: true, 'new-code': true }
   const nearbyTypes: Record<NearbyMsg['type'], true> = {
     join: true, joined: true, key: true, keys: true, round: true, commit: true, list: true, 'list-signed': true, 'all-signed': true,
     open: true, reason: true, opened: true, 'coach-open': true,
@@ -81,6 +83,7 @@ describe('rejects_unknown_fields', () => {
   it.each(cases)('$name refuses a missing field at every depth', ({ msg, parse }) => {
     for (const { at, keys } of objects(msg)) for (const key of keys) {
       if (key === 'strokeMs' || key === 'hold' || key === 'feel' || key === 'feelCount' || (key === 'coachReading' && msg.type === 'view')) continue // the only optional fields
+      if (at === 'view' && (msg.view as View).phase === 'writing' && (key === 'seats' || key === 'habits')) continue // a practice room leaves them out
       refusal(() => parse(changed(msg, at, (o) => { delete o[key] })))
     }
   })
@@ -141,4 +144,24 @@ it('a later count or a later box is refused in the coach view before the reveal'
   const writing = server.find((e) => e.name === 'view-writing.json')!.msg
   expect(refusal(() => parseServerMsg(changed(writing, 'view.habit', (h) => { h.later = {} }))).field).toBe('view.habit.later')
   expect(refusal(() => parseServerMsg(changed(writing, 'view.habit.boxes.0', (b) => { b.part = 'later' }))).field).toBe('view.habit.boxes.0.part')
+})
+
+describe('a new code for a seat', () => {
+  it('is asked for one seat, by its number, and brings no code of its own', () => {
+    for (const seat of [0, 6, '3', null, [1, 2], undefined]) expect(refusal(() => parseClientMsg({ type: 'new-code', seat })).field).toBe('seat')
+    expect(refusal(() => parseClientMsg({ type: 'new-code', seat: 3, code: 'mine' })).field).toBe('code')
+  })
+  it('never fits in the writing view, which has seat numbers and nothing else', () => {
+    const { msg } = newCode.find((e) => e.name === 'view-writing-seats.json')!
+    const field = (seats: unknown) => refusal(() => parseServerMsg(changed(msg, 'view', (v) => { v.seats = seats }))).field
+    expect(field([{ seat: 1, joined: false, code: 'made-up-code-1b' }])).toBe('view.seats.0')
+    expect(field([1, 6])).toBe('view.seats.1')
+  })
+  it('and who is in fits in no other view after the lobby', () => {
+    for (const { name, msg } of server) {
+      const { phase } = (msg.view ?? {}) as { phase?: string }
+      if (!phase || phase === 'lobby' || phase === 'writing') continue
+      expect(refusal(() => parseServerMsg(changed(msg, 'view', (v) => { v.seats = [1] }))).field, name).toBe('view.seats')
+    }
+  })
 })

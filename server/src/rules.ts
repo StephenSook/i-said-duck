@@ -163,6 +163,7 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       const { who, withWhat, when, skipIf, leftOpen } = msg
       return { state: { ...state, phase: 'finished', card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
     }
+    case 'new-code': return refuse('type', 'This room cannot make a new code yet.', 'Open a new room.')
     case 'hello': return refuse('type', 'You are already in this room.', 'Carry on.')
   }
 }
