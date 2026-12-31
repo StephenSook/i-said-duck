@@ -28,6 +28,20 @@ Match the website to the room's new seat code messages. Test a phone change in s
 - I tried only `new-seat.spec.ts` and `new-seat-live.spec.ts` with `E2E_PORT=4710`, using `LIVE=1` and the laptop project for the latter. The sandbox blocked the local servers. Approval requests failed. Playwright listed six simulated cases and one live case. None ran.
 - Live phone removal, rejection of the old invite, joining with the new invite, closing and reopening the browser, keyboard focus, reduced motion and widths of 320, 390, 768 and 1366 pixels still need browser checks. No deployment or real phone test.
 
+## After the agent, on the merged room code
+
+We read the whole change and ran what the sandbox had blocked.
+
+- `pnpm check` and `pnpm build` passed.
+- The live test passed on the local room server. Seat 2 joined, the coach made a new code, the first phone was sent out, the old code was refused and the new one worked.
+- The outage tests passed with a live room. The new seat, states, kept room, coach and recovery tests passed at three screen sizes, 126 in all.
+
+A second reader found that the page took any news from the room as the answer to the coach's own message. If a player joined while a habit change was on its way, the send button came back too early. The page now waits for the habit it asked for, or for the room to have the sentence. Three new tests failed before the fix. All 488 tests in `web/src/local` pass after it.
+
+Not checked: two real phones in one online room with this code.
+
+Commits: d5f01d75f90d, ff6cf102fc7c
+
 ## Earlier draft review
 
 We read the whole change, ran the browser tests that it could not run, and changed two things.
