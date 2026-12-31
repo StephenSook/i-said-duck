@@ -39,11 +39,18 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         return controls
     }
 
-    private fun checkMapWords(name: String) {
-        val maps = page.onAllNodes(SemanticsMatcher("spoken map") {
-            it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { words -> words.startsWith("Map of ") }
-        }, useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue("$name has no map with a spoken description", maps.isNotEmpty())
+    /** What a map leaves out when it is read aloud. Without these words somebody who cannot see it cannot use it. */
+    private fun missingWords(said: String, needed: List<Regex>) = needed.filterNot { it.containsMatchIn(said) }.map { it.pattern }
+
+    private fun checkMapWords(name: String, vararg needed: String) {
+        val maps = page.onAllNodes(SemanticsMatcher("spoken map") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { it.startsWith("Map of ") }
+        assertEquals("$name should have one map with words", 1, maps.size)
+        assertEquals("$name: the map does not say", emptyList<String>(), missingWords(maps.single(), needed.map(::Regex)))
+        needed.forEach { part ->
+            val cut = maps.single().replace(Regex(part), "")
+            assertEquals("$name: the check must miss $part", listOf(part), missingWords(cut, listOf(Regex(part))))
+        }
     }
 
     /** Four planted faults and one good control. Each fault must be reported, so the check itself cannot stop working unseen. */
@@ -171,7 +178,7 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         var controls = 0
         controls += inspectFirstScreen("Start screen")
         walked++
-        checkMapWords("Start screen")
+        checkMapWords("Start screen", """They set up at \w+""")
 
         if (content.examples.size > 1) {
             page.onNode(hasContentDescription("Map, ", substring = true)).performScrollTo().performClick()
@@ -198,7 +205,10 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Draw what you would do")
         controls += inspectFirstScreen("Draw what you would do")
         walked++
-        checkMapWords("Draw what you would do")
+        checkMapWords(
+            "Draw what you would do", """You are seat 1, \w+""", """You know about one opponent, \w+""",
+            """They set up at \w+""", """Use the lists below to choose a place and a time\.""",
+        )
 
         assertEquals("The walkthrough did not visit every requested screen", 5, walked)
         assertTrue("The walkthrough checked no controls", controls > 0)

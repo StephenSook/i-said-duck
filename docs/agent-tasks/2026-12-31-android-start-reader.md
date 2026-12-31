@@ -19,6 +19,10 @@ No fault, so the app did not change.
 - It took the name off the About button. The test failed with "Start screen: control 15 has no spoken words". Then it put the name back.
 - The Android tests and lint: exit 0.
 
+## After Junie
+
+A review by Greptile saw that any words beginning with "Map of" were enough. Claude Code made the test ask for the words that matter: where the opponent sets up on the first page, and the seat, the place, the opponent and the way to draw without the map on the drawing page. With the opponent taken out of the app, the test failed. Then the words went back.
+
 ## Not checked
 
 Nobody has listened to these screens with TalkBack on a real phone. While a list of choices is open, the heading can be the one of the page under it.
