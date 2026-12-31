@@ -49,4 +49,5 @@ test('a full recording plays, and a thin one is a list of its own moments', () =
   film.end = 4
   for (const p of film.players) p.track = [[0, 6, 12], [3.4, 7, 12]]
   expect(momentsOf(film)).toEqual([0, 3.4])
+  expect(nearLine(film, spot)).toBe('Nobody was near the spot in these 2 moments.')
 })

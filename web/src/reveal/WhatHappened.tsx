@@ -20,13 +20,14 @@ export function positionsAt({ players }: After, at: number) {
   })
 }
 
-export function nearLine({ players, end }: After, spot: Point[]) {
+export function nearLine({ map, players, end }: After, spot: Point[]) {
   const gaps = players.some(({ track }) => track.some(([t], i) => (track[i + 1]?.[0] ?? end) > t + 2))
   const times = players.flatMap(({ track }) => {
     const first = track.find(([, x, y]) => inSpot({ x, y }, spot, constants.abilityReach))
     return first ? [first[0]] : []
   })
-  if (!times.length) return gaps ? 'Nobody came near the spot on screen. At least one track has gaps.'
+  const moments = momentsOf({ map, players, end })?.length
+  if (!times.length) return moments ? `Nobody was near the spot in these ${moments} moments.` : gaps ? 'Nobody came near the spot on screen. At least one track has gaps.'
     : `Nobody came near the spot in these ${end} seconds.`
   const count = `${times.length} of ${players.length} came near the spot.`
   return `${gaps ? 'At least ' : ''}${count} ${gaps ? 'The first we saw' : 'The first'} at ${Math.min(...times)} s.`
