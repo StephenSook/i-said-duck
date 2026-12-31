@@ -46,6 +46,7 @@ If the Teapots did it in 0 of 20 later rounds from May 10 to Jun 10, 2030, the h
 
 These checks never change the list of habits.
 
+- **Watch time.** We add up the time from the start of play to the end of each counted round. We leave out buying time, breaks and the search for the right match.
 - **Wider circle.** Keep the original centre and the other teams' eligible rounds. Count uses within 4 metres. If the early matches name events, keep only rounds from those events. With no matching rounds, show no comparison.
 - **Full gear.** Keep the original 3 metre spot. Count early, later and other teams' rounds again. Both teams must have at least 17,500 in gear. Leave out unknown amounts.
 - **Cases tried.** The chance check runs once per side. Count every tested team, map and device on that side, including cases that failed the habit rule.

@@ -10,6 +10,14 @@ export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleS
 export { nice }
 export const plain = (name: string) => nice(name).toLowerCase()
 
+export function watchTime(seconds: number) {
+  if (seconds < 60) return 'under a minute'
+  const minutes = Math.round(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  if (!hours) return `${minutes} min`
+  return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`
+}
+
 export const rate = (c: Count) => !c.from ? many(c.hits, 'round') : `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
 export const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
 // Both pages that print it put the count beside it.

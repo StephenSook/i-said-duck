@@ -365,6 +365,7 @@ def select(data, rules, left):
         doc["depth"] = {
             **depth,
             "stale": stale.follow(kept),
+            # Watch totals follow the counts even when dates and single rounds are hidden.
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
             "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},

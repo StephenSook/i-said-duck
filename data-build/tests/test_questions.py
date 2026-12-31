@@ -2,6 +2,9 @@
 
 import json
 
+import polars as pl
+import pytest
+
 import habits
 import made_up
 import questions
@@ -54,6 +57,38 @@ def test_later_casts_cannot_move_either_pick():
     short = both(s)
     assert short[key]["pick"] == before[key]["pick"]
     assert questions.summary(short.values())["short"] == 2
+
+
+def test_watch_counts_misses_but_skips_short_rounds_and_another_map():
+    s = made_up.Season()
+    for day in range(5):
+        s.match(
+            "Cups",
+            "Pots",
+            day,
+            uses={("Cups", "turret"): made_up.first(7, 10, 10, 55)},
+            live_seconds=lambda n, day=day: 30 if n == 11 else (90.25 if day < 4 else 100),
+        )
+    s.match("Cups", "Pots", 5, "rooftops", defence_rounds=1, live_seconds=lambda n: 300)
+    table = habits.Table(*s.loaded(), "defence")
+    cases = habits._cases(table)
+    case = next(c for c in cases if c.habit_id == "cups-yard-defence-turret")
+    assert (case.early.rounds, case.later.rounds) == (44, 11)
+    row = questions.recounts(table, cases)[case.habit_id]
+    assert row["watch"] == {"early": 44 * 90 + 11, "later": 11 * 100}
+    assert not compare.compare(s)[2]
+
+
+@pytest.mark.parametrize("seconds", [None, 0, -1, 300.01, float("nan"), float("inf")])
+def test_one_bad_length_hides_both_watch_totals(seconds):
+    casts, rounds = sample().loaded()
+    last = (pl.col("team_id") == "Cups") & (pl.col("match_start") == pl.col("match_start").max())
+    bad = last & (pl.col("round_number") == 12)
+    rounds = rounds.with_columns(live_seconds=pl.when(bad).then(seconds).otherwise(pl.col("live_seconds")))
+    table = habits.Table(casts, rounds, "defence")
+    rows = questions.recounts(table, habits._cases(table))
+    assert "watch" not in rows["cups-yard-defence-turret"]
+    assert rows["pots-yard-defence-turret"]["watch"] == {"early": 48 * 90, "later": 12 * 90}
 
 
 def test_wider_is_fixed_at_the_original_centre_and_buys_need_both_teams():

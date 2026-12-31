@@ -4,7 +4,50 @@ import { expect, test } from 'vitest'
 import { SeasonEvidence } from '../habits/Evidence.tsx'
 import { Page } from '../habits/Page.tsx'
 import { soloFiles } from '../habits/testing.ts'
+import { checkFields } from './fields.ts'
 import { seasonOf } from './season.ts'
+
+test('watch time follows the open rounds and hides for a filter or an older season', () => {
+  const docs = soloFiles(false)
+  const id = 'lanterns-courtyard-defence-trapwire'
+  const row = docs.tried.depth!.checks![id]!
+  const render = (query = '') => renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?habit=' + id + query]}>
+    <Page data={seasonOf(docs).data} />
+  </MemoryRouter>)
+  expect(render()).toContain('Watching these 48 rounds takes 1 h 9 min.')
+  expect(render('&later=1')).toContain('Watching all 60 rounds takes 1 h 27 min.')
+  row.watch = { early: 4320, later: 1080 }
+  const first = render()
+  expect(first).toContain('Watching these 48 rounds takes 1 h 12 min.')
+  expect(first).not.toContain('1 h 30 min')
+  expect(render('&later=1')).toContain('Watching all 60 rounds takes 1 h 30 min.')
+  const filtered = render('&later=1&patch=0.1')
+  expect(filtered).toContain('Only patch 0.1')
+  expect(filtered).not.toContain('Watching ')
+  expect(render('&patch=0.1')).not.toContain('Watching ')
+  delete row.watch
+  expect(render()).not.toContain('Watching ')
+  expect(render('&later=1')).not.toContain('Watching ')
+})
+
+test('watch time needs two whole totals within the counted rounds', () => {
+  const docs = soloFiles(false)
+  const h = docs.season.habits[0]!
+  const row = docs.tried.depth!.checks![h.id]!
+  const valid = { early: 300 * h.early.rounds, later: 300 * h.later.rounds }
+  row.watch = valid
+  expect(() => checkFields(docs)).not.toThrow()
+  for (const watch of [null, { early: 1 }, { ...valid, extra: 1 }, { ...valid, early: valid.early + 1 },
+    ...[-1, 0, 1.5, NaN, Infinity].map(later => ({ ...valid, later }))]) {
+    Object.assign(row, { watch })
+    expect(() => checkFields(docs)).toThrow()
+  }
+  row.watch = valid
+  h.later = { ...h.later, hits: 0, rounds: 0, series: 0 }
+  expect(() => checkFields(docs)).toThrow()
+  delete row.watch
+  expect(() => checkFields(docs)).not.toThrow()
+})
 
 test('only a season with evidence shows the comparisons', () => {
   const docs = soloFiles(false)
