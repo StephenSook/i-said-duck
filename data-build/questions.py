@@ -1,6 +1,7 @@
 """Extra counts only. None of these checks selects a published habit."""
 
 from collections import Counter
+from math import fsum
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -8,6 +9,17 @@ from scipy.spatial import cKDTree
 import habits as rule
 import load
 import stats
+
+
+def watch_time(live, base):
+    totals = {}
+    for part in ("early", "later"):
+        seconds = [live[i] for i in base[part]]
+        # Match the roundEndsAt limit in web/src/source/fields.ts.
+        if not all(s is not None and 0 < s <= 300 for s in seconds):
+            return None
+        totals[part] = round(fsum(seconds))
+    return totals if all(totals.values()) else None
 
 
 def recounts(t, cases):
@@ -20,6 +32,20 @@ def recounts(t, cases):
         mine, theirs = (t.rounds[k].to_numpy() for k in ("loadout", "their_loadout"))
         if np.any(np.isfinite(mine) & np.isfinite(theirs)):
             full = (mine >= FULL_MONEY) & (theirs >= FULL_MONEY)
+    # The round just before, in the same match and on the same side. A new half or a missing round has none.
+    keys = [
+        (*game, board, team, side, number)
+        for *game, board, team, side, number in t.rounds.select(
+            *load.GAME, "map", "team_id", "side", "round_number"
+        ).iter_rows()
+    ]
+    previous = {key: i for i, key in enumerate(keys)}
+    won = t.rounds["won"].to_list()
+    after = np.full(len(keys), "", dtype=object)
+    for i, key in enumerate(keys):
+        before = previous.get((*key[:-1], key[-1] - 1))
+        if before is not None and won[before] is not None:
+            after[i] = "won" if won[before] else "lost"
 
     out = {}
     for c in cases:
@@ -39,12 +65,22 @@ def recounts(t, cases):
             "sameEvent": bool(names),
             "wider": wider.out() if wider.rounds else None,
         }
+        if watch := watch_time(t.live, base):
+            row["watch"] = watch
         if full is not None:
             row["full"] = {}
             for part, rows in base.items():
                 kept = rows[full[rows]]
                 count = rule._count(t, hits[part][full[hits[part]]], kept)
                 row["full"][part] = count.out() if count.rounds else None
+        # A small group says little, and with no single rounds on the page it could give one away.
+        row["after"] = {}
+        for result in ("won", "lost"):
+            row["after"][result] = {}
+            for part in ("early", "later"):
+                kept = base[part][after[base[part]] == result]
+                count = rule._count(t, hits[part][after[hits[part]] == result], kept)
+                row["after"][result][part] = count.out() if count.rounds >= rule.MIN_LATER_ROUNDS else None
         out[c.habit_id] = row
     return out
 

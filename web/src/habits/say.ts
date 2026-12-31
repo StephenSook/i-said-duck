@@ -2,13 +2,21 @@ import { nice, patchNames } from '../ui/words.ts'
 // Every sentence on the habit map. One place, so the tests can read them all.
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
-import { WINDOWS, countOf, smallSample, type Box, type Look, type Part, type Why } from './count.ts'
+import { WINDOWS, countOf, nextSpot, smallSample, type Box, type Look, type Part, type Why } from './count.ts'
 import { same, type HabitData, type Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS, MOVED } from './rule.ts'
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
 export { nice }
 export const plain = (name: string) => nice(name).toLowerCase()
+
+export function watchTime(seconds: number) {
+  if (seconds < 60) return 'under a minute'
+  const minutes = Math.round(seconds / 60)
+  const hours = Math.floor(minutes / 60)
+  if (!hours) return `${minutes} min`
+  return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`
+}
 
 export const rate = (c: Count) => !c.from ? many(c.hits, 'round') : `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
 export const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
@@ -28,10 +36,14 @@ export function eventsAndPatches(boxes: RoundBox[], part?: Part) {
 /** Totals have no round list. Label the map's dates separately from the counted matches. */
 export function totalPeriod(count: Count & { event?: string; patch?: string }, map: string, data: HabitData, later = true) {
   if (count.event || count.patch) return [when(count), count.event, count.patch && `Patch ${count.patch}`].filter(Boolean).join('. ')
+  const context = eventsOn(count, map, data, later)
+  return context ? `${when(count)}. On this map: ${context}` : when(count)
+}
+
+function eventsOn(count: Count, map: string, data: HabitData, later: boolean) {
   const rows = data.habits.filter(h => h.map === map).flatMap(h => h.boxes.filter(b =>
     (later || b.part === 'early') && b.date && count.from && b.date >= count.from && b.date <= count.to))
-  const context = eventsAndPatches(rows)
-  return context ? `${when(count)}. On this map: ${context}` : when(count)
+  return eventsAndPatches(rows)
 }
 
 export const lastDate = (date?: string | null) => date ? `Last seen ${day(date)}` : 'Last date unknown'
@@ -45,6 +57,16 @@ export function lastSeen(boxes: RoundBox[], part: Part) {
 export function period(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part?: Part) {
   const count = part ? h[part] : countOf(h.boxes)
   return [when(count), eventsAndPatches(h.boxes, part), part && h.boxes.length > 0 && count.from && count.rounds > 0 && lastSeen(h.boxes, part)].filter(Boolean).join('. ')
+}
+
+/** Three events or more are a wall of names on a phone. Then the count says how many, and the names wait behind a press. */
+export function shortPeriod(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part: Part) {
+  const count = h[part]
+  const boxes = h.boxes.filter(b => b.part === part)
+  const events = new Set(boxes.map(b => b.event).filter(Boolean))
+  if (events.size < 3) return ''
+  const patches = new Set(boxes.map(b => b.patch).filter(Boolean))
+  return `${when(count)}. ${many(events.size, 'event')}, ${many(patches.size, 'patch', 'patches')}. ${lastSeen(boxes, part)}`
 }
 
 export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
@@ -67,9 +89,9 @@ export function sentence(h: Habit, data: HabitData): string {
   return `${h.team} ${action(h, data)}.`
 }
 
+export const verb = (h: Habit, data: HabitData) => data.abilities.find((a) => a.ability === h.ability)?.placed ? 'set' : 'used'
 export function action(h: Habit, data: HabitData): string {
-  const put = data.abilities.find((a) => a.ability === h.ability)?.placed
-  return `${put ? 'set' : 'used'} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), 'from ')}`
+  return `${verb(h, data)} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), 'from ')}`
 }
 
 export function holds(h: Pick<Habit, 'state' | 'early' | 'later' | 'roster'>): { word: string; more: string } {
@@ -189,7 +211,8 @@ export function answerLine(a: HabitAnswer, h: Habit, data: HabitData, later: boo
     what: `${nice(a.ability)}, ${nice(a.agent)}`,
     where: `One example${at && ` near ${at}`}${a.window ? `, ${WINDOW[a.window as NonNullable<RoundBox['window']>]}` : ''}.`,
     often: `All ${h.side === 'attack' ? 'defending' : 'attacking'} teams in rounds with this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}.`,
-    period: totalPeriod(a.count, h.map, data, later),
+    period: when(a.count),
+    events: eventsOn(a.count, h.map, data, later),
     last: group?.last && lastDate(group.last),
     teams: group?.teams,
   }
@@ -216,6 +239,8 @@ export function moves(w: WeaponView, data?: HabitData): string {
   return rest ? `${seen} Stayed close in ${rest.small}.${rest.missing ? ` We could not see all of ${rest.missing}.` : ''}` : seen
 }
 
+export type Note = ReturnType<typeof oldNotes>[number]
+
 /** The season lists a habit. We do not know what the team wrote down. */
 export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, habitId }) => {
   const h = data.habits.find((x) => x.id === habitId)
@@ -225,7 +250,21 @@ export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, ha
     ? `: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}` : ''
   return [{
     keptBy, habit: h, madeUp: data.madeUp,
+    short: `An old note on ${h.team} ${tail}.`,
+    counted: smallSample(h) ? '' : !counts ? `They ${action(h, data)}.`
+      : `They ${action(h, data)} in ${rate(h.early)}, then in ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.`,
     say: `An old note on ${h.team} ${tail}${counts}.`,
     more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
   }]
 })
+
+/** The note a page may open on. A habit that somebody can still guess would give its answer away. */
+export const firstNote = (data: HabitData) => oldNotes(data).find(n => !data.ready.includes(n.habit.id))
+
+/** Where they went once a habit was gone. Only a spot that is busier than the old one, in a third of the rounds or more, is worth a look first. */
+export function went(h: Habit, data: HabitData) {
+  const spot = h.state === 'dead' && !smallSample(h) && h.later.from && h.later.rounds >= LATER_ROUNDS ? nextSpot(h, data, 'later') : null
+  if (!spot || spot.hits <= h.later.hits || spot.hits * 3 < h.later.rounds) return ''
+  const often = rate({ ...h.later, hits: spot.hits })
+  return `Later they ${verb(h, data)} it more near ${near(spot.at, h.map, data)}, in ${often}. Check there first.`
+}

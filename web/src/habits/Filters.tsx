@@ -28,11 +28,11 @@ export function AbilityOptions({ groups, stands }: { groups: ReturnType<typeof m
 /** A link can name something that is not in the list. It stays visible, so the page never says one thing and shows another. */
 const Lost = ({ value, list }: { value: string; list: readonly string[] }) => (value && !list.includes(value) ? <option value={value}>{nice(value)}</option> : null)
 
-export function Filters({ look, data, open, onOpen, go, both = false }: { look: Look; data: HabitData; open: boolean; onOpen: () => void; go: (next: Look) => void; both?: boolean }) {
+export function Filters({ look, data, open, onOpen, go, both = false, reader = params => read(params, data) }: { reader?: (params: URLSearchParams) => Look; look: Look; data: HabitData; open: boolean; onOpen: () => void; go: (next: Look) => void; both?: boolean }) {
   const id = useId()
   const set = (key: Pick4 | Extra | 'agent') => (value: string) =>
     // The link is up to date before the page is drawn again, so a second quick pick builds on the first one.
-    go(change(read(new URLSearchParams(location.search), data), key, value, data))
+    go(change(reader(new URLSearchParams(location.search)), key, value, data))
   const list = menu(look, data)
   const stands = data.depth?.stands?.filter(s => s.team === look.team && s.map === look.map && s.side === look.side)
   const more = extras(look, data)

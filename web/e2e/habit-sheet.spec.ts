@@ -51,7 +51,14 @@ test('copy one habit for chat and open, copy and close the opponent sheet', asyn
   await open(page)
   const copy = button(page, 'Copy habit')
   await expect(copy).toBeVisible({ timeout: 1000 })
+  // This habit can still be guessed, so the copy keeps the later matches back until they are open.
   await enter(copy)
+  await expect(page.locator('body')).toHaveAttribute('data-chat', /30 of 50 rounds/)
+  await expect(page.locator('body')).not.toHaveAttribute('data-chat', /Later:|12 of 20|May 10|Still there/)
+  await enter(page.locator('.hb-words').getByRole('button', { name: /^Open the later/ }))
+  await expect(page.locator('[data-later]')).toBeVisible()
+  await enter(copy)
+  await expect(page.locator('body')).toHaveAttribute('data-chat', /12 of 20 rounds/)
   const chat = (await page.locator('body').getAttribute('data-chat'))!
   for (const line of ['Made-up season', 'The Geese set the alarm box from near the corner.', '30 of 50 rounds', '12 of 20 rounds',
     'Jan 10 to Apr 10, 2030', 'May 10 to Jun 10, 2030', 'Made-up Cup', 'Patch 0.2', 'Other teams: 20 of 400 rounds', 'Jan 10 to May 4, 2030'])

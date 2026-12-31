@@ -3,7 +3,7 @@ import ts from 'typescript-eslint'
 import hooks from 'eslint-plugin-react-hooks'
 
 export default ts.config(
-  { ignores: ['apps/**/build/', 'core/**/build/', 'web/backup/', '**/dist', '**/.wrangler', '**/node_modules', '**/test-results', '**/playwright-report', 'core/target', 'core/wasm/pkg'] },
+  { ignores: ['apps/**/build/', 'core/**/build/', 'web/backup/', '**/dist', '**/.wrangler', '**/node_modules', '**/test-results', '**/playwright-report', 'core/target', 'core/wasm/pkg', 'core/cheat/pkg'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   { rules: { '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^_', argsIgnorePattern: '^_' }] } },

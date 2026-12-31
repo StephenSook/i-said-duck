@@ -12,6 +12,9 @@ import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import '../ui/how.css'
 
+// One file for the small pages, so the first page has fewer names to carry.
+export { Privacy } from './Privacy.tsx'
+
 declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
@@ -61,7 +64,7 @@ export function How() {
               <div>
                 <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2>
                 <p className="m-0">{say}</p>
-                {seat === 5 && <Link to="/peek" className="my-2 toggle">Try to peek</Link>}
+                {seat === 5 && <div className="my-2 flex flex-wrap gap-3"><Link to="/peek" className="toggle">Try to peek</Link><Link to="/cheat" className="toggle">Try to cheat</Link></div>}
                 {result && (
                   <details className="print:[&::details-content]:[content-visibility:visible]">
                     <summary className="min-h-12 cursor-pointer py-3 font-bold print:hidden">See the test: {score(result.text)}</summary>

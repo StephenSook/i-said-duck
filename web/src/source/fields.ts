@@ -61,11 +61,12 @@ const plain = fields<World>(world)
 const map: Check = v => plain(v) || floor(v)
 const path = list(point, 1, 512)
 const walks = fields<Place>({ ...place, routeFrom: fields({ 1: path, 2: path, 3: path, 4: path, 5: path }) })
+const maxRoundSeconds = 300
 const round = {
-  schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, 300), roundEndsAt: number(0, 300),
+  schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, maxRoundSeconds), roundEndsAt: number(0, maxRoundSeconds),
   pickedBecause: text, approvedBy: one('us', 'coach', 'agent', 'person'), approvedAt: nullable(day), use: one('solo'),
   scene: fields<PracticeRecord['scene']>({
-    schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, 300), quality, floor: one('footsteps', 'hand'),
+    schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, maxRoundSeconds), quality, floor: one('footsteps', 'hand'),
     players: list(fields({ ...xy, level, seat: nullable(integer(1, 5)), agent: text, ours: flag, ageSeconds: number(0, 2) }), 5, 10),
   }),
 } satisfies Record<keyof Omit<PracticeRecord, 'goal'>, Check>
@@ -143,9 +144,16 @@ const repeat = { moreThanChance: flag, small: verdict, large: verdict, earlier: 
 const stand = fields<Stand>({
   ...team, ...ability, ...repeat, at: metre, early: count, later: count, others: count, state: one('alive', 'dead', 'unclear'),
 })
+const after = fields({
+  won: fields({ early: nullable(count), later: nullable(count) }),
+  lost: fields({ early: nullable(count), later: nullable(count) }),
+})
+const watchSeconds = integer(1, Number.MAX_SAFE_INTEGER)
 const checks = withAny(repeat, {
+  watch: fields({ early: watchSeconds, later: watchSeconds }),
   tries: integer(1), teamTries: integer(1), wider: nullable(count), sameEvent: flag,
   full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
+  after,
 })
 const picks = fields<Picks>({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay })
 const depth = optional({
@@ -257,7 +265,9 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...(evidence?.common ?? []).flatMap(r => [r.early, r.others]),
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
-    ...Object.values(evidence?.checks ?? {}).flatMap(r => [r.wider, ...Object.values(r.full ?? {})]),
+    ...Object.values(evidence?.checks ?? {}).flatMap(r => [
+      r.wider, ...Object.values(r.full ?? {}), ...Object.values(r.after ?? {}).flatMap(group => Object.values(group)),
+    ]),
     ...Object.values(d.weapons.mainPlayer).map(r => r.change),
   ]
   requireValid(counts.every(c => !c || !!c.from === dates))
@@ -269,6 +279,10 @@ export function checkFields(input: unknown): asserts input is Documents {
   // One use at a spot is one round.
   requireValid(allow?.singleRounds !== false || Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)))
   for (const h of habits) {
+    const { watch, after } = evidence?.checks?.[h.id] ?? {}
+    if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
+    // A small group, or what is left beside a large one, could give one round away.
+    if (after) requireValid(allow?.singleRounds !== false && [after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))
     requireValid(h.boxes.every(b => !!b.date === dates && (allow?.opponents !== false || b.opponent === null)))
   }
 }
