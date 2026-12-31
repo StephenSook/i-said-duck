@@ -38,9 +38,13 @@ We read the whole change and ran what the sandbox had blocked.
 
 A second reader found that the page took any news from the room as the answer to the coach's own message. If a player joined while a habit change was on its way, the send button came back too early. The page now waits for the habit it asked for, or for the room to have the sentence. Three new tests failed before the fix. All 488 tests in `web/src/local` pass after it.
 
+GitHub found one more. An older live test still said that a coach who comes back cannot change the habit and does not know who is in. The room now says both, so the test says it too. It keeps the old check for a round that is already on. We had not run that test before the first push. Now all 35 live tests and 141 room tests pass here.
+
+The code of 45 letters was back under a new invite. We took it out again.
+
 Not checked: two real phones in one online room with this code.
 
-Commits: d5f01d75f90d, ff6cf102fc7c
+Commits: d5f01d75f90d, ff6cf102fc7c, 32ea65d52f09
 
 ## Earlier draft review
 
