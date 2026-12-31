@@ -4,7 +4,7 @@ import { middle } from './cluster.ts'
 import type { HabitData } from './join.ts'
 import { smallSample } from './own.ts'
 import { EARLY_MATCHES, EARLY_ROUNDS, LATER_ROUNDS, METRES } from './rule.ts'
-import { KIND, many, near, nice, plain, rate, span, when } from './say.ts'
+import { KIND, many, near, nice, plain, rate, span, verb, when } from './say.ts'
 
 type Props = { habit: Habit; data: HabitData }
 
@@ -66,6 +66,20 @@ export function Elsewhere(props: Props & { later: boolean }) {
   </>
 }
 
+/** Where they went once a habit was gone. Only a spot that is busier than the old one, in a third of the rounds or more, is worth a look first. */
+export function went(h: Habit, data: HabitData) {
+  const spot = h.state === 'dead' && !smallSample(h) && h.later.from && h.later.rounds >= LATER_ROUNDS ? nextSpot(h, data, 'later') : null
+  if (!spot || spot.hits <= h.later.hits || spot.hits * 3 < h.later.rounds) return ''
+  const often = rate({ ...h.later, hits: spot.hits })
+  return `Later they ${verb(h, data)} it most near ${near(spot.at, h.map, data)}, in ${often}. Check there first.`
+}
+
+/** The busiest spot in the rounds without the ability here. */
+export function nextSpot(habit: Habit, data: HabitData, part: 'early' | 'later') {
+  const row = data.depth?.next?.[habit.id]
+  return row ? row[part] : fromBoxes(habit, part)
+}
+
 function OtherSpot({ habit, data, later }: Props & { later: boolean }) {
   const row = data.depth?.next?.[habit.id]
   if (!row && (data.permissions?.singleRounds === false || !habit.boxes.length)) return null
@@ -73,7 +87,7 @@ function OtherSpot({ habit, data, later }: Props & { later: boolean }) {
     const count = habit[part]
     if (part === 'early' ? count.rounds < EARLY_ROUNDS || count.series < EARLY_MATCHES : count.rounds < LATER_ROUNDS)
       return <p>Too few rounds to say.</p>
-    const spot = row ? row[part] : fromBoxes(habit, part)
+    const spot = nextSpot(habit, data, part)
     return <div className="hb-answer">
       <b>{part === 'early' ? 'First matches' : 'Later matches. We looked afterwards.'}</b>
       <span>Here, {rate(count)}, {when(count)}.</span>

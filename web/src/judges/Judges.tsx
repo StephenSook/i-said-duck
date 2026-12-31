@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Head } from '../art/Figures.tsx'
+import { Finding } from '../habits/Finding.tsx'
+import { oldNotes } from '../habits/say.ts'
 import { switchVisit } from '../local/liveTicket.ts'
 import { selected } from '../source/index.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -58,6 +60,7 @@ export async function leaveLink(ask: typeof fetch = fetch) {
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
   const real = selected && !selected.data.madeUp
+  const note = real && oldNotes(selected!.data)[0]
   const { hash } = useLocation()
   const navigate = useNavigate()
   const [entry, setEntry] = useState<'none' | 'asking' | 'closed' | 'lost' | 'cut'>(() => !given(hash) ? 'none' : codeIn(given(hash)) ? 'asking' : 'cut')
@@ -99,6 +102,9 @@ export function Judges() {
         }}>Go back to made-up rounds</a>
         {failed && <p role="alert">Could not leave. Try again.</p>}
       </div>}
+      {note && <div className="my-6"><Finding note={note} data={selected!.data}>
+        <Link className="button justify-self-start" to={`/habits?habit=${note.habit.id}&later=1`}>Show it on the map</Link>
+      </Finding></div>}
       <nav aria-label="Examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {examples.map(([path, label, line]) => (
           <div key={path} className="card content-start">

@@ -28,10 +28,14 @@ export function eventsAndPatches(boxes: RoundBox[], part?: Part) {
 /** Totals have no round list. Label the map's dates separately from the counted matches. */
 export function totalPeriod(count: Count & { event?: string; patch?: string }, map: string, data: HabitData, later = true) {
   if (count.event || count.patch) return [when(count), count.event, count.patch && `Patch ${count.patch}`].filter(Boolean).join('. ')
+  const context = eventsOn(count, map, data, later)
+  return context ? `${when(count)}. On this map: ${context}` : when(count)
+}
+
+function eventsOn(count: Count, map: string, data: HabitData, later: boolean) {
   const rows = data.habits.filter(h => h.map === map).flatMap(h => h.boxes.filter(b =>
     (later || b.part === 'early') && b.date && count.from && b.date >= count.from && b.date <= count.to))
-  const context = eventsAndPatches(rows)
-  return context ? `${when(count)}. On this map: ${context}` : when(count)
+  return eventsAndPatches(rows)
 }
 
 export const lastDate = (date?: string | null) => date ? `Last seen ${day(date)}` : 'Last date unknown'
@@ -67,9 +71,9 @@ export function sentence(h: Habit, data: HabitData): string {
   return `${h.team} ${action(h, data)}.`
 }
 
+export const verb = (h: Habit, data: HabitData) => data.abilities.find((a) => a.ability === h.ability)?.placed ? 'set' : 'used'
 export function action(h: Habit, data: HabitData): string {
-  const put = data.abilities.find((a) => a.ability === h.ability)?.placed
-  return `${put ? 'set' : 'used'} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), 'from ')}`
+  return `${verb(h, data)} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), 'from ')}`
 }
 
 export function holds(h: Pick<Habit, 'state' | 'early' | 'later' | 'roster'>): { word: string; more: string } {
@@ -189,7 +193,8 @@ export function answerLine(a: HabitAnswer, h: Habit, data: HabitData, later: boo
     what: `${nice(a.ability)}, ${nice(a.agent)}`,
     where: `One example${at && ` near ${at}`}${a.window ? `, ${WINDOW[a.window as NonNullable<RoundBox['window']>]}` : ''}.`,
     often: `All ${h.side === 'attack' ? 'defending' : 'attacking'} teams in rounds with this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}.`,
-    period: totalPeriod(a.count, h.map, data, later),
+    period: when(a.count),
+    events: eventsOn(a.count, h.map, data, later),
     last: group?.last && lastDate(group.last),
     teams: group?.teams,
   }
@@ -216,6 +221,8 @@ export function moves(w: WeaponView, data?: HabitData): string {
   return rest ? `${seen} Stayed close in ${rest.small}.${rest.missing ? ` We could not see all of ${rest.missing}.` : ''}` : seen
 }
 
+export type Note = ReturnType<typeof oldNotes>[number]
+
 /** The season lists a habit. We do not know what the team wrote down. */
 export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, habitId }) => {
   const h = data.habits.find((x) => x.id === habitId)
@@ -225,6 +232,8 @@ export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, ha
     ? `: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}` : ''
   return [{
     keptBy, habit: h, madeUp: data.madeUp,
+    short: `An old note on ${h.team} ${tail}.`,
+    counted: counts && !smallSample(h) ? `They ${action(h, data)} in ${rate(h.early)}, then in ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.` : '',
     say: `An old note on ${h.team} ${tail}${counts}.`,
     more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
   }]

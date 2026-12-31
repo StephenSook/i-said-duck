@@ -176,6 +176,10 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await judge.page.goto('/judges')
     await expect(judge.page.getByText('These rounds come from real matches.')).toBeVisible()
     await expect(judge.page.getByRole('link', { name: 'Go back to made-up rounds' })).toBeVisible()
+    // The first thing to open is what the counts say to our own team.
+    const finding = judge.page.getByRole('region', { name: /^For .+ about / })
+    await expect(finding).toContainText(/An old note on .+ would be out of date\..* \d+ of \d+ rounds, then in \d+ of \d+\./)
+    await expect(finding.getByRole('link', { name: 'Show it on the map' })).toHaveAttribute('href', /^\/habits\?habit=.+&later=1$/)
     await judge.page.goto('/coach')
     // No tag here: this map has the name of one that the site ships with, so the page does not guess.
     await expect(judge.page.locator('fieldset')).toContainText('Rooftops')
