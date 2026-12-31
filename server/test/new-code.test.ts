@@ -218,6 +218,22 @@ describe('the switch in the middle of a round', () => {
     if (view.phase !== 'revealed') throw new Error(view.phase)
     expect(view.now.answers.map((a) => [a.seat, a.leaveAt])).toEqual(SEATS.map((s) => [s, 1]))
   })
+  it('a guess about a teammate goes with the player who made it, and the other guesses stay', async () => {
+    const t = await sitDown()
+    await startRound(t)
+    for (const seat of [1, 3] as Seat[]) {
+      await lock(t, seat)
+      const player = t.players[seat - 1]!
+      await player.ask({ type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'chose-it' } })
+      const about = seat + 1 as Seat
+      expect((await player.ask({ type: 'guess', roundId: 'round-1', aboutSeat: about, draft: arrow(about, { leaveAt: 6 }) })).view).toMatchObject({ myGuess: { leaveAt: 6 } })
+    }
+    const phone = await again(t, { seatCode: await newCode(t.coach, 3) })
+    expect(await phone.now()).toMatchObject({ phase: 'guessing', aboutSeat: 4, myGuess: null })
+    expect(phone.heard.join()).not.toContain('"leaveAt":6')
+    expect((await phone.ask({ type: 'guess', roundId: 'round-1', aboutSeat: 4, draft: arrow(4, { leaveAt: 2 }) })).view).toMatchObject({ myGuess: { leaveAt: 2 } })
+    expect(await t.players[0]!.now()).toMatchObject({ myGuess: { leaveAt: 6 } })
+  })
   it('during the reveal: the new phone sees the arrows, cannot add one, and plays the next round', async () => {
     const t = await sitDown()
     await startRound(t)
