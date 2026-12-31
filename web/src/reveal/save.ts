@@ -60,7 +60,7 @@ export async function drawCard(world: World, title: string, line: string, card: 
   if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone, shown.answers.length) + ' Courtyard, near Bakery door.', width))
   font(26, 700)
   const group = example ? [] : cardCaption(shown, alone, sawBefore, recording, line).split('\n').flatMap(row => wrap(row, width))
-  const done = doneMeans(shown, world)
+  const done = doneMeans(shown, world, card)
   if (done) group.unshift(...wrap(done, width))
   const scale = (WIDE - EDGE * 2) / world.size.w
   const gone = shown.habit.state === 'dead' && !newPlan(card)
