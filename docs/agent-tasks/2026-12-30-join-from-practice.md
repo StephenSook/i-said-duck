@@ -31,4 +31,4 @@ I worked outside JetBrains Air because this task ran through the repository agen
 - The tests open the join page and come back. They do not join a room from a practice.
 - The iPhone tests on a simulator found one old test beside it. It still asked for a time on a round that is too close to call. The app has given no time there since an earlier change, so we fixed the test.
 
-Commits: d38a45f6798d, 3e4854f04cb4, ebeea9513ce4
+Commits: d38a45f6798d, 3e4854f04cb4, ebeea9513ce4, a0ff67be3843
