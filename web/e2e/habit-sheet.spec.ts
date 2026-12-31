@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { enter, fits } from './help.ts'
 import { habit } from '../src/habits/testing.ts'
@@ -220,5 +221,20 @@ test('print three habits and a stopped one with the notices on one A4 or Letter 
   if (browserName === 'chromium') for (const format of ['A4', 'Letter']) {
     const pdf = await page.pdf({ format })
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g), format).toHaveLength(1)
+  }
+})
+
+test('the copied text keeps every answer back until its later matches are open', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { document.body.dataset.chat = text } } })
+  })
+  const { habits } = JSON.parse(readFileSync(new URL('../../content/made-up/season/habits.json', import.meta.url), 'utf8')) as { habits: { id: string }[] }
+  expect(habits.length).toBeGreaterThan(5)
+  for (const { id } of habits) {
+    await page.goto('/habits?habit=' + id)
+    await enter(button(page, 'Copy habit'))
+    await expect(page.locator('body')).toHaveAttribute('data-chat', /\d+ of \d+ rounds/)
+    const text = (await page.locator('body').getAttribute('data-chat'))!
+    expect(text, id).not.toMatch(/Later:|Still there|gone|later=1/i)
   }
 })
