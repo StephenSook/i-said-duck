@@ -95,6 +95,7 @@ struct SaySentence: View {
     @Binding var text: String
     let voice: Dictation
     @Environment(\.scenePhase) private var phase
+    @Environment(\.covered) private var covered
 
     var body: some View {
         Button {
@@ -107,6 +108,8 @@ struct SaySentence: View {
         .buttonStyle(.plain)
         .accessibilityLabel(voice.listening ? "Stop listening" : "Say the sentence")
         .onChange(of: phase) { if phase == .background { voice.stop() } }
+        // Another page over this one ends the listening, so the microphone never stays on out of sight.
+        .onChange(of: covered) { if covered { voice.stop() } }
         .onDisappear { voice.stop() }
     }
 }

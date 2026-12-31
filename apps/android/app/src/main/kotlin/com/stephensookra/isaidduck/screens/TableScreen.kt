@@ -85,14 +85,14 @@ internal fun TableScreen(
             Slider(
                 second.toFloat(),
                 { second = (round(it * 100.0) / 100).coerceIn(0.0, table.end) },
-                Modifier.semantics {
+                Modifier.semantics(mergeDescendants = true) {
                     contentDescription = "Time"
                     val seats = table.ribbons.filter { selected == 0 || it.arrow.seat.number == selected }
                     val positions = seats.joinToString(". ") {
                         "Seat ${it.arrow.seat.number}. ${TableWords.position(table.world, it, second)}"
                     }
                     stateDescription = "${seconds(second)}, $status. $positions"
-                },
+                }.height(48.dp),
                 valueRange = 0f..table.end.toFloat(),
             )
             // The longest of these lines always has its room, at every text size, so nothing jumps when a seat is chosen.
