@@ -2,7 +2,7 @@ import { nice, patchNames } from '../ui/words.ts'
 // Every sentence on the habit map. One place, so the tests can read them all.
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
-import { WINDOWS, countOf, smallSample, type Box, type Look, type Part, type Why } from './count.ts'
+import { WINDOWS, countOf, nextSpot, smallSample, type Box, type Look, type Part, type Why } from './count.ts'
 import { same, type HabitData, type Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS, MOVED } from './rule.ts'
 
@@ -66,7 +66,7 @@ export function shortPeriod(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part: P
   const events = new Set(boxes.map(b => b.event).filter(Boolean))
   if (events.size < 3) return ''
   const patches = new Set(boxes.map(b => b.patch).filter(Boolean))
-  return `${when(count)}. ${many(events.size, 'event')}, ${many(patches.size, 'patch')}. ${lastSeen(boxes, part)}`
+  return `${when(count)}. ${many(events.size, 'event')}, ${many(patches.size, 'patch', 'patches')}. ${lastSeen(boxes, part)}`
 }
 
 export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
@@ -251,8 +251,20 @@ export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, ha
   return [{
     keptBy, habit: h, madeUp: data.madeUp,
     short: `An old note on ${h.team} ${tail}.`,
-    counted: counts && !smallSample(h) ? `They ${action(h, data)} in ${rate(h.early)}, then in ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.` : '',
+    counted: smallSample(h) ? '' : !counts ? `They ${action(h, data)}.`
+      : `They ${action(h, data)} in ${rate(h.early)}, then in ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.`,
     say: `An old note on ${h.team} ${tail}${counts}.`,
     more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
   }]
 })
+
+/** The note a page may open on. A habit that somebody can still guess would give its answer away. */
+export const firstNote = (data: HabitData) => oldNotes(data).find(n => !data.ready.includes(n.habit.id))
+
+/** Where they went once a habit was gone. Only a spot that is busier than the old one, in a third of the rounds or more, is worth a look first. */
+export function went(h: Habit, data: HabitData) {
+  const spot = h.state === 'dead' && !smallSample(h) && h.later.from && h.later.rounds >= LATER_ROUNDS ? nextSpot(h, data, 'later') : null
+  if (!spot || spot.hits <= h.later.hits || spot.hits * 3 < h.later.rounds) return ''
+  const often = rate({ ...h.later, hits: spot.hits })
+  return `Later they ${verb(h, data)} it more near ${near(spot.at, h.map, data)}, in ${often}. Check there first.`
+}

@@ -59,7 +59,7 @@ it('sends the code of the private link in the body, never in an address', async 
 it('puts the habit map first and keeps all judging points, records and limits visible', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual([
-    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story',
+    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story', '/cheat',
   ])
   expect(html).toMatch(/href="\/#tour"[^>]*>Watch a round</)
   expect(html.replaceAll('&#x27;', "'")).toContain("Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1")

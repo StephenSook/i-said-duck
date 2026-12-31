@@ -189,7 +189,8 @@ def team_rounds(t: dict[str, pl.DataFrame], *, rows=None) -> tuple[pl.DataFrame,
                 pl.col(f"{theirs}_id").alias("opponent_id"),
                 pl.col(f"{mine}_loadout").alias("loadout"),
                 pl.col(f"{theirs}_loadout").alias("their_loadout"),
-                (pl.col("winner_id") == pl.col(f"{mine}_id")).alias("won"),
+                pl.when(pl.col("winner_id") == team).then(True)
+                .when(pl.col("winner_id") == pl.col(f"{theirs}_id")).then(False).alias("won"),
             )
         )  # fmt: skip
     every = pl.concat(sides).sort("match_start", *ROUND, "side")

@@ -372,6 +372,9 @@ def select(data, rules, left):
             **spots,
         }
     if not rules["singleRounds"]:
+        # What is left beside a large group could be one round.
+        for check in doc.get("depth", {}).get("checks", {}).values():
+            check.pop("after", None)
         for h in kept:
             left["boxes"] += len(h["boxes"])
             h["boxes"] = []
@@ -542,7 +545,7 @@ def prepare(folder, drawn, rules, data, sample):
         depth.pop("stale", None)
         depth.pop("picks", None)
         for check in depth.get("checks", {}).values():
-            for key in ("wider", "sameEvent", "full"):
+            for key in ("wider", "sameEvent", "full", "after"):
                 check.pop(key, None)
         counts = [h[k] for h in kept for k in ("early", "later", "others")]
         counts.extend(w["held"] for w in weapons["weapons"])

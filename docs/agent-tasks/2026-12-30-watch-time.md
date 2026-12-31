@@ -26,3 +26,12 @@ Show the length of the counted rounds under "Other teams". Keep later matches ou
 - `pnpm check` passed releases and art, then stopped because tsx could not open a pipe. I ran facts, words, look and size separately with `node --import tsx`. Those checks passed.
 - Playwright listed six cases. The preview could not listen on port 4391. Permission requests failed. I could not check the browser at 320, 390, 768 or 1366 pixels, by keyboard or with reduced motion.
 - No commit or deploy.
+
+## After the agent
+
+- We ran what its sandbox could not: all Python tests, Ruff, the made-up season's own generator and `pnpm check`. The new file differs from the old one only in the watch times.
+- The note for our own team on the page for judges now says the time too.
+- We moved the line from "Other teams" to "Every round". Beside the counts it made the card jump by two lines when the later matches opened, and a browser test caught that.
+- We never call it time saved. Nobody has timed a coach.
+
+Commits: e81af92d1249, 56af779efd60

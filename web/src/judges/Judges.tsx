@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { Finding } from '../habits/Finding.tsx'
-import { oldNotes } from '../habits/say.ts'
+import { firstNote } from '../habits/say.ts'
 import { switchVisit } from '../local/liveTicket.ts'
 import { selected } from '../source/index.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -60,7 +60,7 @@ export async function leaveLink(ask: typeof fetch = fetch) {
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
   const real = selected && !selected.data.madeUp
-  const note = real && oldNotes(selected!.data)[0]
+  const note = real && firstNote(selected!.data)
   const { hash } = useLocation()
   const navigate = useNavigate()
   const [entry, setEntry] = useState<'none' | 'asking' | 'closed' | 'lost' | 'cut'>(() => !given(hash) ? 'none' : codeIn(given(hash)) ? 'asking' : 'cut')
@@ -88,7 +88,7 @@ export function Judges() {
       <Title lines={['For judges']} size="xl" />
       <p>
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
-        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round" and "Try to peek" are made up.' : 'These rounds are made up.'}
+        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
       </p>
       {entry === 'asking' && <p className="card" role="status">Opening the private link.</p>}
       {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
@@ -102,7 +102,7 @@ export function Judges() {
         }}>Go back to made-up rounds</a>
         {failed && <p role="alert">Could not leave. Try again.</p>}
       </div>}
-      {note && <div className="my-6"><Finding note={note} data={selected!.data}>
+      {note && <div className="my-4"><Finding note={note} data={selected!.data}>
         <Link className="button justify-self-start" to={`/habits?habit=${note.habit.id}&later=1`}>Show it on the map</Link>
       </Finding></div>}
       <nav aria-label="Examples" className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -148,6 +148,8 @@ export function Judges() {
         </table>
         <pre><code className="block">pnpm install</code><code className="block">pnpm --filter server exec vitest run test/secrecy.test.ts</code></pre>
         <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/server/test/secrecy.test.ts`}>Read the test</a></p>
+        <p>You can also cheat yourself. Six devices play one made-up round in your browser, on the code of our room with no internet. It stops four cheats. One it cannot stop, and the page says so.</p>
+        <p><Link className="button" to="/cheat">Try to cheat</Link></p>
       </section>
       <section aria-labelledby="built">
         <h2 id="built" tabIndex={-1} className="text-3xl font-black">Built with JetBrains tools</h2>

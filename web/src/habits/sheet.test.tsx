@@ -52,7 +52,7 @@ test('other teams, weapon totals and answers give map context for their own date
   expect(render('habit=lanterns-courtyard-defence-trapwire&later=1', other)).toMatch(/12 matches\. On this map: [^.]*Another cup/)
   // Rows that share their dates say them once. The events wait behind a press, so a real season does not bury the counts.
   expect(page.match(/Mar 1 to Mar 5, 2031, 8 matches\./g)).toHaveLength(1)
-  expect(page).toMatch(/Events counted On this map: Made-up Cup\. 2 patches/)
+  expect(page).toMatch(/Events on this map Made-up Cup\. 2 patches/)
   const gun = render('team=The+Geese&map=Pondside&side=defence&ability=Operator')
   expect(gun).toMatch(/28 of 70 rounds Jan 10 to Jun 10, 2030, 6 matches\. [^.]*Made-up Cup\. 2 patches/)
 })
