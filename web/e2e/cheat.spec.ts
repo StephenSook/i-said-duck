@@ -69,11 +69,32 @@ test('the first page does not ask for the game', async ({ page }) => {
   page.on('request', (r) => asked.push(r.url()))
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  expect(asked.filter((url) => /Cheat|duck_cheat/.test(url))).toEqual([])
+  expect(asked.filter((url) => /Peek|Cheat|duck_cheat/.test(url))).toEqual([])
 })
 
-test('on a slow phone the first button is there within the limit', async ({ browser }, info) => {
+test('leaving while the game still loads drops the round', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route('**/duck_cheat*.wasm', async (route) => { await held; await route.continue() })
+  // The page asks for this when it starts a round, so the test hears it.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'duckUnchecked', { get: () => { document.documentElement.dataset.ran = 'yes'; return false } })
+  })
+  await open(page)
+  await page.getByRole('button', { name: 'Peek', exact: true }).click()
+  await expect(page.getByText('Playing the round.')).toBeVisible()
+  await page.getByRole('main').getByRole('link', { name: 'How it works' }).click()
+  await expect(page).toHaveURL('/how')
+  const arrived = page.waitForResponse('**/duck_cheat*.wasm')
+  send()
+  await (await arrived).finished()
+  await page.waitForTimeout(500)
+  await expect(page.locator('html')).not.toHaveAttribute('data-ran')
+})
+
+test('on a slow phone the first button is there within the limit', async ({ browser, browserName }, info) => {
   test.skip(info.project.name !== 'phone', 'the slow phone')
+  test.skip(browserName !== 'chromium', 'only Chromium can be slowed down')
   const { viewport, hasTouch, isMobile, baseURL } = info.project.use
   const times: number[] = []
   for (let i = 0; i < 3; i++) {
