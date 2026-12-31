@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import file from '../../../core/cheat/round.json' with { type: 'json' }
 import init, { play } from '../../../core/cheat/pkg/duck_cheat.js'
+import { Quiet } from '../art/Quiet.tsx'
 import { Arrows } from '../map/Arrows.tsx'
 import { MapView } from '../map/MapView.tsx'
 import { sample } from '../sample.ts'
@@ -165,6 +166,7 @@ export function Cheat() {
         </>
       )}
 
+      {!done && !playing && !failed && <div className="ready mt-6"><Quiet what="seats" /></div>}
       <p className="mt-6 mb-0 max-w-[44rem] text-sm">
         This page runs the same room code as the phone apps. It signs with two test packages, p256 and sha2, because the browser's own signing does not fit that code. The phones use their own system's signing.
         There are other cheats we cannot stop, such as a coach's device that works together with one player.
