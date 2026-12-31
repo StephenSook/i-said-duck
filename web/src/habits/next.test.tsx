@@ -6,8 +6,6 @@ import { Boxes, RoundTable } from './Rounds.tsx'
 import { habitText, ourText } from './Sheet.tsx'
 import { habit, shipped, soloFiles } from './testing.ts'
 import { seasonOf } from '../source/season.ts'
-import { middle } from './cluster.ts'
-import { watchFirst } from './coach.ts'
 
 const id = 'swans-pondside-alarm'
 const render = (query = '', data = shipped()) => renderToStaticMarkup(
@@ -62,30 +60,27 @@ test('only counts with individual rounds lead to Every round', () => {
   const page = render('&later=1', data)
   expect(page).toContain('<small>rounds</small>')
   expect(page).not.toMatch(/#hb-rounds|Only the misses|Used anywhere on this map/)
-  expect(page).not.toMatch(/When: in the first 20 seconds|When: 20 to 40 seconds in|When: later than 40 seconds in/)
+  expect(page).not.toMatch(/, (in the first 20 seconds|20 to 40 seconds in|later than 40 seconds in)/)
 })
 
-test('watch picks show broad setting times only when a round has one', () => {
+test('watch picks say when in the round it was set, and only where we saw it', () => {
   const data = shipped()
   const h = data.habits.find(h => h.id === id)!
-  const picks = watchFirst(h.boxes.filter(b => b.part === 'early').map(b => ({ ...b, there: b.hit })), middle(h.spot))
-  const windows = ['s0to20', 's20to40', 'after', null] as const
-  for (const [i, pick] of picks.entries()) {
-    const box = h.boxes.find(b => b.match === pick.box.match && b.roundNumber === pick.box.roundNumber)!
-    box.window = windows[i]!
+  const early = h.boxes.filter(b => b.part === 'early')
+  const lines = () => [...render('', data).matchAll(/<li><b>([^<]+)<\/b>([^<]*)<\/li>/g)].map(m => m[1] + m[2]!)
+  for (const [window, words] of [['s0to20', 'in the first 20 seconds'], ['s20to40', '20 to 40 seconds in'], ['after', 'later than 40 seconds in']] as const) {
+    for (const b of early) b.window = window
+    const closest = lines().find(l => l.startsWith('Closest'))!, miss = lines().find(l => l.startsWith('Miss'))!
+    expect(closest).toMatch(new RegExp(`Round \\d+, ${words}$`))
+    expect(miss).toMatch(/Round \d+$/)
   }
-  const page = render('', data)
-  for (const line of ['When: in the first 20 seconds', 'When: 20 to 40 seconds in', 'When: later than 40 seconds in'])
-    expect(page).toContain(line)
-  expect(page.match(/When:/g)).toHaveLength(3)
-  expect(page).not.toMatch(/When: \d+ seconds in/)
-  const last = picks.at(-1)!.box
-  const missing = h.boxes.find(b => b.match === last.match && b.roundNumber === last.roundNumber)!
-  missing.window = 'buy'
-  expect(render('', data).match(/When:/g)).toHaveLength(3)
-  missing.window = null
+  for (const window of ['buy', null] as const) {
+    for (const b of early) b.window = window
+    expect(lines().find(l => l.startsWith('Closest'))).toMatch(/Round \d+$/)
+  }
+  for (const b of early) b.window = 's0to20'
   data.permissions = { dates: true, singleRounds: false, opponents: true, roundPairs: false }
-  expect(render('', data)).not.toContain('When:')
+  expect(render('', data)).not.toContain('in the first 20 seconds')
 })
 
 test('only the open, gone habit counts later uses anywhere, once per round', () => {

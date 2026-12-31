@@ -117,7 +117,9 @@ function Watch({ title, boxes, habit, data }: { title: string; boxes: Box[]; hab
   )
 }
 
+/** Only for a round where we saw it here. In a miss the time would belong to another spot, or to nothing. */
 function setWhen(box: Box) {
+  if (!box.hit) return ''
   if (box.window === 's0to20') return 'in the first 20 seconds'
   if (box.window === 's20to40') return '20 to 40 seconds in'
   if (box.window === 'after') return 'later than 40 seconds in'
@@ -151,7 +153,7 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
           {picks.map(({ box, why }) => {
             const timing = setWhen(box)
             return <li key={why}>
-              <b>{why}</b> {exampleLine(box, map)}{timing && ` When: ${timing}`}
+              <b>{why}</b> {exampleLine(box, map)}{timing && `, ${timing}`}
             </li>
           })}
         </ol>
