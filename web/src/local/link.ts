@@ -1,8 +1,8 @@
 import { roomKind, roomSeason } from './roomKind.ts'
-import { seatKey, storeSeat } from './liveTicket.ts'
+import { seatKey, storeSeat, updateTicket, type CoachTicket } from './liveTicket.ts'
 // One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
 // A dial can reach another tab or a live room.
-import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
+import type { ClientMsg, Role, Seat, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
 import { rememberSeal } from './seal.ts'
@@ -22,6 +22,8 @@ export const UNSURE_LOCK = 'We could not confirm your arrow. Ask the coach if it
 const CHANGED = 'The reading changed. Check it again.'
 
 export type LinkState = {
+  ticket?: CoachTicket
+  pendingCode?: Seat
   matchEnded?: boolean
   advancedFrom?: string | undefined
   mismatch: string | null
@@ -52,8 +54,8 @@ function decisionFor(view: View | null) {
   return pageOf(view)
 }
 
-export function connect({ roomId, seatCode, token, dial, remember = true }: {
-  roomId: string; seatCode?: string | undefined; token?: string | undefined; dial: Dial; remember?: boolean
+export function connect({ roomId, seatCode, token, dial, ticket, remember = true }: {
+  roomId: string; seatCode?: string | undefined; token?: string | undefined; dial: Dial; ticket?: CoachTicket; remember?: boolean
 }): RoomLink {
   const seasonId = roomSeason(roomId)
   const slot = `duck-key-${roomId}-${seasonId}`
@@ -72,8 +74,12 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   let basis = ''
   let reading: Extract<ClientMsg, { type: 'coach-reading' }> | null = null
   let welcomed = false      // the next view is the greeting, not an answer
+  // Another person's news may come first. The coach waits for the view that answers her own message.
+  let until: ((view: View) => boolean) | null = null
   let justRefused = false   // the view after a refusal must not wipe the reason
   const set = (change: Partial<LinkState>) => { state = { ...state, ...change }; for (const tell of listeners) tell() }
+
+  const seats = (event: Parameters<typeof updateTicket>[1]) => updateTicket(roomId, event, state.ticket ?? ticket)
 
   const wire = dial(roomId, {
     mismatch(season) { set({ ...JOINING, at: 'refused', mismatch: season }) },
@@ -84,7 +90,10 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
       else set({ at: 'refused', fault: 'This page has no seat yet. Type your seat code.' })
     },
     message(msg) {
-      if (msg.type === 'welcome') {
+      if (msg.type === 'new-code') {
+        if (state.role !== 'coach' || state.pendingCode !== msg.seat) return
+        set({ ...seats(msg), pendingCode: undefined, waiting: false })
+      } else if (msg.type === 'welcome') {
         if (state.role !== null && state.role !== msg.role) {
           retry = null
           reading = null
@@ -97,14 +106,14 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         const saved = !remember || (live
           ? state.role !== null || !seatCode ? state.saved : msg.role !== 'coach' && storeSeat(roomId, seatCode, msg.token)
           : keep(slot, msg.token))
-        set({ role: msg.role, fault: state.role === msg.role ? state.fault : null, saved })
+        set({ role: msg.role, pendingCode: undefined, fault: state.role === msg.role ? state.fault : null, saved })
       } else if (msg.type === 'refused') {
         if (lockSlot && state.view?.phase === 'drawing') keep(lockSlot, null)
         retry = null
         reading = null
-        rewrite = null
+        rewrite = until = null
         justRefused = true
-        set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false, advancedFrom: undefined })
+        set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false, pendingCode: undefined, advancedFrom: undefined })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const page = msg.view
         if (page.phase === 'drawing' || page.phase === 'guessing' || page.phase === 'coach-waiting')
@@ -174,10 +183,13 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
             fault = basis !== decisionFor(view) ? CHANGED : 'The room did not save that change. Try again.'
           }
         }
+        if (greeting || until?.(view)) until = null
         const words = rewrite
-        rewrite = null
-        const advancedFrom = view.phase === 'writing' && view.before ? state.advancedFrom : undefined
-        set({ view, advancedFrom, waiting: !!reading, fault, ...(greeting ? { at: 'open', editWords: undefined } : {}) })
+        if (!until) rewrite = null
+        const advancedFrom = until || view.phase === 'writing' && view.before ? state.advancedFrom : undefined
+        const list = view.phase === 'lobby' ? view : view.phase === 'writing' ? view.seats : undefined
+        const changes = live && state.role === 'coach' && list ? seats(list) : undefined
+        set({ ...changes, view, advancedFrom, waiting: !!(reading || state.pendingCode || until), fault, ...(greeting ? { at: 'open', editWords: undefined } : {}) })
         if (words && !greeting && view.phase === 'writing' && view.before) {
           send({ ...words, roundId: view.roundId })
         }
@@ -195,20 +207,26 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
     },
     lost(why, clear, matchEnded) {
       welcomed = false
-      rewrite = null
+      rewrite = until = null
       if (matchEnded) {
         outbox = []
         retry = reading = null
         basis = ''
         return set({ ...JOINING, at: 'no-room', matchEnded: true })
       }
-      set({ at: why, view: clear ? null : state.view, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null })
+      set({ at: why, pendingCode: undefined, view: clear ? null : state.view, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null })
     },
   })
 
   /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */
   function send(msg: ClientMsg) {
-    if (state.matchEnded || reading || rewrite || (state.role === 'coach' && outbox.length)) return
+    if (state.matchEnded || state.pendingCode || reading || rewrite || (state.role === 'coach' && outbox.length)) return
+    // Never replay a seat change after a drop. Someone else may have joined.
+    if (msg.type === 'new-code') {
+      if (!live || state.role !== 'coach' || state.waiting || state.at !== 'open') return
+      if (wire.send(msg) === false) return set({ at: 'left' })
+      return set({ ...seats(msg), pendingCode: msg.seat, waiting: true, fault: null })
+    }
     if (state.role === 'coach') basis = decisionFor(state.view)
     if (msg.type === 'coach-reading') {
       if (state.role !== 'coach' || state.view?.phase !== 'revealed' || state.view.now.id !== msg.roundId || state.waiting) return
@@ -244,13 +262,14 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
       return set({ held: true, fault: null, editWords })
     }
     rewrite = change
+    until = msg.type === 'pick' ? v => 'habit' in v && v.habit.id === msg.habitId : msg.type === 'seal' ? v => v.phase !== (change ? 'revealed' : 'writing') : null
     if (msg.type === 'lock' && lockSlot) retry = msg
     set({ waiting: true, fault: null, ...(change && { advancedFrom: change.roundId }) })
   }
   return {
     get: () => state, send,
     subscribe(tell) { listeners.add(tell); return () => { listeners.delete(tell) } },
-    close() { listeners.clear(); wire.close() },
+    close() { listeners.clear(); state = JOINING; wire.close() },
   }
 }
 

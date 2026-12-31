@@ -100,6 +100,52 @@ it('sends the rewrite only after the room names the new round', () => {
   expect(other.link.get().advancedFrom).toBeUndefined()
 })
 
+it('keeps the rewrite when another view of the same round comes first', () => {
+  const { link, events, sent, change, page } = coachRoom()
+  link.send({ type: 'seal', roundId: change.roundId, wording: 'Wait here.', goals: [...goals] })
+  events.message(page) // a second coach tab made a new seat code
+  expect(link.get()).toMatchObject({ waiting: true, advancedFrom: change.roundId })
+  events.message(fixture('view-writing-again'))
+  expect(sent.map(m => m.type)).toEqual(['next', 'seal'])
+  expect(link.get().advancedFrom).toBe(change.roundId)
+})
+
+it('waits for the habit it picked, also when a player joins first', () => {
+  const { link, events, greet, sent } = line()
+  const page = fixture('view-writing')
+  if (page.type !== 'view' || page.view.phase !== 'writing') throw Error('Expected writing')
+  greet('coach')
+  events.message(page)
+  link.send({ type: 'pick', habitId: 'different' })
+  events.message({ type: 'view', view: { ...page.view, seats: [1] } })
+  expect(link.get().waiting).toBe(true)
+  events.message({ type: 'view', view: { ...page.view, habit: { ...page.view.habit, id: 'different' } } })
+  expect(link.get().waiting).toBe(false)
+  link.send({ type: 'pick', habitId: 'gone' })
+  events.message({ type: 'refused', field: 'habitId', why: 'No round.', fix: 'Pick another one.' })
+  events.message(page)
+  expect(link.get().waiting).toBe(false)
+  link.send({ type: 'pick', habitId: 'different' })
+  events.lost('left')
+  greet('coach')
+  events.message(page)
+  expect(link.get().waiting).toBe(false)
+  expect(sent).toHaveLength(3)
+})
+
+it('waits until the room has the sentence, also when a player joins first', () => {
+  const { link, events, greet } = line()
+  const page = fixture('view-writing')
+  if (page.type !== 'view' || page.view.phase !== 'writing') throw Error('Expected writing')
+  greet('coach')
+  events.message(page)
+  link.send({ type: 'seal', roundId: page.view.roundId, wording: 'Wait here.', goals: [...goals] })
+  events.message({ type: 'view', view: { ...page.view, seats: [1] } })
+  expect(link.get().waiting).toBe(true)
+  events.message(fixture('view-coach-waiting'))
+  expect(link.get().waiting).toBe(false)
+})
+
 it('recognizes its own advance after a lost writing reply without resending the words', () => {
   const { link, events, greet, sent, change } = coachRoom()
   link.send({ type: 'seal', roundId: change.roundId, wording: 'Wait here.', goals: [...goals] })
