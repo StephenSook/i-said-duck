@@ -59,6 +59,15 @@ export function period(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part?: Part)
   return [when(count), eventsAndPatches(h.boxes, part), part && h.boxes.length > 0 && count.from && count.rounds > 0 && lastSeen(h.boxes, part)].filter(Boolean).join('. ')
 }
 
+export function shortPeriod(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part: Part) {
+  const count = h[part]
+  const boxes = h.boxes.filter(b => b.part === part)
+  const events = new Set(boxes.map(b => b.event).filter(Boolean))
+  if (events.size < 3) return ''
+  const patches = new Set(boxes.map(b => b.patch).filter(Boolean))
+  return `${when(count)}. ${many(events.size, 'event')}, ${many(patches.size, 'patch')}. ${lastSeen(boxes, part)}`
+}
+
 export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
   buy: 'before the round starts', s0to20: '0 to 20 seconds in', s20to40: '20 to 40 seconds in', after: '40 seconds or later',
 }

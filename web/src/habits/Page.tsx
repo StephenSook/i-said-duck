@@ -18,7 +18,7 @@ import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams, went } from './Questions.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, totalPeriod, watchTime, when } from './say.ts'
+import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
@@ -285,6 +285,9 @@ function CloseCounts({ habit, data }: { habit: Habit; data: HabitData }) {
 function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void }) {
   const { habit, early, later, narrowed } = seen
   const state = holds(habit)
+  const earlyShort = shortPeriod(seen, 'early')
+  const laterShort = look.later ? shortPeriod(seen, 'later') : ''
+  const showEvents = !!earlyShort || !!laterShort
   const earlier = data.depth?.checks?.[habit.id]?.earlier ?? data.recounts?.earlier[habit.id]
   const changed = earlier && earlier !== habit.state
   const [after, open] = useOpen<HTMLDivElement>(look, go)
@@ -310,13 +313,13 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           {early.rounds ? <>
             {look.later && <b>First</b>}
             <Big count={early} beside={look.later ? later : early} gone={look.later && later.rounds > 0 && habit.state === 'dead' && !narrowed} />
-            <p>{period(seen, 'early')}</p>
+            <p>{earlyShort || period(seen, 'early')}</p>
           </> : <p>{noFirstRounds(narrowed)}</p>}
         </div>
         {look.later ? (
           <div ref={after} tabIndex={-1} data-later={`${later.hits}/${later.rounds}`}>
             {guess && !narrowed && <div className="text-base">Your guess: {guess}</div>}
-            {later.rounds ? <><b>Later</b><Big count={later} beside={early} /><p>{period(seen, 'later')}</p></> : <p>{narrowed ? 'No later rounds fit these filters.' : 'No later matches yet.'}</p>}
+            {later.rounds ? <><b>Later</b><Big count={later} beside={early} /><p>{laterShort || period(seen, 'later')}</p></> : <p>{narrowed ? 'No later rounds fit these filters.' : 'No later matches yet.'}</p>}
           </div>
         ) : (
           <div className="grid content-start gap-2">
@@ -324,6 +327,11 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
             {practise || <p>Do they still do it?</p>}
           </div>
         )}
+        {showEvents && <details className="col-span-2 text-base">
+          <summary className="min-h-12 cursor-pointer py-3 font-bold">Events and patches</summary>
+          <p className="m-0">First matches: {period(seen, 'early')}</p>
+          {look.later && later.rounds > 0 && <p className="m-0">Later matches: {period(seen, 'later')}</p>}
+        </details>}
       </div>
       <div className="flex flex-wrap justify-between gap-2">
         <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
