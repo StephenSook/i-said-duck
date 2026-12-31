@@ -32,7 +32,10 @@ export function viewFor(role: Role, { shown: kept, ...rest }: RoomState, rounds:
   }
   if (phase === 'writing') {
     if (!coach) return { phase: 'waiting-for-coach' }
-    return { phase, roundId: now.id, scene: now.record!.scene, notes: roundOf(state).notes, habit: earlyOnly(state.habit!), before: lastNew(state.shown) }
+    return {
+      phase, roundId: now.id, scene: now.record!.scene, notes: roundOf(state).notes, habit: earlyOnly(state.habit!), before: lastNew(state.shown),
+      seats: state.seats.filter((s) => s.joined).map((s) => s.seat), ...(!state.shown.length && { habits: rounds.habits.map(earlyOnly) }),
+    }
   }
   const round = roundOf(state)
   if (coach) {

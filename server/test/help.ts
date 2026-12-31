@@ -94,6 +94,14 @@ export class Phone {
   }
 }
 
+/** Asks for a new code and gives back the one that came. */
+export async function newCode(coach: Phone, seat: Seat): Promise<string> {
+  await coach.sync()
+  coach.send({ type: 'new-code', seat })
+  const came = (await coach.sync()).filter((m) => m.type === 'new-code')
+  if (came.length !== 1 || came[0]!.seat !== seat) throw new Error(`no new code: ${JSON.stringify(came)}`)
+  return came[0]!.code
+}
 export type Table = { room: RoomCreated; stub: DurableObjectStub<Room>; coach: Phone; screen: Phone; players: Phone[] }
 export const makeRoom = async () => (await (await web('/api/rooms', { method: 'POST' })).json()) as RoomCreated
 export async function sitDown(): Promise<Table> {
