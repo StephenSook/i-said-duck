@@ -36,7 +36,6 @@ const id: Check = v => typeof v === 'string' && text(v) && /^[\w-]{1,96}$/.test(
 const day: Check = v => typeof v === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(v)
   && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
 const countDay: Check = v => v === '' || day(v)
-export const lastMatch = dictionary(fields({ date: day, agentPlayed: flag }))
 const countFields = fields<Count>({ hits: n, rounds: n, series: n, from: countDay, to: countDay })
 const count: Check = v => {
   if (!countFields(v)) return false
@@ -233,7 +232,7 @@ const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 0, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
   // examplesFor checks the two optional choices against the playable rounds after joining the files.
-  season: withAny(season, { clipIndex, ownTeam: text, tests, permissions, lastMatch, secondHabit: () => true, ownHabits: () => true }),
+  season: withAny(season, { clipIndex, ownTeam: text, tests, permissions, lastMatch: () => true, secondHabit: () => true, ownHabits: () => true }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: (v: unknown) => fields(search)(v) || fields({ ...search, depth })(v),

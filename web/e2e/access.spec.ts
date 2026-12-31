@@ -502,7 +502,7 @@ test('map and words do not compete with the answer', async ({ page: p }) => {
 test('expanded habits and match dates keep a place in the list', async ({ page: p }) => {
   const season = files().season
   const habits = Array.from({ length: 10 }, (_, i) => habit(Array.from({ length: 8 }, () => [8, 12]), [[6, 12]], { id: 'h' + i, team: 'Team ' + i }))
-  await p.route('**/assets/habits-*.json', r => r.fulfill({ json: { ...season, madeUp: true, habits } }))
+  await p.route('**/assets/habits-*.json', r => r.fulfill({ json: { ...season, lastMatch: undefined, madeUp: true, habits } }))
   await p.goto('/habits?habit=h0')
   await tab(p, p.locator('.hb-matches > summary'))
   await p.keyboard.press('Enter')

@@ -4,7 +4,6 @@ import type { PracticeRecord } from '../content.ts'
 import type { World } from '../map/route.ts'
 import type { Depth, Permissions } from './depth.ts'
 import { examplesFor, type Picks } from '../source/examples.ts'
-import { lastMatch, requireValid } from '../source/fields.ts'
 import { countOf } from './count.ts'
 
 export type Kind = 'device' | 'recon' | 'smoke' | 'stall' | 'flash'
@@ -51,12 +50,12 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
   if (typeof madeUp !== 'boolean' || [season, answers, weapons, tried, maps, ...maps.maps].some(f => f.madeUp !== madeUp)) throw new Error('The season files do not match.')
   const habits = [...pond.habits, ...season.habits]
   if (season.lastMatch !== undefined) {
-    requireValid(lastMatch(season.lastMatch))
-    const byId = new Map(habits.map(h => [h.id, h]))
-    for (const [id, match] of Object.entries(season.lastMatch)) {
-      const habit = byId.get(id)
-      requireValid(habit && season.permissions?.dates !== false && match.date >= habit.later.to)
-    }
+    const good = !!season.lastMatch && !Array.isArray(season.lastMatch) && Object.entries(season.lastMatch).every(([id, match]) => {
+      const habit = habits.find(h => h.id === id)
+      return habit && season.permissions?.dates !== false && Object.keys(match).length === 2 && typeof match.agentPlayed === 'boolean'
+        && match.date >= habit.later.to && Number.isFinite(Date.parse(match.date)) && new Date(match.date).toISOString().slice(0, 10) === match.date
+    })
+    if (!good) throw new Error('The season files do not match.')
   }
   for (const h of habits) {
     if (season.permissions?.singleRounds === false) {

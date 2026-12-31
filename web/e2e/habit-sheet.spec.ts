@@ -38,7 +38,7 @@ test('the last match waits for the keyboard reveal and fits on the card', async 
     await page.setViewportSize({ width, height: 768 })
     await open(page, '?habit=lanterns-courtyard-defence-trapwire')
     const card = page.getByRole('region', { name: 'The habit', exact: true })
-    const line = card.getByText(/They did not play Cypher in their last match on Courtyard/)
+    const line = card.getByText(/They did not play Cypher in the last match we have on Courtyard/)
     await expect(line).toHaveCount(0)
     const before = (await card.boundingBox())!.height
     await enter(card.getByRole('button', { name: 'Open the later match' }))

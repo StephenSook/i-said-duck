@@ -19,14 +19,7 @@ export function watchTime(seconds: number) {
 }
 
 export const rate = (c: Count) => !c.from ? many(c.hits, 'round') : `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
-export const day = (iso: string, year = true, month: 'short' | 'long' = 'short') => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month, day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
-
-export function lastMatchLine(h: Habit, data: HabitData) {
-  const match = data.lastMatch?.[h.id]
-  if (!match || data.permissions?.dates === false) return ''
-  const where = `${nice(h.agent)} in their last match on ${nice(h.map)}, ${day(match.date, true, 'long')}`
-  return match.agentPlayed ? `They played ${where}.` : `They did not play ${where}, so this may not come up.`
-}
+export const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
 
 // Both pages that print it put the count beside it.
 // noinspection RateWithoutCount

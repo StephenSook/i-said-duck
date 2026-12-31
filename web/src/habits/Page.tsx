@@ -18,11 +18,19 @@ import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, firstNote, held, holds, kept, lastDate, lastMatchLine, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, went, when } from './say.ts'
+import { WINDOW, answerLine, day, empty, eventsAndPatches, firstNote, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, went, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
 const FEW = 8   // habits in the list before "Show all"
+
+/** Our data does not hold every match, so this never says "their last match". */
+function lastMatchLine(h: Habit, data: HabitData) {
+  const match = data.lastMatch?.[h.id]
+  if (!match || data.permissions?.dates === false) return ''
+  const where = `${nice(h.agent)} in the last match we have on ${nice(h.map)}, ${day(match.date)}`
+  return match.agentPlayed ? `They played ${where}.` : `They did not play ${where}, so this may not come up.`
+}
 
 export function Page({ data }: { data: HabitData }) {
   const [query, setQuery] = useSearchParams()

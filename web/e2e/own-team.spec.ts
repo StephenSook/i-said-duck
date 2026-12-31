@@ -146,7 +146,7 @@ test('a small sample that never did it still shows the other teams', async ({ pa
 test('only our four surest habits are reachable, each in one press', async ({ page }) => {
   const season = files().season
   const habits = season.habits.filter(h => h.side === 'defence').map(h => ({ ...h, team: 'Teapots' }))
-  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, habits } }))
+  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, lastMatch: undefined, habits } }))
   await page.goto('/habits?view=us')
   const other = page.getByRole('navigation', { name: 'More of our habits' }).getByRole('button')
   await expect(other).toHaveText(['Spycam, Rooftops, defence', 'Trapwire, Courtyard, defence', 'Alarmbot, Rooftops, defence'])
