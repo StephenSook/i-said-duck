@@ -75,6 +75,31 @@ describe('a new code for one seat', () => {
     await expect(again(t, { seatCode: lost })).rejects.toThrow('does not open this room')
     expect((await again(t, { seatCode: code })).role).toBe(3)
   })
+  it('uses a fresh code when the reply is lost on the coach line', async () => {
+    const t = await sitDown()
+    const old = t.players[2]!
+    const heard = t.coach.heard.length
+    const lost = await inside(t, (room, ctx) => {
+      const ws = ctx.getWebSockets().find((s) => (s as unknown as Line).deserializeAttachment().role === 'coach')!
+      const send = room.send as (target: WebSocket, msg: unknown) => void
+      room.send = (target: WebSocket, msg: unknown) => {
+        if (target === ws && (msg as { type?: string }).type === 'new-code') ws.close(1000, 'Line dropped.')
+        send(target, msg)
+      }
+      ;(room.webSocketMessage as (ws: WebSocket, raw: string) => void)(ws, JSON.stringify({ type: 'new-code', seat: 3 }))
+      return (room.saved as unknown as { keys: { seats: Record<Seat, { code?: string }> } }).keys.seats[3].code!
+    })
+    await expect.poll(() => t.coach.closed).toBe(1000)
+    expect(t.coach.heard.slice(heard).join()).not.toContain('"type":"new-code"')
+    await evictDurableObject(t.stub, { webSockets: 'close' })
+    const coach = await again(t, { token: t.coach.token })
+    const code = await newCode(coach, 3)
+    expect(code).not.toBe(lost)
+    await expect(again(t, { seatCode: lost })).rejects.toThrow('does not open this room')
+    await expect(again(t, { seatCode: t.room.seatCodes[2]! })).rejects.toThrow('does not open this room')
+    await expect(again(t, { token: old.token })).rejects.toThrow('does not open this room')
+    expect((await again(t, { seatCode: code })).role).toBe(3)
+  })
   it('ends a new phone too, when the coach asks once more', async () => {
     const t = await sitDown()
     const first = await newCode(t.coach, 3)
@@ -132,6 +157,31 @@ describe('the old phone stays out', () => {
     expect(await inside(t, (room) => (room.saved as unknown as { keys: { seats: Record<Seat, { proven: boolean }> } }).keys.seats[3].proven)).toBe(false)
     const now = phone ?? await again(t, { seatCode: code })
     expect((await now.ask({ type: 'lock', roundId: 'round-1', draft: arrow(3, { leaveAt: 4 }) })).view).toMatchObject({ mine: { leaveAt: 4 } })
+  })
+  it('keeps an old saved arrow when its seat gets a new code', async () => {
+    const t = await sitDown()
+    await startRound(t)
+    const old = t.players[2]!
+    await lock(t, 3)
+    await old.ask({ type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'chose-it' } })
+    await inside(t, (room, ctx) => {
+      const saved = room.saved as unknown as { keys: { seats: Record<Seat, { token: string | null; proven: boolean; code?: string }> } }
+      for (const seat of SEATS) delete saved.keys.seats[seat].code
+      ctx.storage.kv.put('room', room.saved)
+    })
+    await evictDurableObject(t.stub)
+    const coach = await again(t, { token: t.coach.token })
+    const code = await newCode(coach, 3)
+    await evictDurableObject(t.stub, { webSockets: 'close' })
+    const back = await again(t, { token: t.coach.token })
+    const view = await back.now()
+    expect(view).toMatchObject({ phase: 'coach-waiting', lockedCount: 1, reasonCount: 1 })
+    expect(JSON.stringify(view)).not.toContain(JSON.stringify(arrow(3)))
+    expect(JSON.stringify(view)).not.toContain(JSON.stringify({ word: 'clear', basis: 'chose-it' }))
+    await expect(again(t, { seatCode: t.room.seatCodes[2]! })).rejects.toThrow('does not open this room')
+    await expect(again(t, { token: old.token })).rejects.toThrow('does not open this room')
+    expect((await again(t, { seatCode: code })).role).toBe(3)
+    expect(await back.now()).toMatchObject({ phase: 'coach-waiting', lockedCount: 1, reasonCount: 1 })
   })
 })
 
@@ -259,6 +309,17 @@ describe('who is in, on the page where the coach writes', () => {
     expect(await seats(await Phone.join(room.roomId, { token: room.coachToken }))).toEqual([1, 2]) // a reload
     expect(await screen.sync()).toEqual([])
     for (const phone of [screen, second]) expect(phone.heard.slice(-1).join()).not.toMatch(/"seats"/)
+  })
+  it('keeps a disconnected player in the writing seats and lets them return with their key', async () => {
+    const t = await sitDown()
+    await t.coach.ask({ type: 'pick', habitId: HABIT.id })
+    const player = t.players[2]!
+    await inside(t, (_room, ctx) => lineOf(ctx, 3).close(1000, 'Line dropped.'))
+    await expect.poll(() => player.closed).toBe(1000)
+    await evictDurableObject(t.stub, { webSockets: 'close' })
+    const coach = await again(t, { token: t.coach.token })
+    expect(await seats(coach)).toContain(3)
+    expect((await again(t, { token: player.token })).role).toBe(3)
   })
   it('keeps the habits until a round has been shown, and never their later counts', async () => {
     const t = await sitDown()
