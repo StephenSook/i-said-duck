@@ -57,7 +57,7 @@ export function How() {
       <p className="mt-4 mb-0 text-xl font-bold">The coach writes one sentence. Players draw where they would go, then compare paths.</p>
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
-          const result = seat === 1 && selected?.tests?.arrows ? undefined : RESULTS[seat]
+          const result = RESULTS[seat]
           return (
             <section key={ask}>
               <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
