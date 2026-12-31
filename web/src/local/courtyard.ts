@@ -22,7 +22,7 @@ const rooftops = {
 } as unknown as Content
 
 export const examples = selected?.examples ?? [madeUp, rooftops]
-const all = selected ? examples : [...examples, courtyard]
+export const practiceMaps = selected ? examples : [...examples, courtyard]
 
 // Two teams can share one map. Visit each playable habit once before starting over.
 const secondId = selected ? selected.data.secondHabit : choices.secondHabit
@@ -38,5 +38,5 @@ export function anotherHabit(current: string, maps = examples, named = maps === 
 }
 
 export function practice(habitId?: string | null, sceneId?: string) {
-  return exampleFor(all, habitId, sceneId)
+  return exampleFor(practiceMaps, habitId, sceneId)
 }

@@ -1,27 +1,13 @@
 import type { Shown } from '@duck/contracts'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { localDate } from '../local/library.ts'
 import { CARD_USE } from '../ui/words.ts'
-import { cardFor, jobs, markText, loadCards, marks, note, saveCard, chatEnding, type SavedCard } from './cards.ts'
+import { cardFor, cardsForHabit, jobs, markText, marks, note, useCards, chatEnding, type SavedCard } from './cards.ts'
 
-function useCards() {
-  const [cards, setCards] = useState(loadCards)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    const refresh = () => setCards(loadCards())
-    window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
-  }, [])
-  function update(card: SavedCard, remove = false) {
-    setFailed(!saveCard(card, remove))
-    setCards(loadCards())
-  }
-  const fault = failed || !cards ? <p className="fault m-0" role="alert">This browser could not read or save the cards.</p> : null
-  return { cards: cards ?? [], update, fault }
-}
+const fault = <p className="fault m-0" role="alert">This browser could not read or save the cards.</p>
 
 function Marks({ card, book }: { card: SavedCard; book: ReturnType<typeof useCards> }) {
-  const history = book.cards.filter(c => c.habit === card.habit && c.madeUp === card.madeUp && (c.mark || c.job))
+  const history = cardsForHabit(book.cards, card).filter(c => c.mark || c.job)
     .sort((a, b) => (a.marked ?? a.saved).localeCompare(b.marked ?? b.saved))
   return <div className="grid gap-2">
     <b>After the match</b>
@@ -53,7 +39,7 @@ export function useTeamCard(shown: Shown, line: string, solo: boolean, done: str
         <button type="button" className="toggle" onClick={() => book.update({ ...draft, done, saved: new Date().toISOString() })}>Save this card</button>
         <span className="text-base">Open it after the match in Coach room on this browser. Leave names out.</span>
       </div>}
-      {book.fault}
+      {book.fault && fault}
     </div>,
   }
 }
@@ -80,11 +66,17 @@ function Reopened({ card, book }: { card: SavedCard; book: ReturnType<typeof use
   </details>
 }
 
-export function SavedCards() {
+export function SavedCards({ expanded = false }: { expanded?: boolean }) {
   const book = useCards()
-  return <details className="card codes print:hidden">
-    <summary>Saved cards</summary>
-    {book.fault}
+  const summary = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!expanded) return
+    summary.current?.focus()
+    summary.current?.scrollIntoView({ block: 'start' })
+  }, [expanded])
+  return <details id="saved-cards" className="card codes print:hidden" open={expanded}>
+    <summary ref={summary}>Saved cards</summary>
+    {book.fault && fault}
     {!book.fault && !book.cards.length && <p className="m-0">No cards saved in this browser.</p>}
     {book.cards.toSorted((a, b) => b.saved.localeCompare(a.saved)).map(c => <Reopened key={c.id} card={c} book={book} />)}
   </details>
