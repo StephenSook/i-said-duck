@@ -4,30 +4,31 @@ I worked outside Air because this task was assigned to Codex in a local copy.
 
 ## Task
 
-Prepare the web screens for issue 134. Leave the server and shared contract to the teammate. All room examples use `madeUp: true`.
+Match the website to the room's new seat code messages. Test a phone change in seat 2 against the local room server. All examples use `madeUp: true`.
 
 ## Changes
 
-- Joined seats have "New code" when the live view includes seats. The question starts on "Keep it". The reply supplies the new invite and QR.
-- The coach can see late joins and reopen seats while writing, waiting or reviewing a round. Older replies keep the existing choices after the lobby.
-- The first writing view can supply "Change habit". The existing draft stays with its round and habit.
-- A seat change cannot wait in the offline queue. The coach ticket keeps its original expiry. Habit choices stay out of storage. The browser privacy text still fits.
-- A fresh invite already wins over an old key on the same phone. I tested that path and left it unchanged.
+- The coach asks for one seat. Only the matching private reply on that room's line changes the code. A view cannot end the wait.
+- The button says "Waiting for code" until the reply. After a drop, reconnect and press again. The site never sends the request again on its own.
+- The QR, Open link and code to read aloud use the same replacement. The ticket keeps its expiry. Only replacements show the long spoken code in a live room.
+- A blank lobby code uses an unused replacement saved here. Without one, the coach gets "New code" and no broken invite.
+- Writing uses the seat numbers and shows "Change habit" when the room sends choices. An older writing view still works. Waiting and reveal use the last list and say "Joined before" or "May be taken".
+- The live test uses a separate browser for the old phone so its saved key cannot answer the old invite test.
 
-## Checks
+## Checks on the merged room code
 
-- Test first. On the old code the lobby lacked the button and two presses sent two messages. Both tests now pass. Another test caught an old invite returning to storage after a rejoin. That passes too.
-- `pnpm test` passed with 2,128 Vitest tests passing, one skipped and 55 Node tests passing. Screen tests use fake replies.
-- Type checks, lint, build, release, art, facts, words, look, test routes, scenes, leak scan and `git diff --check` passed separately. I ran the TypeScript check scripts with `node --import tsx` where needed.
-- Measured compressed bytes before and after with the same size script. First button 139,701 to 139,702. Drawing 19,712 to 19,712.
+- Test first. Five Vitest checks failed on the draft. They caught a second send, a stuck wait, incorrect seat numbers, a dead invite and missing later controls. A separate check failed on the one-habit example before the fix.
+- All 61 tests in the three edited Vitest files passed. They include parsed messages and rendered invites in the lobby, writing, waiting and reveal.
+- `pnpm check` stopped at the sandbox's denial of the local tsx pipe. Release and art checks passed before it stopped. The separate server test workers could not bind to localhost.
+- `pnpm test` passed with 2,165 Vitest tests and 56 Node tests. One Vitest test was skipped. Type checks, lint, test routes, facts, words, look, scenes, leak scan and `git diff --check` passed separately. I used `node --import tsx` for scripts that required it.
+- `pnpm build` passed. I measured 139,725 compressed bytes before the first button and 19,741 for drawing with `scripts/check_size.ts`. Neither limit changed.
 
-## Limits
+## Not checked
 
-- The current parser accepted a lobby and an older writing reply. It rejected writing with either new field. Rebuild the web app with issue 134 before testing live. I did not check key revocation or locked arrow retention on the server.
-- The sandbox blocked the local pipe in `pnpm check` and the preview port in `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line new-seat.spec.ts`. Approval requests failed. The separate server suite did not run.
-- Playwright listed six cases but ran none. Keyboard focus, reduced motion, widths of 320, 390, 768 and 1366 pixels, and same-tab reentry still need browser checks.
+- I tried only `new-seat.spec.ts` and `new-seat-live.spec.ts` with `E2E_PORT=4710`, using `LIVE=1` and the laptop project for the latter. The sandbox blocked the local servers. Approval requests failed. Playwright listed six simulated cases and one live case. None ran.
+- Live phone removal, rejection of the old invite, joining with the new invite, closing and reopening the browser, keyboard focus, reduced motion and widths of 320, 390, 768 and 1366 pixels still need browser checks. No deployment or real phone test.
 
-## After the agent
+## Earlier draft review
 
 We read the whole change, ran the browser tests that it could not run, and changed two things.
 
@@ -36,7 +37,7 @@ We read the whole change, ran the browser tests that it could not run, and chang
 
 Then the new tests passed on a laptop and a phone size, and the outage tests passed with a live room.
 
-This stays unmerged until the server part of issue 134 is there. The first page already gets the seats today, so the button would show there and be refused.
+The draft waited for the server part of issue 134. The changes above use that contract.
 
 Commits: fdcd20c92f60, e7053210636b, e303c33642ef
 

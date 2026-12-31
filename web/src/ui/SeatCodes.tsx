@@ -1,4 +1,5 @@
-import type { RoomCreated, Seat } from '@duck/contracts'
+import type { CoachTicket } from '../local/liveTicket.ts'
+import type { Seat } from '@duck/contracts'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import qrcode from 'qrcode-generator'
 import { roomKind } from '../local/roomKind.ts'
@@ -16,14 +17,14 @@ export function Qr({ text, label }: { text: string; label: string }) {
 }
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
-export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback, limit = false, trying = false, disabled, onNewCode }: {
-  ticket: RoomCreated; joined: Seat[] | null; uncertain?: boolean; fallback?: ReactNode; limit?: boolean; trying?: boolean
+export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback, limit = false, trying = false, disabled, pendingCode, onNewCode }: {
+  ticket: CoachTicket; pendingCode?: Seat; joined: Seat[] | null; uncertain?: boolean; fallback?: ReactNode; limit?: boolean; trying?: boolean
   disabled?: boolean; onNewCode?: ((seat: Seat) => void) | undefined
 }) {
   const live = roomKind(ticket.roomId) === 'live'
   const question = useId()
   const [asking, setAsking] = useState<Seat | null>(null)
-  if (asking && (disabled || !onNewCode || !joined?.includes(asking))) setAsking(null)
+  if (asking && (disabled || !onNewCode)) setAsking(null)
   const active = useRef('')
   const reopening = useRef<Seat | null>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -40,20 +41,22 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
       </>}
       <ul ref={list} tabIndex={-1} className="doors" data-live={live}>
         {doors.map(({ page, name, code, taken }, i) => {
+          const seat = (i + 1) as Seat
+          const invite = page === 'play' ? ticket.invites?.[seat] : undefined
+          const status = uncertain && onNewCode ? 'Joined before' : 'Joined'
           const link = inviteLink(page, ticket.roomId, code)
           return (
             <li key={name}>
               <b>{name}</b>
-              {taken ? <>
-                <span className="door-taken" tabIndex={-1} aria-label={name + ' joined'} ref={node => {
+              {taken ? (
+                <span className="door-taken" tabIndex={-1} aria-label={name + ' ' + status.toLowerCase()} ref={node => {
                   if (node && active.current === name && document.activeElement === document.body) {
                     active.current = ''
                     node.focus()
                   }
-                }}>Joined</span>
-                {onNewCode && <button type="button" className="toggle" disabled={disabled} aria-haspopup="dialog"
-                  onClick={e => { e.currentTarget.focus(); setAsking((i + 1) as Seat) }}>New code</button>}
-              </> : live && page === 'play' && uncertain && !shown.includes(name) ? (
+                }}>{status}</span>
+              ) : invite === 'missing' || pendingCode === seat ? null
+                : live && page === 'play' && uncertain && invite !== 'new' && !shown.includes(name) ? (
                 <>
                   <span>May be taken</span>
                   <button type="button" className="toggle" onClick={() => setShown([...shown, name])}>Show it anyway</button>
@@ -61,7 +64,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
               ) : (
                 <>
                   <Qr text={link} label={`Code for ${name}`} />
-                  {!live && <span className="door-code">{ticket.roomId}-{code}</span>}
+                  {(!live || invite === 'new') && <span className="door-code wrap-anywhere">{ticket.roomId}{live ? '.' : '-'}{code}</span>}
                   <a ref={node => {
                     if (node && reopening.current === i + 1) {
                       reopening.current = null
@@ -70,6 +73,8 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
                   }} onFocus={() => { active.current = name }} className="toggle w-full" href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
                 </>
               )}
+              {onNewCode && page === 'play' && <button type="button" className="toggle" disabled={disabled} aria-haspopup="dialog"
+                onClick={e => { e.currentTarget.focus(); setAsking(seat) }}>{pendingCode === seat ? 'Waiting for code' : 'New code'}</button>}
             </li>
           )
         })}
