@@ -1,6 +1,7 @@
 {
   "about": "Every number, tool, quote and promise in README.md, JUDGES.md and AI_SHOWCASE.md, each with its proof. scripts/check_facts.ts reads it. No match counts live here.",
   "facts": [
+    {"id": "site", "kind": "link", "say": "https://i-said-duck.stephensookra.workers.dev", "proof": [{"file": "web/site.json", "find": "https://i-said-duck.stephensookra.workers.dev"}]},
     {"id": "habit-map", "kind": "link", "say": "https://i-said-duck.stephensookra.workers.dev/habits", "proof": [{"file": "web/site.json", "find": "https://i-said-duck.stephensookra.workers.dev"}, {"file": "web/src/main.tsx", "find": "'/habits': page("}]},
     {"id": "map-recon", "kind": "link", "say": "https://i-said-duck.stephensookra.workers.dev/habits?team=Lanterns&map=courtyard&side=defence&ability=recon-bolt", "proof": [{"file": "web/src/habits/Page.tsx", "find": "Stands here to use it"}]},
     {"id": "map-operator", "kind": "link", "say": "https://i-said-duck.stephensookra.workers.dev/habits?ability=Operator&side=defence", "proof": [{"file": "web/e2e/habits.spec.ts", "test": "the Operator and the Odin say how often, how kept and who, without a name"}]},
