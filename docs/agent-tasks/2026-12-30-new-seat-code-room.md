@@ -18,6 +18,8 @@ Asked, from Pravin: items 1 and 2 of issue 134. The coach can make one new code 
 - Twenty faults were planted, one for each rule, and all twenty were caught: NC1 to NC20 in `server/plants/list.ts`. Four older faults in the lines that changed (S3, V1, V2, V8) were planted again and caught. The other older faults still fit the code. They were not planted again.
 - The runs of faults stopped three times before that. Once the tests of an unchanged copy ran out of time, once NC10 did not compile and was fixed, and once the computer was low on memory.
 
+- The first push was refused: the drawing page was 19833 bytes, and our own limit is 19800. The practice room now shares its answer for `new-code`, and a wrapper in `parse.ts` that did nothing is gone. The page is 19798 bytes, and the limit did not move.
+
 **What an app or page from before this change does**
 - Player, on the web or either phone app: nothing breaks. The replaced phone says that the seat is open elsewhere, and its key and code are refused after that.
 - Coach in an installed phone app: the writing page still works, without the new list. There is no button for a new code. If another page of the same coach makes one in the lobby, the app cannot read the lobby while that seat is empty. It tries once more, then says "Could not read the room. Join again."
@@ -26,4 +28,4 @@ Asked, from Pravin: items 1 and 2 of issue 134. The coach can make one new code 
 
 **Not checked:** no real phone was used, no person has reviewed the code, and nothing was deployed. The Rust copy of the contract in `core/` does not know the new messages. No app or page uses it for a live room.
 
-Commits: 93bc09436d34, 296c7b0d961a, 22f2cf5ff471, c321c9a2d109
+Commits: 93bc09436d34, 296c7b0d961a, 22f2cf5ff471, c321c9a2d109, fc3be1f9047c
