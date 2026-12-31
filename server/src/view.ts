@@ -26,9 +26,10 @@ export function viewFor(role: Role, { shown: kept, ...rest }: RoomState, rounds:
     const shown = state.shown.at(-1)!
     const older = state.shown.slice(0, -1)
     const before = lastNew(older)
-    // Only this room's own repeat of the words in `before`. Anything else would compare two different sentences.
-    const control = before && shown.kind === 'new-words' ? older.findLast((s) => s.kind === 'same-words' && sameWords(s.wording, before.wording)) : null
-    return { phase, now: shown, before, control: control ?? null }
+    // Only this room's own repeat of the words in `before`, and only one that came after it. The last round is that repeat or there is none.
+    const last = older.at(-1)
+    const control = before && last && shown.kind === 'new-words' && last.kind === 'same-words' && sameWords(last.wording, before.wording) ? last : null
+    return { phase, now: shown, before, control }
   }
   if (phase === 'writing') {
     if (!coach) return { phase: 'waiting-for-coach' }

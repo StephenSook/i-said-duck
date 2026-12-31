@@ -135,6 +135,10 @@ describe('comparing rounds', () => {
     const seen = await sayInTurn(['Go left.', 'Go left.', 'Go right.', 'Go back.'])
     expect(seen[3]).toMatchObject({ before: { id: 'round-3' }, control: null })
   })
+  it('a repeat from before the words came back is not the control', async () => {
+    const seen = await sayInTurn(['Go left.', 'Go left.', 'Go right.', 'Go left.', 'Go back.'])
+    expect(seen[4]).toMatchObject({ before: { id: 'round-4' }, control: null })
+  })
 })
 
 describe('an answer is kept', () => {
