@@ -28,8 +28,9 @@ I worked outside JetBrains Air because this task ran through the repository agen
 
 - We read the whole change and kept it as it was.
 - Codex read the change and found one fault. On Android the join page took the place of the practice, so "Back" lost a word that was chosen but not sent. The practice now waits underneath until a room is joined. The new test failed on the old code and passes now.
-- Greptile found that an Android replay went on behind the join page and could keep the phone buzzing. It stops now and keeps its place, on both phones. The Android test failed without the fix.
+- Greptile found that an Android replay went on behind the join page and could keep the phone buzzing. It stops now and keeps its place, on both phones. The test on each phone failed without the fix.
+- Codex found the same for dictation: a coach who opened the join page while speaking left the microphone on behind it. It stops now, on both phones. The Android test failed without the fix. The iPhone simulator has no dictation, so that part is read, not run.
 - The tests open the join page and come back. They do not join a room from a practice.
 - The iPhone tests on a simulator found one old test beside it. It still asked for a time on a round that is too close to call. The app has given no time there since an earlier change, so we fixed the test.
 
-Commits: d38a45f6798d, 3e4854f04cb4, ebeea9513ce4, a0ff67be3843, 7ee681dc239e
+Commits: d38a45f6798d, 3e4854f04cb4, ebeea9513ce4, a0ff67be3843, 7ee681dc239e, 5908bd9d2aa6

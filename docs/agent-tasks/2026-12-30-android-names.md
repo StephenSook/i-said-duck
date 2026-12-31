@@ -25,7 +25,7 @@ Junie wrote the check outside JetBrains Air and stopped before its record. We wr
 
 - We took the words off the reveal slider. The check failed with "control 559 has no spoken words". We put them back.
 - With Junie's slider the check failed with "399.0 by 44.0 dp touch area, under 48 dp". With ours it passed.
-- All Android tests passed: 340 cases in the app, plus the room tests, the nearby tests and the release lint.
+- All Android tests passed: 341 cases in the app, plus the room tests, the nearby tests and the release lint.
 
 ## Not checked
 
