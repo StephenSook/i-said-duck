@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -164,7 +165,8 @@ private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
         val taken = seats?.contains(number) == true && coach.state.status == Status.Online
         val unsure = seats == null && selected != number && ticket.mayBeTaken(seat)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(if (taken) "Seat $number taken" else if (unsure) "Seat $number may be taken" else "Seat $number")
+            Text(if (taken) "Seat $number taken" else if (unsure) "Seat $number may be taken" else "Seat $number",
+                Modifier.align(Alignment.CenterVertically))
             QuietButton(if (pending) "Sending" else "New code",
                 spoken = if (pending) "Sending for seat $number" else "New code for seat $number", enabled = coach.ready) {
                 asking = number
