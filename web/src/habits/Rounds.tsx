@@ -84,8 +84,7 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
         {miss && <Watch title={miss.there ? 'At another time' : 'Without it'} boxes={[miss]} habit={habit} data={data} />}
       </div>
       {picks.length ? <details className="hb-fold">
-        <summary>Watch these rounds first</summary>
-        <p className="m-0">Take a clear example, a miss, a different opponent, then the newest round left.</p>
+        <summary>Watch {picks.length > 1 && 'these '}{many(picks.length, 'round')} first, out of {boxes.length.toLocaleString('en-US')}</summary>
         <ol className="grid list-decimal gap-2 pl-6">
           {picks.map(({ box, why }) => <li key={why}>
             <b>{why}</b> {exampleLine(box, map)}
@@ -99,14 +98,17 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
 }
 
 /** One box for each round. Press one to see which round it was. */
-export function Boxes({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+type RoundList = { boxes: Box[]; map: string; data: HabitData; misses: boolean }
+
+export function Boxes({ boxes, map, data, misses }: RoundList) {
   const [open, setOpen] = useState('')
   const { all, expand, close, list: root } = useMore(`[data-match]:nth-child(${SHOWN + 1}) button`)
-  const groups = group(boxes)
+  const groups = group(boxes).filter(([, list]) => !misses || list.some(b => !b.hit))
   const shown = all ? groups : groups.slice(0, SHOWN)
   const [first, ...rest] = shown.map(([key, list]) => (
-    <Match key={key} name={key} list={list} map={map} data={data} open={open} onOpen={setOpen} />
+    <Match key={key} name={key} boxes={list} misses={misses} map={map} data={data} open={open} onOpen={setOpen} />
   ))
+  if (!first) return <p className="m-0">No misses.</p>
   return (
     <div ref={root} onKeyDown={close}>
       {first}
@@ -119,14 +121,15 @@ export function Boxes({ boxes, map, data }: { boxes: Box[]; map: string; data: H
   )
 }
 
-function Match({ name, list, map, data, open, onOpen }: { name: string; list: Box[]; map: string; data: HabitData; open: string; onOpen: (key: string) => void }) {
+function Match({ name, boxes, misses, map, data, open, onOpen }: RoundList & { name: string; open: string; onOpen: (key: string) => void }) {
+  const list = misses ? boxes.filter(b => !b.hit) : boxes
   const row = useRef<HTMLDivElement>(null)
   const [stop, setStop] = useState(0)
   const first = list[0]!
   const picked = list.findIndex((_, i) => open === `${name} ${i}`)
   const line = picked >= 0 ? boxLine(list[picked]!, map, data) : null
-  const count = countOf(list, first.part)
-  const title = [first.opponent && `Against ${first.opponent}`, span(count), eventsAndPatches(list)].filter(Boolean).join(', ')
+  const count = countOf(boxes, first.part)
+  const title = [first.opponent && `Against ${first.opponent}`, span(count), eventsAndPatches(boxes)].filter(Boolean).join(', ')
   // One tab stop for each match. The arrow keys walk along its boxes.
   const walk = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && open) {
@@ -158,10 +161,10 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
 
 const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Event', 'Patch', 'Starting weapon', 'Line-up']
 
-export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+export function RoundTable({ boxes, map, data, misses }: RoundList) {
   const visible = (name: string) => (name !== 'Date' || data.permissions?.dates !== false) &&
     (name !== 'Against' || data.permissions?.opponents !== false)
-  const newest = [...boxes].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') ||
+  const newest = boxes.filter(b => !misses || !b.hit).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') ||
     b.match.localeCompare(a.match, 'en', { numeric: true }) || (b.roundNumber ?? 0) - (a.roundNumber ?? 0))
   const summary = (['early', 'later'] as const).flatMap(part => {
     const count = countOf(boxes, part)
