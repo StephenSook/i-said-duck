@@ -24,3 +24,9 @@ I wrote the tests first. Six failed on the old code across the three requests. A
 - The sandbox blocked the tsx pipe in `pnpm check`. The permission request failed. Types, lint, build, size, facts, words, look, scenes, test routes and the leak scan passed separately. I did not run the separate server suite.
 - The first size check failed on drawing. Sharing the date check with the map moved it out of the drawing code. The first button took 139,861 compressed bytes and drawing took 19,784. Neither limit changed. I also fixed the copy action to keep the call checked by `docs/facts.json`.
 - The sandbox blocked Playwright on port 4391. The permission request failed. Playwright listed 15 cases but ran none. Keyboard use, reduced motion, 48 px controls, the 25 px growth limit, print layout and widths of 320, 390, 768 and 1366 remain unchecked in a browser.
+
+## After the task
+
+Claude Code read the change, fixed one line that said "For the attackers, Done means", and ran the pages in a browser on a laptop and a small phone: 46 passed, with every unit test.
+
+Commits: 5cb9c6344c03
