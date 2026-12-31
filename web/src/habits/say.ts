@@ -59,6 +59,7 @@ export function period(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part?: Part)
   return [when(count), eventsAndPatches(h.boxes, part), part && h.boxes.length > 0 && count.from && count.rounds > 0 && lastSeen(h.boxes, part)].filter(Boolean).join('. ')
 }
 
+/** Three events or more are a wall of names on a phone. Then the count says how many, and the names wait behind a press. */
 export function shortPeriod(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part: Part) {
   const count = h[part]
   const boxes = h.boxes.filter(b => b.part === part)

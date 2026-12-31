@@ -67,3 +67,13 @@ test('a season with many nearby uses shows the most common ones first and offers
   expect(html.indexOf('30 of 100')).toBeLessThan(html.indexOf('29 of 100'))
   expect(html).not.toContain('22 of 100')
 })
+
+test('the finding says how long its rounds take to watch, and only when that was measured', () => {
+  const data = season(old([1, 20]))
+  const say = (watch?: { early: number; later: number }) => {
+    const depth = { checks: { old: { moreThanChance: true, small: 'dead', large: 'dead', earlier: 'dead', ...(watch && { watch }) } } }
+    return words(renderToStaticMarkup(<Finding note={oldNotes(data)[0]!} data={{ ...data, depth }}>Open</Finding>))
+  }
+  expect(say({ early: 3600, later: 1500 })).toContain('Watching all 60 rounds takes 1 h 25 min.')
+  expect(say()).not.toContain('Watching')
+})

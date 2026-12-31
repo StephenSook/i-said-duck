@@ -102,10 +102,13 @@ targets:
     postBuildScripts:
       - name: Remove test-only local network access from Release
         script: |
-          if [ "$CONFIGURATION" = "Release" ]; then
-            /usr/libexec/PlistBuddy -c 'Delete :NSLocalNetworkUsageDescription' "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
-            /usr/libexec/PlistBuddy -c 'Delete :NSAppTransportSecurity' "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
-          fi
+          [ "$CONFIGURATION" = "Release" ] || exit 0
+          # A second build can find a list that is clean already.
+          for key in NSLocalNetworkUsageDescription NSAppTransportSecurity; do
+            if /usr/libexec/PlistBuddy -c "Print :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" > /dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Delete :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+            fi
+          done
     info:
       path: Generated/Info.plist
       properties:

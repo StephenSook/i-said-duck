@@ -287,7 +287,6 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const state = holds(habit)
   const earlyShort = shortPeriod(seen, 'early')
   const laterShort = look.later ? shortPeriod(seen, 'later') : ''
-  const showEvents = !!earlyShort || !!laterShort
   const earlier = data.depth?.checks?.[habit.id]?.earlier ?? data.recounts?.earlier[habit.id]
   const changed = earlier && earlier !== habit.state
   const [after, open] = useOpen<HTMLDivElement>(look, go)
@@ -327,14 +326,14 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
             {practise || <p>Do they still do it?</p>}
           </div>
         )}
-        {showEvents && <details className="col-span-2 text-base">
-          <summary className="min-h-12 cursor-pointer py-3 font-bold">Events and patches</summary>
-          <p className="m-0">First matches: {period(seen, 'early')}</p>
-          {look.later && later.rounds > 0 && <p className="m-0">Later matches: {period(seen, 'later')}</p>}
-        </details>}
       </div>
       <div className="flex flex-wrap justify-between gap-2">
         <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
+        {(earlyShort || laterShort) && <details className="text-base">
+          <summary className="min-h-12 cursor-pointer py-3 font-bold">Events and patches</summary>
+          <p className="m-0">First matches: {period(seen, 'early')}</p>
+          {look.later && later.rounds > 0 && <p className="mb-0">Later matches: {period(seen, 'later')}</p>}
+        </details>}
         {!look.later && !narrowed && later.rounds > 0 && <details className="text-base" onToggle={e => setAsking(e.currentTarget.open)}>
           <summary className="min-h-12 cursor-pointer py-3 font-bold">Guess</summary>
           {asking && <div className="flex flex-wrap gap-2">

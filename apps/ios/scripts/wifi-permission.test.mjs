@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import process from 'node:process'
 import test from 'node:test'
 
 const derivedData = process.env.DUCK_IOS_DERIVED_DATA ?? '/private/tmp/duck-wifi-dd'
