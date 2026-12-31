@@ -245,6 +245,38 @@ class RoomsTest {
         assertEquals(0, lines.first().avoided)
     }
 
+    @Test fun aBluetoothConnectionAloneCannotStartTheNextRound() {
+        start()
+        play()
+        val previous = assertNotNull(desk.state.roundJson)
+        phones.forEach { it.active(false) }
+        loop.advance()
+        lines.first().stallIncoming = true
+        phones.first().active(true)
+        loop.advance()
+        assertEquals(1, desk.state.lines)
+        desk.nextRound(round.toString(), goals)
+        assertEquals(NO_PHONE, desk.state.fault)
+        assertEquals(DeskPhase.SHOWN, desk.state.phase)
+        assertEquals(previous, desk.state.roundJson)
+    }
+
+    @Test fun twoConnectionsFromOnePhoneCannotStandInForAnother() {
+        start()
+        play()
+        lines[0].losePlayerEnd()
+        phones[1].active(false)
+        loop.advance(1000)
+        assertEquals(5, desk.state.lines)
+        assertEquals(4, desk.state.readyPhones)
+        desk.finish(NearbyCard("Wait.", List(5) { "Stay where you start." }))
+        loop.advance()
+        assertTrue(desk.state.cardsPending)
+        lines[0].releaseOldEnd()
+        loop.advance()
+        assertEquals(4, desk.state.readyPhones)
+    }
+
     @Test fun cardReturnsWithThePhone() {
         start()
         play()
@@ -254,7 +286,9 @@ class RoomsTest {
         loop.advance()
         assertNull(phones.first().state.card)
         assertTrue(phones.drop(1).all { it.state.card == card })
+        assertTrue(desk.state.cardsPending)
         loop.advance(1000)
+        assertFalse(desk.state.cardsPending)
         assertEquals(card, phones.first().state.card)
         phones[0].close()
         phones[0] = PlayerRoom(loop, lines[0], files[0])
@@ -285,6 +319,7 @@ class RoomsTest {
         desk.finish(card)
         loop.advance()
         assertNotNull(before)
+        assertTrue(desk.state.cardsPending)
         assertEquals(before, phones.first().state.room!!.roundJson)
         assertNull(phones.first().state.card)
         assertTrue(phones.drop(1).all { it.state.card == card })

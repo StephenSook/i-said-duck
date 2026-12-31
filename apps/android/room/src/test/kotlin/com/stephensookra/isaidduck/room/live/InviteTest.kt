@@ -11,6 +11,40 @@ class InviteTest {
     private val seat = "s".repeat(22)
     private fun read(host: String) = invite("http://$host/play#$room.$seat", "https://duck.example", debug = true)
 
+    @Test fun liveCodesKeepTheirCaseAndUseOnlyTheBuiltInSite() {
+        val site = "https://duck.example"
+        val id = "R-" + room.drop(2)
+        val code = "-S" + seat.drop(2)
+        for (separator in listOf(".", " ", "-", " - ", "   ")) {
+            val text = "$id$separator$code"
+            val ticket = assertNotNull(invite(text, site, false))
+            assertEquals(site, ticket.origin)
+            assertEquals("$site/play#$id.$code", ticket.playerLink)
+            assertEquals(id, ticket.room)
+            assertEquals(code, ticket.code)
+            assertNull(invite(text, "", true))
+            assertNull(appInvite(text, site))
+        }
+        assertNotNull(invite("#$id.$code", site, false))
+        for (bad in listOf("abc23 5678", "$room.${seat.drop(1)}", "$room/$seat", "other#$room.$seat")) {
+            assertNull(invite(bad, site, false))
+        }
+    }
+
+    @Test fun onlyTheExactTagMarkerIsAPlayerLink() {
+        val site = "https://duck.example"
+        fun url(query: String) = "$site/play?$query#$room.$seat"
+        val marked = assertNotNull(invite(url("via=nfc"), site, false))
+        assertEquals(seat, marked.code)
+        assertEquals("$site/play#$room.$seat", marked.playerLink)
+        assertEquals(room, assertNotNull(appInvite(url("via=nfc"), site)).room)
+        for (query in listOf("", "via=NFC", "via=nfc&x", "x&via=nfc", "via=nfc?", "via=%6efc")) {
+            assertNull(invite(url(query), site, true))
+            assertNull(appInvite(url(query), site))
+        }
+        assertNull(appInvite(url("via=nfc"), "$site.bad"))
+    }
+
     @Test
     fun `the seat code never goes into the address of the room`() {
         val found = assertNotNull(read("localhost:8787"))

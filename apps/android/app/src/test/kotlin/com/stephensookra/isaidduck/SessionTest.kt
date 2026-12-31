@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -72,6 +73,40 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     private fun finishCount() {
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1800))
+    }
+
+    // madeUp: true
+    @Test @Config(qualifiers = "w640dp-h320dp-land-mdpi")
+    fun reconnectingCoachCanScrollPastTheControlsAtLargeText() {
+        val site = "https://duck.example"
+        val keys = "abcdefg".map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity)
+        assertTrue(store.saveCoach(CoachTicket(site, keys[0], keys[1], keys.drop(2), store.now())))
+        val coach = OnlineCoach(store, page.activity.bundled(), { _, listener ->
+            events = listener
+            object : Line {
+                override fun send(text: String) = sent.add(text)
+                override fun close() = Unit
+            }
+        }, site)
+        coach.resume()
+        page.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+                Look { com.stephensookra.isaidduck.screens.OnlineCoachPages(coach) {} }
+            }
+        }
+        page.runOnIdle {
+            events.open()
+            events.message("""{"type":"welcome","role":"coach","token":"${keys[1]}"}""")
+            events.message(message("view-coach-waiting").toString())
+            events.lost()
+        }
+        page.onNodeWithText("Reconnecting").performScrollTo().assertIsDisplayed()
+        page.onNodeWithText("Show the arrows").performScrollTo().assertIsDisplayed()
+        for (label in listOf("Seats and big screen", "Back")) {
+            page.onNodeWithContentDescription(label).performScrollTo().assertIsDisplayed()
+        }
+        coach.close()
     }
 
     // madeUp: true
@@ -356,6 +391,29 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     private fun back() = page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
+
+    @Test fun failedRetryReturnsTheSameEditableArrow() {
+        val session = requireNotNull(drawingRoom().session)
+        press("Stay here")
+        val sketch = session.pad.desk.sketch
+        assertTrue(sketch.hold)
+        press("Lock my arrow")
+        repeat(2) {
+            page.runOnIdle {
+                events.lost()
+                session.player.start()
+                events.open()
+                events.message(message("welcome").toString())
+                events.message(message("view-drawing").toString())
+            }
+        }
+        sees("Your arrow did not lock.")
+        sees("Tap Lock again.")
+        assertEquals(sketch, session.pad.desk.sketch)
+        press("Lock my arrow")
+        assertTrue(session.state.pending is ClientMsg.Lock)
+        page.runOnIdle { session.close() }
+    }
 
     @Test fun finishAfterADropCannotConfirmTheLock() {
         for (sentFirst in listOf(false, true)) page.runOnIdle {

@@ -44,6 +44,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 private const val ROOM = NEARBY_ROOM
+private const val NO_ARROW = "No arrow from you in this one."
+private const val LATE_ARROW = "Your arrow did not reach the coach in time."
 
 @Composable
 internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
@@ -174,16 +176,17 @@ private fun seatNames(seats: List<Int>): String = if (seats.size == 1) "seat ${s
 
 @Composable
 private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
-    var asking by rememberSaveable { mutableStateOf(false) }
+    var asking by rememberSaveable(view.card != null) { mutableStateOf(false) }
+    val pending = view.cardsPending
     fun request() {
-        if ((view.room?.phonesIn ?: 0) > 0) asking = true else exit()
+        if (pending || (view.card == null && (view.room?.phonesIn ?: 0) > 0)) asking = true else exit()
     }
     BackHandler { request() }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
-        title = { Text("Leave and end the room for everyone?") },
-        confirmButton = { QuietButton("End the room") { asking = false; exit() } },
-        dismissButton = { QuietButton("Stay") { asking = false } },
+        title = { Text(if (pending) "Some phones do not have the last line yet." else "Leave and end the room for everyone?") },
+        confirmButton = { QuietButton(if (pending) "Close anyway" else "End the room") { asking = false; exit() } },
+        dismissButton = { QuietButton(if (pending) "Keep open" else "Stay") { asking = false } },
     )
     return ::request
 }
@@ -224,6 +227,7 @@ internal fun CoachScreen(
     val record = rounds.content.scenes.first { it.scene.id == scene }
     val context = LocalContext.current.applicationContext
     var showDigits by rememberSaveable { mutableStateOf(false) }
+    val requestExit = coachExit(view, exit)
     view.card?.let { card ->
         if (showDigits && room?.digits != null) {
             BackHandler { showDigits = false }
@@ -233,10 +237,9 @@ internal fun CoachScreen(
             }
         }
         LaunchedEffect(card) { saveWidgetLine(context, nearbyLine(card)) }
-        return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, exit,
+        return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, requestExit,
             digits = if (room?.digits != null) ({ showDigits = true }) else null)
     }
-    val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
     val opening = rounds.content.opening(scene)
     fun choose(id: String) {
@@ -248,7 +251,7 @@ internal fun CoachScreen(
         }
         refusal = null
     }
-    var noPhone by remember(view.lines) { mutableStateOf(false) }
+    var noPhone by remember(view.readyPhones) { mutableStateOf(false) }
     val phase = view.phase
     if (room != null) waitingPage(phase, round?.wording)?.let { Project(it) }
     LaunchedEffect(phase) {
@@ -378,7 +381,7 @@ internal fun CoachScreen(
                     }
                     if (noPhone) Text(NO_PHONE, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
                     MainButton("Start the round") {
-                        if (view.lines == 0) {
+                        if (view.readyPhones == 0) {
                             refusal = null
                             noPhone = true
                             return@MainButton
@@ -426,17 +429,17 @@ private fun NearbyLastLine(
         if (refusal != null) return@LastLineForm false
         val refused = Seat.all.filter { seats.getOrNull(it.number - 1) == SeatState.REFUSED }.toSet()
         val decision = shown?.card(plan)
-        val card = if (decision != null) {
-            NearbyCard(decision.text, decision.personalLines(rounds.content.world, refused))
-        } else {
-            NearbyCard(LastLine(leftOpen = true).text, Seat.all.map { seat ->
-                when {
-                    seat in refused -> "Your arrow was refused."
-                    moves.any { it.seat == seat } -> ""
-                    else -> "No arrow from you in this one."
-                }
-            })
-        }
+        val personal = decision?.personalLines(rounds.content.world, refused)
+        val card = NearbyCard(decision?.text ?: LastLine(leftOpen = true).text, Seat.all.map { seat ->
+            val index = seat.number - 1
+            when {
+                seats.getOrNull(index) == SeatState.LOCKED_NOT_OPENED -> LATE_ARROW
+                personal != null -> personal[index]
+                seat in refused -> "Your arrow was refused."
+                moves.any { it.seat == seat } -> ""
+                else -> NO_ARROW
+            }
+        })
         if (!card.safeToShare(round.id, room.digits, view.codes)) {
             refusal = Step.Refused("phase", "Keep the room code off the card.", "Take it out of your sentence.")
             return@LastLineForm false
@@ -520,7 +523,9 @@ internal fun PlayerScreen(
     }
     if (!view.stopped && (view.digitsConfirmed || view.card != null) && room?.digits != null && round != null && room.seats != null && view.shown) {
         view.card?.let { card ->
-            val mine = card.personal[seat.number - 1]
+            // A late opening can change the seat list after the coach made this card.
+            val personal = card.personal[seat.number - 1]
+            val mine = if (room.locked) personal.replace(NO_ARROW, LATE_ARROW) else personal
             val record = rounds.content.scenes.find { it.scene.id == round.scene.id }
             if (record != null) {
                 return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine, fault = view.fault)

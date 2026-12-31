@@ -304,7 +304,7 @@ class LiveSeat(
             disconnect()
             when {
                 code == 4004 -> end(Status.Closed)
-                code == 4009 -> end(Status.Elsewhere)
+                code == 4009 && welcomed -> end(Status.Elsewhere)
                 ++tries >= 6 && state.token == null -> end(Status.Failed)
                 else -> {
                     state = state.copy(status = Status.Retrying, fault = null)
@@ -416,6 +416,8 @@ class LiveSeat(
                         !changedScene && it.fits(page) && (it !is ClientMsg.Lock || (greeting && lockSends < 2))
                     }
                     val fault = when {
+                        action is ClientMsg.Lock && !changedScene && action.fits(page) && pending == null ->
+                            ServerMsg.Refused("lock", "Your arrow did not lock.", "Tap Lock again.")
                         page is View.Drawing && (action is ClientMsg.Lock && action.roundId != page.round.id ||
                             action is ClientMsg.Say && action.roundId != page.round.id) ->
                             ServerMsg.Refused("roundId", "The words changed.", "Read the new words and draw again.")

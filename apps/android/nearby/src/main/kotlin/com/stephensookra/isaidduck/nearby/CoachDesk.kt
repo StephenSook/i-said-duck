@@ -19,7 +19,12 @@ class DeskView(
     val played: Set<String> = emptySet(),
     val taken: Set<Int> = emptySet(),
     val card: NearbyCard? = null,
-)
+    val readyPhones: Int = 0,
+    private val cardsSent: Int = 0,
+) {
+    // A send is the last thing we can see. A disconnected phone may still need its copy.
+    val cardsPending get() = card != null && cardsSent < (room?.phonesIn ?: 0)
+}
 
 class CoachDesk(
     private val loop: RoomLoop,
@@ -34,12 +39,12 @@ class CoachDesk(
     private var phase = DeskPhase.JOINING
     private var coach: CoachState? = null
     private var played = emptySet<String>()
-    private val ready = mutableSetOf<Long>()
+    private val ready = mutableMapOf<Long, JsonObject>()
     private val subscribers = mutableSetOf<Long>()
     private var key: CardKey? = null
     private var card: NearbyCard? = null
     private var packet: String? = null
-    private var signedRound: String? = null
+    private var roundJson: String? = null
     private var fault: String? = null
     private var warned = false
     private var secondsLeft = 0
@@ -62,8 +67,8 @@ class CoachDesk(
     }
 
     private fun publish() {
-        state = DeskView(codes, link.count, link.state, phase, coach, signedRound, secondsLeft,
-            fault ?: link.fault ?: coach?.fault, played, taken, card)
+        state = DeskView(codes, link.count, link.state, phase, coach, roundJson, secondsLeft,
+            fault ?: link.fault ?: coach?.fault, played, taken, card, ready.size, subscribers.size)
         show(state)
     }
 
@@ -71,7 +76,10 @@ class CoachDesk(
     private fun received(id: Long, text: String) {
         if (text.startsWith(CardKey.PREFIX)) {
             if (id in ready && text == key?.let { CardKey.request(it.id) } && subscribers.add(id)) {
-                packet?.let { link.send(id, it) }
+                packet?.let {
+                    link.send(id, it)
+                    publish()
+                }
             }
             return
         }
@@ -80,7 +88,15 @@ class CoachDesk(
 
     private fun accept(id: Long, text: String) = step {
         val next = got(id, text)
-        if (next.fault == null && keyReply(text)) ready.add(id)
+        if (next.fault == null) keyReply(text)?.let { reply ->
+            // A phone can return before Bluetooth reports the old connection gone.
+            val old = ready.entries.firstOrNull { it.value == reply }?.key
+            if (old != null && old != id) {
+                ready.remove(old)
+                subscribers.remove(old)
+            }
+            ready[id] = reply
+        }
         // A seat stays reserved if its phone drops. Only count joins the room accepted.
         if (phase == DeskPhase.JOINING && next.fault == null && next.phonesIn > (coach?.phonesIn ?: 0)) {
             val message = Json.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.content
@@ -115,7 +131,7 @@ class CoachDesk(
 
     fun closeJoining() = step(DeskPhase.KEYS) { this.closeJoining() }
     fun startRound(round: String, goals: String) {
-        if (link.count == 0) {
+        if (ready.isEmpty()) {
             fault = NO_PHONE
             return publish()
         }
@@ -133,6 +149,13 @@ class CoachDesk(
             if (result.fault == null) {
                 this@CoachDesk.key = signer
                 subscribers.clear()
+                // Keep the coach's copy even if no phone can receive the sealed round.
+                val sealed = result.send.firstNotNullOfOrNull { out ->
+                    val msg = Json.parseToJsonElement(out.text).jsonObject.getValue("msg").jsonPrimitive.content
+                    Json.parseToJsonElement(msg).jsonObject["round"]?.jsonObject
+                }
+                roundJson = (sealed ?: marked).toString()
+                marked["scene"]?.jsonObject?.get("id")?.jsonPrimitive?.content?.let { played = played + it }
             }
             result
         }
@@ -163,7 +186,6 @@ class CoachDesk(
         if (next.fault == null && change != null) {
             if (change == DeskPhase.DRAWING) {
                 secondsLeft = 30
-                signedRound = null
                 phase = change
                 countdown()
             } else if (change != DeskPhase.KEYS || phase == DeskPhase.JOINING) phase = change
@@ -178,16 +200,7 @@ class CoachDesk(
             clock?.cancel()
             secondsLeft = 0
         }
-        for (out in next.send) {
-            // CoachState has no roundJson. Take the sealed round from the core's own envelope.
-            if (signedRound == null && phase == DeskPhase.DRAWING) {
-                val msg = Json.parseToJsonElement(out.text).jsonObject.getValue("msg").jsonPrimitive.content
-                val round = Json.parseToJsonElement(msg).jsonObject["round"]?.jsonObject
-                signedRound = round?.toString()
-                round?.get("scene")?.jsonObject?.get("id")?.jsonPrimitive?.content?.let { played = played + it }
-            }
-            link.send(out.line, out.text)
-        }
+        for (out in next.send) link.send(out.line, out.text)
         publish()
     }
 
@@ -213,7 +226,7 @@ class CoachDesk(
         codes = emptyList()
         seatCodes = emptyList()
         coach = null
-        signedRound = null
+        roundJson = null
         secondsLeft = 0
         link.stop()
     }
