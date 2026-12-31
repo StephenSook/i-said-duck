@@ -118,7 +118,9 @@ sealed interface View {
     @Serializable @SerialName("lobby")
     data class Lobby(val seats: List<Place>, val habits: JsonElement?) : View {
         init { require(habits == null && seats.size == 5 && seats.distinctBy { it.seat }.size == 5 && seats.all { it.code == null }) }
-        @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?)
+        @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?) {
+            override fun toString() = "Seat $seat"
+        }
     }
 
     @Serializable @SerialName("waiting-for-coach")
@@ -149,7 +151,7 @@ sealed interface View {
 }
 
 @Serializable
-data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
+data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0, val habitId: String? = null) {
     init {
         require(text.length <= 2048 && spotLevel in -9..9)
         require(spot.size in 3..512 && spot.all { it.inBounds })

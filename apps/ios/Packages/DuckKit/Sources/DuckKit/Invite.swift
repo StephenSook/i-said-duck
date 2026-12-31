@@ -79,7 +79,9 @@ public struct SeatKeys: CustomStringConvertible {
         if let old = try? decoder.decode([String].self, from: data) { rows = [old] }
         else if let list = try? decoder.decode([[String]].self, from: data) { rows = list }
         else { throw CocoaError(.fileReadCorruptFile) }
-        guard (1...5).contains(rows.count), rows.allSatisfy({ row in
+        // Old entries have no seat number. Keep them until their own invite is used or refused.
+        let old = rows.filter { $0.count == 2 }.count
+        guard !rows.isEmpty, old <= 5, rows.count - old <= 5, rows.allSatisfy({ row in
             (2...3).contains(row.count) && row.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         }) else { throw CocoaError(.fileReadCorruptFile) }
     }
@@ -87,8 +89,16 @@ public struct SeatKeys: CustomStringConvertible {
     public func row(_ code: String) -> [String]? { rows.first { $0.first == code } }
     public mutating func remove(_ code: String) { rows.removeAll { $0.first == code } }
 
-    public mutating func set(_ code: String, token: String, packed: Seat?) {
+    public mutating func set(_ code: String, token: String, packed: Seat?, seat: Seat? = nil) {
         remove(code)
-        rows.append([code, token] + (packed.map { [String($0.rawValue)] } ?? []))
+        var row = [code, token]
+        if let seat = seat ?? packed {
+            let number = String(seat.rawValue)
+            // Only a plain number lets the app restore a map packed on the phone.
+            let marker = "seat-" + number
+            rows.removeAll { $0.count == 3 && ($0[2] == number || $0[2] == marker) }
+            row.append(packed == seat ? number : marker)
+        }
+        rows.append(row)
     }
 }

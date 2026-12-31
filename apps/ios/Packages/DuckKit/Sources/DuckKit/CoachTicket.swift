@@ -26,13 +26,13 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     }
 
     public struct Notes: Codable, Sendable {
-        /// The list holds team names and counts, so it is never written to the phone.
-        public var choices: [CoachPage.Choice] = []
         public var offered: Set<Seat>?
         public var taken: Set<Seat>?
+        fileprivate var replaced: Set<Seat>?
+        fileprivate var unavailable: Set<Seat>?
         public var draft: Draft?
         public var opened = Date.now
-        private enum CodingKeys: CodingKey { case offered, taken, draft, opened }
+        private enum CodingKeys: CodingKey { case offered, taken, replaced, unavailable, draft, opened }
     }
     public var notes = Notes()
 
@@ -71,26 +71,74 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         self.saved = saved
     }
 
-    // After the lobby, only invitations never shown on the creating phone are known to be unused.
-    public var unused: [ServerMsg.Place] {
-        guard let offered = notes.offered else { return [] }
-        return Seat.allCases.compactMap { seat in
-            guard !offered.contains(seat), notes.taken?.contains(seat) != true else { return nil }
+    public mutating func updateTaken(_ seats: Set<Seat>) {
+        notes.taken = seats
+        notes.replaced?.subtract(seats)
+        notes.unavailable = (notes.unavailable ?? []).union(seats)
+    }
+
+    public mutating func updateSeats(_ seats: [ServerMsg.Place]) {
+        updateTaken(Set(seats.filter(\.joined).map(\.seat)))
+        for place in seats where !place.joined {
+            if place.code == saved[3 + place.seat.rawValue] {
+                notes.unavailable?.remove(place.seat)
+            } else if place.code != nil || notes.replaced?.contains(place.seat) != true {
+                notes.unavailable?.insert(place.seat)
+            }
+        }
+    }
+
+    // Retire the old invite before sending. The line can drop after the room changes it.
+    public mutating func replaceCode(_ seat: Seat, with code: String?) {
+        notes.replaced?.remove(seat)
+        notes.unavailable = (notes.unavailable ?? []).union([seat])
+        guard let code, !saved.contains(code) else { return }
+        var values = saved
+        values[3 + seat.rawValue] = code
+        guard var next = try? Self(saved: values, site: RoomSite(saved[0], debug: false)) else { return }
+        next.notes = notes
+        next.notes.taken?.remove(seat)
+        next.notes.offered?.remove(seat)
+        next.notes.unavailable?.remove(seat)
+        next.notes.replaced = (notes.replaced ?? []).union([seat])
+        self = next
+    }
+
+    /// Only the lobby and the writing page hear who joins. After that a new code may be used already.
+    public func mayBeTaken(_ seat: Seat) -> Bool { notes.replaced?.contains(seat) == true }
+
+    public var available: [ServerMsg.Place] {
+        Seat.allCases.compactMap { seat in
+            guard notes.taken?.contains(seat) != true, notes.unavailable?.contains(seat) != true else { return nil }
             return .init(seat: seat, joined: false, code: saved[3 + seat.rawValue])
         }
     }
 
-    public func offering(_ seat: Seat, lobby: Bool, save: (Self) -> Bool) -> Self? {
-        guard unused.contains(where: { $0.seat == seat }) else { return lobby ? self : nil }
+    public var unused: [ServerMsg.Place] {
+        available.filter { notes.replaced?.contains($0.seat) == true || notes.offered?.contains($0.seat) == false }
+    }
+
+    public func offering(_ seat: Seat, lobby: Bool, seats: [ServerMsg.Place]? = nil, save: (Self) -> Bool) -> Self? {
+        guard (seats ?? unused).contains(where: { $0.seat == seat && link($0) != nil }) else { return nil }
         var next = self
         next.notes.offered?.insert(seat)
         return save(next) || lobby ? next : nil
     }
 
+    private func code(_ place: ServerMsg.Place) -> String? {
+        let seat = place.seat
+        let value = saved[3 + seat.rawValue]
+        guard !place.joined, notes.taken?.contains(seat) != true, notes.unavailable?.contains(seat) != true,
+              place.code == value || (place.code == nil && notes.replaced?.contains(seat) == true) else { return nil }
+        return value
+    }
+
+    public func spokenCode(_ place: ServerMsg.Place) -> String? {
+        code(place)?.map(String.init).joined(separator: " ")
+    }
+
     public func link(_ place: ServerMsg.Place) -> URL? {
-        guard !place.joined, let code = place.code, code == saved[3 + place.seat.rawValue],
-              code.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil else { return nil }
-        guard let base = invite.site?.appending(path: "play") else { return nil }
+        guard let code = code(place), let base = invite.site?.appending(path: "play") else { return nil }
         return URL(string: "\(base.absoluteString)#\(invite.room).\(code)")
     }
 

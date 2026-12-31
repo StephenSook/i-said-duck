@@ -11,7 +11,8 @@ struct LiveRoom: View {
     private var player: LiveSeat { line.player }
     private var canShare: Bool {
         if case .lobby = player.coachPage { return false }
-        return player.coaching && (!line.busy || line.finishedSession?.screenLink != nil)
+        let live = line.ticket != nil && (player.coachPage != nil || player.view != nil)
+        return player.coaching && (live || line.finishedSession?.screenLink != nil)
     }
 
     var body: some View {
@@ -22,8 +23,9 @@ struct LiveRoom: View {
             if canShare {
                 Button("Seats and big screen") { opened = nil; sharing = true }.buttonStyle(.quiet)
                     .sheet(isPresented: $sharing) {
-                        Page(tone: Look.paleSky, opened: opened) {
+                        Page(tone: Look.paleSky, opened: line.busy ? nil : opened) {
                             SaveNotice(saved: game.saved)
+                            if let fault = player.fault { Fault(why: fault.why, fix: fault.fix) }
                             Invitations(line: line, selected: $opened)
                         } footer: {
                             Button("Back") { sharing = false }.buttonStyle(.main)
@@ -379,7 +381,7 @@ private struct SendSeat: UIViewControllerRepresentable {
 
 private struct Invitations: View {
     let line: RoomLine
-    var seats: [ServerMsg.Place] = []
+    @State private var asking: Seat?
     @Binding var selected: String?
     @State private var sending: URL?
     @State private var showing: ServerMsg.Place?
@@ -405,35 +407,68 @@ private struct Invitations: View {
             .accessibilityLabel(selected == key ? "Hide code" : "Show code for \(name)")
     }
 
+    private func replace(_ seat: Seat) -> some View {
+        let number = seat.rawValue
+        let pending = line.player.pendingCode == seat
+        let taken = line.player.status == .online && line.player.coachSeats?.contains(seat) == true
+        let unsure = line.player.coachSeats == nil && selected != "seat-\(number)" && line.ticket?.mayBeTaken(seat) == true
+        return HStack {
+            Text(taken ? "Seat \(number) taken" : unsure ? "Seat \(number) may be taken" : "Seat \(number)")
+            Button(pending ? "Sending" : "New code") { asking = seat }
+                .buttonStyle(.quiet).disabled(line.busy)
+                .accessibilityLabel(pending ? "Sending for seat \(number)" : "New code for seat \(number)")
+                .alert(taken ? "Make a new code for seat \(number)? The old phone leaves the seat."
+                             : "Make a new code for seat \(number)? The old code will stop working.",
+                       isPresented: Binding(get: { asking == seat }, set: { if !$0 { asking = nil } })) {
+                    Button("Make a new code") {
+                        selected = "seat-\(number)"
+                        showing = nil
+                        line.handle(.command(.newCode(seat)))
+                    }.disabled(line.busy)
+                    Button("Keep it", role: .cancel) {}
+                }
+        }
+    }
+
+    @ViewBuilder private func invitation(_ seat: Seat, ticket: CoachTicket, place: ServerMsg.Place?) -> some View {
+        let n = seat.rawValue
+        let key = "seat-\(n)"
+        let visible = place ?? (selected == key && showing?.seat == seat ? showing : nil)
+        if !line.busy, let visible, let link = ticket.link(visible) {
+            VStack(alignment: .leading, spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) {
+                        if let place { send(place, link) }
+                        show(key, "seat \(n)", visible)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let place { send(place, link) }
+                        show(key, "seat \(n)", visible)
+                    }
+                }.buttonStyle(.quiet)
+                if selected == key, let spoken = ticket.spokenCode(visible) {
+                    SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key).accessibilityValue(spoken)
+                }
+            }.card()
+        }
+    }
+
     var body: some View {
-        ForEach(Seat.allCases, id: \.self) { seat in
-            if line.ticket?.notes.taken?.contains(seat) == true {
-                Text("Seat \(seat.rawValue) taken")
+        if line.ticket != nil && line.player.status != .online { Text(line.player.statusText).font(.small) }
+        let available = line.invitations
+        ForEach(line.ticket == nil ? [] : Seat.allCases, id: \.self) { seat in
+            if let ticket = line.ticket {
+                replace(seat)
+                invitation(seat, ticket: ticket, place: available.first { $0.seat == seat })
             }
         }
-        let available = seats.isEmpty ? line.ticket?.unused ?? [] : seats.filter { !$0.joined }
-        if seats.isEmpty && line.ticket != nil {
-            Text("After you pick, each invite can be shown once.")
-            if let showing, line.ticket?.notes.taken?.contains(showing.seat) != true,
-               let link = line.ticket?.link(showing) {
-                Button("Hide code") { selected = nil; self.showing = nil }.buttonStyle(.quiet)
-                SeatCode(text: link.absoluteString, name: "Seat \(showing.seat.rawValue)").id("seat-\(showing.seat.rawValue)")
+        .onChange(of: line.player.coachSeats) {
+            if line.player.pendingCode == nil, line.player.coachSeats?.contains(where: { selected == "seat-\($0.rawValue)" }) == true {
+                selected = nil
             }
         }
-        ForEach(available, id: \.seat) { place in
-            if !line.busy, let link = line.ticket?.link(place) {
-                let n = place.seat.rawValue
-                let key = "seat-\(n)"
-                VStack(alignment: .leading, spacing: 8) {
-                    // Side by side, all five seats fit on one phone screen. Large text puts them under each other.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 24) { send(place, link); show(key, "seat \(n)", place) }
-                        VStack(alignment: .leading, spacing: 8) { send(place, link); show(key, "seat \(n)", place) }
-                    }.buttonStyle(.quiet)
-                    if selected == key { SeatCode(text: link.absoluteString, name: "Seat \(n)").id(key) }
-                }.card()
-            }
-        }
+        .onChange(of: line.player.status) { if line.player.status != .online { selected = nil } }
+        .onChange(of: line.player.fault) { if line.player.fault != nil { selected = nil } }
         .sheet(isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } })) {
             if let sending { SendSeat(link: sending) }
         }
@@ -467,13 +502,14 @@ private struct OnlineCoach: View {
     @State private var expanded = true
     @ViewBuilder var body: some View {
         switch page {
-        case .lobby(let seats, let habits):
-            Page(tone: Look.paleSky, maxWidth: 760, opened: selected) {
-                Title(text: seats.allSatisfy(\.joined) ? "All five are in" : "Open the five seats")
-                Text("\(seats.filter(\.joined).count) of 5 joined").font(.strong)
+        case .lobby(_, let habits):
+            let joined = line.player.coachSeats?.count ?? 0
+            Page(tone: Look.paleSky, maxWidth: 760, opened: line.busy ? nil : selected) {
+                Title(text: joined == 5 ? "All five are in" : "Open the five seats")
+                Text("\(joined) of 5 joined").font(.strong)
                 Button("Seats and big screen") { expanded.toggle() }.buttonStyle(.quiet)
                     .accessibilityValue(expanded ? "Open" : "Closed")
-                if expanded { Invitations(line: line, seats: seats, selected: $selected) }
+                if expanded { Invitations(line: line, selected: $selected) }
                 RoundChoices(line: line, habits: habits)
             } footer: { EmptyView() }
         case .writing(let round, let before):
@@ -552,7 +588,7 @@ private struct OnlineWords: View {
         let words = draft?.words ?? before?.round.wording ?? ""
         let marks = draft?.goals ?? before?.goals ?? [.oneClears]
         Page(tone: Look.paleSky) {
-            if before == nil, let choices = line.ticket?.notes.choices, !choices.isEmpty {
+            if let choices = line.player.coachHabits {
                 Button(picking ? "Cancel" : "Pick another round") { picking.toggle() }.buttonStyle(.quiet)
                 if picking { RoundChoices(line: line, habits: choices) { picking = false } }
             }

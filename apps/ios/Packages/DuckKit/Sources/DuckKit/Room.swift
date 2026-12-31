@@ -225,8 +225,9 @@ public struct Notes: Decodable, Hashable, Sendable {
     public let early: Count
     public let spot: [Point]
     public let spotLevel: Int
+    let habitId: String?
 
-    private enum CodingKeys: String, CodingKey { case text, early, spot, spotLevel }
+    private enum CodingKeys: String, CodingKey { case text, early, spot, spotLevel, habitId }
 
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
@@ -234,9 +235,11 @@ public struct Notes: Decodable, Hashable, Sendable {
         early = try fields.decode(Count.self, forKey: .early)
         spot = try fields.decode([Point].self, forKey: .spot)
         spotLevel = try fields.decodeIfPresent(Int.self, forKey: .spotLevel) ?? 0
+        habitId = try fields.decodeIfPresent(String.self, forKey: .habitId)
     }
 
     init(habit: Habit, spot: [Point], spotLevel: Int? = nil) {
+        habitId = habit.id
         self.spotLevel = spotLevel ?? habit.spotLevel ?? 0
         text = "\(habit.team) set the \(habit.ability.lowercased()) here in \(habit.early.share)."
         early = habit.early

@@ -149,7 +149,7 @@ import Testing
                                           "sure": sure, "groups": special ? [[1], [2], [5, 4, 3]] : [], "uncoveredFor": content.constants.openWindow,
                                           "arrivals": answers.isEmpty ? [] : arrivals]
             let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt, "entryAt": 7,
-                                       "notes": ["early": early, "text": notes.text, "spot": spot],
+                                       "notes": ["habitId": notes.habitId as Any, "early": early, "text": notes.text, "spot": spot],
                                        "seats": special ? [["seat": 1, "state": "opened-late"], ["seat": 5, "state": "refused"]] : [],
                                        "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": [],
                                        "goals": [["who": "one", "how": avoid ? "ignore" : "clear-with-ability", "grade": "best"]]]
