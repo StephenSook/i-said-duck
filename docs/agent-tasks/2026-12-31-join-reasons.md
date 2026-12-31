@@ -2,7 +2,7 @@
 
 Tool: Claude Code, outside Air. The session was started from a terminal. Air is not in use on this computer.
 
-Commits: bd4d1e33 ac2aa567 2d7897fc b38d3a44 ba5e606a
+Commits: bd4d1e33 ac2aa567 2d7897fc b38d3a44 ba5e606a e298923d
 
 Asked, from Pravin: a run of the 20 rooms on the live site finished every room, but 23 of 149 joins failed on the first try and the script did not say why. Record the reason, the step and the times of every failed join. Add an option that plays the same 20 rooms one after another. Test both on a local server first. All rounds are made up (`madeUp: true`).
 
@@ -37,6 +37,7 @@ The script waits 10 seconds for an answer and the page waits 5, so the times in 
 - A comparison site that sends its answer in small pieces for ever could keep the script from deleting its rooms. Now each look has 10 seconds in all, and the rooms are deleted before anybody waits for it. The new test hung without the fix.
 - `--beside` with another site needs `--stephen-agreed` too, also when the rooms are on this computer. The new test failed without the fix.
 - Local runs on both Node versions, with spoiled joins and a site that never stops sending, finished all 20 rooms. One of these four runs said that 2 rooms were not cleaned up. The server's own log shows 20 deletes and 20 checks that found nothing. The last look at those 2 rooms took longer than its 5 seconds on a busy laptop.
+- The push check was refused three times on this laptop, because tests that this work did not touch passed their 15 seconds while everything ran at once. Not always the same ones. With Pravin's yes, `vitest.config.ts` now gives a test and its setup 30 seconds on Windows only. No test checks less, and the limits of CI and of other computers did not change.
 
 **Not done, and what this does not say**
 - The 23 failed joins of the earlier run were not recorded, so we can only suppose that they had the same cause.
