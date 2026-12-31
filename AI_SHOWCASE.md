@@ -116,7 +116,7 @@ We are two people, Stephen Sookra and Pravin Ireri. Agents wrote much of the cod
 
 Pravin owns the server, contract and room rules. Stephen owns the site, counting, reader and apps.
 
-Match files stay on Stephen's computer, away from Air and cloud agents. A [scan](scripts/leak_scan.ts) blocks IDs and exact times. Codex Cloud got written tasks with made-up data only, including the 3D table.
+Raw match files stay on Stephen's computer, away from Air and cloud agents. A [scan](scripts/leak_scan.ts) blocks IDs and exact times. Codex Cloud got written tasks with made-up data only, including the 3D table.
 
 We rerun tests. Room tests caught all seven planted faults. On Android the agent planted 22 faults and one got through. It added a test. We replay failures on the room.
 

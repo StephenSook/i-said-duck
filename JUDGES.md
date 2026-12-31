@@ -4,9 +4,9 @@
 
 **[Watch the whole round](https://i-said-duck.stephensookra.workers.dev/#tour)** from sentence to card. Example answers on made-up rounds (`madeUp: true`).
 
-On [Start](https://i-said-duck.stephensookra.workers.dev), press **Play the example**. About 14 seconds, no drawing. [Habit map](https://i-said-duck.stephensookra.workers.dev/habits) shows trap spots. Site down? Use [the copy](https://i-said-duck-backup.vercel.app) without rooms, or [run it](README.md#run-it).
+On [Start](https://i-said-duck.stephensookra.workers.dev), press **Play the example**. About 14 seconds, no drawing. [Habit map](https://i-said-duck.stephensookra.workers.dev/habits) shows where trap setters stood. Site down? Use [the copy](https://i-said-duck-backup.vercel.app) without rooms, or [run it](README.md#run-it).
 
-1. **Try it yourself**, then **Draw what you would do**. Draw or pick a place. Lock each seat's arrow.
+1. **Try it yourself**, then **Draw what you would do**. Draw or pick a place. Lock each seat's arrow, then **Skip**.
 2. **Change the words**. Name a seat. **Try it on a similar round**. Answer again. **Put both side by side**.
 3. **Write the last line** or **Finish with these words**. Check the job if asked. **Make the card**, then **Copy for team chat**.
 
@@ -24,9 +24,9 @@ Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and s
 
 ## Check privacy
 
-[Try to peek](https://i-said-duck.stephensookra.workers.dev/peek). Check one seat.
+[Try to peek](https://i-said-duck.stephensookra.workers.dev/peek).
 
-The test below catches a planted leak, then checks that nobody sees another player's arrow before the coach shows them all.
+The test below catches a planted leak, then checks that nobody sees another seat's arrow before the coach shows them all.
 
     pnpm install
     pnpm --filter server exec vitest run test/secrecy.test.ts
@@ -35,8 +35,8 @@ The test below catches a planted leak, then checks that nobody sees another play
 
 <!-- not-there-yet:start -->
 - **The film**.
-- **The iPhone app to install**. Android is under GitHub Releases.
-- **Match data on the open site**. Judges get it through a private link.
+- **The iPhone app to install**. Android: GitHub Releases.
+- **Match data on the open site**. Judges get a private link.
 - **Sessions with people**. No coach or team.
 - **Live rooms on several devices**. The pages join the room server. Scripts played on a real iPhone and two real Android phones. Nobody played live yet.
 - **Most work ran outside JetBrains tools**.
@@ -55,14 +55,14 @@ The test below catches a planted leak, then checks that nobody sees another play
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
 <details>
-<summary>VALORANT category. These links show made-up data. 9 work, 3 partly work, 0 not done.</summary>
+<summary>VALORANT category. Open these made-up links before the private one. 9 work, 3 partly work, 0 not done.</summary>
 
 [Category](https://cloud9.devpost.com/details/submission-specifics), read on Dec 25, 2026.
 
 Request | [Habit map](https://i-said-duck.stephensookra.workers.dev/habits)
 ---|---
 "Analyze opponent data to visualize where specific abilities are used" | Works. [Filter spots](https://i-said-duck.stephensookra.workers.dev/habits) by team, map, side and ability.
-"followed by recon, smokes, reactive stall, and flashes" | Partly. Only devices show placement. See [where recon starts](https://i-said-duck.stephensookra.workers.dev/habits?team=Lanterns&map=courtyard&side=defence&ability=recon-bolt) and counts for other abilities.
+"followed by recon, smokes, reactive stall, and flashes" | Partly. Devices show where the player stood. See [where recon starts](https://i-said-duck.stephensookra.workers.dev/habits?team=Lanterns&map=courtyard&side=defence&ability=recon-bolt) and counts for other abilities.
 "how often a team buys or possesses the weapon" | Works. [Operator](https://i-said-duck.stephensookra.workers.dev/habits?ability=Operator&side=defence) and [Odin](https://i-said-duck.stephensookra.workers.dev/habits?ability=Odin&side=defence) rounds held, kept or new. A pickup looks like a buy.
 "visually map where they set up on defense" | Works. [Early positions](https://i-said-duck.stephensookra.workers.dev/habits?ability=Operator&side=defence). One map shows where they stood early. The table counts how many moved, and when.
 "whether Operator possession tends to shift between players or agents" | Partly. Counts [main holder and agents](https://i-said-duck.stephensookra.workers.dev/habits?ability=Operator&side=defence), never names a player.
