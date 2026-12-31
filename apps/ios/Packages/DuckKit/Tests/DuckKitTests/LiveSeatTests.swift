@@ -925,7 +925,9 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     legacy["inviteTag"] = nil
     row["id"] = legacy
     files[.liveDrawing] = try JSONSerialization.data(withJSONObject: row)
-    #expect(read(old) == nil)
+    let play = SavedPlay(store: files)
+    #expect(play.drawing(id(old), scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+    #expect(play.notice == "Could not restore your drawing.")
     #expect(files[.liveDrawing] == nil)
 }
 
@@ -959,6 +961,12 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     #expect(line.seat.fault?.why == "Your arrow did not lock.")
     #expect(line.seat.fault?.fix == "Tap Lock again.")
     #expect(files[.locks] == nil)
+    line.give(.lost(1006))
+    line.advance(1)
+    line.give(.opened)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-drawing")))
+    #expect(line.seat.fault?.fix == "Tap Lock again.")
     let content = try madeUp()
     #expect(saved.drawing(id, scene: round.round.scene, endsAt: round.roundEndsAt, content: content) == draft)
     if reconnectAgain {

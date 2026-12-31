@@ -358,7 +358,11 @@ public struct DrawingID: Codable, Equatable, Sendable {
             return []
         }
         let fresh = rows.filter { !$0.expired && $0.id.inviteTag != nil }
-        if fresh.count < rows.count && pendingRows[.liveDrawing] == nil { keepDrawings(fresh) }
+        if fresh.count < rows.count && pendingRows[.liveDrawing] == nil {
+            // An older app did not write down whose invite it was, so nobody gets that drawing.
+            if rows.contains(where: { !$0.expired && $0.id.inviteTag == nil }) { tell(Self.drawingLost) }
+            keepDrawings(fresh)
+        }
         return fresh
     }
 

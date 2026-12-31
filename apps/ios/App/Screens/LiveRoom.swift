@@ -71,9 +71,8 @@ struct LiveRoom: View {
             }
         }
         .modifier(RoomExtras(player: player.coaching || player.status == .stopped ? nil : player.view?.notice, live: line))
-        .background {
-            if !player.coaching && (player.view?.notice == .room || player.countdown != nil) { SwitcherCover() }
-        }
+        // Unlocked arrows, a player's own guess and the seat codes are all on these pages.
+        .background { SwitcherCover() }
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())

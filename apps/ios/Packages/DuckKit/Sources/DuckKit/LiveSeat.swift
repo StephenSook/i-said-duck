@@ -72,7 +72,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         if case .waiting(let round, _, _, _) = coachPage { previous = round.id }
         else { previous = view?.roundID }
         let sameRound = status == .online && previous == next.roundID
-        if !sameRound { fault = nil }
+        // A new connection shows the same round again. The lock still failed.
+        if !sameRound && (fault != Self.lockFailed || previous != next.roundID) { fault = nil }
         if fault == Self.lockFailed {
             if case .drawing(_, nil, _) = next { return }
             fault = nil
