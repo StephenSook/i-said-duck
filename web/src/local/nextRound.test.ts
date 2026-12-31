@@ -11,7 +11,7 @@ import { linkOf, type Step } from './useSteps.ts'
 import { practice, practiceMaps } from './courtyard.ts'
 import { goalResult, spotName } from './lines.ts'
 import { roundOf } from './setup.ts'
-import { NextRound, nextRound, practise } from './NextRound.tsx'
+import { nextRound, practise } from './NextRound.tsx'
 import { openingFor } from './opening.ts'
 import { apply, newRoom, recordOf, SEATS, type Room } from './room.ts'
 
