@@ -161,4 +161,6 @@ it('our own habit says so when our name or our five changed', () => {
   const h = habit([[30, 60]], [[15, 30]], { state: 'alive' })
   expect(ourNow({ ...h, roster: 'same-five' })).toMatch(/^We still do: /)
   expect(ourNow({ ...h, roster: 'changed' })).toMatch(/^It was still there, but our name or our five changed: /)
+  expect(ourNow({ ...h, boxes: [], roster: 'changed' })).toMatch(/^Our name or our five changed\. Later matches, /)
+  expect(ourNow({ ...h, boxes: [], roster: 'same-five' })).toMatch(/^Later matches, /)
 })
