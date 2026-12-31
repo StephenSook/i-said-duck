@@ -305,9 +305,12 @@ it('changes the invite on every coach page and retires it as soon as the seat jo
       const html = render(view)
       const row = html.split('<b>Seat 2</b>')[1]!.split('</li>')[0]!
       const qr = row.match(/<path d="([^"]+)"/)?.[1]
-      expect(!!qr && qr !== previous).toBe(true)
-      previous = qr!
-      expect(row.split(room.id + '.' + code).length).toBe(2) // only in the link: nobody types it
+      // Only these two pages hear who joins. On the others a code may be used by now.
+      const sure = view.phase === 'lobby' || view.phase === 'writing'
+      expect(row.includes('May be taken')).toBe(!sure)
+      expect(sure ? !!qr && qr !== previous : !qr).toBe(true)
+      previous = qr ?? ''
+      expect(row.split(room.id + '.' + code).length).toBe(sure ? 2 : 1) // only in the link: nobody types it
       expect(recentCoach()?.seatCodes[1] === code).toBe(true)
     }
     render({ ...writing, seats: [2] })
