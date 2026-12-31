@@ -32,9 +32,11 @@ We changed four things. Each new test failed first.
 - Picking the habit that is open already now does nothing, as on the website.
 - After the lobby and the writing page, the room does not say who joins. A new code then says that the seat may be taken.
 
+Then we ran the signed 0.1.8 app on a Pixel 10, and the same code on an iPhone 17 Pro simulator, each as the coach in a live room on the real site. Browsers played the two player phones. Seat 2 joined, the coach made a new code, the first phone left the seat, the old code was refused and the new one opened the seat. The coach app was closed and opened again, and seat 2 still said taken. On the Pixel the button sat lower than the seat name, so we lined them up. Not tried yet: this button on a real iPhone, or with real phones as the players.
+
 Known and left as it is. If the room refuses an older message at the very moment it sends a new code, the page can miss that code. The coach presses "New code" again.
 
-Commits: 3cbad3e1bdf0, e3ba1d1d46a7, 77ca9dd99065
+Commits: 3cbad3e1bdf0, e3ba1d1d46a7, 77ca9dd99065, af6ab551002c
 
 ## Earlier draft
 
