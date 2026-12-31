@@ -61,7 +61,7 @@ it('sends the code of the private link in the body, never in an address', async 
 it('puts the habit map first and keeps all judging points, records and limits visible', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual([
-    '/how#marked-reader', '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story', '/cheat',
+    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story', '/cheat', '/how#marked-reader',
   ])
   expect(html).toMatch(/href="\/#tour"[^>]*>Watch a round</)
   expect(html.replaceAll('&#x27;', "'")).toContain("Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1")
@@ -87,8 +87,8 @@ it('puts the habit map first and keeps all judging points, records and limits vi
 
 it('shows the marked reader result and links to it on How it works', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
-  expect(html).toContain(`<b>What we missed </b>${markedReaderResult}`)
-  expect(html).toMatch(/href="\/how#marked-reader"[^>]*>See it on How it works<\/a>/)
+  expect(html).toContain(`<b>A goal we missed. </b>${markedReaderResult}`)
+  expect(html).toMatch(/href="\/how#marked-reader"[^>]*>See the test<\/a>/)
 })
 
 it('the category links open the promised views of the made-up season', async () => {

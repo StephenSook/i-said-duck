@@ -113,7 +113,6 @@ export function Judges() {
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
         I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
       </p>
-      <p className="note"><b>What we missed </b>{__MARKED_READER_RESULT__} <Link className="inline-flex min-h-12 items-center underline" to="/how#marked-reader">See it on How it works</Link></p>
       {entry === 'asking' && <p className="card" role="status">Opening the private link.</p>}
       {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
       {entry === 'cut' && <p className="card" role="alert">That private link is not whole. Copy all of it and open it again.</p>}
@@ -185,6 +184,7 @@ export function Judges() {
       </section>
       <section aria-labelledby="missing">
         <h2 id="missing" className="text-3xl font-black">Not done yet</h2>
+        <p className="m-0"><b>A goal we missed. </b>{__MARKED_READER_RESULT__} <Link className="inline-flex min-h-12 items-center underline" to="/how#marked-reader">See the test</Link></p>
         <ul>{missing.map(item => <li key={item}>{item}</li>)}</ul>
         <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/tree/${ref}`}>View code</a></p>
       </section>
