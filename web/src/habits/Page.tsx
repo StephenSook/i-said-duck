@@ -5,6 +5,7 @@ import { matchDates, ourHabits, ourLine, ourNow, smallSample, splitRounds } from
 import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { cardsForHabit, useCards } from '../coach/cards.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
 import { find, fits, isWeapon, menu, nearest, read, spots, strongest, write, type Look, type Part, type Seen } from './count.ts'
@@ -323,6 +324,12 @@ function HabitWords({ look, seen, data, go, score, showScore, recordGuess }: {
   const [guess, setGuess] = useState('')
   const [asking, setAsking] = useState(false)
   const ready = data.ready.includes(habit.id)
+  const madeUp = data.habitMadeUp[habit.id]!
+  const { cards } = useCards()
+  const saved = cardsForHabit(cards, { habit: habit.id, madeUp }).length
+  const savedLink = saved > 0 && <Link className="inline-flex min-h-12 items-center justify-self-start text-sm underline print:hidden" to="/coach#saved-cards">
+    {many(saved, 'card')} saved in this browser
+  </Link>
   const link = data.permissions?.singleRounds !== false
   const keeper = data.oldNotes.find(n => n.habitId === habit.id)?.keptBy
   // Before the later matches are open, this button must not give the answer away.
@@ -331,7 +338,7 @@ function HabitWords({ look, seen, data, go, score, showScore, recordGuess }: {
     <>
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center gap-x-2">
-          <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
+          <SourceTag from="counted" madeUp={madeUp} />
           <b className="hb-small text-sm">{nice(habit.map)}, {habit.side}</b>
           {look.later && !narrowed && keeper && <b className="text-sm">For {keeper}</b>}
         </div>
@@ -358,6 +365,7 @@ function HabitWords({ look, seen, data, go, score, showScore, recordGuess }: {
           </div>
         )}
       </div>
+      {!look.later && savedLink}
       <div className="flex flex-wrap justify-between gap-2">
         <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
         {(earlyShort || laterShort) && <details className="text-base">
@@ -383,6 +391,7 @@ function HabitWords({ look, seen, data, go, score, showScore, recordGuess }: {
             </>)}
       </div>
       {look.later && practise}
+      {look.later && savedLink}
       <PairCredit id={habit.id} data={data} />
       {look.later && data.estimated?.includes(habit.id) && <p className="m-0">Practice includes an estimated entry time.</p>}
     </>

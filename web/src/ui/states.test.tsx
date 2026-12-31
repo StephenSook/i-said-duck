@@ -36,6 +36,22 @@ function liveTicket(roomId: string) {
   return ticket
 }
 
+it('the saved cards link opens the list even when a coach has a room to return to', () => {
+  liveTicket('r'.repeat(22))
+  const card = { id: 'one', habit: 'swans-pondside-alarm', madeUp: true, title: '', count: '', line: 'Watch the gate.', saved: '2031-04-02' }
+  localStorage.setItem('duck-coach-cards', JSON.stringify([card]))
+  vi.mocked(useLink).mockReturnValue({
+    mismatch: null, at: 'joining', role: null, view: null, fault: null, waiting: false, held: false, saved: true, send: vi.fn(),
+  })
+  const coach = (path: string) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><Coach /></MemoryRouter>)
+  const html = coach('/coach#saved-cards')
+  expect(html).toMatch(/<details id="saved-cards"[^>]* open=""/)
+  expect(html).toContain(card.line)
+  const plain = coach('/coach')
+  expect(plain).toContain('Open a new room')
+  expect(plain).not.toContain(card.line)
+})
+
 it('reserves a room while joining and offers a way back after a closed room', () => {
   const outside = (at: 'joining' | 'no-room') => renderToStaticMarkup(<MemoryRouter>
     <Outside live started at={at} fault={null} onJoin={vi.fn()} />

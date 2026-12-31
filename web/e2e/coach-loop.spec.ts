@@ -71,6 +71,66 @@ test('the coach tries a spot of their own, by tap and by keyboard', async ({ pag
   }
 })
 
+test.describe('saved cards on a habit', () => {
+  test.use({ hasTouch: true })
+  for (const how of ['mouse', 'touch', 'Enter']) {
+    test('follow the count once by ' + how, async ({ page, context }) => {
+      const habit = '/habits?habit=geese-pondside-alarm'
+      const other = await context.newPage()
+      await other.goto(habit)
+      await expect(other.getByRole('link', { name: 'Practise this' })).toBeVisible()
+      const name = '1 card saved in this browser'
+      await expect(other.getByText(name)).toHaveCount(0)
+      await reveal(page, 1)
+      await press(page, 'Finish with these words')
+      await finish(page)
+      await press(page, 'Save this card')
+      await expect(other.getByText(name)).toBeVisible()
+      await page.goto(habit)
+      const link = page.getByRole('link', { name, exact: true })
+      await expect(link).toBeVisible()
+      const viewport = page.viewportSize()!
+      for (const width of [320, 390, 768, 1366]) {
+        await page.setViewportSize({ width, height: 768 })
+        await fits(page)
+        expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      }
+      await page.setViewportSize(viewport)
+      await page.emulateMedia({ media: 'print' })
+      await expect(page.getByText(name)).toBeHidden()
+      await page.emulateMedia({ media: 'screen' })
+      await link.evaluate(a => {
+        a.scrollIntoView({ block: 'center' })
+        document.body.addEventListener('click', e => {
+          const hit = (e.target as Element).closest('a, button, summary')
+          if (hit) document.body.dataset.actions = (document.body.dataset.actions ?? '') + (hit === a ? '1' : '2')
+        }, true)
+      })
+      if (how === 'Enter') {
+        await page.getByRole('link', { name: 'Practise this' }).focus()
+        await page.keyboard.press('Tab')
+        await expect(link).toBeFocused()
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('Enter')
+      } else {
+        const box = (await link.boundingBox())!
+        const x = box.x + box.width / 2, y = box.y + box.height / 2
+        if (how === 'mouse') await page.mouse.dblclick(x, y)
+        else { await page.touchscreen.tap(x, y); await page.touchscreen.tap(x, y) }
+      }
+      const card = page.locator('[data-saved-card] summary')
+      await expect(card).toBeInViewport()
+      await expect(page).toHaveURL(/\/coach#saved-cards$/)
+      await expect(page.locator('body')).toHaveAttribute('data-actions', '1')
+      await enter(card)
+      await expect(page.getByText('Done means: one person clears the corner with an ability.')).toBeVisible()
+      await press(page, 'Delete card')
+      await expect(other.getByText(name)).toHaveCount(0)
+      await other.close()
+    })
+  }
+})
+
 test('reopen two cards for the same habit and copy the dated mark', async ({ page }) => {
   const goal = 'Done means: one person clears the corner with an ability.'
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {

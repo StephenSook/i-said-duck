@@ -5,7 +5,7 @@ import { SeasonChange } from './SeasonChange.tsx'
 import { describe } from '../map/describe.ts'
 import type { Card, Goal, HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { MAX_ROUNDS, type ReadRound } from '../local/room.ts'
 import { recordingsForScene } from '../local/recorded.ts'
@@ -52,6 +52,7 @@ export function Coach() {
 function CoachRoom() {
   const [params, setParams] = useSearchParams()
   const roomId = params.get('room')
+  const showCards = useLocation().hash === '#saved-cards' && !roomId
   const [unsaved, setUnsaved] = useState<RoomCreated | null>(null)
   const savedTicket = useMemo(() => {
     if (unsaved && (!roomId || unsaved.roomId === roomId)) return { ...unsaved, season: bundled }
@@ -103,12 +104,12 @@ function CoachRoom() {
   const fresh = useCallback(() => open(false), [open])
   const earlier = useSyncExternalStore(watchTickets, () => live ? null : unsaved?.roomId ?? recentCoach()?.roomId ?? null, () => null)
   useEffect(() => {
-    if (!roomId && !resume) {
+    if (!roomId && !resume && !showCards) {
       let on = true
       queueMicrotask(() => { if (on) fresh() })
       return () => { on = false }
     }
-  }, [roomId, resume, fresh])
+  }, [roomId, resume, showCards, fresh])
   // A late answer must not replace a room that the coach went to in the meantime.
   useEffect(() => () => {
     attempt.current?.abort()
@@ -139,9 +140,10 @@ function CoachRoom() {
       {!opening && ticket && live && (view || link.at !== 'joining') && <LineNote link={link} live />}
       {!saved && !ended && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open to keep your place.</p>}
       {!opening && ended && !finished && <button type="button" className="toggle mb-4 self-start" onClick={fresh}>Open a new room</button>}
-      {opening ? <RoomWait /> : resume ? (
+      {opening ? <RoomWait /> : resume || showCards ? (
         <Poster coach="listens" title={<Title lines={['Coach room']} size="xl" />}><div className="grid justify-items-start gap-3">
-          {canReturn && <button type="button" className="button" onClick={() => setParams({ room: resume.roomId }, { replace: true })}>Go back to your room</button>}
+          {showCards && <SavedCards expanded />}
+          {resume && canReturn && <button type="button" className="button" onClick={() => setParams({ room: resume.roomId }, { replace: true })}>Go back to your room</button>}
           <button type="button" className="toggle" onClick={fresh}>Open a new room</button>
         </div></Poster>
       )

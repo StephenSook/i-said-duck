@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- read both sides of the reveal
 import { MemoryRouter } from 'react-router'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { OwnPage, Page } from './Page.tsx'
 import { Boxes, RoundTable } from './Rounds.tsx'
 import { habitText, ourText } from './Sheet.tsx'
@@ -11,6 +11,51 @@ const id = 'swans-pondside-alarm'
 const render = (query = '', data = shipped()) => renderToStaticMarkup(
   <MemoryRouter initialEntries={['/habits?habit=' + id + query]}><Page data={data} /></MemoryRouter>,
 )
+
+afterEach(() => vi.unstubAllGlobals())
+
+const card = { id: 'one', habit: id, madeUp: true, title: '', count: '', line: 'Watch the gate.', saved: '2031-04-02' }
+
+test('the count links to the saved list in Coach room and stays off the sheet', () => {
+  vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'duck-coach-cards' ? JSON.stringify([card]) : null })
+  const link = render().match(/<a [^>]*print:hidden[^>]*href="([^"]+)"[^>]*>1 card saved in this browser<\/a>/)
+  expect(link?.[1]).toBe('/coach#saved-cards')
+  const sheet = render('&sheet=1').split('Back to map')
+  expect(sheet).toHaveLength(2)
+  expect(sheet[1]).not.toContain('saved in this browser')
+})
+
+test('only the number of cards for this habit and source appears before and after the guess', () => {
+  const data = shipped()
+  const other = { ...card, id: 'other', habit: 'another' }
+  const marked = { ...card, id: 'two', mark: 'Saw it', marked: card.saved, job: 'Partly' }
+  let rows = JSON.stringify([card])
+  vi.stubGlobal('localStorage', { getItem: () => rows })
+  const links = () => render('', data).match(/\d+ cards? saved in this browser/g) ?? []
+  expect(links()).toEqual(['1 card saved in this browser'])
+  rows = JSON.stringify([card, marked, { ...card, id: 'three' }, other, { ...card, id: 'match', madeUp: false }])
+  for (const query of ['', '&later=1']) {
+    const html = render(query, data)
+    expect(html.match(/\d+ cards? saved in this browser/g)).toEqual(['3 cards saved in this browser'])
+    expect(html).not.toMatch(/Watch the gate|Saw it|partly done|After the match/)
+  }
+  data.habitMadeUp[id] = false
+  expect(links()).toEqual(['1 card saved in this browser'])
+  rows = JSON.stringify([card])
+  expect(links()).toEqual([])
+  data.habitMadeUp[id] = true
+  rows = JSON.stringify([other])
+  expect(links()).toEqual([])
+})
+
+test('empty or unreadable cards leave the habit page alone', () => {
+  for (const rows of [null, '[]', '[{}]', '{']) {
+    vi.stubGlobal('localStorage', { getItem: () => rows })
+    const html = render()
+    expect(html).toContain('Practise this')
+    expect(html).not.toMatch(/saved in this browser|could not read or save|#saved-cards/)
+  }
+})
 
 test('copy ends with one link that opens only what the text shows', () => {
   const data = shipped()
