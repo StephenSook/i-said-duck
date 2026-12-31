@@ -141,7 +141,7 @@ private func view(_ text: String) throws -> ServerMsg.View {
         if !flag { await site.flip() }
         let content = try madeUp()
         #expect(!content.examples.contains { $0.world.name == "Orchard" })
-        let maps = LiveMaps(content: content, invite: try invite(), http: site)
+        let maps = LiveMaps(content: content, invite: try invite(), http: site, timeout: patient)
         let raw = flag ? madeUpRound : flipped(madeUpRound)
         let input = try view(drawing(raw))
         maps.show(input)
@@ -186,7 +186,7 @@ private func view(_ text: String) throws -> ServerMsg.View {
     @Test func onlyMismatchesFetch() async throws {
         let site = Site()
         let content = try madeUp()
-        let maps = LiveMaps(content: content, invite: try invite(), http: site)
+        let maps = LiveMaps(content: content, invite: try invite(), http: site, timeout: patient)
         maps.show(.waiting)
         for example in content.examples {
             let raw = madeUpRound.replacing("Orchard", with: example.world.name)
@@ -256,6 +256,10 @@ private final class NoWrites: PlayStore {
     func write(_ data: Data?, to file: SaveFile) { Issue.record("Unexpected write to \(file)") }
 }
 
+/// These tests run on the real clock, and a busy GitHub Mac used up the app's 8 seconds.
+/// The app keeps its 8 seconds. Only the "slow" case above is about running out of time.
+private let patient = Duration.seconds(120)
+
 extension SeasonTests {
     @Test(arguments: [true, false])
     func onlyInMemory(flag: Bool) async throws {
@@ -264,7 +268,7 @@ extension SeasonTests {
         let content = try madeUp()
         let rooms = content.examples.map(\.world)
         let saved = SavedPlay(store: NoWrites())
-        let maps = LiveMaps(content: content, invite: try invite(), http: site)
+        let maps = LiveMaps(content: content, invite: try invite(), http: site, timeout: patient)
         var player = LiveSeat(code: "made-up")
         _ = player.step(.start, at: 0, wall: .distantPast)
         _ = player.step(.message(.welcome(.one, "made-up")), at: 1, wall: .distantPast)
@@ -302,7 +306,7 @@ extension SeasonTests {
         let saved = SavedPlay(store: files)
         let content = try madeUp()
         let invite = try invite()
-        let maps = LiveMaps(content: content, invite: invite, http: Site())
+        let maps = LiveMaps(content: content, invite: invite, http: Site(), timeout: patient)
         var player = LiveSeat(code: invite.code)
         _ = player.step(.start, at: 0)
         _ = player.step(.message(.welcome(.one, "made-up")), at: 1)
@@ -324,7 +328,7 @@ extension SeasonTests {
     @Test func localDebugExceptionCannotChooseTheSeasonHost() async throws {
         let local = try Invite(link.replacing(base, with: "http://localhost"), site: base, local: true)
         let site = Site()
-        let maps = LiveMaps(content: try madeUp(), invite: local, http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: local, http: site, timeout: patient)
         maps.show(try view(drawing(madeUpRound)))
         await maps.task?.value
         #expect(maps.state == .failed)
@@ -333,7 +337,7 @@ extension SeasonTests {
 
     @Test func storedWalksMustStartOnTheseDots() async throws {
         let site = Site()
-        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
         let paths = (1...5).map { seat in
             #""\#(seat)":[{"x":2,"y":\#(6-seat)},{"x":2,"y":1},{"x":8,"y":1},{"x":8,"y":5}]"#
         }.joined(separator: ",")
@@ -354,7 +358,7 @@ extension SeasonTests {
 
     @Test func aMissingOlderFloorDoesNotHideThisReveal() async throws {
         let site = Site()
-        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
         let gone = madeUpRound.replacing("Orchard", with: "Gone").replacing("\"first\"", with: "\"zero\"")
         let reveal = try view(#"{"type":"view","view":{"phase":"revealed","now":\#(madeUpRound),"before":\#(gone),"control":null}}"#)
         maps.show(reveal)
@@ -368,7 +372,7 @@ extension SeasonTests {
     @Test func aTenthLevelOnAnotherFloorIsFine() async throws {
         let site = Site()
         await site.set("world.json", madeUpWorld.replacing(#""level":0"#, with: #""level":10"#))
-        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
         maps.show(try view(drawing(madeUpRound)))
         await maps.task?.value
         #expect(maps.state == .ready)
@@ -376,7 +380,7 @@ extension SeasonTests {
 
     @Test func seasonChangesBetweenRounds() async throws {
         let site = Site()
-        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
         let first = try view(drawing(madeUpRound))
         maps.show(first)
         await maps.task?.value
@@ -401,7 +405,7 @@ extension SeasonTests {
     @Test func retryKeepsSeat() async throws {
         let site = Site()
         let invite = try invite()
-        let maps = LiveMaps(content: try madeUp(), invite: invite, http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: invite, http: site, timeout: patient)
         var player = LiveSeat(code: invite.code)
         _ = player.step(.start, at: 0)
         _ = player.step(.message(.welcome(.two, "made-up")), at: 1)
@@ -448,7 +452,7 @@ extension SeasonTests {
     @Test(arguments: [true, false])
     func lateReply(end: Bool) async throws {
         let site = LateSite()
-        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
         maps.show(try view(drawing(madeUpRound)))
         let old = try #require(maps.task)
         var started = site.started.makeAsyncIterator()
@@ -473,7 +477,7 @@ extension SeasonTests {
         let saved = SavedPlay(store: files)
         let content = try madeUp()
         let invite = try invite()
-        let maps = LiveMaps(content: content, invite: invite, http: Site())
+        let maps = LiveMaps(content: content, invite: invite, http: Site(), timeout: patient)
         var player = LiveSeat(code: invite.code)
         _ = player.step(.start, at: 0)
         _ = player.step(.message(.welcome(.one, "made-up")), at: 1)
@@ -502,7 +506,7 @@ extension SeasonTests {
 
 extension SeasonTests {
     @Test func anotherSeatStartsAtTheTree() async throws {
-        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: Site())
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: Site(), timeout: patient)
         let raw = madeUpRound.replacing(#""x":2,"y":4"#, with: #""x":8,"y":5"#)
         maps.show(try view(drawing(raw)))
         await maps.task?.value
@@ -549,7 +553,7 @@ extension SeasonTests {
     @Test(arguments: [true, false])
     func liveCardKeepsTheRevealChoice(_ connected: Bool) throws {
         let content = try madeUp()
-        let maps = LiveMaps(content: content, invite: try invite(), http: Site())
+        let maps = LiveMaps(content: content, invite: try invite(), http: Site(), timeout: patient)
         let saved = SavedPlay(store: MemoryStore())
         var player = LiveSeat(code: "made-up")
         _ = player.step(.start, at: 0)
@@ -596,7 +600,7 @@ extension SeasonTests {
         let march = end.addingTimeInterval(28 * 86_400)
         let site = Site()
         if !flag { await site.flip() }
-        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
         let saved = SavedPlay(store: NoWrites())
         var player = LiveSeat(code: "made-up")
         let next = try view(drawing(flag ? madeUpRound : flipped(madeUpRound)))
