@@ -19,7 +19,7 @@ private struct Desk {
     }
 
     @discardableResult mutating func receive(_ text: String) throws -> [LiveSeat.Effect] {
-        let event = try #require(room.event(text))
+        guard let event = room.event(text) else { throw CocoaError(.fileReadCorruptFile) }
         return give(event)
     }
 
@@ -329,14 +329,21 @@ private struct Desk {
     #expect(desk.give(.command(.reveal(round.id))) == [.post(.reveal(round.id))])
 }
 
-@Test func pickAgainOnlyBeforeTheFirstSeal() throws {
+@Test func writingListsNumbersAndOnlyCurrentChoices() throws {
     var desk = Desk()
     try desk.join()
     let pick = CoachAction.pick("made-up-habit-1")
-    for (name, allowed) in [("view-writing", true), ("view-coach-waiting", false), ("view-writing-again", false)] {
-        try desk.receive(sample(name))
-        #expect(pick.fits(desk.room.coachPage, desk.room.view, at: desk.wall) == allowed)
-    }
+    try desk.receive(sample("view-lobby-coach"))
+    try desk.receive(sample("view-writing"))
+    #expect(desk.room.coachSeats == nil && desk.room.coachHabits == nil)
+    #expect(desk.give(.command(pick)).isEmpty)
+    let writing = try sample("view-writing-seats", "new-code")
+    try desk.receive(writing)
+    #expect(desk.room.coachSeats == [.one, .two, .four])
+    #expect(desk.give(.command(.pick("missing"))).isEmpty)
+    #expect(desk.give(.command(pick)) == [.post(pick)])
+    try desk.receive(writing.replacingOccurrences(of: "[1,2,4]", with: "[]"))
+    #expect(desk.room.coachSeats?.isEmpty == true)
 }
 
 // madeUp: true
@@ -366,80 +373,117 @@ private struct Desk {
     #expect(replaced)
 }
 
-@Test func rejectIncompleteCoachList() throws {
-    var desk = Desk()
-    try desk.join()
-    let bad = try sample("view-writing").replacingOccurrences(of: #""phase":"writing""#, with: #""phase":"writing","seats":[]"#)
-    guard case .unreadable = desk.room.event(bad) else {
-        Issue.record("Incomplete seat list accepted")
-        return
-    }
-}
-
-@Test func coachSeatsFollowEachView() throws {
+// madeUp: true
+@Test func onlyAnUnusedReplacementSurvivesAnEmptyLobbyCode() throws {
     let site = RoomSite("https://example.org", debug: false)
     let values = (0...8).map { String(repeating: String($0), count: 22) }
     let original = [site.origin, values[0], values[1], "new"] + Array(values[3...7]) + [values[2]]
-    let lobby = try JSONSerialization.jsonObject(with: Data(sample("view-lobby-coach").utf8)) as? [String: Any]
-    let habits = (lobby?["view"] as? [String: Any])?["habits"]
-    let action = CoachAction.newCode(.two)
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = .sortedKeys
-    let body = try encoder.encode(action)
-    #expect(String(decoding: body, as: UTF8.self) == #"{"seat":2,"type":"new-code"}"#)
-    for name in ["lobby-coach", "writing", "coach-waiting", "revealed"] {
+    var ticket = try CoachTicket(saved: original, site: site)
+    ticket.notes.offered = [.three]
+    let empty = ServerMsg.Place(seat: .three, joined: false, code: nil)
+    ticket.updateSeats([empty])
+    let missing = ticket.link(empty) == nil && !ticket.available.contains { $0.seat == .three }
+    #expect(missing)
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-writing-seats", "new-code"))
+    guard case .writing(let round, _) = desk.room.coachPage else { Issue.record("Missing draft"); return }
+    ticket.notes.draft = .init(round, words: "Stay here.", goals: [.ignore])
+    desk.give(.command(.newCode(.three)))
+    let reply = try desk.receive(#"{"type":"new-code","seat":3,"code":"\#(values[8])"}"#)
+    guard case .replaceCode(let replacement) = reply.first else { Issue.record("Missing reply"); return }
+    let hidden = !String(reflecting: reply).contains(values[8])
+    #expect(hidden)
+    ticket.replaceCode(replacement.seat, with: replacement.code)
+    ticket.notes.offered?.insert(replacement.seat)
+    var back = try CoachTicket(saved: ticket.stored(match: false), site: site)
+    back.updateSeats([empty])
+    let current = back.link(empty)?.absoluteString.hasSuffix("." + values[8]) == true &&
+        !back.saved.contains(values[5]) && back.screenLink == ticket.screenLink
+    #expect(current)
+    let spoken = back.spokenCode(empty)?.replacingOccurrences(of: " ", with: "") == values[8]
+    #expect(spoken)
+    let safe = !String(reflecting: back.unused).contains(values[8]) && !back.invite.socket.absoluteString.contains(values[8])
+    #expect(safe)
+    #expect(back.unused.map(\.seat).contains(.three))
+    #expect(back.notes.draft?.words == "Stay here.")
+    ticket.replaceCode(.three, with: nil)
+    ticket.updateSeats([empty])
+    let lost = ticket.link(empty) == nil
+    #expect(lost)
+    back.updateTaken([.three])
+    back.updateSeats([empty])
+    let spent = back.link(empty) == nil
+    #expect(spent)
+}
+
+@Test func lobbyMayHaveNoCodeAndLaterPagesDoNotReportJoins() throws {
+    var desk = Desk()
+    try desk.join()
+    let seats = Seat.allCases.map { ["seat": $0.rawValue, "joined": $0 == .one, "code": NSNull()] as [String: Any] }
+    let page: [String: Any] = ["phase": "lobby", "seats": seats, "habits": []]
+    let data = try JSONSerialization.data(withJSONObject: ["type": "view", "view": page])
+    try desk.receive(String(decoding: data, as: UTF8.self))
+    #expect(desk.room.coachSeats == [.one])
+    for name in ["view-coach-waiting", "view-revealed"] {
+        try desk.receive(sample(name))
+        #expect(desk.room.coachSeats == nil && desk.room.coachHabits == nil)
+    }
+}
+
+@Test func coachReadsThePrivateReplyAndIgnoresExtraMessages() throws {
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(sample("view-lobby-coach"))
+    let ignored = desk.room.event(#"{"type":"future"}"#) == nil
+    #expect(ignored)
+    let effects = try desk.receive(sample("reply", "new-code"))
+    #expect(effects.isEmpty && desk.room.status == .online)
+}
+
+@Test func onlyTheRequestedReplyEndsTheWait() throws {
+    let action = CoachAction.newCode(.three)
+    let ask = try JSONSerialization.jsonObject(with: Data(sample("ask", "new-code").utf8)) as? NSDictionary
+    let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(action)) as? NSDictionary
+    #expect(body == ask)
+    let reply = try sample("reply", "new-code")
+    for page in try [sample("view-lobby-coach"), sample("view-writing-seats", "new-code"),
+                     sample("view-coach-waiting"), sample("view-revealed")] {
         var desk = Desk()
         try desk.join()
-        let base = try sample("view-" + name)
-        func update(joined: Bool) throws -> String {
-            let message = try JSONSerialization.jsonObject(with: Data(base.utf8)) as? [String: Any]
-            guard var view = message?["view"] as? [String: Any] else { throw Invite.Fault.link }
-            view["seats"] = (1...5).reversed().map { n -> [String: Any] in
-                let taken = n == 2 && joined
-                let code = n == 2 ? values[8] : values[n + 2]
-                return ["seat": n, "joined": taken, "code": taken ? NSNull() : code as Any]
-            }
-            if name == "writing" { view["habits"] = habits }
-            let data = try JSONSerialization.data(withJSONObject: ["type": "view", "view": view])
-            return String(decoding: data, as: UTF8.self)
-        }
-        var ticket = try CoachTicket(saved: original, site: site)
-        ticket.notes.offered = [.two]
-        try desk.receive(update(joined: true))
-        if name == "writing" {
-            #expect(desk.room.coachHabits?.isEmpty == false)
-            guard case .writing(let round, _) = desk.room.coachPage else { Issue.record("Missing draft"); return }
-            ticket.notes.draft = .init(round, words: "Stay here.", goals: [.ignore])
-        }
-        #expect(desk.give(.command(.newCode(.one))).isEmpty)
+        try desk.receive(page)
         #expect(desk.give(.command(action)) == [.post(action)])
-        #expect(desk.give(.command(action)).isEmpty)
-        try desk.receive(update(joined: false))
-        guard let places = desk.room.coachSeats, let place = places.first(where: { $0.seat == .two })
-        else { Issue.record("Missing seats"); return }
-        ticket.updateSeats(places)
-        guard let offered = ticket.offering(.two, lobby: false, seats: places, save: { _ in true })
-        else { Issue.record("Could not show the replacement"); return }
-        ticket = offered
-        let back = try CoachTicket(saved: ticket.stored(match: false), site: site)
-        let current = back.link(place) != nil && !back.saved.contains(values[4]) && back.screenLink == ticket.screenLink
-        #expect(current)
-        let canShowAgain = back.offering(.two, lobby: false, seats: places, save: { _ in true }) != nil
-        #expect(canShowAgain)
-        if name == "writing" { #expect(back.notes.draft?.words == "Stay here.") }
-        #expect(desk.give(.command(action)).isEmpty)
-        try desk.receive(update(joined: true))
-        let joined = desk.room.coachSeats?.filter(\.joined).map(\.seat)
-        #expect(joined == [.two])
-        if name != "lobby-coach" {
-            try desk.receive(base)
-            let legacy = desk.room.coachSeats == nil && desk.room.coachHabits == nil
-            #expect(legacy)
-            #expect(desk.give(.command(action)).isEmpty)
+        try desk.receive(page)
+        let other = try desk.receive(reply.replacingOccurrences(of: #""seat":3"#, with: #""seat":2"#))
+        #expect(other.isEmpty)
+        if let event = desk.room.event(reply.replacingOccurrences(of: "{", with: #"{"roomId":"other","#)) {
+            let ignored = desk.give(event).isEmpty
+            #expect(ignored)
         }
-        desk.give(.lost(0))
+        #expect(desk.room.waiting && desk.room.wakeAt == 5)
         #expect(desk.give(.command(action)).isEmpty)
+        let received = try desk.receive(reply)
+        #expect(!received.isEmpty && !desk.room.waiting && desk.room.status == .online)
     }
+}
+
+@Test func lostReplyNeedsAnotherPressOnTheNewLine() throws {
+    var desk = Desk()
+    try desk.join()
+    let page = try sample("view-coach-waiting")
+    try desk.receive(page)
+    let action = CoachAction.newCode(.three)
+    #expect(desk.give(.command(action)) == [.post(action)])
+    desk.give(.lost(0))
+    desk.time = 1
+    #expect(desk.give(.tick) == [.connect])
+    desk.give(.opened)
+    desk.give(.coachWelcome("made-up-token-3"))
+    let effects = try desk.receive(page)
+    #expect(effects.isEmpty && !desk.room.waiting)
+    let late = try desk.receive(sample("reply", "new-code"))
+    #expect(late.isEmpty)
+    #expect(desk.give(.command(action)) == [.post(action)])
 }
 
 // madeUp: true

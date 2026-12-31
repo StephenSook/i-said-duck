@@ -125,11 +125,9 @@ import Testing
         let sessions = restart()
         let old = try CoachTicket(saved: ticket().saved + [codes[7]], site: site)
         let restored = try CoachTicket(saved: old.stored(match: false), site: site)
-        #expect(restored.notes.choices.isEmpty)
-        var listed = old
-        let choice = #"{"id":"h","team":"Secret team","map":"Map","side":"attack","ability":"Smoke","early":{"hits":31,"rounds":50,"from":"2026-08-01","to":"2026-08-02"}}"#
-        listed.notes.choices = [try JSONDecoder().decode(CoachPage.Choice.self, from: Data(choice.utf8))]
-        #expect(try !listed.stored(match: true).joined().contains("Secret team"))
+        let notes = try JSONEncoder().encode(restored.notes)
+        let fields = try JSONSerialization.jsonObject(with: notes) as? [String: Any]
+        #expect(fields?["choices"] == nil && fields?["habits"] == nil)
         _ = sessions.keepFinished(restored)
         let back = restart()
         await back.retryPending { _ in Issue.record("No permission to publish") }

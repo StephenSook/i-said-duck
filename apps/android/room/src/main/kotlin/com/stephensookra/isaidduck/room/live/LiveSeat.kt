@@ -38,7 +38,8 @@ data class SeatState(
     val canRejoin: Boolean = false,
     val finishedRound: LiveShown? = null,
     val coachPage: CoachPage? = null,
-    val coachSeats: List<View.Lobby.Place>? = null,
+    val coachSeats: Set<Int>? = null,
+    val pendingCode: Seat? = null,
     val coachHabits: List<CoachPage.Choice>? = null,
     val sending: Boolean = false,
     val countdown: Int? = null,
@@ -106,6 +107,7 @@ class LiveSeat(
     coachToken: String? = null,
     private val packedMaps: Set<String> = emptySet(),
     match: Boolean = false,
+    private val replaceCode: (Seat, String?) -> Unit = { _, _ -> },
     private val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private val coaching = coachToken != null
@@ -168,13 +170,16 @@ class LiveSeat(
         val old = current
         current = null
         old?.stop()
+        if (state.pendingCode != null) state = state.copy(pendingCode = null, sending = false)
     }
 
     fun command(action: CoachAction) {
         if (!coaching || state.status != Status.Online || state.sending || current == null) return
         checkTime()
-        if (!action.fits(state, now())) return
-        state = state.copy(sending = true, fault = null)
+        if (current == null || !action.fits(state, now())) return
+        val seat = (action as? CoachAction.NewCode)?.seat
+        if (seat != null) replaceCode(seat, null)
+        state = state.copy(sending = true, pendingCode = seat, fault = null)
         current?.say(action.text())
     }
 
@@ -324,9 +329,16 @@ class LiveSeat(
                 if (state.status == Status.Online && state.pending == null && !state.sending) answered()
                 return
             }
-            var revealSeats: List<View.Lobby.Place>? = null
             val response = if (!coaching) serverMsg(text, ::unreadable) else {
                 when (val reply = coachReply(text) ?: return unreadable()) {
+                    CoachReply.Other -> return
+                    is CoachReply.NewCode -> {
+                        if (!welcomed || state.pendingCode != reply.seat) return
+                        answered()
+                        replaceCode(reply.seat, reply.code)
+                        state = state.copy(sending = false, pendingCode = null, coachSeats = state.coachSeats?.minus(reply.seat.number))
+                        return
+                    }
                     is CoachReply.Welcome -> {
                         if (welcomed || reply.token != state.token) return unreadable()
                         answered()
@@ -341,20 +353,17 @@ class LiveSeat(
                         if (reply.page.includesMatch(packedMaps) || reply.habits?.any { it.map !in packedMaps } == true) hasMatch = true
                         checkTime()
                         if (current !== this) return
-                        answered()
+                        if (state.pendingCode == null) answered()
                         missed = false
                         cancelCount()
                         waitingRound = (reply.page as? CoachPage.Waiting)?.round?.id
                         if (reply.page is CoachPage.Waiting) reply.page.openAfter(state.coachPage, now())
                         state = state.copy(status = Status.Online, coachPage = reply.page, view = null, countdown = null,
                             coachSeats = reply.seats, coachHabits = reply.habits,
-                            sending = false, fault = state.fault.takeIf { state.status == Status.Online })
+                            sending = state.pendingCode != null, fault = state.fault.takeIf { state.status == Status.Online })
                         return
                     }
-                    is CoachReply.Shared -> {
-                        revealSeats = reply.seats
-                        reply.message
-                    }
+                    is CoachReply.Shared -> reply.message
                 }
             }
             when (val msg = response ?: return) {
@@ -374,7 +383,7 @@ class LiveSeat(
                     answered()
                     if (!welcomed) return end(Status.Failed, msg)
                     cancelCount()
-                    val refused = state.copy(fault = msg, pending = null, sending = false, countdown = null)
+                    val refused = state.copy(fault = msg, pending = null, sending = false, pendingCode = null, countdown = null)
                     state = if (msg.field == "scene.madeUp") refused.copy(view = null, guess = null) else refused
                 }
                 is ServerMsg.Page -> {
@@ -384,7 +393,7 @@ class LiveSeat(
                     checkTime()
                     if (current !== this) return
                     missed = false
-                    answered()
+                    if (state.pendingCode == null) answered()
                     val greeting = state.status != Status.Online
                     if (page is View.Finished) {
                         // A finish received on reconnect could belong to another round.
@@ -421,8 +430,8 @@ class LiveSeat(
                         else -> null
                     }
                     state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess,
-                        coachPage = null, coachSeats = revealSeats, coachHabits = null,
-                        sending = false, countdown = countdown(page, fault))
+                        coachPage = null, coachSeats = null, coachHabits = null,
+                        sending = state.pendingCode != null, countdown = countdown(page, fault))
                     if (greeting && pending != null) send(pending)
                 }
             }

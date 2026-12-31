@@ -285,7 +285,12 @@ public enum ServerMsg: Decodable, Sendable {
         }
     }
 
-    public struct Place: Decodable, Sendable { public let seat: Seat; public let joined: Bool; let code: String? }
+    public struct Place: Decodable, Sendable, CustomStringConvertible {
+        public let seat: Seat
+        public let joined: Bool
+        let code: String?
+        public var description: String { "Seat \(seat.rawValue)" }
+    }
     public struct LastCard: Decodable, Sendable {
         public let who, withWhat, when, skipIf: String
         public let leftOpen: Bool

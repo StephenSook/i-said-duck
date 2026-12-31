@@ -373,3 +373,20 @@ for (const [phone, screen, number] of [
     }
   })
 }
+
+test('iPhone waits for the QR before scrolling to the selected seat', () => {
+  const page = read('../App/Screens/LiveRoom.swift')
+  for (const key of ['opened', 'selected']) assert.ok(page.includes('opened: line.busy ? nil : ' + key))
+})
+
+for (const [phone, screen] of [
+  ['iPhone', '../App/Screens/LiveRoom.swift'],
+  ['Android', app + 'screens/OnlineCoachPages.kt'],
+]) {
+  test(phone + ' names the pending seat and reads the current invite aloud', () => {
+    const page = read(screen)
+    assert.ok(page.includes('pendingCode') && page.includes('"Sending"'))
+    assert.ok(page.includes('spokenCode') && page.includes('SeatCode('))
+    assert.ok(!page.includes('ticket?.notes.choices') && !page.includes('ticket?.choices'))
+  })
+}

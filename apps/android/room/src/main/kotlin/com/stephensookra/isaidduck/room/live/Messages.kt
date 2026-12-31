@@ -118,7 +118,9 @@ sealed interface View {
     @Serializable @SerialName("lobby")
     data class Lobby(val seats: List<Place>, val habits: JsonElement?) : View {
         init { require(habits == null && seats.size == 5 && seats.distinctBy { it.seat }.size == 5 && seats.all { it.code == null }) }
-        @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?)
+        @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?) {
+            override fun toString() = "Seat $seat"
+        }
     }
 
     @Serializable @SerialName("waiting-for-coach")

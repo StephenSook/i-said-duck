@@ -71,7 +71,7 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
             val page = state.coachPage
             val view = state.view
             val floor = maps?.floor
-            val liveList = state.coachSeats != null && !state.canRejoin
+            val liveList = (page != null || view is View.Revealed) && !state.canRejoin
             if (((coach.ready || liveList) && page !is CoachPage.Lobby) || coach.finishedSession?.screenLink != null) {
                 var sharing by remember { mutableStateOf(false) }
                 QuietButton("Seats and big screen", Modifier.padding(horizontal = 16.dp)) { sharing = true }
@@ -138,8 +138,9 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
 
 @Composable
 private fun Seats(coach: OnlineCoach, page: CoachPage.Lobby) {
-    Title(if (page.seats.all { it.joined }) "All five are in" else "Open the five seats")
-    Text("${page.seats.count { it.joined }} of 5 joined", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    val joined = coach.state.coachSeats.orEmpty().size
+    Title(if (joined == 5) "All five are in" else "Open the five seats")
+    Text("$joined of 5 joined", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     var expanded by remember { mutableStateOf(true) }
     QuietButton("Seats and big screen") { expanded = !expanded }
     if (expanded) Invitations(coach, page)
@@ -151,55 +152,29 @@ private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
     var selected by remember { mutableIntStateOf(0) }
     if (page == null && coach.saveFailed) Text("Could not save the room. Keep the app open.")
     val seats = coach.state.coachSeats
-    val taken = seats?.filter { it.joined }?.map { it.seat.number }?.toSet() ?: coach.ticket?.taken.orEmpty()
+    val ticket = coach.ticket
+    val available = coach.invitations
     var asking by remember { mutableIntStateOf(0) }
-    var requested by remember { mutableIntStateOf(0) }
     var showing by remember { mutableStateOf<View.Lobby.Place?>(null) }
-    if (seats != null && !coach.ready) Text(if (coach.state.sending && coach.state.status == Status.Online) "Sending" else "Reconnecting")
-    for (number in taken.sorted()) {
+    if (ticket != null && coach.state.status != Status.Online) Text("Reconnecting")
+    if (ticket != null) for (seat in Seat.all) {
+        val number = seat.number
+        val pending = coach.state.pendingCode == seat
+        val place = available.find { it.seat == seat }
+        val taken = seats?.contains(number) == true && coach.state.status == Status.Online
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Seat $number taken")
-            if (seats != null) QuietButton("New code", spoken = "New code for seat $number", enabled = coach.ready) {
+            Text(if (taken) "Seat $number taken" else "Seat $number")
+            QuietButton(if (pending) "Sending" else "New code",
+                spoken = if (pending) "Sending for seat $number" else "New code for seat $number", enabled = coach.ready) {
                 asking = number
             }
         }
-    }
-    val number = asking
-    if (seats != null && number in taken) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { asking = 0 },
-        title = { Text("Make a new code for seat $number? The old phone leaves the seat.") },
-        confirmButton = { QuietButton("Make a new code", enabled = coach.ready) {
-            asking = 0
-            selected = 0
-            requested = number
-            coach.send(CoachAction.NewCode(Seat(number)))
-        } },
-        dismissButton = { QuietButton("Keep it") { asking = 0 } },
-    )
-    LaunchedEffect(seats, coach.ready, coach.state.fault, requested) {
-        if (selected in taken) selected = 0
-        if (asking !in taken) asking = 0
-        if (coach.state.fault != null || seats == null) requested = 0
-        if (requested != 0 && coach.ready && requested !in taken) {
-            if (coach.offer(requested)) selected = requested
-            requested = 0
-        }
-    }
-    if (seats == null && coach.ready) {
-        Text("After you pick, each invite can be shown once.")
-        showing?.takeIf { it.seat.number == selected && selected !in taken }?.let { place ->
-            coach.ticket?.link(place)?.let { link ->
-                QuietButton("Hide code") { selected = 0 }
-                SeatCode(link, "QR code for seat $selected", follow = true)
-            }
-        }
-    }
-    if (coach.ready) for (place in seats ?: coach.ticket?.unused.orEmpty()) {
-        val link = coach.ticket?.link(place) ?: continue
-        val number = place.seat.number
+        if (!coach.ready) continue
+        val visible = place ?: showing?.takeIf { it.seat == seat && selected == number } ?: continue
+        val link = ticket.link(visible) ?: continue
         Card {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                ShareSeat(link, "Share seat $number") { coach.offer(number) }
+                if (place != null) ShareSeat(link, "Share seat $number") { coach.offer(number) }
                 QuietButton(if (selected == number) "Hide code" else "Show code",
                     spoken = if (selected == number) "Hide code" else "Show code for seat $number") {
                     if (selected != number && !coach.offer(number)) return@QuietButton
@@ -207,8 +182,27 @@ private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
                     showing = place
                 }
             }
-            if (selected == number) SeatCode(link, "QR code for seat $number", follow = true)
+            if (selected == number) SeatCode(link, "QR code for seat $number. ${ticket.spokenCode(visible)}", follow = true)
         }
+    }
+    val number = asking
+    if (number != 0) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { asking = 0 },
+        title = {
+            Text(if (number in seats.orEmpty()) "Make a new code for seat $number? The old phone leaves the seat."
+                else "Make a new code for seat $number? The old code will stop working.")
+        },
+        confirmButton = { QuietButton("Make a new code", enabled = coach.ready) {
+            asking = 0
+            selected = number
+            showing = null
+            coach.send(CoachAction.NewCode(Seat(number)))
+        } },
+        dismissButton = { QuietButton("Keep it") { asking = 0 } },
+    )
+    LaunchedEffect(seats, coach.state.status, coach.state.fault) {
+        if (coach.state.status != Status.Online || coach.state.fault != null ||
+            (coach.state.pendingCode == null && selected in seats.orEmpty())) selected = 0
     }
     val screen = if (coach.ready) coach.ticket?.screenLink else coach.finishedSession?.screenLink
     screen?.let { link ->
@@ -242,8 +236,8 @@ private fun RoundChoices(coach: OnlineCoach, choices: List<CoachPage.Choice>, pi
 
 @Composable
 private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
-    val choices = coach.state.coachHabits ?: coach.ticket?.choices.orEmpty()
-    if (page.before == null && choices.isNotEmpty()) {
+    val choices = coach.state.coachHabits
+    if (choices != null) {
         var picking by remember { mutableStateOf(false) }
         QuietButton(if (picking) "Cancel" else "Pick another round") { picking = !picking }
         if (picking) RoundChoices(coach, choices) { picking = false }

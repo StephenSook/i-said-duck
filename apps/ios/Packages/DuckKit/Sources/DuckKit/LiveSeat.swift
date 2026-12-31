@@ -20,18 +20,20 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         case start, opened, tick, pong, pause, unreadable, rejoin
         case lost(Int), message(ServerMsg), submit(ClientMsg)
         case command(CoachAction), coachWelcome(String)
-        case coachView(CoachPage, [ServerMsg.Place]?, [CoachPage.Choice]?)
-        case coachReveal(ServerMsg, [ServerMsg.Place]?)
+        case coachView(CoachPage, Set<Seat>?, [CoachPage.Choice]?)
+        case newCode(NewCode)
     }
     public enum Effect: Equatable, Sendable {
         case connect, disconnect, ping, save(String), forget, send(ClientMsg), post(CoachAction)
+        case replaceCode(NewCode)
     }
 
     public private(set) var status = Status.paused
     public private(set) var seat: Seat?
     public private(set) var view: ServerMsg.View?
     public private(set) var coachPage: CoachPage?
-    public private(set) var coachSeats: [ServerMsg.Place]?
+    public private(set) var coachSeats: Set<Seat>?
+    public private(set) var pendingCode: Seat?
     public private(set) var coachHabits: [CoachPage.Choice]?
     public private(set) var coaching = false
     private var finishedRound: LiveShown?
@@ -197,11 +199,13 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             tries = 0
             deadline = now + 5
             pingAt = now + 15
-        case .coachReveal(let message, let seats):
-            guard coaching, welcomed else { return [] }
-            let effects = step(.message(message), at: now, wall: wall)
-            if status == .online { coachSeats = seats }
-            return effects
+        case .newCode(let reply):
+            guard coaching, welcomed, status == .online, pendingCode == reply.seat else { return [] }
+            pendingCode = nil
+            sending = false
+            deadline = nil
+            coachSeats?.remove(reply.seat)
+            return [.replaceCode(reply)]
         case .coachView(let page, let seats, let choices):
             guard coaching, welcomed else { return [] }
             coachSeats = seats
@@ -211,10 +215,10 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             status = .online
             view = nil
             coachPage = page.opening(after: coachPage, at: wall)
-            deadline = nil
-            sending = false
+            if pendingCode == nil { deadline = nil; sending = false }
         case .command(let action):
-            guard coaching, status == .online, !sending, action.fits(coachPage, view, seats: coachSeats, at: wall) else { return [] }
+            guard coaching, status == .online, !sending, action.fits(coachPage, view, habits: coachHabits, at: wall) else { return [] }
+            if case .newCode(let seat) = action { pendingCode = seat }
             sending = true
             fault = nil
             deadline = now + 5
@@ -291,6 +295,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             case .refused(let reply):
                 missed = false
                 sending = false
+                pendingCode = nil
                 let echoed = !coaching && [reply.field, reply.why, reply.fix].contains { $0.contains(code) }
                 let refusal = echoed ? Refusal(field: "seatCode", why: "This invite did not work.", fix: "Ask for a new link.") : reply
                 if !welcomed { return stop(refusal, forget: refusal.field == "token") }
@@ -305,7 +310,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
                 coachPage = nil
                 coachSeats = nil
                 coachHabits = nil
-                sending = false
+                sending = pendingCode != nil
                 missed = false
                 let greeting = status == .joining
                 // The finish has no round ID. A reconnect could have missed a new round.
@@ -321,7 +326,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
                 default: guess = nil
                 }
                 view = next
-                deadline = nil
+                if pendingCode == nil { deadline = nil }
                 let action = pending
                 if case .lock(let round, _) = action { pendingLockRound = round }
                 else { pendingLockRound = nil }
@@ -392,6 +397,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         pingAt = nil
         retryAt = nil
         welcomed = false
+        pendingCode = nil
         sending = false
     }
 

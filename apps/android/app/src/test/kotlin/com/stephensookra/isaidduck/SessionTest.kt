@@ -74,6 +74,45 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1800))
     }
 
+    // madeUp: true
+    @Test fun coachKeepsOnlyTheRequestedReplacementAfterClosing() {
+        val site = "https://example.org"
+        val keys = (0..8).map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity)
+        val ticket = CoachTicket(site, keys[0], keys[1], keys.slice(3..7), store.now(), offered = emptySet())
+        assertTrue(store.saveCoach(ticket))
+        val coach = OnlineCoach(store, page.activity.bundled(), { _, line ->
+            events = line
+            object : Line {
+                override fun send(text: String) = sent.add(text)
+                override fun close() = Unit
+            }
+        }, site)
+        coach.resume()
+        coach.active(true)
+        events.open()
+        events.message("""{"type":"welcome","role":"coach","token":"${keys[1]}"}""")
+        val seats = Seat.all.map { View.Lobby.Place(it, it.number != 3, null) }
+        val lobby = """{"type":"view","view":{"phase":"lobby","seats":${Json.encodeToString(seats)},"habits":[]}}"""
+        events.message(lobby)
+        assertTrue(coach.ready)
+        assertFalse(coach.offer(3))
+        coach.send(CoachAction.NewCode(Seat(3)))
+        events.message("""{"type":"new-code","seat":2,"code":"${keys[8]}"}""")
+        assertFalse(coach.ready)
+        events.message("""{"type":"new-code","seat":3,"code":"${keys[8]}"}""")
+        val place = seats[2].copy(code = keys[8])
+        assertTrue(coach.ready && coach.ticket?.link(place) != null)
+        events.message(lobby)
+        assertTrue(coach.offer(3))
+        events.message(message("view-coach-waiting").toString())
+        events.message(message("view-revealed").toString())
+        assertTrue(coach.invitations.singleOrNull()?.seat == Seat(3))
+        coach.close()
+        val restored = requireNotNull(store.savedCoach(site))
+        assertTrue(restored.link(place) != null && restored.link(place.copy(code = keys[5])) == null)
+    }
+
     @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
     fun stillCountdownKeepsBackAndSpeaksOnceUntilRefused() {
         android.provider.Settings.Global.putFloat(page.activity.contentResolver,

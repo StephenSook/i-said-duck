@@ -26,13 +26,13 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
     }
 
     public struct Notes: Codable, Sendable {
-        /// The list holds team names and counts, so it is never written to the phone.
-        public var choices: [CoachPage.Choice] = []
         public var offered: Set<Seat>?
         public var taken: Set<Seat>?
+        fileprivate var replaced: Set<Seat>?
+        fileprivate var unavailable: Set<Seat>?
         public var draft: Draft?
         public var opened = Date.now
-        private enum CodingKeys: CodingKey { case offered, taken, draft, opened }
+        private enum CodingKeys: CodingKey { case offered, taken, replaced, unavailable, draft, opened }
     }
     public var notes = Notes()
 
@@ -71,34 +71,48 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         self.saved = saved
     }
 
-    public mutating func updateSeats(_ seats: [ServerMsg.Place]) {
-        var values = saved
-        var next = notes
-        next.taken = Set(seats.filter(\.joined).map(\.seat))
-        for place in seats {
-            let index = 3 + place.seat.rawValue
-            guard let code = place.code, code != saved[index] else { continue }
-            guard !saved.contains(code), !values.contains(code),
-                  code.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil else {
-                next.offered?.insert(place.seat)
-                continue
-            }
-            values[index] = code
-            next.offered?.remove(place.seat)
-        }
-        if values != saved, let updated = try? Self(saved: values, site: RoomSite(saved[0], debug: false)) {
-            self = updated
-        }
-        notes = next
+    public mutating func updateTaken(_ seats: Set<Seat>) {
+        notes.taken = seats
+        notes.replaced?.subtract(seats)
+        notes.unavailable = (notes.unavailable ?? []).union(seats)
     }
 
-    // Without a live list, only invitations never shown on this phone are safe to offer.
-    public var unused: [ServerMsg.Place] {
-        guard let offered = notes.offered else { return [] }
-        return Seat.allCases.compactMap { seat in
-            guard !offered.contains(seat), notes.taken?.contains(seat) != true else { return nil }
+    public mutating func updateSeats(_ seats: [ServerMsg.Place]) {
+        updateTaken(Set(seats.filter(\.joined).map(\.seat)))
+        for place in seats where !place.joined {
+            if place.code == saved[3 + place.seat.rawValue] {
+                notes.unavailable?.remove(place.seat)
+            } else if place.code != nil || notes.replaced?.contains(place.seat) != true {
+                notes.unavailable?.insert(place.seat)
+            }
+        }
+    }
+
+    // Retire the old invite before sending. The line can drop after the room changes it.
+    public mutating func replaceCode(_ seat: Seat, with code: String?) {
+        notes.replaced?.remove(seat)
+        notes.unavailable = (notes.unavailable ?? []).union([seat])
+        guard let code, !saved.contains(code) else { return }
+        var values = saved
+        values[3 + seat.rawValue] = code
+        guard var next = try? Self(saved: values, site: RoomSite(saved[0], debug: false)) else { return }
+        next.notes = notes
+        next.notes.taken?.remove(seat)
+        next.notes.offered?.remove(seat)
+        next.notes.unavailable?.remove(seat)
+        next.notes.replaced = (notes.replaced ?? []).union([seat])
+        self = next
+    }
+
+    public var available: [ServerMsg.Place] {
+        Seat.allCases.compactMap { seat in
+            guard notes.taken?.contains(seat) != true, notes.unavailable?.contains(seat) != true else { return nil }
             return .init(seat: seat, joined: false, code: saved[3 + seat.rawValue])
         }
+    }
+
+    public var unused: [ServerMsg.Place] {
+        available.filter { notes.replaced?.contains($0.seat) == true || notes.offered?.contains($0.seat) == false }
     }
 
     public func offering(_ seat: Seat, lobby: Bool, seats: [ServerMsg.Place]? = nil, save: (Self) -> Bool) -> Self? {
@@ -108,10 +122,20 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         return save(next) || lobby ? next : nil
     }
 
+    private func code(_ place: ServerMsg.Place) -> String? {
+        let seat = place.seat
+        let value = saved[3 + seat.rawValue]
+        guard !place.joined, notes.taken?.contains(seat) != true, notes.unavailable?.contains(seat) != true,
+              place.code == value || (place.code == nil && notes.replaced?.contains(seat) == true) else { return nil }
+        return value
+    }
+
+    public func spokenCode(_ place: ServerMsg.Place) -> String? {
+        code(place)?.map(String.init).joined(separator: " ")
+    }
+
     public func link(_ place: ServerMsg.Place) -> URL? {
-        guard !place.joined, let code = place.code, code == saved[3 + place.seat.rawValue],
-              code.wholeMatch(of: #/[a-zA-Z0-9_-]{22}/#) != nil else { return nil }
-        guard let base = invite.site?.appending(path: "play") else { return nil }
+        guard let code = code(place), let base = invite.site?.appending(path: "play") else { return nil }
         return URL(string: "\(base.absoluteString)#\(invite.room).\(code)")
     }
 

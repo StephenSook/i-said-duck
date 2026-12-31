@@ -15,11 +15,11 @@ class CoachTicket(
     private val origin: String, private val roomId: String, val coachToken: String,
     private val seatCodes: List<String>, val savedAt: Long, val match: Boolean = false,
     private val screenCode: String? = null,
-    // The list holds team names and counts, so it is never written to the phone.
-    @kotlinx.serialization.Transient val choices: List<CoachPage.Choice> = emptyList(),
     val taken: Set<Int> = emptySet(),
     @kotlinx.serialization.SerialName("draft") private var savedDraft: CoachDraft? = null,
     private val offered: Set<Int>? = null,
+    private val replaced: Set<Int> = emptySet(),
+    private val unavailable: Set<Int> = emptySet(),
 ) {
     init {
         if (match) savedDraft = null
@@ -35,41 +35,53 @@ class CoachTicket(
     val invite get() = Invite(origin, roomId, "", false)
     val screenLink get() = screenCode?.let { "$origin/screen#$roomId.$it" }
     fun valid(site: String, now: Long) = origin == site.removeSuffix("/") && now - savedAt < 86_400_000L
-    fun withMatch() = CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, true, screenCode, choices, taken, offered = offered)
-    fun withDraft(value: CoachDraft?) =
-        CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, match, screenCode, choices, taken, value, offered)
-    fun withLobby(list: List<CoachPage.Choice>, seats: Set<Int>) =
-        CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, match, screenCode, list, seats, offered = offered)
-    fun withSeats(seats: List<View.Lobby.Place>, habits: List<CoachPage.Choice> = choices): CoachTicket {
-        val codes = seatCodes.toMutableList()
-        val shown = offered?.toMutableSet()
+
+    private fun copy(
+        codes: List<String> = seatCodes, match: Boolean = this.match,
+        taken: Set<Int> = this.taken, draft: CoachDraft? = this.draft, offered: Set<Int>? = this.offered,
+        replaced: Set<Int> = this.replaced, unavailable: Set<Int> = this.unavailable,
+    ) = CoachTicket(origin, roomId, coachToken, codes, savedAt, match, screenCode, taken, draft, offered, replaced, unavailable)
+
+    fun withMatch() = copy(match = true)
+    fun withDraft(value: CoachDraft?) = copy(draft = value)
+    fun withTaken(seats: Set<Int>) = copy(taken = seats, replaced = replaced - seats, unavailable = unavailable + seats)
+
+    fun withSeats(seats: List<View.Lobby.Place>): CoachTicket {
+        val blocked = unavailable.toMutableSet()
         for (place in seats) {
-            val index = place.seat.number - 1
-            val code = place.code ?: continue
-            if (code == codes[index]) continue
-            if (!ticketCode.matches(code) || containsCode(code) || code in codes) {
-                shown?.add(place.seat.number)
-                continue
-            }
-            codes[index] = code
-            shown?.remove(place.seat.number)
+            val n = place.seat.number
+            if (place.code == seatCodes[n - 1]) blocked.remove(n)
+            else if (place.code != null || n !in replaced) blocked.add(n)
         }
-        val joined = seats.filter { it.joined }.map { it.seat.number }.toSet()
-        return CoachTicket(origin, roomId, coachToken, codes, savedAt, match, screenCode, habits, joined, draft, shown)
+        return copy(unavailable = blocked).withTaken(seats.filter { it.joined }.map { it.seat.number }.toSet())
     }
 
-    fun offering(number: Int) = CoachTicket(origin, roomId, coachToken, seatCodes, savedAt, match,
-        screenCode, choices, taken, draft, offered?.plus(number))
+    // Retire the old invite before sending. The line can drop after the room changes it.
+    fun replacing(seat: Seat, code: String?): CoachTicket {
+        val n = seat.number
+        if (code == null || !ticketCode.matches(code) || containsCode(code)) {
+            return copy(replaced = replaced - n, unavailable = unavailable + n)
+        }
+        val codes = seatCodes.toMutableList()
+        codes[n - 1] = code
+        return copy(codes = codes, taken = taken - n, offered = offered?.minus(n),
+            replaced = replaced + n, unavailable = unavailable - n)
+    }
 
-    // Older rooms have no record of which links were shown before the pick.
-    val unused get() = Seat.all.filter { offered != null && it.number !in offered && it.number !in taken }
+    fun offering(number: Int) = copy(offered = offered?.plus(number))
+
+    val available get() = Seat.all.filter { it.number !in taken && it.number !in unavailable }
         .map { View.Lobby.Place(it, false, seatCodes[it.number - 1]) }
+    val unused get() = available.filter { it.seat.number in replaced || offered?.contains(it.seat.number) == false }
 
     private fun url(code: String) = "$origin/play#$roomId.$code"
-    fun link(place: View.Lobby.Place): String? {
-        val code = seatCodes[place.seat.number - 1]
-        return if (!place.joined && code == place.code) url(code) else null
+    private fun code(place: View.Lobby.Place): String? {
+        val number = place.seat.number
+        if (place.joined || number in taken || number in unavailable) return null
+        return seatCodes[number - 1].takeIf { it == place.code || (place.code == null && number in replaced) }
     }
+    fun link(place: View.Lobby.Place) = code(place)?.let(::url)
+    fun spokenCode(place: View.Lobby.Place) = code(place)?.toList()?.joinToString(" ")
 
     @Serializable
     private class Created(val roomId: String, val coachToken: String, val screenCode: String, val seatCodes: List<String>)

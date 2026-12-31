@@ -103,6 +103,7 @@ internal class OnlineCoach(
         live = LiveSeat("", ::after, { dial(room.invite, it) }, coachToken = room.coachToken,
             packedMaps = content.examples.map { it.world.name }.toSet(), match = room.match,
             elapsedMs = android.os.SystemClock::elapsedRealtime,
+            replaceCode = { seat, code -> ticket?.let { save(it.replacing(seat, code)) } },
             changed = ::update, finish = { it.copy(view = it.display(maps.floor ?: content), finishedRound = null) })
         if (active) live?.start()
     }
@@ -112,14 +113,12 @@ internal class OnlineCoach(
         val shown = (next.view as? View.Revealed)?.now
         if (shown != null && (previous == null || previous.id != shown.id || previous.coachReading != shown.coachReading)) {
             line = null
-            if (next.coachSeats == null) ticket?.let {
-                save(it.withLobby(it.choices, it.taken + shown.answers.map { answer -> answer.seat.number }))
-            }
         }
         val seats = next.coachSeats
-        if (seats != null && seats !== state.coachSeats) ticket?.let { room ->
+        if (next.coachPage !== state.coachPage && seats != null) ticket?.let { room ->
             val current = if (live?.hasMatch == true) room.withMatch() else room
-            save(current.withSeats(seats, next.coachHabits ?: room.choices))
+            val lobby = next.coachPage as? CoachPage.Lobby
+            save(if (lobby != null) current.withSeats(lobby.seats) else current.withTaken(seats))
         }
         state = next
         if (next.token == null) {
@@ -167,11 +166,12 @@ internal class OnlineCoach(
         line = null
     }
 
+    val invitations get() = if (state.coachSeats != null) ticket?.available.orEmpty() else ticket?.unused.orEmpty()
+
     fun offer(number: Int): Boolean {
         val room = ticket ?: return false
         val lobby = state.coachPage is CoachPage.Lobby
-        val places = state.coachSeats ?: room.unused
-        if (places.none { it.seat.number == number && room.link(it) != null }) return false
+        if (invitations.none { it.seat.number == number && room.link(it) != null }) return false
         save(room.offering(number))
         if (!saveFailed || lobby) return true
         ticket = room

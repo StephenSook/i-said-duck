@@ -245,9 +245,14 @@ private struct Locked {
         }
     }
 
+    var invitations: [ServerMsg.Place] {
+        guard let ticket else { return [] }
+        return player.coachSeats == nil ? ticket.unused : ticket.available
+    }
+
     func offer(_ seat: Seat) -> Bool {
         let lobby = if case .lobby = player.coachPage { true } else { false }
-        guard let next = ticket?.offering(seat, lobby: lobby, seats: player.coachSeats, save: saveCoach) else { return false }
+        guard let next = ticket?.offering(seat, lobby: lobby, seats: invitations, save: saveCoach) else { return false }
         ticket = next
         return true
     }
@@ -298,16 +303,15 @@ private struct Locked {
         #endif
         let effects = player.step(event, at: now)
         switch event {
-        case .coachView, .coachReveal, .message(.view):
+        case .coachView, .message(.view):
             if var current = ticket, player.status == .online || player.status == .finished {
                 if case .writing(let round, _) = player.coachPage {
                     if current.notes.draft?.matches(round) == false { current.notes.draft = nil }
                 } else { current.notes.draft = nil }
-                if let choices = player.coachHabits { current.notes.choices = choices }
-                if let seats = player.coachSeats {
+                if case .lobby(let seats, _) = player.coachPage {
                     current.updateSeats(seats)
-                } else if case .revealed(let shown, _, _) = player.view {
-                    current.notes.taken = (current.notes.taken ?? []).union(shown.answers.map(\.seat))
+                } else if let seats = player.coachSeats {
+                    current.updateTaken(seats)
                 }
                 ticket = current
                 saveCoach()
@@ -353,7 +357,14 @@ private struct Locked {
                 let removed = LastRoom.forget(link)
                 if !key.forget(closed: closed) || !removed { saved.tell(LastRoom.writeFailed) }
             case .ping: send("ping")
+            case .replaceCode(let reply):
+                ticket?.replaceCode(reply.seat, with: reply.code)
+                saveCoach()
             case .post(let action):
+                if case .newCode(let seat) = action {
+                    ticket?.replaceCode(seat, with: nil)
+                    saveCoach()
+                }
                 if let data = try? JSONEncoder().encode(action) { send(String(decoding: data, as: UTF8.self)) }
             case .send(let message):
                 if let data = try? JSONEncoder().encode(message) { send(String(decoding: data, as: UTF8.self)) }
