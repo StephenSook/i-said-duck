@@ -66,7 +66,7 @@ export function shortPeriod(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part: P
   const events = new Set(boxes.map(b => b.event).filter(Boolean))
   if (events.size < 3) return ''
   const patches = new Set(boxes.map(b => b.patch).filter(Boolean))
-  return `${when(count)}. ${many(events.size, 'event')}, ${many(patches.size, 'patch')}. ${lastSeen(boxes, part)}`
+  return `${when(count)}. ${many(events.size, 'event')}, ${many(patches.size, 'patch', 'patches')}. ${lastSeen(boxes, part)}`
 }
 
 export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
