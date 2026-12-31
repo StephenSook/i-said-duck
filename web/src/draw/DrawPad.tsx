@@ -220,9 +220,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
 
       <div className="controls grid content-start gap-3 lg:gap-2">
         <div className={children ? 'grid gap-3 lg:gap-2' : 'grid gap-3 sm:grid-cols-2'}>
-          <label className="grid" htmlFor={`${id}-t`}>
+          <label className="grid">
             <span>{hold ? (guess ? 'They stay on their dot.' : 'You stay on your dot.') : <>Leave at <b>{leaveAt} s</b>{seconds !== null && <>, there at <b>{seconds.toFixed(0)} s</b></>}</>}</span>
-            <input id={`${id}-t`} className="slider" type="range" min={0} max={roundEndsAt} step={1} value={hold ? 0 : leaveAt} disabled={hold} aria-valuetext={`${leaveAt} seconds`}
+            <input className="slider" type="range" min={0} max={roundEndsAt} step={1} value={hold ? 0 : leaveAt} disabled={hold} aria-valuetext={`${leaveAt} seconds`}
               onPointerUp={hints.setTime} onKeyDown={e => { if (e.key === 'Home' || e.key === 'End') hints.setTime() }}
               onChange={(e) => { change({ leaveAt: Number(e.target.value) }); hints.setTime() }} />
           </label>
@@ -235,9 +235,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
             </select>
           </div>}
           {ability && !hold && (
-            <label className="grid" htmlFor={`${id}-s`}>
+            <label className="grid">
               <span>Where on your path? <b>{at === 1 ? 'At the end' : at === 0 ? 'At the start' : `${Math.round(at * 100)}% of the way`}</b></span>
-              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={between ? 'any' : 0.05} value={at} onChange={(e) => {
+              <input className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={between ? 'any' : 0.05} value={at} onChange={(e) => {
                   const next = Number(e.target.value)
                   // One key press moves a little from a place between two steps. Go on to a step on that side.
                   change({ at: between ? Math[next < at ? 'floor' : 'ceil'](next * 20) / 20 : next })
@@ -245,9 +245,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
             </label>
           )}
           <div className="flex flex-wrap items-end gap-2">
-            <label className="grid min-w-0 flex-1 basis-40 gap-1" htmlFor={`${id}-p`}>
+            <label className="grid min-w-0 flex-1 basis-40 gap-1">
               <span>Place</span>
-              <select aria-label="No drawing? Choose a place" id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={async (e) => {
+              <select aria-label="No drawing? Choose a place" className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={async (e) => {
                 const chosen = all.find((p) => p.name === e.target.value)!
                 const mine = ++walk.current
                 // Finding a walk is not part of opening the page.
@@ -270,9 +270,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           <span role="status" className="sr-only">{!example && ready && !hold && !pad.strokes.length && !tooFar
             ? `Your route ends at ${coordinates(path.at(-1)!)}. There at ${seconds!.toFixed(1)} seconds.` : ''}</span>
           {levels.length > 1 && !hold && (
-            <label className="grid gap-1" htmlFor={`${id}-l`}>
+            <label className="grid gap-1">
               <span>Which level do you finish on?</span>
-              <select id={`${id}-l`} className="pick" value={level} onChange={(e) => change({ level: Number(e.target.value) })}>{levels.map((l) => <option key={l}>{l}</option>)}</select>
+              <select className="pick" value={level} onChange={(e) => change({ level: Number(e.target.value) })}>{levels.map((l) => <option key={l}>{l}</option>)}</select>
             </label>
           )}
         </div>
