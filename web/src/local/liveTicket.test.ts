@@ -266,7 +266,7 @@ it('falls back for a network error without exposing the response', async () => {
   await expect(ask()).resolves.toBeNull()
 })
 
-it.each(['headers', 'body'])('gives up after three seconds waiting for %s', async (where) => {
+it.each(['headers', 'body'])('gives up after eight seconds waiting for %s', async (where) => {
   vi.useFakeTimers()
   vi.stubGlobal('fetch', (_path: string, { signal }: RequestInit) => {
     const pending = () => new Promise<never>((_resolve, reject) => {
@@ -276,7 +276,7 @@ it.each(['headers', 'body'])('gives up after three seconds waiting for %s', asyn
   })
   const done = vi.fn()
   const result = ask().then(done)
-  await vi.advanceTimersByTimeAsync(2999)
+  await vi.advanceTimersByTimeAsync(7999)
   expect(done).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
   await result

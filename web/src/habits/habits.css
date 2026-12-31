@@ -52,7 +52,9 @@
 .hb-counts :is(.button, .toggle) { width: 100%; min-height: 56px; padding: 4px 12px; line-height: 1.15; white-space: normal; }
 .hb-big { margin: 0; font-size: min(3.5rem, calc(100cqi / (var(--n) * 0.56))); line-height: 1; font-weight: 1000; letter-spacing: -0.02em; white-space: nowrap; }
 .hb-number { font-family: "JetBrains Mono", var(--font-body); font-weight: 800; }
-.hb-big small { display: block; margin-top: 4px; font-size: 1.0625rem; font-weight: 900; letter-spacing: 0; }
+.hb-big small { display: flex; margin-top: 4px; font-size: 1.0625rem; font-weight: 900; letter-spacing: 0; }
+/* Centre the tap target on the existing line without pushing the dates down. */
+.hb-big a { position: relative; display: flex; align-items: center; min-width: 48px; min-height: 48px; margin-block: calc((1em - 48px) / 2); color: var(--color-deep-sky); text-decoration: underline; text-underline-offset: 2px; }
 .hb-gone { position: relative; text-decoration: none; }
 .hb-gone::after { content: ""; position: absolute; left: -2%; right: -2%; top: 50%; height: 0.11em; border-radius: 999px; background: var(--color-deep-coral); transform-origin: left; animation: hb-strike 400ms var(--ease-pop) 200ms backwards; }
 @keyframes hb-strike { from { transform: scaleX(0); } }

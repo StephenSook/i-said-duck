@@ -13,6 +13,7 @@ import '../ui/how.css'
 // Read from the log, the records and JUDGES.md when the site is built.
 declare const __JUDGE_GUIDE__: ReturnType<typeof import('../../../scripts/judges.ts')['judgeGuide']>
 declare const __LEAK_COUNTS__: ReturnType<typeof import('./leaks.ts')['leakCounts']>
+declare const __MARKED_READER_RESULT__: string
 declare const __BUILD_ID__: string | null
 const guide = __JUDGE_GUIDE__
 const leakCounts = __LEAK_COUNTS__
@@ -147,6 +148,11 @@ export function Judges() {
           </li>
         ))}
       </ol>
+      <p className="my-4 flex flex-wrap items-center gap-x-4 gap-y-2"><b>On a phone</b>
+        <a className="toggle" href="https://testflight.apple.com/join/Z1QVZPKu">iPhone app</a>
+        <a className="toggle" href="https://github.com/StephenSook/i-said-duck/releases">Android app</a>
+        <span>TestFlight opens the iPhone app. Both have made-up rounds.</span>
+      </p>
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>
@@ -183,6 +189,7 @@ export function Judges() {
       </section>
       <section aria-labelledby="missing">
         <h2 id="missing" className="text-3xl font-black">Not done yet</h2>
+        <p className="m-0"><b>A goal we missed. </b>{__MARKED_READER_RESULT__} <Link className="inline-flex min-h-12 items-center underline" to="/how#marked-reader">See the test</Link></p>
         <ul>{missing.map(item => <li key={item}>{item}</li>)}</ul>
         <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/tree/${ref}`}>View code</a></p>
       </section>

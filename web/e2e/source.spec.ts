@@ -397,6 +397,16 @@ test('the season result replaces only its own example and names the counter', as
   await expect(table).toContainText('made-up drawings')
 })
 
+test('the missed goal keeps its test when the season brings its own arrow result', async ({ page }) => {
+  const source = await serve(page)
+  source.files.season.tests = { madeUp: false, arrows: {
+    total: 8, agreed: 7, target: 8, from: '2030-02-01', to: '2030-02-03', countedBy: 'Second count',
+  } }
+  await page.goto('/how#marked-reader')
+  await expect(page.locator('#marked-reader')).toContainText('We aimed for')
+  await expect(page.getByRole('region', { name: 'What we tested' })).toContainText('Second count')
+})
+
 test('a shared round with a sample id stays in the served season', async ({ page }) => {
   const source = await serve(page)
   source.files = JSON.parse(JSON.stringify(documents(true)).replaceAll('pond-3', 'court-1'))
@@ -529,6 +539,7 @@ test('a slow address lets the coach write immediately and choose after the deadl
 })
 
 test('words stay when the match files are taken away while the coach still writes', async ({ page }) => {
+  test.slow()
   const source = await serve(page)
   let resume!: () => void
   source.wait = new Promise(resolve => { resume = resolve })
@@ -539,7 +550,8 @@ test('words stay when the match files are taken away while the coach still write
   await expect(page.getByRole('button', { name: 'See the round' })).toBeVisible()
   source.address = null
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  await expect(page.getByRole('alert')).toContainText('Season unavailable', { timeout: 10_000 })
+  // The page asks three times in about 20 seconds before it closes the match rounds.
+  await expect(page.getByRole('alert')).toContainText('Season unavailable', { timeout: 30_000 })
   await expect(page.getByRole('button', { name: 'See the round' })).toHaveCount(0)
   await page.getByRole('button', { name: sample }).click()
   await expect(page.getByLabel('Your sentence')).toHaveValue('Wait at the gate.')

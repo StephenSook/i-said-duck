@@ -23,9 +23,11 @@ const leakCounts = {
     overall: { caught: 30, total: 30 },
   },
 } as const
+const markedReaderResult = 'Our marked examples did not reach our goal.'
 vi.stubGlobal('__BUILD_ID__', null)
 vi.stubGlobal('__JUDGE_GUIDE__', guide)
 vi.stubGlobal('__LEAK_COUNTS__', leakCounts)
+vi.stubGlobal('__MARKED_READER_RESULT__', markedReaderResult)
 const { Judges, openLink, leaveLink, featuredTaskHashes } = await import('./Judges.tsx')
 
 it('only leaves the judge visit after the server sends the browser back home', async () => {
@@ -59,7 +61,7 @@ it('sends the code of the private link in the body, never in an address', async 
 it('puts the habit map first and keeps all judging points, records and limits visible', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual([
-    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story', '/cheat',
+    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story', '/cheat', '/how#marked-reader',
   ])
   expect(html).toMatch(/href="\/#tour"[^>]*>Watch a round</)
   expect(html.replaceAll('&#x27;', "'")).toContain("Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1")
@@ -81,6 +83,12 @@ it('puts the habit map first and keeps all judging points, records and limits vi
   expect([...built.matchAll(/<details\b/g)]).toHaveLength(1)
   const list = html.split('Not done yet</h2>')[1]
   expect(list?.match(/<li>/g)).toHaveLength(guide.missing.length)
+})
+
+it('shows the marked reader result and links to it on How it works', () => {
+  const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
+  expect(html).toContain(`<b>A goal we missed. </b>${markedReaderResult}`)
+  expect(html).toMatch(/href="\/how#marked-reader"[^>]*>See the test<\/a>/)
 })
 
 it('the category links open the promised views of the made-up season', async () => {

@@ -67,15 +67,23 @@ test('copy one habit for chat and open, copy and close the opponent sheet', asyn
   })
   await open(page)
   const copy = button(page, 'Copy habit')
+  const proof = async (query: string) => {
+    const text = (await page.locator('body').getAttribute('data-chat'))!
+    const url = new URL('/habits?' + query, page.url()).href
+    expect(text.match(/https?:\/\/\S+/g)).toEqual([url])
+    expect(text.endsWith('\n' + url)).toBe(true)
+  }
   await expect(copy).toBeVisible({ timeout: 1000 })
   // This habit can still be guessed, so the copy keeps the later matches back until they are open.
   await enter(copy)
   await expect(page.locator('body')).toHaveAttribute('data-chat', /30 of 50 rounds/)
   await expect(page.locator('body')).not.toHaveAttribute('data-chat', /Later:|12 of 20|May 10|Still there/)
+  await proof('habit=geese-pondside-alarm')
   await enter(page.locator('.hb-words').getByRole('button', { name: /^Open the later/ }))
   await expect(page.locator('[data-later]')).toBeVisible()
   await enter(copy)
   await expect(page.locator('body')).toHaveAttribute('data-chat', /12 of 20 rounds/)
+  await proof('habit=geese-pondside-alarm&later=1')
   const chat = (await page.locator('body').getAttribute('data-chat'))!
   for (const line of ['Made-up season', 'The Geese set the alarm box from near the corner.', '30 of 50 rounds', '12 of 20 rounds',
     'Jan 10 to Apr 10, 2030', 'May 10 to Jun 10, 2030', 'Made-up Cup', 'Patch 0.2', 'Other teams: 20 of 400 rounds', 'Jan 10 to May 4, 2030'])
@@ -92,6 +100,7 @@ test('copy one habit for chat and open, copy and close the opponent sheet', asyn
   await fits(page)
   await enter(button(page, 'Copy'))
   await expect(page.locator('body')).toHaveAttribute('data-chat', /Who checks it:/)
+  await proof('team=The+Geese&map=Pondside&sheet=1')
   await enter(button(page, 'Back to map'))
   await expect(show).toBeFocused()
   await open(page, '?habit=lanterns-courtyard-defence-trapwire')
@@ -103,10 +112,24 @@ test('copy one habit for chat and open, copy and close the opponent sheet', asyn
   await expect(show).toBeFocused()
 })
 
+test('Us copies the selected habit and leaves a line for a change', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await open(page, '?view=us&own=The+Swans')
+  await expect(page.getByText('What will we change?', { exact: true })).toHaveCount(1)
+  await enter(button(page, 'Copy'))
+  const text = await page.getByLabel('Select and copy this text').inputValue()
+  expect(text).toContain('Made-up season')
+  expect(text).toContain('24 of 50 rounds')
+  expect(text).toContain('Jan 10 to Apr 10, 2030')
+  expect(text).toContain('1 of 20 rounds, May 10 to Jun 10, 2030')
+  expect(text).toMatch(/What will we change\?\n_+$/)
+  await fits(page)
+})
+
 test('print three habits and a stopped one with the notices on one A4 or Letter page', async ({ page, browserName }) => {
   const habits = ['turret', 'alarmbot', 'trapwire', 'spycam'].map((ability, i) =>
     habit([[9, 15], [10, 15]], [[i === 3 ? 0 : 8, 12]], { ability, id: 'sample-' + i, state: i === 3 ? 'dead' : 'alive' }))
-  await page.route('**/assets/habits-*.json', r => r.fulfill({ json: { madeUp: true, habits } }))
+  await page.route('**/assets/habits-*.json', r => r.fulfill({ json: { madeUp: true, habits, lastMatch: undefined } }))
   await open(page, '?habit=sample-0')
   await expect(button(page, 'Opponent sheet')).toBeVisible({ timeout: 1000 })
   await enter(button(page, 'Opponent sheet'))

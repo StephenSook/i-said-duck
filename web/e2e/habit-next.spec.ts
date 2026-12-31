@@ -45,7 +45,8 @@ test('guess with a key, see the count and lose the guess on reload', async ({ pa
   await expect(page.locator('.hb-facts')).toContainText('It is higher than in')
   await enter(fold('How sure'))
   await enter(fold('If not here'))
-  await enter(fold('Watch these rounds first'))
+  await expect(page.getByText('Used anywhere on this map: 15 of 20 rounds, May 10 to Jun 10, 2030.')).toBeVisible()
+  await enter(fold('Watch these 4 rounds first, out of 70'))
   await enter(fold('All habits'))
   await enter(fold('What changed'))
   await expect(page.locator('[data-outcome]')).toHaveCount(3)
@@ -56,6 +57,44 @@ test('guess with a key, see the count and lose the guess on reload', async ({ pa
   await page.reload()
   await expect(page.locator('[data-later]')).toBeVisible()
   await expect(page.locator('[data-later]')).not.toContainText('Your guess')
+})
+
+test('both counts focus Every round and misses only filter the boxes and table', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?habit=geese-pondside-alarm')
+  const heading = page.locator('#hb-rounds')
+  const misses = page.getByRole('button', { name: 'Only the misses' })
+  const jump = async (n: number) => {
+    const link = page.getByRole('link', { name: 'See these ' + n + ' rounds' })
+    await expect(link).toHaveAttribute('href', '#hb-rounds')
+    const size = (await link.boundingBox())!
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(48)
+    await enter(link)
+    await expect(heading).toBeFocused()
+    await expect(heading).toBeInViewport()
+  }
+  await jump(50)
+  await enter(misses, 'Space')
+  await expect(misses).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.hb-box')).toHaveCount(20)
+  await expect(page.locator('.hb-box[data-hit=true], [data-match^=later]')).toHaveCount(0)
+  await expect(page.locator('[data-early]')).toContainText('30 of 50')
+  await enter(page.locator('.hb-words').getByRole('button', { name: /^Open the later/ }))
+  await jump(20)
+  await expect(page.locator('[data-match^=later] .hb-box')).toHaveCount(8)
+  await enter(page.getByRole('button', { name: 'Show as a table' }))
+  await expect(page.locator('.hb-table tbody tr')).toHaveCount(28)
+  await expect(page.locator('.hb-table tbody')).not.toContainText('Yes')
+  await expect(page.locator('[data-later]')).toContainText('12 of 20')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+  await enter(page.locator('summary').filter({ hasText: 'All habits' }))
+  await enter(page.getByRole('button', { name: /^Show all \d+ habits/ }))
+  await enter(page.locator('.hb-all button').filter({ hasText: 'The Swans' }).first())
+  await expect(misses).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.hb-box')).toHaveCount(50)
 })
 
 test('paste season words and correct each pick without sending the note', async ({ page }) => {

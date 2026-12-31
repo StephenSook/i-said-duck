@@ -63,6 +63,19 @@ for (const [path, title] of [
   })
 }
 
+test('the marked reader note opens its result on How it works', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/judges')
+  const link = page.getByRole('link', { name: 'See the test' })
+  await expect(link).toHaveAttribute('href', '/how#marked-reader')
+  await enter(link)
+  await expect(page).toHaveURL('/how#marked-reader')
+  const result = page.locator('#marked-reader')
+  await expect(result).toBeInViewport()
+  await result.locator('summary').click()
+  await expect(result).toHaveAttribute('open', '')
+})
+
 test('five records stay open and the others open by keyboard from phone to desktop', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/judges')
