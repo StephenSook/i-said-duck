@@ -66,9 +66,11 @@ class CoachDesk(
         }
     }
 
+    private fun phones(lines: Set<Long>) = lines.mapNotNull { ready[it] }.distinct().size
+
     private fun publish() {
         state = DeskView(codes, link.count, link.state, phase, coach, roundJson, secondsLeft,
-            fault ?: link.fault ?: coach?.fault, played, taken, card, ready.size, subscribers.size)
+            fault ?: link.fault ?: coach?.fault, played, taken, card, phones(ready.keys), phones(subscribers))
         show(state)
     }
 
@@ -88,15 +90,8 @@ class CoachDesk(
 
     private fun accept(id: Long, text: String) = step {
         val next = got(id, text)
-        if (next.fault == null) keyReply(text)?.let { reply ->
-            // A phone can return before Bluetooth reports the old connection gone.
-            val old = ready.entries.firstOrNull { it.value == reply }?.key
-            if (old != null && old != id) {
-                ready.remove(old)
-                subscribers.remove(old)
-            }
-            ready[id] = reply
-        }
+        // A key reply can be copied, so a new line never pushes out an older one. The counts below are of phones, not lines.
+        if (next.fault == null) keyReply(text)?.let { ready[id] = it }
         // A seat stays reserved if its phone drops. Only count joins the room accepted.
         if (phase == DeskPhase.JOINING && next.fault == null && next.phonesIn > (coach?.phonesIn ?: 0)) {
             val message = Json.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.content

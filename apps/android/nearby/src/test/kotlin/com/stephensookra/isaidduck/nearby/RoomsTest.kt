@@ -277,6 +277,35 @@ class RoomsTest {
         assertEquals(4, desk.state.readyPhones)
     }
 
+    @Test fun aCopiedKeyReplyCannotTakeAPlayersPlace() {
+        var copied: String? = null
+        val watched = object : Line by lines[0] {
+            override fun send(peer: Pipe, text: String) {
+                if (keyReply(text) != null) copied = text
+                lines[0].send(peer, text)
+            }
+        }
+        phones[0] = PlayerRoom(loop, watched, files[0])
+        start()
+        play()
+        val stranger = air.player()
+        stranger.open(serviceId(inviteDetails(readCode(desk.state.codes.first())).first), object : Line.Events {
+            override fun ready() = Unit
+            override fun up(peer: Pipe) = stranger.send(peer, assertNotNull(copied))
+            override fun got(peer: Pipe, text: String) = Unit
+            override fun gone(peer: Pipe) = Unit
+            override fun failed(fault: String) = Unit
+        })
+        loop.advance()
+        assertEquals(6, desk.state.lines)
+        assertEquals(5, desk.state.readyPhones)
+        val card = NearbyCard("Wait.", List(5) { "Stay where you start." })
+        desk.finish(card)
+        loop.advance()
+        assertTrue(phones.all { it.state.card == card })
+        assertFalse(desk.state.cardsPending)
+    }
+
     @Test fun cardReturnsWithThePhone() {
         start()
         play()

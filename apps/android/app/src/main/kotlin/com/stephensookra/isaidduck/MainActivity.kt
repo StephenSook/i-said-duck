@@ -3,7 +3,6 @@ package com.stephensookra.isaidduck
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -47,6 +46,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toDrawable
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.live.invite
@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < 33) {
             val content = requireNotNull(findViewById<android.view.View>(android.R.id.content))
             val previous = content.foreground
-            content.foreground = ColorDrawable(Paint.paper.toArgb())
+            content.foreground = Paint.paper.toArgb().toDrawable()
             uncover = { content.foreground = previous }
         }
         super.onPause()
