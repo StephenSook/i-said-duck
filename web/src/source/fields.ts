@@ -168,11 +168,7 @@ const depth = optional({
   }),
   checks: dictionary(v => {
     const r = v as HabitCheck
-    return checks(v) && (r.teamTries ?? 0) <= (r.tries ?? 0) &&
-      (r.wider === undefined) === (r.sameEvent === undefined) && (!r.after || !!r.full && (['early', 'later'] as const).every(part => {
-        const rounds = (r.after!.won[part]?.rounds ?? 0) + (r.after!.lost[part]?.rounds ?? 0)
-        return r.full![part] ? rounds <= r.full![part]!.rounds : rounds === 0
-      }))
+    return checks(v) && (r.teamTries ?? 0) <= (r.tries ?? 0) && (r.wider === undefined) === (r.sameEvent === undefined)
   }),
   picks: v => {
     const r = v as Picks
@@ -283,8 +279,12 @@ export function checkFields(input: unknown): asserts input is Documents {
   // One use at a spot is one round.
   requireValid(allow?.singleRounds !== false || Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)))
   for (const h of habits) {
-    const watch = evidence?.checks?.[h.id]?.watch
+    const { watch, after } = evidence?.checks?.[h.id] ?? {}
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
+    // The rounds after a won and a lost round are some of the habit's own rounds, never more.
+    if (after) requireValid([after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))
+    if (after) requireValid((['early', 'later'] as const).every(part => (['hits', 'rounds'] as const)
+      .every(k => (after.won[part]?.[k] ?? 0) + (after.lost[part]?.[k] ?? 0) <= h[part][k])))
     requireValid(h.boxes.every(b => !!b.date === dates && (allow?.opponents !== false || b.opponent === null)))
   }
 }

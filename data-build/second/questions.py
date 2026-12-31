@@ -33,29 +33,24 @@ def recount(s, early, later, others, hits, events, center):
         if all(watch.values()):
             result["watch"] = watch
     if s.gear:
-        full = {
-            key: [pair for pair in group if s.gear.get(pair[0], 0) >= 17500]
+        result["full"] = {
+            key: count([pair for pair in group if s.gear.get(pair[0], 0) >= 17500], hits.__contains__)
             for key, group in (("early", early), ("later", later), ("others", others))
         }
-        result["full"] = {key: count(rows, hits.__contains__) for key, rows in full.items()}
-
-        after = {"won": {"early": [], "later": []}, "lost": {"early": [], "later": []}}
-        for part in ("early", "later"):
-            for i, team in full[part]:
-                round_before = s.rounds.get((*i[:-1], i[-1] - 1))
-                if round_before is None:
-                    continue
-                row = s.rounds[i]
-                side = "attacker_id" if row["attacker_id"] == team else "defender_id"
-                if row[side] != team or round_before[side] != team:
-                    continue
-                winner = round_before.get("winner_id")
-                if winner is not None:
-                    after["won" if winner == team else "lost"][part].append((i, team))
-        result["after"] = {
-            outcome: {part: count(rows, hits.__contains__) for part, rows in groups.items()}
-            for outcome, groups in after.items()
+    after = {outcome: {"early": [], "later": []} for outcome in ("won", "lost")}
+    for part, group in (("early", early), ("later", later)):
+        for i, team in group:
+            before = s.rounds.get((*i[:-1], i[-1] - 1))
+            side = "attacker_id" if s.rounds[i]["attacker_id"] == team else "defender_id"
+            if before is None or before[side] != team or before["winner_id"] is None:
+                continue
+            after["won" if before["winner_id"] == team else "lost"][part].append((i, team))
+    result["after"] = {
+        outcome: {
+            part: count(rows, hits.__contains__) if len(rows) >= 10 else None for part, rows in parts.items()
         }
+        for outcome, parts in after.items()
+    }
     return result
 
 

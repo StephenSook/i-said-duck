@@ -172,7 +172,7 @@ def test_no_gear_records_and_too_few_live_rounds():
     assert not compare.compare(s)[2]
 
 
-def test_full_gear_counts_after_same_side_wins_and_losses():
+def test_every_counted_round_is_split_by_who_won_the_round_before():
     s = made_up.Season()
     for day in range(5):
         s.match(
@@ -180,18 +180,20 @@ def test_full_gear_counts_after_same_side_wins_and_losses():
             "Pots",
             day,
             uses={
-                ("Cups", "turret"): made_up.always(10, 10),
+                ("Cups", "turret"): made_up.first(7, 10, 10, 55),
                 ("Pots", "turret"): made_up.always(30, 30),
             },
         )
-    first_match = s.rows["maps"][0]["series_id"]
+    # Lost: 9 rounds of the first match and 11 of the second. Nobody knows who won one round of the third.
+    first, second, third = [row["series_id"] for row in s.rows["maps"]][:3]
     for row in s.rows["rounds"]:
-        if row["series_id"] != first_match:
-            continue
-        if row["round_number"] in (2, 6):
+        n = row["round_number"]
+        if row["series_id"] in (first, second) and n < 12:
             row["winner_id"] = "Pots"
-        if row["round_number"] == 5:
+        if row["series_id"] == first and n == 5:
             row["side_schedule_ok"] = False
+        if row["series_id"] == third and n == 1:
+            row["winner_id"] = None
 
     table = habits.Table(*s.loaded(), "defence")
     cases = habits._cases(table)
@@ -200,11 +202,11 @@ def test_full_gear_counts_after_same_side_wins_and_losses():
     row = checked[case.habit_id]
     assert row["after"] == {
         "won": {
-            "early": {"hits": 40, "rounds": 40, "series": 4, "from": "2031-03-01", "to": "2031-03-04"},
-            "later": {"hits": 11, "rounds": 11, "series": 1, "from": "2031-03-05", "to": "2031-03-05"},
+            "early": {"hits": 11, "rounds": 21, "series": 2, "from": "2031-03-03", "to": "2031-03-04"},
+            "later": {"hits": 6, "rounds": 11, "series": 1, "from": "2031-03-05", "to": "2031-03-05"},
         },
         "lost": {
-            "early": {"hits": 2, "rounds": 2, "series": 1, "from": "2031-03-01", "to": "2031-03-01"},
+            "early": {"hits": 10, "rounds": 20, "series": 2, "from": "2031-03-01", "to": "2031-03-02"},
             "later": None,
         },
     }

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type { Habit, Point } from '@duck/contracts'
 import type { ReactNode } from 'react'
 import { middle } from './cluster.ts'
@@ -63,26 +64,19 @@ export function Elsewhere(props: Props & { later: boolean }) {
           return <span key={part}>{label}, {count ? `${rate(count)}, ${when(count)}` : 'no rounds'}.</span>
         })}
       </div>
-      {after && <details>
-        <summary className="min-h-12 cursor-pointer py-3 font-bold">Do they do it after a lost round too?</summary>
-        <div className="hb-answer">
-          <b>First matches</b>
-          {(['won', 'lost'] as const).map(result => {
-            const count = after[result].early
-            return <span key={result}>After a {result} round, {count && count.rounds >= LATER_ROUNDS
-              ? `${rate(count)}, ${when(count)}` : 'Too few rounds to say'}.</span>
+    </details>}
+    {after && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Do they do it after a lost round too?</summary>
+      <div className="hb-answer">
+        {(later ? ['early', 'later'] as const : ['early'] as const).map(part => <Fragment key={part}>
+          <b>{part === 'early' ? 'First matches' : 'Later matches'}</b>
+          {(['lost', 'won'] as const).map(result => {
+            const count = after[result][part]
+            return <span key={result}>After a {result} round: {count ? `${rate(count)}, ${when(count)}` : 'too few rounds to say'}.</span>
           })}
-          {later && <>
-            <b>Later matches</b>
-            {(['won', 'lost'] as const).map(result => {
-              const count = after[result].later
-              return <span key={result}>After a {result} round, {count && count.rounds >= LATER_ROUNDS
-                ? `${rate(count)}, ${when(count)}` : 'Too few rounds to say'}.</span>
-            })}
-          </>}
-          <span>The first round of each half is left out.</span>
-        </div>
-      </details>}
+        </Fragment>)}
+        <span>We leave out the first round of each half.</span>
+      </div>
     </details>}
   </>
 }
