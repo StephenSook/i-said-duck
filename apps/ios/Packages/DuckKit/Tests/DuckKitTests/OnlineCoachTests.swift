@@ -9,11 +9,14 @@ private func sample(_ name: String, _ side: String = "server") throws -> String 
     return String(decoding: try JSONSerialization.data(withJSONObject: data?["msg"] as Any), as: UTF8.self)
 }
 
+// madeUp: true
+private let sealed = Calendar(identifier: .iso8601).date(from: DateComponents(timeZone: .gmt, year: 2026, month: 12, day: 31, hour: 17, minute: 42, second: 10))!
+
 private func waitingMessage(_ goals: [[String: String]], sealHash: String = String(repeating: "0", count: 11) + "1" + String(repeating: "0", count: 52)) throws -> String {
     let data = try JSONSerialization.jsonObject(with: Data(sample("view-coach-waiting").utf8)) as! [String: Any]
     var view = data["view"] as! [String: Any]
     var round = view["round"] as! [String: Any]
-    round["sealedAt"] = "2026-12-31T17:42:10.000Z"
+    round["sealedAt"] = sealed.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon))
     round["sealHash"] = sealHash
     view["round"] = round
     view["goals"] = goals
@@ -332,8 +335,7 @@ private struct Desk {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.dateFormat = "h:mm a"
-        let sealedAt = try Date("2026-12-31T17:42:10.000Z", strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .colon))
-        #expect(line == "Locked at \(clock.string(from: sealedAt)), before anyone drew: \(words) Code 2222 2223")
+        #expect(line == "Locked at \(clock.string(from: sealed)), before anyone drew: \(words) Code 2222 2223")
     }
 }
 

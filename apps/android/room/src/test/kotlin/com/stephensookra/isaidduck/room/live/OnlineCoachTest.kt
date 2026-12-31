@@ -33,11 +33,12 @@ class OnlineCoachTest {
         assertEquals(1, sent.size)
     }
 
+    private val sealed = java.time.LocalDateTime.of(2026, 12, 31, 17, 42, 10).toInstant(java.time.ZoneOffset.UTC)
     private fun waitingMessage(goals: List<Pair<String, String>>, sealHash: String = "0".repeat(11) + "1" + "0".repeat(52)): String {
         val message = Json.parseToJsonElement(fixture("view-coach-waiting")).jsonObject
         val view = message.getValue("view").jsonObject
         val round = view.getValue("round").jsonObject + mapOf(
-            "sealedAt" to JsonPrimitive("2026-12-31T17:42:10.000Z"), "sealHash" to JsonPrimitive(sealHash),
+            "sealedAt" to JsonPrimitive(sealed.toString().replace("Z", ".000Z")), "sealHash" to JsonPrimitive(sealHash),
         )
         val marks = JsonArray(goals.map { (how, who) ->
             buildJsonObject { put("how", how); put("who", who); put("grade", "best") }
@@ -425,7 +426,7 @@ class OnlineCoachTest {
         val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
         assertEquals(listOf(Goal.OneClears), page.goals.map { it.goal })
         val time = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
-            .format(java.time.Instant.parse("2026-12-31T17:42:10.000Z").atZone(java.time.ZoneId.systemDefault()))
+            .format(sealed.atZone(java.time.ZoneId.systemDefault()))
         assertEquals("Locked at $time, before anyone drew: ${Goal.OneClears.say}. Code 2222 2223", page.lockLine)
     }
 
@@ -435,7 +436,7 @@ class OnlineCoachTest {
         val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
         assertEquals(listOf(Goal.OneClears, Goal.GoAround), page.goals.map { it.goal })
         val time = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
-            .format(java.time.Instant.parse("2026-12-31T17:42:10.000Z").atZone(java.time.ZoneId.systemDefault()))
+            .format(sealed.atZone(java.time.ZoneId.systemDefault()))
         assertEquals("Locked at $time, before anyone drew: ${Goal.OneClears.say}. ${Goal.GoAround.say}. Code 2222 2223", page.lockLine)
     }
 

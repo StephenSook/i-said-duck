@@ -31,4 +31,8 @@ Both phone apps received the lock time, hash and goals, but dropped them before 
 - No real room or live server was checked.
 - No commit was made, as requested.
 
+## After Junie
+
+Claude Code read the change, built both apps and coached a live room of two rounds on a Pixel 10 with browsers as the players. The line was there in both rounds, each with its own code. The made-up time in the tests is built from its parts now, because our leak scan refuses an exact time. On an iPhone the line has only been built and tested, not looked at.
+
 Commits: 6f12beeefb12
