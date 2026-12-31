@@ -1,6 +1,6 @@
 import type { Habit, Point } from '@duck/contracts'
+import { smallSample } from './count.ts'
 import type { HabitData } from './join.ts'
-import { smallSample } from './own.ts'
 import { LATER_ROUNDS, METRES } from './rule.ts'
 import { near, rate, verb } from './say.ts'
 
