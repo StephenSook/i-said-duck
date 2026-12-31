@@ -21,13 +21,13 @@ function recording(): After {
 
 test('counts seats once, including the edge of reach, and finds the earliest sample', () => {
   const film = recording()
-  expect(nearLine(film, spot)).toBe('Nobody came near the spot in these 4 seconds.')
+  expect(nearLine(film, spot)).toBe('We saw nobody near the spot in these 4 seconds.')
   film.players[0]!.track[2] = [4, 12, 12]
   film.players[3]!.track = [[0, 6, 12], [1.5, 7, 12], [3, 8, 12]]
-  expect(nearLine(film, spot)).toBe('2 of 5 came near the spot. The first at 1.5 s.')
+  expect(nearLine(film, spot)).toBe('We saw 2 of 5 near the spot. The first at 1.5 s.')
   film.players[4]!.track.pop()
   film.players[4]!.track.pop()
-  expect(nearLine(film, spot)).toMatch(/^At least 2 of 5/)
+  expect(nearLine(film, spot)).toMatch(/^We saw at least 2 of 5/)
 })
 
 test('a gap across the ring gives no arrival or dot until the next sample', () => {
@@ -35,7 +35,7 @@ test('a gap across the ring gives no arrival or dot until the next sample', () =
   film.players[0]!.track = [[0, 6, 12], [4, 18, 12]]
   expect(nearLine(film, spot)).toContain('At least one track has gaps.')
   film.players[1]!.track[2] = [4, 10, 12]
-  expect(nearLine(film, spot)).toMatch(/^At least 1 of 5.*4 s/)
+  expect(nearLine(film, spot)).toMatch(/^We saw at least 1 of 5.*4 s/)
   expect(positionsAt(film, 2)).toContainEqual({ seat: 1, x: 6, y: 12 })
   expect(positionsAt(film, 2.1)).toHaveLength(4)
   expect(positionsAt(film, 4)).toContainEqual({ seat: 1, x: 18, y: 12 })
