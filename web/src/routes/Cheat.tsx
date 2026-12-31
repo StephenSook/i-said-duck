@@ -1,8 +1,9 @@
 import type { Point, Seat, SeatState } from '@duck/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import file from '../../../core/cheat/round.json' with { type: 'json' }
 import init, { play } from '../../../core/cheat/pkg/duck_cheat.js'
+import { Quiet } from '../art/Quiet.tsx'
 import { Arrows } from '../map/Arrows.tsx'
 import { MapView } from '../map/MapView.tsx'
 import { sample } from '../sample.ts'
@@ -102,6 +103,9 @@ export function Cheat() {
   const [playing, setPlaying] = useState<Cheat['id']>()
   const last = useRef(0)
   useEffect(() => { core().catch(() => setFailed(true)) }, [])
+  // A round that still waits is dropped when the page closes, so it cannot freeze the next page.
+  // This kind of effect ends as soon as the page is hidden. The other kind waits until the next page has loaded.
+  useLayoutEffect(() => () => { last.current++ }, [])
 
   async function press(cheat: Cheat) {
     const turn = ++last.current
@@ -115,7 +119,7 @@ export function Cheat() {
       setDone({ cheat, result: run(cheat.id), turn })
       setFailed(false)
     } catch {
-      setFailed(true)
+      if (turn === last.current) setFailed(true)
     }
     if (turn === last.current) setPlaying(undefined)
   }
@@ -151,7 +155,7 @@ export function Cheat() {
 
       {done && (
         <>
-          <h2 className="mt-8 mb-3 text-xl font-black">The six screens</h2>
+          <h2 className="mt-6 mb-3 text-xl font-black">The six screens</h2>
           <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-3" aria-label="The six screens">
             <Device name={done.cheat.you === 'coach' ? 'You, the coach' : 'Coach'} arrows={done.result.coach.arrows}
               note={`Shows ${many(done.result.coach.arrows.length, 'arrow')}. Holds ${many(done.result.coach.fingerprints, 'fingerprint')}.`} />
@@ -162,7 +166,8 @@ export function Cheat() {
         </>
       )}
 
-      <p className="mt-8 mb-0 max-w-[44rem] text-sm">
+      {!done && !playing && !failed && <div className="ready mt-6"><Quiet what="seats" /></div>}
+      <p className="mt-6 mb-0 max-w-[44rem] text-sm">
         This page runs the same room code as the phone apps. It signs with two test packages, p256 and sha2, because the browser's own signing does not fit that code. The phones use their own system's signing.
         There are other cheats we cannot stop, such as a coach's device that works together with one player.
       </p>

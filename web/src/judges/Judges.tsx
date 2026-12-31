@@ -88,7 +88,7 @@ export function Judges() {
       <Title lines={['For judges']} size="xl" />
       <p>
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
-        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round" and "Try to peek" are made up.' : 'These rounds are made up.'}
+        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
       </p>
       {entry === 'asking' && <p className="card" role="status">Opening the private link.</p>}
       {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
@@ -148,6 +148,8 @@ export function Judges() {
         </table>
         <pre><code className="block">pnpm install</code><code className="block">pnpm --filter server exec vitest run test/secrecy.test.ts</code></pre>
         <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/server/test/secrecy.test.ts`}>Read the test</a></p>
+        <p>You can also cheat yourself. Six devices play one made-up round in your browser, on the code of our room with no internet. It stops four cheats. One it cannot stop, and the page says so.</p>
+        <p><Link className="button" to="/cheat">Try to cheat</Link></p>
       </section>
       <section aria-labelledby="built">
         <h2 id="built" tabIndex={-1} className="text-3xl font-black">Built with JetBrains tools</h2>

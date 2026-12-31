@@ -12,6 +12,9 @@ import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import '../ui/how.css'
 
+// One file for the small pages, so the first page has fewer names to carry.
+export { Privacy } from './Privacy.tsx'
+
 declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
