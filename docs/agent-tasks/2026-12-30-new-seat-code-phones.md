@@ -21,6 +21,21 @@ Use the merged room messages on both coach phones. Keep the new invite after clo
 - `pnpm check` stopped at the sandbox limit on the local pipe for `check:facts`. The separate server check could not listen on localhost. Approval requests failed. Lint, type checks, build, facts, words, look, test routes, scenes, leaks and size passed separately. Facts reports 19 manual checks and 6 missing items. Three test files timed out alongside compilation. Running `pnpm test` alone passed with 2,157 Vitest tests and one skipped.
 - No full app build, phone, simulator, live room or browser run. Layout widths, keyboard, reduced motion and actual screen reader speech remain unchecked.
 
+## After the agent, on the merged room code
+
+We read the whole change and ran what the sandbox had blocked. All 312 DuckKit tests, 545 Android cases, 61 phone source checks and the Android release lint passed.
+
+We changed four things. Each new test failed first.
+
+- Both phones took any news from the room as the answer to the coach's own message. If a player joined while a habit change was on its way, the send button came back too early. The phones now wait for the habit they asked for, or for the room to have the sentence.
+- That first fix had a fault of its own on Android. If the line dropped before the room heard the change, the app could connect again and again. A second reader, Codex, found it by reading. A new line now ends the old wait.
+- Picking the habit that is open already now does nothing, as on the website.
+- After the lobby and the writing page, the room does not say who joins. A new code then says that the seat may be taken.
+
+Known and left as it is. If the room refuses an older message at the very moment it sends a new code, the page can miss that code. The coach presses "New code" again.
+
+Commits: 3cbad3e1bdf0, e3ba1d1d46a7, 77ca9dd99065
+
 ## Earlier draft
 
 The following notes describe the draft before the room changes arrived.
