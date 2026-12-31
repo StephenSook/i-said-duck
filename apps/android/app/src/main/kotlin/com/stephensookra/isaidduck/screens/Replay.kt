@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -145,13 +145,13 @@ private fun ReplayTime(table: Table, position: MutableDoubleState, seek: (Double
     Slider(
         at.toFloat(),
         { seek(if (it >= table.end.toFloat()) table.end else it.toDouble()) },
-        Modifier.heightIn(min = 48.dp).semantics {
+        Modifier.semantics {
             contentDescription = "Replay time"
             val positions = table.ribbons.joinToString(". ") {
                 "Seat ${it.arrow.seat.number}. ${TableWords.position(table.world, it, at)}"
             }
             stateDescription = "${seconds(at)}, $status. $positions"
-        },
+        }.height(48.dp),
         valueRange = 0f..table.end.toFloat(),
     )
 }

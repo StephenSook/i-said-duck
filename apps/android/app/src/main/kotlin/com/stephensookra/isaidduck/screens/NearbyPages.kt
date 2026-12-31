@@ -82,6 +82,9 @@ internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
             }
         }
         activity.lifecycle.addObserver(observer)
+        if (granted && allowed() && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            session.active(true)
+        }
         onDispose {
             activity.lifecycle.removeObserver(observer)
             session.active(false)
@@ -106,7 +109,10 @@ internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
         }
         host != null -> key(session) { CoachScreen(rounds, host, session::coachAction, session::close, session::restart) }
         player != null -> PlayerScreen(rounds, player, session::playerAction, session::leave, session::close)
-        else -> Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
+        else -> Page(ROOM, Paint.sun, null, footer = {}) {
+            Text(if (session.coach) ROOM else ROOM_NOTICE)
+            QuietButton("Back", onClick = session::close)
+        }
     }
 }
 

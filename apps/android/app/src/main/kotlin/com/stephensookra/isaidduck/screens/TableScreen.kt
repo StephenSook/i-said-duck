@@ -92,7 +92,7 @@ internal fun TableScreen(
                         "Seat ${it.arrow.seat.number}. ${TableWords.position(table.world, it, second)}"
                     }
                     stateDescription = "${seconds(second)}, $status. $positions"
-                },
+                }.height(48.dp),
                 valueRange = 0f..table.end.toFloat(),
             )
             // The longest of these lines always has its room, at every text size, so nothing jumps when a seat is chosen.
