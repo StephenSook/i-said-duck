@@ -20,6 +20,28 @@ const repo = 'https://github.com/StephenSook/i-said-duck'
 
 const date = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
 const { tasks, total, dates, missing } = guide
+export const featuredTaskHashes = ['15ccccda2c0b', '4d877b4bffbc', '04347901bac1', '0c00feec90df', '6f12beee'] as const
+const featuredTasks = featuredTaskHashes.map(hash => {
+  const matches = tasks.filter(task => task.commit.startsWith(hash))
+  if (matches.length !== 1) throw new Error(`Expected one guide task for commit ${hash}`)
+  return matches[0]!
+})
+const featuredCommits = new Set(featuredTasks.map(task => task.commit))
+const otherTasks = tasks.filter(task => !featuredCommits.has(task.commit))
+const taskItem = ({ tool, ask, result, change, commit, record, date: day }: (typeof tasks)[number], ref: string) => (
+  <li key={commit}>
+    <div>
+      <h3 className="m-0 text-lg font-black">{tool} <span className="note">{date(day)}</span></h3>
+      <a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/docs/agent-tasks/${record}`}
+        aria-label={`Read the record for ${result}`}>Read record</a>
+    </div>
+    <div>
+      <p className="m-0"><b>Asked for </b>{ask}</p>
+      <p className="mt-2 mb-0"><b>Result </b>{result}</p>
+    </div>
+    <p className="m-0"><b>What changed </b>{change}</p>
+  </li>
+)
 
 const examples = [
   ['/habits', 'Habit map', 'See where a team sets traps and how often.'],
@@ -153,22 +175,11 @@ export function Judges() {
       </section>
       <section aria-labelledby="built">
         <h2 id="built" tabIndex={-1} className="text-3xl font-black">Built with JetBrains tools</h2>
-        <ul className="card">
-          {tasks.map(({ tool, ask, result, change, commit, record, date: day }) => (
-            <li key={commit}>
-              <div>
-                <h3 className="m-0 text-lg font-black">{tool} <span className="note">{date(day)}</span></h3>
-                <a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/docs/agent-tasks/${record}`}
-                  aria-label={`Read the record for ${result}`}>Read record</a>
-              </div>
-              <div>
-                <p className="m-0"><b>Asked for </b>{ask}</p>
-                <p className="mt-2 mb-0"><b>Result </b>{result}</p>
-              </div>
-              <p className="m-0"><b>What changed </b>{change}</p>
-            </li>
-          ))}
-        </ul>
+        <ul className="card">{featuredTasks.map(task => taskItem(task, ref))}</ul>
+        <details className="card codes">
+          <summary>See the other {otherTasks.length} tasks</summary>
+          <ul className="card">{otherTasks.map(task => taskItem(task, ref))}</ul>
+        </details>
       </section>
       <section aria-labelledby="missing">
         <h2 id="missing" className="text-3xl font-black">Not done yet</h2>
