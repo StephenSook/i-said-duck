@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck
 
+import android.Manifest
 import android.graphics.Bitmap
 import android.os.Looper
 import android.provider.Settings
@@ -11,14 +12,20 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import com.stephensookra.isaidduck.screens.CoachSentence
 import com.stephensookra.isaidduck.screens.TableScreen
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSpeechRecognizer
 
 @RunWith(AndroidJUnit4::class)
 class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
@@ -100,6 +107,24 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         } finally {
             page.mainClock.autoAdvance = true
         }
+    }
+
+    @Test @Config(sdk = [36]) fun theMicrophoneStopsWhileThePlayerLooksAtTheJoinPage() {
+        shadowOf(page.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        val seen = mutableStateOf(true)
+        page.setContent { Look { CompositionLocalProvider(LocalSeen provides seen.value) { CoachSentence("Your sentence", "Clear the box") {} } } }
+        page.onNodeWithContentDescription("Say the sentence").performClick()
+        page.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        val recognizer = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+        assertNotNull(recognizer)
+        assertFalse(shadowOf(recognizer).isDestroyed)
+        sees("Cancel dictation")
+        page.runOnIdle { seen.value = false }
+        page.waitForIdle()
+        assertTrue(shadowOf(recognizer).isDestroyed)
+        sees("Say the sentence")
     }
 
     @Test fun onlyRevealedAnswersCanOpenTheTable() {
