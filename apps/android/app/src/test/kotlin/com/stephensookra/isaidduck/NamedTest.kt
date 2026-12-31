@@ -1,12 +1,17 @@
 package com.stephensookra.isaidduck
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.nearby.nearbyFile
 import com.stephensookra.isaidduck.nearby.nearbyPermissions
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +26,33 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertTrue("$name:\n${result.faults.joinToString("\n")}", result.faults.isEmpty())
         assertTrue("$name had no controls to check; lifecycle ${page.activity.lifecycle.currentState}:\n$everythingSaid", result.controls > 0)
         return result.controls
+    }
+
+    /** Four planted faults and one good control. Each fault must be reported, so the check itself cannot stop working unseen. */
+    @Test fun theCheckReportsEachKindOfFault() {
+        fun control(words: String?, size: Int) = Modifier.size(size.dp).semantics {
+            if (words != null) contentDescription = words
+            onClick { true }
+        }
+        page.setContent {
+            Column {
+                Box(control("Good", 48))
+                Box(control(null, 48))
+                Box(control("Small", 40))
+                Box(control("Twin", 48))
+                Box(control("Twin", 48).semantics { stateDescription = "On" })
+                Box(Modifier.size(48.dp).semantics {
+                    editableText = AnnotatedString("what a person typed")
+                    setText { true }
+                })
+            }
+        }
+        val result = namedAudit(page, page.density.density)
+        assertEquals(6, result.controls)
+        assertEquals(result.faults.joinToString("\n"), 4, result.faults.size)
+        assertEquals(2, result.faults.count { "has no spoken words" in it })
+        assertEquals(1, result.faults.count { "'Small' is 40.0 by 40.0 dp" in it })
+        assertEquals(1, result.faults.count { it.endsWith("have the same words: Twin") })
     }
 
     private fun openList(name: String, option: String, pageName: String): Int {

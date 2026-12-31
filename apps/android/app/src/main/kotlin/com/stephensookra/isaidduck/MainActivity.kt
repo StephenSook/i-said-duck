@@ -302,6 +302,7 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
                         val begun = coach !is View.Finished && !(coach is View.Writing && coach.before == null)
                         CompositionLocalProvider(
                             LocalBigScreen provides screen,
+                            LocalSeen provides !live,
                             LocalPracticeAction provides { action: PracticeAction ->
                                 when (action) {
                                     PracticeAction.JoinRoom -> {

@@ -23,6 +23,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.stephensookra.isaidduck.BigPage
 import com.stephensookra.isaidduck.Circles
 import com.stephensookra.isaidduck.coachPen
+import com.stephensookra.isaidduck.LocalSeen
 import com.stephensookra.isaidduck.MapArrow
 import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
@@ -92,6 +93,8 @@ internal fun ReplayControls(table: Table, position: MutableDoubleState) {
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
+    val seen = LocalSeen.current
+    LaunchedEffect(seen) { if (!seen) playing = false }
     LaunchedEffect(playing, position, table) {
         if (!playing) return@LaunchedEffect
         var last = withFrameNanos { it }

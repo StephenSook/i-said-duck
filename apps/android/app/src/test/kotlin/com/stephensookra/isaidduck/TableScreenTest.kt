@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck
 
 import android.graphics.Bitmap
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.activity.ComponentActivity
@@ -16,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -64,6 +66,40 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         page.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).onFirst().assertIsOn()
         press("I took it this way")
         sees("Seat 2 of 5")
+    }
+
+    @Test fun aReplayStopsWhileThePlayerLooksAtTheJoinPage() {
+        fun wait() {
+            page.mainClock.advanceTimeBy(300)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        fun touch(words: String) = page.onNode(hasClickAction() and (hasText(words) or hasContentDescription(words))).performSemanticsAction(SemanticsActions.OnClick)
+        page.setContent { Look { App(page.activity.bundled()) } }
+        press("Draw what you would do")
+        repeat(5) {
+            press("Stay here")
+            press("Lock my arrow")
+        }
+        press("Show all five")
+        page.onNodeWithContentDescription("Play it back").performScrollTo()
+        page.waitForIdle()
+        page.mainClock.autoAdvance = false
+        try {
+            page.onNodeWithContentDescription("Play it back").performClick()
+            wait()
+            sees("Pause")
+            touch("Join a room")
+            wait()
+            sees("Scan code")
+            touch("Back")
+            wait()
+            doesNotSee("Pause")
+            // It stopped on its way and did not run to its end behind the other page.
+            doesNotSee("Play it back")
+            sees("Play")
+        } finally {
+            page.mainClock.autoAdvance = true
+        }
     }
 
     @Test fun onlyRevealedAnswersCanOpenTheTable() {

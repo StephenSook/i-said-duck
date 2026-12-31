@@ -53,6 +53,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -234,6 +235,8 @@ internal val LocalMadeUp = staticCompositionLocalOf { true }
 
 /** Actions available while a practice round is open. The first page, the card and every room have their own. */
 internal enum class PracticeAction { JoinRoom, StartOver }
+/** False while another page lies over the practice. A replay stops then, so a phone in the hand does not buzz for nothing. */
+internal val LocalSeen = compositionLocalOf { true }
 internal val LocalPracticeAction = staticCompositionLocalOf<((PracticeAction) -> Unit)?> { null }
 
 @Composable

@@ -210,7 +210,7 @@ struct Loop: View {
                     case .joinRoom: game.joining = true
                     case .startOver: replacePractice = true
                     }
-                } : nil)
+                } : nil).environment(\.covered, game.joining)
             }
                 .modifier(RoomExtras(screen: game.joining ? nil : game.room.bigScreen.hidingEdits(game.editedSentence),
                                      locked: locked, firstPage: firstPage))

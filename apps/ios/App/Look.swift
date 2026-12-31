@@ -259,6 +259,8 @@ extension EnvironmentValues {
     @Entry var twoColumns = false
     /// Actions on a practice round that is not finished. The first page, the card and every room have their own.
     @Entry var startOver: ((PracticeAction) -> Void)?
+    /// Another page lies over the practice. A replay stops then, so a phone in the hand does not tick for nothing.
+    @Entry var covered = false
 }
 
 /// Two columns when there is room, one above the other when there is not.

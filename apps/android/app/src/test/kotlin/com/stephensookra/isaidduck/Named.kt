@@ -20,13 +20,14 @@ internal fun namedAudit(page: SemanticsNodeInteractionsProvider, density: Float)
         val selector = SemanticsMatcher("node ${original.id}") { it.id == original.id }
         if (original.hasScrollableParent()) page.onNode(selector).performScrollTo()
         val node = page.onNode(selector).fetchSemanticsNode()
-        SpokenControl(node.id, node.words(), node.touchBoundsInRoot.width / density, node.touchBoundsInRoot.height / density)
+        SpokenControl(node.id, node.words(), node.size.width / density, node.size.height / density)
     }
     val faults = mutableListOf<String>()
     for (control in spoken) {
         if (control.words.isBlank()) faults += "control ${control.id} has no spoken words"
-        if (control.width < 48f || control.height < 48f) {
-            faults += "control ${control.id} '${control.words}' has a ${control.width} by ${control.height} dp touch area, under 48 dp"
+        // Its own size. The touch area that Android reports is stretched to 48 dp, also where a neighbour is in the way.
+        if (control.width < 47.9f || control.height < 47.9f) {
+            faults += "control ${control.id} '${control.words}' is ${control.width} by ${control.height} dp, under 48 dp"
         }
     }
     for ((words, copies) in spoken.filter { it.words.isNotBlank() }.groupBy { it.words }) {

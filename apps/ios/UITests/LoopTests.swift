@@ -155,6 +155,15 @@ import XCTest
         press(app.buttons["Back"])
         XCTAssert(app.buttons["Show it now, with 1 of 5"].waitForExistence(timeout: 5))
         press(app.buttons["Show it now, with 1 of 5"])
+        // A replay stops while the join page lies over it, and waits at its place.
+        reach(app.buttons["Play it back"]).tap()
+        XCTAssert(app.buttons["Pause"].waitForExistence(timeout: 2))
+        app.swipeUp() // it is the last thing on the page, under the main button
+        reach(app.buttons["Join a room"]).tap()
+        XCTAssert(app.buttons["Join"].waitForExistence(timeout: 5))
+        press(app.buttons["Back"])
+        XCTAssert(app.buttons["Play it back"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["18 s"].exists)
         press(app.buttons["Start over"])
         press(app.buttons["Start again"])
         XCTAssert(app.buttons["Draw what you would do"].waitForExistence(timeout: 5))
