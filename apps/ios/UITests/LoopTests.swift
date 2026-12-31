@@ -134,7 +134,12 @@ import XCTest
         press(app.switches["Leave this open on purpose."].firstMatch)
         press(app.buttons["Make the card"])
         XCTAssert(app.staticTexts["Round recap"].exists)
-        XCTAssert(app.staticTexts["The coach cannot tell. Still open: nobody has this job."].exists)
+        let last = app.staticTexts["The coach cannot tell. Still open: nobody has this job."]
+        let done = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Done means:'"))
+        XCTAssert(last.exists && done.exists)
+        XCTAssertGreaterThanOrEqual(done.frame.minY, last.frame.maxY)
+        XCTAssertGreaterThanOrEqual(done.frame.minX, app.frame.minX)
+        XCTAssertLessThanOrEqual(done.frame.maxX, app.frame.maxX)
         press(app.buttons["Copy for team chat"])
         XCTAssert(app.staticTexts["Copied."].exists)
     }

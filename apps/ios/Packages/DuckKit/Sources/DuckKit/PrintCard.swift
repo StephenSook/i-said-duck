@@ -23,14 +23,18 @@ public struct CardSheet: Sendable {
     }
 
     public init(nearby words: String, habit: Habit, shown: Shown?) {
+        self.init(nearby: words, habit: habit, shown: shown, doneMeans: shown?.nearbyDoneMeans(words))
+    }
+
+    public init(nearby words: String, habit: Habit, shown: Shown?, doneMeans: String?) {
         title = "Room with no internet"
         text = words
         self.habit = habit
         self.shown = shown
-        caption = []
+        caption = [doneMeans].compactMap { $0 }
         playerLines = []
         lockLine = nil
-        shareText = ([title, text, Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp] + habit.watchLines)
+        shareText = ([title, text] + caption + [Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp] + habit.watchLines)
             .joined(separator: "\n")
     }
 }

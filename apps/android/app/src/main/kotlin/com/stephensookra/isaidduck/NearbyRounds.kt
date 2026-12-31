@@ -128,8 +128,16 @@ internal class NearbyRounds(val content: Content, scenes: String, selected: Stri
     fun read(text: String?) = nearbyRound(text)
 
     fun verdict(text: String?, round: LiveRound, goals: List<Goal>, answers: List<LiveAnswer>): Shown? {
+        if (answers.isEmpty()) return null
+        return reading(text, round, goals, answers)
+    }
+
+    fun cardGoal(text: String?, round: LiveRound, goals: List<Goal>, answers: String, seats: List<SeatState>, card: NearbyCard): String? =
+        reading(text, round, goals, openedMoves(round.id, answers, seats))?.nearbyDoneMeans(card.text)
+
+    private fun reading(text: String?, round: LiveRound, goals: List<Goal>, answers: List<LiveAnswer>): Shown? {
         val record = content.scenes.firstOrNull { it.scene.id == round.scene.id } ?: return null
-        if (goals.isEmpty() || answers.isEmpty() || !mayGiveVerdict(stored(record).toString(), text)) return null
+        if (goals.isEmpty() || !mayGiveVerdict(stored(record).toString(), text)) return null
         return content.shown(round.id, record.scene.id, round.wording, Kind.First, goals,
             answers.map { Answer(it.seat, it.draft) })
     }

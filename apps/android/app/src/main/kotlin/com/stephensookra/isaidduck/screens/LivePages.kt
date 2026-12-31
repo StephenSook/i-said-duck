@@ -309,6 +309,7 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
                     Title("Your last line")
                     Text(view.mine?.let(::readable) ?: view.line, style = Type.quote)
                     if (view.mine != null) Text("For everyone: ${view.line}")
+                    view.doneMeans?.let { Text(it) }
                     view.feelLine?.let { Text(it) }
                     Text(Sentences.CARD_GUIDE, style = Type.small)
                     if (view.feelLine != null) {

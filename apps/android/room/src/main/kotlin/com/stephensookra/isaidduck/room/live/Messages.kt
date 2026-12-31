@@ -145,8 +145,9 @@ sealed interface View {
     @Serializable @SerialName("finished")
     data class Finished(
         val line: String, val card: LastLine, val mine: String?, @Transient val feelLine: String? = null,
+        @Transient val doneMeans: String? = null,
     ) : View {
-        val shareText get() = listOfNotNull(line, feelLine, Sentences.CARD_GUIDE).joinToString("\n")
+        val shareText get() = listOfNotNull(line, doneMeans, feelLine, Sentences.CARD_GUIDE).joinToString("\n")
     }
 }
 

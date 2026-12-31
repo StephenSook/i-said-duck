@@ -81,7 +81,17 @@ import Testing
             let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
             #expect(image.width == 1224 && image.height == 1584)
             let words = try printPage(card, on: letter)
-            #expect(words.contains(card.text.filter { !$0.isWhitespace }))
+            let done = "Done means: nobody spends anything on the corner."
+            guard case .finished(let saved) = try Room.Snapshot(room).restore(content).view else {
+                Issue.record("Missing saved card"); return
+            }
+            let nearby = CardSheet(nearby: card.text, habit: card.habit, shown: card.shown)
+            #expect(nearby.caption == (pick ? [] : [done]))
+            for text in [words, try printPage(nearby, on: a4), card.shareText, saved.shareText, nearby.shareText] {
+                let compact = text.filter { !$0.isWhitespace }
+                #expect(compact.contains("Donemeans") == !pick)
+                #expect(compact.contains((card.text + done).filter { !$0.isWhitespace }) == !pick)
+            }
             if pick {
                 #expect(words.contains("Seat2.Thisisyourjob.Checkthecornerwithadrone,now.Skipitiftheymoveit."))
                 #expect(words.contains("Seat2checksthecorner."))
