@@ -3,6 +3,8 @@ import { LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
 import { dates as period, day, share as fraction } from '@duck/contracts/lines'
 
 export { day }
+export const date = (s: unknown): s is string => typeof s === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(s)
+  && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s
 export const dates = (c: Habit['early']) => c.from ? period(c) : 'Dates unavailable'
 // With no dates we never give a share, only how many rounds.
 // noinspection RateWithoutCount
@@ -46,9 +48,13 @@ export const GOALS: { goal: Goal; say: string }[] = [
   { goal: { who: 'any', how: 'ignore', grade: 'best' }, say: 'Nobody spends anything on it' },
 ]
 
+export function goalWords(g: Goal) {
+  return g.how === 'clear-with-ability' && g.who === 'any'
+    ? 'At least one person clears it with an ability' : GOALS.find(x => x.goal.how === g.how)!.say
+}
+
 export function goalsUsed(goals: Goal[]) {
-  const names = goals.map(g => g.how === 'clear-with-ability' && g.who === 'any'
-    ? 'At least one person clears it with an ability' : GOALS.find(x => x.goal.how === g.how)!.say)
+  const names = goals.map(goalWords)
   return (names.length === 1 ? 'Goal used: ' : 'Goals used: ') + names.join('. ') + '.'
 }
 

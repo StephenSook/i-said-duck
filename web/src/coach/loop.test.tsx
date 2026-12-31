@@ -49,6 +49,33 @@ it('offers to keep the final line on this device', () => {
   expect(html.includes('Save this card')).toBe(true)
 })
 
+it('states the goal at the marked spot without assigning an empty seat', () => {
+  const shown = round()
+  const { early, later, others } = shown.habit
+  const card = { early, later, others, who: '', withWhat: '', when: '', skipIf: '', leftOpen: true }
+  const view = () => render(<MemoryRouter><CardView world={sample.world} shown={shown} roomId="test" line="Leave it open." card={card} /></MemoryRouter>)
+  shown.answers = []
+  expect(view()).toContain('Done means: one person clears the corner with an ability.')
+  shown.goals = [{ ...GOALS[0]!.goal, who: 'any' }]
+  expect(view()).toContain('Done means: at least one person clears the corner with an ability.')
+  shown.goals = [GOALS[1]!.goal]
+  expect(view()).toContain('Done means: everyone goes around the corner.')
+  shown.goals = [GOALS[2]!.goal]
+  expect(view()).toContain('Done means: nobody spends anything on the corner.')
+  shown.goals = []
+  expect(view()).not.toContain('Done means')
+})
+
+it('reopens a saved goal beside a card saved before goals were included', () => {
+  const old = { ...cardFor(round(), 'Wait for the signal.'), saved: new Date().toISOString() }
+  const done = 'Done means: everyone goes around the corner.'
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify([old, { ...old, id: 'next', done }]) })
+  const html = render(<SavedCards />)
+  expect(html.match(/Wait for the signal\./g)).toHaveLength(2)
+  expect(html.match(/Done means:/g)).toHaveLength(1)
+  expect(html).toContain(done)
+})
+
 it('links both menus to the coach room', () => {
   const html = render(<MemoryRouter><Bar bare={false} loops={false} /></MemoryRouter>)
   expect(html.match(/href="\/coach"/g)).toHaveLength(2)

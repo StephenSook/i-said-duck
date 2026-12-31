@@ -1,11 +1,10 @@
 import { sameWords, words } from '@duck/contracts/words'
 import type { Content } from '../content.ts'
-import { day } from '../ui/words.ts'
+import { date, day } from '../ui/words.ts'
 import type { Room } from './room.ts'
 import { baseline, SEATS } from './setup.ts'
 
-export const date = (s: unknown) => typeof s === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(s)
-  && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s
+export { date }
 export const validDates = (run: { consent?: unknown; recordedOn?: unknown }) => date(run.consent) && date(run.recordedOn)
 
 export type RunSource = NonNullable<Room['recordings']>[string]

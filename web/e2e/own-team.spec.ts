@@ -3,6 +3,36 @@ import { files, habit } from '../src/habits/testing.ts'
 import { bothTeams } from '../src/habits/fake.ts'
 import { enter, fits } from './help.ts'
 
+test('Did we change opens by keyboard and keeps our match date through a map switch and reload', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?view=us')
+  const summary = page.getByText('Did we change?', { exact: true })
+  const field = page.getByLabel('Match date', { exact: true })
+  await expect(summary).toBeVisible()
+  await expect(field).toBeHidden()
+  await enter(summary)
+  await expect(field.locator('option')).toHaveText(['Choose a date', ...[1, 2, 3, 4, 5].map(d => 'Mar ' + d + ', 2031')])
+  await field.focus()
+  await page.keyboard.type('Mar')
+  await expect(field).toHaveValue('2031-03-01')
+  await expect(page.getByText(/0 of 0 rounds before Mar 1, 2031.*Too few rounds to tell/)).toBeVisible()
+  await field.selectOption('2031-03-05')
+  await expect(field).toHaveValue('2031-03-05')
+  await expect(field).toBeFocused()
+  await enter(page.getByRole('button', { name: 'Later match', exact: true }))
+  expect(new URL(page.url()).searchParams.get('since')).toBe('2031-03-05')
+  await page.reload()
+  await expect(field).toHaveValue('2031-03-05')
+  await expect(page.getByText('30 of 48 rounds before Mar 5, 2031. 8 of 12 rounds since.')).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+  await page.getByLabel('Our team').selectOption('The Swans')
+  await expect(field).toBeHidden()
+  expect(new URL(page.url()).searchParams.has('since')).toBe(false)
+})
+
 test('Both opens from the example with two numbered pairs in the shipped season', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/habits')

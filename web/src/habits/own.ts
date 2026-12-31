@@ -1,9 +1,26 @@
 import type { Habit } from '@duck/contracts'
-import { smallSample, strongest } from './count.ts'
+import { date } from '../ui/words.ts'
+import { countOf, smallSample, strongest } from './count.ts'
+import { LATER_ROUNDS } from './rule.ts'
 import type { HabitData } from './join.ts'
-import { action, lastSeen, rate, span } from './say.ts'
+import { action, day, lastSeen, rate, span } from './say.ts'
 
 export { smallSample }
+
+export function matchDates(h: Habit, permissions: HabitData['permissions']) {
+  if (permissions?.dates === false || permissions?.singleRounds === false) return []
+  const days = [...new Set(h.boxes.map(b => b.date))]
+  // A missing date would leave some of the rounds out of both counts.
+  return days.every(date) ? days.sort() : []
+}
+
+export function splitRounds(boxes: Habit['boxes'], sinceDate: string) {
+  const before = countOf(boxes.filter(b => b.date! < sinceDate))
+  const since = countOf(boxes.filter(b => b.date! >= sinceDate))
+  const few = Math.min(before.rounds, since.rounds) < LATER_ROUNDS
+  const line = `${before.rounds ? rate(before) : '0 of 0 rounds'} before ${day(sinceDate)}. ${rate(since)} since.`
+  return { before, since, line: few ? line + ' Too few rounds to tell.' : line }
+}
 
 export function ourHabits(data: HabitData, team = data.ownTeam) {
   const ours = data.habits.filter(h => h.team === team)

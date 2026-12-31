@@ -72,6 +72,7 @@ test('the coach tries a spot of their own, by tap and by keyboard', async ({ pag
 })
 
 test('reopen two cards for the same habit and copy the dated mark', async ({ page }) => {
+  const goal = 'Done means: one person clears the corner with an ability.'
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: async (text: string) => { document.body.dataset.copy = text } },
   }))
@@ -79,15 +80,18 @@ test('reopen two cards for the same habit and copy the dated mark', async ({ pag
     await reveal(page, 1)
     await press(page, 'Finish with these words')
     await finish(page)
+    await expect(page.getByText(goal, { exact: true })).toBeVisible()
     await press(page, 'Save this card')
     await press(page, mark)
     if (mark === 'Could not tell') {
       await enter(page.getByRole('button', { name: 'Partly', exact: true }))
       await page.emulateMedia({ media: 'print' })
+      await expect(page.locator('.print').getByText(goal)).toBeVisible()
       await expect(page.locator('.print [role="status"]').filter({ hasText: 'Coach marked the job partly done.' })).toBeVisible()
       await page.emulateMedia({ media: 'screen' })
     }
     await press(page, 'Copy for team chat')
+    expect(await page.locator('body').getAttribute('data-copy')).toContain(goal)
     await expect(page.locator('body')).toHaveAttribute('data-copy', new RegExp(mark + '.*[0-9]{4}'))
     if (mark === 'Could not tell') await expect(page.locator('body')).toHaveAttribute('data-copy', /Coach marked the job partly done\./)
   }
@@ -98,6 +102,7 @@ test('reopen two cards for the same habit and copy the dated mark', async ({ pag
   const cards = page.locator('[data-saved-card]')
   await expect(cards).toHaveCount(2)
   await cards.first().locator('summary').click()
+  await expect(cards.first().getByText(goal)).toBeVisible()
   const history = cards.first().getByRole('list')
   await expect(history).toContainText(/Saw it.*[0-9]{4}/)
   await expect(history).toContainText(/Could not tell.*[0-9]{4}/)
@@ -119,6 +124,7 @@ test('reopen two cards for the same habit and copy the dated mark', async ({ pag
   await press(page, 'Copy for team chat')
   await expect(page.locator('body')).toHaveAttribute('data-copy', /Did not see it.*[0-9]{4}\nWatch:\n/)
   const text = (await page.locator('body').getAttribute('data-copy'))!
+  expect(text).toContain(goal)
   expect(text.split('\n').at(-1)).toBe('Try it yourself: ' + new URL(page.url()).origin + '/?practice#round=pond-1&step=draw&words=Somebody+clear+the+alarm+box+before+we+go+in.')
   await fits(page)
 })

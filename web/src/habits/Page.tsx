@@ -1,7 +1,7 @@
 import { approval } from '../content.ts'
 import courtScenes from '../../../content/made-up/season/scenes.json'
 import { ourTurret } from '../us.ts'
-import { ourHabits, ourLine, ourNow, smallSample } from './own.ts'
+import { matchDates, ourHabits, ourLine, ourNow, smallSample, splitRounds } from './own.ts'
 import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -650,6 +650,10 @@ export function OwnPage({ data }: { data: HabitData }) {
   const look = read(params, data)
   const seen = find(look, data)
   const few = smallSample(h)
+  const dates = look.later ? matchDates(h, data.permissions) : []
+  const [askedDate, extra] = query.getAll('since')
+  const since = askedDate && extra === undefined && dates.includes(askedDate) ? askedDate : ''
+  const show = (on: Part, date: string) => setQuery({ view: 'us', own: team, habit: h.id, on, ...(date && { since: date }) })
   const canAttack = h.side === 'defence' && (data.ready.includes(h.id) || (!data.permissions && h.id === ourTurret))
   return (
     <section className="card hb-own" ref={top} tabIndex={-1} aria-label="Our own habits">
@@ -664,11 +668,19 @@ export function OwnPage({ data }: { data: HabitData }) {
         {!few && <p className="m-0 text-xl font-bold">{ourNow(h)} <span className="text-base font-normal">{eventsAndPatches(h.boxes, 'later')}</span></p>}
         {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {period(h, 'early')}. Later: {rate(h.later)}, {period(h, 'later')}.</p>}
         <WhichRounds habit={h} data={data} later />
+        {dates.length > 0 && <details key={h.id} className="hb-fold" open={!!since}>
+          <summary>Did we change?</summary>
+          <Choose name="Match date" value={since} onPick={date => show(look.on, date)}>
+            <option value="">Choose a date</option>
+            {dates.map(d => <option key={d} value={d}>{day(d)}</option>)}
+          </Choose>
+          <p className="mt-2 mb-0" role="status">{since && splitRounds(h.boxes, since).line}</p>
+        </details>}
         <Elsewhere habit={h} data={data} later />
         {!few && canAttack && <PairCredit id={h.id} data={data} />}
         {!few && canAttack && data.estimated?.includes(h.id) && <p className="m-0">Practice includes an estimated entry time.</p>}
       </div>
-      {seen.kind === 'habit' && <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', own: team, habit: h.id, on: next.on })} />}
+      {seen.kind === 'habit' && <HabitFloor look={look} seen={seen} data={data} go={next => show(next.on, since)} />}
       <div className="hb-comparison">
         <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {period(h, 'early')}.</p>
         {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {totalPeriod(h.others, h.map, data)}.</p>}
