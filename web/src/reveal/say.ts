@@ -191,8 +191,8 @@ export function doneMeans(shown: Shown, world: World) {
   const met = matchedGoal(shown, goalResult(shown))
   const goals = met ? [met] : shown.goals
   const words = goals.map(g => goalWords(g).toLowerCase().replace(/\bit\b/, () => spot))
-  const side = shown.habit.id === ourTurret ? 'For the attackers, ' : ''
-  return `${side}Done means: ${words.join(' or ')}.`
+  const side = shown.habit.id === ourTurret ? ', for the attackers' : ''
+  return `Done means${side}: ${words.join(' or ')}.`
 }
 
 /** Walking into the spot and clearing it with an ability are separate facts. */
