@@ -70,7 +70,7 @@ public struct NearbyExample {
         }
         // A late opening can change the reveal after the card has been signed.
         for (index, status) in zip(personal.indices, state.seats ?? []) where status == .lockedNotOpened {
-            personal[index] = NearbyCard.lateArrow
+            personal[index] = NearbyCard.late(personal[index])
         }
         let card = NearbyCard(text: text, personal: personal)
         for text in [card.text] + card.personal {
@@ -165,7 +165,12 @@ extension NearbyCard {
     // An older coach sends the unanswered line even when this phone locked.
     public func line(for seat: Seat, locked: Bool) -> String {
         let line = personal[seat.rawValue - 1]
-        return locked ? line.replacingOccurrences(of: "No arrow from you in this one.", with: Self.lateArrow) : line
+        return locked ? Self.late(line) : line
+    }
+
+    // Only these words change. The job in the plan stays.
+    static func late(_ line: String) -> String {
+        line.replacingOccurrences(of: "No arrow from you in this one.", with: lateArrow)
     }
 }
 

@@ -511,6 +511,11 @@ private final class Changed: @unchecked Sendable { var yes = false }
         t.air.run()
         try #require(t.desk.state.seats?.first == .lockedNotOpened)
         #expect(!t.desk.shouldConfirmClose)
+        if count == 2 {
+            let plan = LastLine(who: "Seat 2", withWhat: "a drone", when: "now", skipIf: "they move it")
+            let late = try t.example.card(t.desk.state, codes: [], plan: plan).1.personal[0]
+            #expect(late.contains(NearbyCard.lateArrow) && late != NearbyCard.lateArrow) // The job in the plan stays.
+        }
         try t.desk.finish(t.example, plan: LastLine(leftOpen: true))
         #expect(t.desk.shouldConfirmClose)
         t.lines[0].connect(t.host)

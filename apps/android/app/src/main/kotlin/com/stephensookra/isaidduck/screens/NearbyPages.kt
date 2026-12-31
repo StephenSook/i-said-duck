@@ -432,13 +432,14 @@ private fun NearbyLastLine(
         val personal = decision?.personalLines(rounds.content.world, refused)
         val card = NearbyCard(decision?.text ?: LastLine(leftOpen = true).text, Seat.all.map { seat ->
             val index = seat.number - 1
-            when {
-                seats.getOrNull(index) == SeatState.LOCKED_NOT_OPENED -> LATE_ARROW
+            val own = when {
                 personal != null -> personal[index]
                 seat in refused -> "Your arrow was refused."
                 moves.any { it.seat == seat } -> ""
                 else -> NO_ARROW
             }
+            // Only these words change. The job in the plan stays.
+            if (seats.getOrNull(index) == SeatState.LOCKED_NOT_OPENED) own.replace(NO_ARROW, LATE_ARROW) else own
         })
         if (!card.safeToShare(round.id, room.digits, view.codes)) {
             refusal = Step.Refused("phase", "Keep the room code off the card.", "Take it out of your sentence.")
