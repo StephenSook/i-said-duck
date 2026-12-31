@@ -341,6 +341,25 @@ def test_last_match_leaves_out_an_unknown_lineup():
     assert build_all.last_matches(rounds.filter(pl.col("map") != case.map), [case]) == {}
 
 
+def test_last_match_says_nothing_when_a_newer_match_was_dropped():
+    season = made_up.read_season()
+    casts, rounds = season.loaded()
+    case = next(
+        c for c in habits.count_cases(casts, rounds, "defence") if c.team == "Lanterns" and c.is_habit
+    )
+    raw = season.tables()
+    # Each map in a match starts later than the match itself.
+    raw["maps"] = raw["maps"].with_columns(started_at=pl.lit(None, pl.Datetime("us", "UTC")))
+    starts = load.known_starts(raw)
+    assert build_all.last_matches(rounds, [case], starts)[case.habit_id]["agentPlayed"] is True
+    newest = rounds.filter((pl.col("team_id") == case.team_id) & (pl.col("map") == case.map))[
+        "match_start"
+    ].max()
+    older = rounds.filter(pl.col("match_start") != newest)
+    assert build_all.last_matches(older, [case])[case.habit_id]["date"] == "2031-03-04"
+    assert build_all.last_matches(older, [case], starts) == {}
+
+
 def test_last_match_only_for_published_habits_with_dates(copy, capsys):
     call(copy, capsys, success=True, habitsPerTeam=1)
     site = copy / "output"

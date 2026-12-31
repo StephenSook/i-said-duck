@@ -66,8 +66,11 @@ def opponents(rounds):
     return rounds.select("team", "opponent").unique().sort("team", "opponent").rows()
 
 
-def last_matches(rounds, cases):
-    """Use both sides before filtering by agent. Keep the event for the page's permission check."""
+def last_matches(rounds, cases, starts=None):
+    """Use both sides before filtering by agent. Keep the event for the page's permission check.
+
+    starts says when each team last played each map. A newer match without a line-up leaves the habit out.
+    """
     key = ["team_id", "map"]
     start = pl.col("match_start")
     latest = (
@@ -78,6 +81,8 @@ def last_matches(rounds, cases):
     )
     lineups = {}
     for team, board, time, event, agents in latest.iter_rows():
+        if starts is not None and starts.get((team, board)) != time:
+            continue
         if agents and len(agents) == len(set(agents)) == 5 and all(agents):
             lineups[team, board] = time.date().isoformat(), event, agents
     out = {}
@@ -262,7 +267,9 @@ def main() -> int:
             "depth": depth,
             "proof": proof,
             "faced": opponents(rounds),
-            "lastMatch": last_matches(rounds, (c for cases, _, _ in by_side.values() for c in cases)),
+            "lastMatch": last_matches(
+                rounds, (c for cases, _, _ in by_side.values() for c in cases), load.known_starts(raw)
+            ),
             "tried": looked,
             "abilities": abilities,
             "answeredByOthers": answered,
