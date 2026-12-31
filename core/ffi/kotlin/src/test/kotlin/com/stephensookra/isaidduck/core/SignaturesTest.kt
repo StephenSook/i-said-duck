@@ -17,8 +17,10 @@ class SignaturesTest {
     @Test
     fun `our own signatures are 64 raw bytes and pass`() {
         val key = SystemTools.newKey()
-        var short = 0
-        repeat(1_000) {
+        var (tries, short) = 0 to 0
+        // About one in 128 is short. A fixed 1,000 finds none once in 2,500 runs, so go on until one comes.
+        while (tries < 1_000 || (short == 0 && tries < 20_000)) {
+            tries++
             val signature = key.sign(message)
             assertEquals(64, signature.size)
             assertContentEquals(signature, rawOf(derOf(signature)))
