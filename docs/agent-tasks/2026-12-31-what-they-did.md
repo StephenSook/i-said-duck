@@ -24,3 +24,9 @@ New tests failed first on missing builder, option, schema, button and replay. Th
 - After timeouts, Vitest with two workers passed 2,202 tests and skipped one. All 64 mobile script tests passed.
 - Types, lint, build, size, facts, words, look, scenes and leak scan passed separately. First page measured 139,702 bytes, down from 139,712.
 - Sandbox blocked the tsx pipe in `pnpm check` and Playwright port 4391. Approval requests failed. Tests listed only. Network timing, keyboard, Escape, motion and widths remain unchecked in browsers.
+
+## After the task
+
+Claude Code read the change and ran the replay, clip, offline and state pages in a browser on a laptop and a small phone: 62 passed.
+
+Commits: 171aefbec4e4
