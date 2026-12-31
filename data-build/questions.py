@@ -1,6 +1,7 @@
 """Extra counts only. None of these checks selects a published habit."""
 
 from collections import Counter
+from math import fsum
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -8,6 +9,17 @@ from scipy.spatial import cKDTree
 import habits as rule
 import load
 import stats
+
+
+def watch_time(live, base):
+    totals = {}
+    for part in ("early", "later"):
+        seconds = [live[i] for i in base[part]]
+        # Match the roundEndsAt limit in web/src/source/fields.ts.
+        if not all(s is not None and 0 < s <= 300 for s in seconds):
+            return None
+        totals[part] = round(fsum(seconds))
+    return totals if all(totals.values()) else None
 
 
 def recounts(t, cases):
@@ -39,6 +51,8 @@ def recounts(t, cases):
             "sameEvent": bool(names),
             "wider": wider.out() if wider.rounds else None,
         }
+        if watch := watch_time(t.live, base):
+            row["watch"] = watch
         if full is not None:
             row["full"] = {}
             for part, rows in base.items():

@@ -15,6 +15,7 @@ export type Picks = { ours: number; plain: number; tried: number; short: number;
 export type HabitCheck = {
   moreThanChance: boolean; small: string; large: string; earlier: string
   teamTries?: number; tries?: number; sameEvent?: boolean; wider?: Count | null
+  watch?: { early: number; later: number }
   full?: Record<'early' | 'later' | 'others', Count | null>
 }
 export type Stand = NewSpot & Pick<Habit, 'agent' | 'others' | 'state'> &

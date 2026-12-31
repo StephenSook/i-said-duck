@@ -18,7 +18,7 @@ import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, totalPeriod, when } from './say.ts'
+import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, totalPeriod, watchTime, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
@@ -391,6 +391,8 @@ function WhichRounds({ habit, data, later, counts = habit }: {
 /** What stands beside the count: other teams and what makes the count weak. */
 function Facts({ look, seen: { habit, early, narrowed }, data }: { look: Look; seen: Of<'habit'>; data: HabitData }) {
   const last = data.recounts?.leftOut?.[habit.id]?.otherLast
+  const watch = !narrowed && data.depth?.checks?.[habit.id]?.watch
+  const rounds = habit.early.rounds + (look.later ? habit.later.rounds : 0)
   // The habit's own event and patches stand beside its count. Say them again only if they differ.
   const total = totalPeriod(habit.others, habit.map, data, look.later)
   const dated = total.endsWith(`On this map: ${eventsAndPatches(habit.boxes, look.later ? undefined : 'early')}`) ? when(habit.others) : total
@@ -401,6 +403,9 @@ function Facts({ look, seen: { habit, early, narrowed }, data }: { look: Look; s
       <OtherTeams habit={habit} data={data}>
         <b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {dated}. With {nice(habit.agent)}.{habit.others.hits > 0 && last && ` ${lastDate(last)}.`}
       </OtherTeams>
+      {watch && (
+        <p>Watching {look.later ? 'all' : 'these'} {many(rounds, 'round')} takes {watchTime(watch.early + (look.later ? watch.later : 0))}.</p>
+      )}
       {narrowed && <p><b>Only {only.join(', ')}.</b> In all first rounds: {rate(habit.early)}, {period(habit, 'early')}.</p>}
       {(habit.thin || habit.quality === '1hz' || (narrowed && early.rounds < EARLY_ROUNDS)) && (
         <p className="flex flex-wrap gap-2">

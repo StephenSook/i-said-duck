@@ -786,6 +786,12 @@ def test_partial_permission(copy, capsys, key):
     assert bool(read(site / "scenes.json")) == (key != "roundPairs")
     assert bool(read(site / "places.json")["places"]) == (key != "roundPairs")
     assert bool(h["early"]["from"]) == (key != "dates")
+    checks = read(site / "tried.json")["depth"]["checks"]
+    source = read(copy / "counts/tried.json")["depth"]["checks"]
+    kept = read(site / "habits.json")["habits"] + read(site / "season/habits.json")["habits"]
+    assert {k: row["watch"] for k, row in checks.items()} == {
+        item["id"]: source[item["id"]]["watch"] for item in kept
+    }
     if key == "dates":
         assert not any(re.search(r"\d{4}-\d\d-\d\d", p.read_text()) for p in site.rglob("*.json"))
     if h["boxes"]:

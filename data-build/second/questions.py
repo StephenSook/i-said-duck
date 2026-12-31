@@ -1,6 +1,6 @@
 """Independent checks on raw round keys. Only aggregates go to the page."""
 
-from math import dist
+from math import dist, fsum
 from statistics import median
 
 from scipy.spatial import cKDTree
@@ -27,6 +27,11 @@ def recount(s, early, later, others, hits, events, center):
         "sameEvent": bool(names),
         "wider": count(peers, lambda i: any(dist(x, center) <= 4.0000000001 for _, x in events.get(i, ()))),
     }
+    lengths = {key: [s.duration[i] for i, _ in group] for key, group in (("early", early), ("later", later))}
+    if all(value is not None and 0 < value <= 300 for group in lengths.values() for value in group):
+        watch = {key: round(fsum(values)) for key, values in lengths.items()}
+        if all(watch.values()):
+            result["watch"] = watch
     if s.gear:
         result["full"] = {
             key: count([pair for pair in group if s.gear.get(pair[0], 0) >= 17500], hits.__contains__)
