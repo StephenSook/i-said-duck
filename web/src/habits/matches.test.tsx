@@ -23,7 +23,7 @@ test('the strip counts the open matches by date, then keeps the newest eight', (
   expect(strip()).toBe('')
 })
 
-test('a hit in the same round needs all six facts, never the local match label', () => {
+test('a hit in the same round needs all seven facts, never the local match label', () => {
   const h = habit([[1, 2]])
   const other = habit([[1, 2]], [], { id: 'other', ability: 'alarmbot', boxes: [box({ match: 'M9' })] })
   const data = { ...shipped(), madeUp: true, habits: [h, other], lastMatch: undefined }
@@ -32,13 +32,19 @@ test('a hit in the same round needs all six facts, never the local match label',
   </MemoryRouter>)
   expect(links()).toMatch(/In this round they also did:.*href="\/habits\?habit=other"/)
   expect(links().match(/href=/g)).toHaveLength(1)
+  // The same teams met twice on this map that day, so round 1 can be either match.
+  other.boxes.push(box({ match: 'M10' }))
+  expect(links()).toBe('')
+  other.boxes.pop()
   for (const change of [{ team: 'Mugs' }, { side: 'attack' }, { map: 'rooftops' }]) {
     const copy = { ...other }
     Object.assign(other, change)
     expect(links()).toBe('')
     Object.assign(other, copy)
   }
-  for (const change of [{ hit: false }, { date: '2031-03-02' }, { opponent: 'Pans' }, { roundNumber: 2 }]) {
+  for (const change of [{ hit: false }, { date: '2031-03-02' }, { opponent: 'Pans' }, { roundNumber: 2 },
+    // Two matches in one day, one in each habit. Only the lineup tells them apart.
+    { comp: ['cypher', 'sova'] }, { comp: [] }]) {
     other.boxes = [box(change)]
     expect(links()).toBe('')
   }

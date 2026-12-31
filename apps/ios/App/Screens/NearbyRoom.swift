@@ -249,7 +249,8 @@ struct NearbyPlayer: View {
                 let mine = card.line(for: seat, locked: state.locked)
                 if let record = map.scenes.first(where: { $0.scene.id == current.round.scene.id }),
                    let habit = map.habits.first(where: { $0.id == record.habitId }) {
-                    CardPage(nearby: CardSheet(nearby: card.text, habit: habit, shown: nil), mine: mine)
+                    let done = game.nearbyExample(for: current.round.scene)?.cardGoal(state)
+                    CardPage(nearby: CardSheet(nearby: card.text, habit: habit, shown: nil, doneMeans: done), mine: mine)
                 } else {
                     Page(tone: Look.night) {
                         VStack(alignment: .leading) {

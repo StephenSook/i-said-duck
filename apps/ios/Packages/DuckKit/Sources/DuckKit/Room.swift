@@ -354,6 +354,7 @@ public struct Shown: Sendable, Identifiable {
     fileprivate(set) var plans: [Plan] = []
     var used: [Seat] { zip(answers, reading.visits).compactMap { $1.reaches ? $0.seat : nil } }
     let habit: Habit
+    let world: World
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
 
@@ -370,6 +371,7 @@ public struct Shown: Sendable, Identifiable {
         steady = reading.isSteady(record: record, constants: content.constants, answers: answers, goals: goals)
         sure = steady && reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
         habit = content.habit(record.habitId)
+        world = content.world
         arrows = zip(answers, reading.visits).compactMap { answer, visit in
             content.arrow(seat: answer.seat, draft: answer.draft, arrival: visit.arrival, spot: record.spot)
         }
