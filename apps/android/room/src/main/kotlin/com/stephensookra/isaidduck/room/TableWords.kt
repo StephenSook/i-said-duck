@@ -21,22 +21,22 @@ object TableWords {
 
     fun window(table: Table): String {
         if (table.coachWord != null) return "Times follow the drawn paths."
+        if (!table.timed) return table.reason ?: UNSURE
         val start = entry(table.start, table.madeUp)
         val gap = table.covered - table.start
-        val said = when {
+        return when {
             gap <= 0 -> "The spot is covered when the first attacker goes in at $start."
             !table.madeUp && gap < 1 -> "The spot gets covered around when the first attacker goes in at $start."
             else -> "The spot stays open for ${seconds(gap)} after the first attacker goes in at $start."
         }
-        return if (table.result == GoalResult.Uncertain) "$UNSURE $said" else said
     }
 
     /** The ability can cover the spot when the player never gets there, so the words must say so. */
-    fun ability(ribbon: Ribbon): String? {
+    fun ability(ribbon: Ribbon, close: Boolean = false): String? {
         val stamp = ribbon.arrow.draft.stamp ?: return null
         val at = ribbon.usedAt ?: return null
         val used = "Uses ${stamp.ability.lowercase()} at ${seconds(at)}."
-        return if (ribbon.clears) "$used That covers the spot when the first attacker goes in." else used
+        return if (ribbon.clears && !close) "$used That covers the spot when the first attacker goes in." else used
     }
 
     fun position(world: World, ribbon: Ribbon, second: Double): String {

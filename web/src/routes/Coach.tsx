@@ -4,7 +4,7 @@ import { Guide } from '../coach/Guide.tsx'
 import { SeasonChange } from './SeasonChange.tsx'
 import { describe } from '../map/describe.ts'
 import type { Card, Goal, HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { MAX_ROUNDS, type ReadRound } from '../local/room.ts'
@@ -54,14 +54,14 @@ function CoachRoom() {
   const roomId = params.get('room')
   const [unsaved, setUnsaved] = useState<RoomCreated | null>(null)
   const savedTicket = useMemo(() => {
-    if (unsaved && unsaved.roomId === roomId) return { ...unsaved, season: bundled }
+    if (unsaved && (!roomId || unsaved.roomId === roomId)) return { ...unsaved, season: bundled }
     const recent = recentCoach(roomId)
     if (!roomId || roomKind(roomId) !== 'practice') return recent
     const old = kept<RoomCreated & { season: string }>(`duck-coach-${roomId}`)
     return old?.roomId === roomId ? old : null
   }, [roomId, unsaved])
   const resume = !roomId && savedTicket
-  const canReturn = useSyncExternalStore(watchTickets, () => !!resume && !!recentCoach(resume.roomId), () => false)
+  const canReturn = useSyncExternalStore(watchTickets, () => !!resume && (resume.roomId === unsaved?.roomId || !!recentCoach(resume.roomId)), () => false)
   const seasonId = roomSeason(roomId)
   const mismatch = savedTicket?.season && savedTicket.season !== seasonId ? savedTicket.season : null
   const ticket = roomId && savedTicket?.season === seasonId ? savedTicket : null
@@ -69,27 +69,39 @@ function CoachRoom() {
   const [room, setRoom] = useState<OpenRoom | 'elsewhere' | 'broken' | null>(null)
   const [saved, setSaved] = useState(true)
   const [opening, setOpening] = useState(false)
+  const [trying, setTrying] = useState(false)
+  // The room that opened because the server allowed no more new rooms.
+  const [limited, setLimited] = useState('')
   const attempt = useRef<AbortController | null>(null)
-  const fresh = useCallback(() => {
+  /** `stay` keeps this practice room when no live room opens. */
+  const open = useCallback((stay: boolean) => {
     if (attempt.current) return
     const cancel = new AbortController()
     attempt.current = cancel
-    setOpening(true)
+    if (stay) setTrying(true)
+    else setOpening(true)
+    let limit = false
     // The initial visit check came before the offer. Check again on an explicit new room.
     const retry = roomId || resume ? retryVisit() : undefined
-    void Promise.resolve(retry).then(() => requestLiveTicket(cancel.signal)).then((reply) => {
+    void Promise.resolve(retry).then(() => requestLiveTicket(cancel.signal, false, () => { limit = true })).then((reply) => {
       if (cancel.signal.aborted) return
+      setOpening(false)
+      setTrying(false)
+      attempt.current = null
+      if (!reply && stay) return setLimited(limit ? roomId! : '')
       const made = reply ?? openTicket()
-      const previous = recentCoach()
+      // A practice room never replaces the live room that the coach already has.
+      const previous = reply && recentCoach()
       if (previous) forgetCoach(previous.roomId)
       const stored = reply ? storeCoach(reply) : keep(`duck-coach-${made.roomId}`, { ...made, season: roomSeason(made.roomId) })
-      setUnsaved(!stored && reply ? reply : null)
+      if (reply) setUnsaved(stored ? null : reply)
       setSaved(stored)
+      setLimited(limit ? made.roomId : '')
       setParams({ room: made.roomId }, { replace: true })
-      setOpening(false)
-      attempt.current = null
     })
   }, [setParams, roomId, resume])
+  const fresh = useCallback(() => open(false), [open])
+  const earlier = useSyncExternalStore(watchTickets, () => live ? null : unsaved?.roomId ?? recentCoach()?.roomId ?? null, () => null)
   useEffect(() => {
     if (!roomId && !resume) {
       let on = true
@@ -97,13 +109,19 @@ function CoachRoom() {
       return () => { on = false }
     }
   }, [roomId, resume, fresh])
-  useEffect(() => () => { attempt.current?.abort(); attempt.current = null }, [])
+  // A late answer must not replace a room that the coach went to in the meantime.
+  useEffect(() => () => {
+    attempt.current?.abort()
+    attempt.current = null
+    setOpening(false)
+    setTrying(false)
+  }, [roomId])
   useEffect(() => {
     if (!ticket || live) return
-    let open: OpenRoom | null = null
+    let here: OpenRoom | null = null
     let on = true
-    void openRoom({ ticket, content: madeUp, tabs: true, onSave: setSaved }).then((r) => { if (on) { open = r; setRoom(r ?? 'elsewhere') } else r?.close() }).catch(() => { if (on) setRoom('broken') })
-    return () => { on = false; open?.close(); setRoom(null) }
+    void openRoom({ ticket, content: madeUp, tabs: true, onSave: setSaved }).then((r) => { if (on) { here = r; setRoom(r ?? 'elsewhere') } else r?.close() }).catch(() => { if (on) setRoom('broken') })
+    return () => { on = false; here?.close(); setRoom(null) }
   }, [ticket, live])
   const dial = live ? dialLive : room && room !== 'elsewhere' && room !== 'broken' ? room.dial : null
   const make = useCallback(() => connect({ roomId: ticket!.roomId, token: ticket!.coachToken, dial: dial!, remember: false }), [ticket, dial])
@@ -132,7 +150,10 @@ function CoachRoom() {
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
-      ) : view && ticket ? <RoomRound live={live} view={view}><CoachScreen advancedFrom={link.advancedFrom} onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} onSave={setSaved} /></RoomRound>
+      ) : view && ticket ? <RoomRound live={live} view={view}><CoachScreen advancedFrom={link.advancedFrom} onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held || trying} slot={ticket.roomId} ticket={ticket} limit={limited === ticket.roomId} trying={trying} noLive={!live && <>
+          <button type="button" className="toggle" onClick={() => open(true)}>Try again</button>
+          {earlier && <button type="button" className="toggle" onClick={() => setParams({ room: earlier }, { replace: true })}>Go back to your room</button>}
+        </>} onNew={fresh} onAside={setAside} onSave={setSaved} /></RoomRound>
         : (link.at === 'joining' || !live) && <RoomWait />}
       {live && roomId && !finished && <SaveSession key={roomId} roomId={roomId} boxed />}
       {live && roomId && <SessionNotice key={'notice-' + roomId} roomId={roomId} />}
@@ -147,8 +168,8 @@ function rewriteFrom(slot: string, roundId: string, before: string) {
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ advancedFrom, alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
-  advancedFrom?: string | undefined; alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
+export function CoachScreen({ advancedFrom, limit = false, trying = false, noLive, alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
+  advancedFrom?: string | undefined; limit?: boolean; trying?: boolean; noLive?: ReactNode; alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
   onRead?: ReadRound; onSave?: (saved: boolean) => void
   view: View & { redo?: Card; joined?: Seat[] }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
@@ -205,7 +226,7 @@ export function CoachScreen({ advancedFrom, alone = false, view, send, fault, bu
     case 'lobby': return ended ? null : (
       <div className={`grid items-start gap-4 ${wide}`}>
         <Title lines={['Open the', 'five seats']} className="title-row lg:col-span-2" />
-        <div className="card lg:col-start-1">{ticket && <SeatCodes ticket={ticket} joined={joined} fallback={!live} />}</div>
+        <div className="card lg:col-start-1">{ticket && <SeatCodes ticket={ticket} joined={joined} fallback={!live && (noLive || true)} limit={limit} trying={trying} />}</div>
         <PickHabit habits={view.habits ?? []} busy={busy} onPick={(habitId) => send({ type: 'pick', habitId })}>{why}</PickHabit>
         <Guide />
         <SavedCards />

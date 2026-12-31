@@ -79,7 +79,7 @@ internal fun TableScreen(
         }
         Column {
             if (!wide) picture()
-            val status = table.status(second)
+            val status = table.replayStatus(second)
             Text("Time ${seconds(second)}   $status", style = Type.quote,
                 color = if (status == "Open") Paint.deepCoral else Paint.ink)
             Slider(
@@ -106,7 +106,7 @@ internal fun TableScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(TableWords.window(table), style = Type.strong)
-            if (table.coachWord == null) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
+            if (table.timed) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
             table.feelLine?.let { Text(it) }
         }
         Card {
@@ -129,7 +129,7 @@ internal fun TableScreen(
                     ) {
                         Text("Seat ${seat.number}. $position", color = Paint.deepSky, style = Type.strong)
                         Text(timing + arrival, style = Type.small)
-                        TableWords.ability(ribbon)?.let { Text(it, style = Type.small) }
+                        TableWords.ability(ribbon, !table.timed)?.let { Text(it, style = Type.small) }
                     }
                 }
             }
@@ -204,7 +204,7 @@ private fun TablePicture(
             polygon(front.map { view.project(it, low) } + front.asReversed().map { view.project(it, high) }, color)
         }
         band(0.0, table.start, Color(0xFF829CB9))
-        if (table.coachWord == null) {
+        if (table.timed) {
             band(table.covered, table.limit, Paint.ink)
             val open = table.covered - table.start
             if (open > 0) {

@@ -366,7 +366,8 @@ test.describe('double press', () => {
         return
       }
 
-      await context.route('**/api/rooms', route => route.fulfill({ status: 200, body: '' }))
+      let asked = 0
+      await context.route('**/api/rooms', route => { asked++; return route.fulfill({ status: 200, body: '' }) })
       const { coach, players, big, all, faults } = await openTabs(context, { seats: 4 })
       const fifth = await context.newPage()
       watch(fifth, faults)
@@ -385,6 +386,12 @@ test.describe('double press', () => {
       await twice(coach, 'Print guide')
       await expect(coach.locator('body')).toHaveAttribute('data-printed', '1')
       await coach.evaluate(() => { delete document.body.dataset.printed })
+      // Two presses ask for one room, and the five who joined this one stay.
+      const before = asked
+      await twice(coach, 'Try again')
+      await expect(coach.getByText('The live room did not open.')).toBeVisible()
+      expect(asked).toBe(before + 1)
+      await expect(coach.locator('.doors .door-taken')).toHaveCount(5)
       await twice(coach, 'Write the sentence')
       await twice(coach, 'Change habit')
       await twice(coach, 'Write the sentence')
