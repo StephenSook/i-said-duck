@@ -87,7 +87,9 @@ fn the_writing_page_may_say_who_is_in_and_what_the_coach_can_still_pick() {
         assert!(server(&changed(&full, "/view", |o| drop(o.remove(key)))).is_ok(), "an older room sends no {key}");
         assert!(server(&changed(&full, "/view", |o| drop(o.insert(key.into(), Value::Null)))).is_err(), "{key} is a list or not there");
     }
-    assert!(server(&changed(&full, "/view", |o| drop(o.insert("seats".into(), json!([6]))))).is_err());
+    for bad in [json!([6]), json!([1, 2, 3, 4, 5, 1])] {
+        assert!(server(&changed(&full, "/view", |o| drop(o.insert("seats".into(), bad.clone())))).is_err(), "{bad}");
+    }
 }
 
 #[test]
