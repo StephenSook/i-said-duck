@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **43 tasks**, all since Dec 27, 2026.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **45 tasks**, all since Dec 27, 2026.
 
 ## Could a phone reconnect and keep its seat?
 
@@ -98,6 +98,8 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Many events in one count | Junie [`9136c912ad1e`](https://github.com/StephenSook/i-said-duck/commit/9136c912ad1e) | `web/src/habits/say.ts` | `web/src/habits/same-count.test.tsx` |
 | No Wi-Fi question on the iPhone | Junie [`deb9e7f6b4e5`](https://github.com/StephenSook/i-said-duck/commit/deb9e7f6b4e5) | `apps/ios/project.yml` | `apps/ios/scripts/wifi-permission.test.mjs` |
 | A habit after a lost round | Junie [`fa21fab951fc`](https://github.com/StephenSook/i-said-duck/commit/fa21fab951fc) | `data-build/questions.py` | `data-build/tests/test_questions.py` |
+| Join a room from a practice | Junie [`d38a45f6798d`](https://github.com/StephenSook/i-said-duck/commit/d38a45f6798d) | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/MainActivity.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/TableScreenTest.kt` |
+| Names and sizes of Android controls | Junie [`e2bc726ff61b`](https://github.com/StephenSook/i-said-duck/commit/e2bc726ff61b) | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/screens/Replay.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/NamedTest.kt` |
 
 </details>
 
