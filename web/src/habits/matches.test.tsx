@@ -32,6 +32,10 @@ test('a hit in the same round needs all six facts, never the local match label',
   </MemoryRouter>)
   expect(links()).toMatch(/In this round they also did:.*href="\/habits\?habit=other"/)
   expect(links().match(/href=/g)).toHaveLength(1)
+  // The same teams met twice on this map that day, so round 1 can be either match.
+  other.boxes.push(box({ match: 'M10' }))
+  expect(links()).toBe('')
+  other.boxes.pop()
   for (const change of [{ team: 'Mugs' }, { side: 'attack' }, { map: 'rooftops' }]) {
     const copy = { ...other }
     Object.assign(other, change)
