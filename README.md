@@ -14,6 +14,16 @@ All teams, maps and rounds in this repo are made up (`madeUp: true`).
 
 Different paths can make a good team plan when the job gets done. We changed the call and gave Seat 2 a new path and a drone.
 
+## What it finds
+
+The habit map shows where a team sets its traps, in how many rounds, and if they still did it in later matches. An old habit can fade. Then the map crosses out the old count, gives the new one and says where they went. **Practise this** turns a habit into a round to draw.
+
+## What works online
+
+On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. Scripts also ran the coach's side there from a real iPhone 17 Pro and a real Pixel 10, with five web players.
+
+The Android app is a download under **Releases** on this page. Its rounds are made up. The iPhone app is not public yet.
+
 ## Run it
 
 Use Node 22.22 or newer and pnpm 10.
@@ -37,12 +47,6 @@ The same AI agent drew and marked the made-up cases. No person has checked the m
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
     pnpm -s reader:count
-
-## What works online
-
-On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. Scripts also ran the coach's side there from a real iPhone 17 Pro and a real Pixel 10, with five web players.
-
-The Android app is a download under **Releases** on this page. Its rounds are made up. The iPhone app is not public yet.
 
 <details>
 <summary>First screen, project files and checks</summary>

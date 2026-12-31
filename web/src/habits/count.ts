@@ -1,8 +1,8 @@
 // Counting and filtering. Every number on the page comes from one list of rounds, through countOf.
-import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
+import type { Count, Habit, Point, RoundBox, WeaponView } from '@duck/contracts'
 import type { Stand } from './depth.ts'
 import type { AbilityInfo, HabitData, Kind } from './join.ts'
-import { ANSWER_CLOSE, EARLY_MATCHES, EARLY_ROUNDS, ENOUGH, LATER_ROUNDS } from './rule.ts'
+import { ANSWER_CLOSE, EARLY_MATCHES, EARLY_ROUNDS, ENOUGH, LATER_ROUNDS, METRES } from './rule.ts'
 import { distance, middle } from './cluster.ts'
 
 export type Part = RoundBox['part']
@@ -271,4 +271,31 @@ export function placesNear(h: Pick<Habit, 'map' | 'spot'>, data: HabitData): str
   const at = middle(h.spot)
   const all = [...(data.worlds[h.map]?.places ?? [])].sort((a, b) => distance(a.at, at) - distance(b.at, at))
   return all.filter((p, i) => !i || distance(p.at, at) <= 10).map((p) => p.name)
+}
+
+// Older files have one rounded position per round. Count nearby metres once per distinct position.
+function fromBoxes(habit: Habit, part: 'early' | 'later') {
+  const cells = new Map<string, { at: Point; hits: number }>()
+  for (const b of habit.boxes) {
+    if (b.part !== part || b.hit || !b.stood) continue
+    const key = JSON.stringify([b.stood.x, b.stood.y])
+    const cell = cells.get(key)
+    if (cell) cell.hits++
+    else cells.set(key, { at: b.stood, hits: 1 })
+  }
+  let best = null
+  for (const { at } of cells.values()) {
+    let hits = 0
+    for (let x = -METRES; x <= METRES; x++) for (let y = -METRES; y <= METRES; y++) {
+      if (x * x + y * y <= METRES ** 2) hits += cells.get(JSON.stringify([at.x + x, at.y + y]))?.hits ?? 0
+    }
+    if (!best || hits > best.hits) best = { at, hits }
+  }
+  return best
+}
+
+/** The busiest spot in the rounds without the ability here. */
+export function nextSpot(habit: Habit, data: HabitData, part: 'early' | 'later') {
+  const row = data.depth?.next?.[habit.id]
+  return row ? row[part] : fromBoxes(habit, part)
 }

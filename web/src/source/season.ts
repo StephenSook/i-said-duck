@@ -92,6 +92,13 @@ function checkHabits(data: HabitData) {
       if (c) check(c.hits <= all.hits && c.rounds - c.hits <= all.rounds - all.hits &&
         c.series <= all.series && c.from >= all.from && c.to <= all.to)
     }
+    if (row.after) for (const part of ['early', 'later'] as const) {
+      const all = h[part]
+      const groups = [row.after.won[part], row.after.lost[part]].filter(c => c !== null)
+      const sum = (k: 'hits' | 'rounds') => groups.reduce((n, c) => n + c[k], 0)
+      check(sum('hits') <= all.hits && sum('rounds') - sum('hits') <= all.rounds - all.hits &&
+        groups.every(c => c.series <= all.series && c.from >= all.from && c.to <= all.to))
+    }
   }
   for (const [id, row] of Object.entries(data.depth?.next ?? {})) {
     const habit = index.get(id)
