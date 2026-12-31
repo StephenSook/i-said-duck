@@ -28,6 +28,24 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         return result.controls
     }
 
+    private fun inspectFirstScreen(name: String): Int {
+        val controls = inspect(name)
+        val nodes = page.onAllNodes(SemanticsMatcher("screen reader nodes") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("$name had no heading", nodes.any { it.config.contains(SemanticsProperties.Heading) })
+        val images = nodes.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Image }
+        assertTrue("$name exposed a picture without words", images.all {
+            it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any(String::isNotBlank)
+        })
+        return controls
+    }
+
+    private fun checkMapWords(name: String) {
+        val maps = page.onAllNodes(SemanticsMatcher("spoken map") {
+            it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { words -> words.startsWith("Map of ") }
+        }, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("$name has no map with a spoken description", maps.isNotEmpty())
+    }
+
     /** Four planted faults and one good control. Each fault must be reported, so the check itself cannot stop working unseen. */
     @Test fun theCheckReportsEachKindOfFault() {
         fun control(words: String?, size: Int) = Modifier.size(size.dp).semantics {
@@ -142,5 +160,47 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.runOnIdle { fontScale.floatValue = 2f }
         controls += practiceAt(2f)
         assertTrue("The whole run checked only $controls controls", controls >= 60)
+    }
+
+    @Test fun firstScreensHaveNamesHeadingsAndSpokenMaps() {
+        nearbyFile(page.activity).clear()
+        val content = page.activity.bundled()
+        page.setContent { Look { App(content) } }
+
+        var walked = 0
+        var controls = 0
+        controls += inspectFirstScreen("Start screen")
+        walked++
+        checkMapWords("Start screen")
+
+        if (content.examples.size > 1) {
+            page.onNode(hasContentDescription("Map, ", substring = true)).performScrollTo().performClick()
+            page.waitForIdle()
+            controls += inspectFirstScreen("Map choices")
+            walked++
+            page.onNode(hasText(content.mapName) and hasAnyAncestor(isPopup())).performClick()
+            page.waitForIdle()
+        }
+
+        val opponent = content.choices().first().let { content.opening(it.scene.id).label }
+        page.onNode(hasContentDescription("Opponent, ", substring = true)).performScrollTo().performClick()
+        page.waitForIdle()
+        controls += inspectFirstScreen("Opponent choices")
+        walked++
+        page.onNode(hasText(opponent) and hasAnyAncestor(isPopup())).performClick()
+        page.waitForIdle()
+
+        press("About")
+        controls += inspectFirstScreen("About")
+        walked++
+        press("Close")
+        press("Use my words")
+        press("Draw what you would do")
+        controls += inspectFirstScreen("Draw what you would do")
+        walked++
+        checkMapWords("Draw what you would do")
+
+        assertEquals("The walkthrough did not visit every requested screen", 5, walked)
+        assertTrue("The walkthrough checked no controls", controls > 0)
     }
 }
