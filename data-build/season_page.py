@@ -372,6 +372,9 @@ def select(data, rules, left):
             **spots,
         }
     if not rules["singleRounds"]:
+        # What is left beside a large group could be one round.
+        for check in doc.get("depth", {}).get("checks", {}).values():
+            check.pop("after", None)
         for h in kept:
             left["boxes"] += len(h["boxes"])
             h["boxes"] = []

@@ -232,3 +232,46 @@ def test_comparison_rejects_changed_counts(monkeypatch):
     total, same, diff = compare.compare(made_up.read_season())
     assert total > same
     assert set(diff) == {"picks", "questions", "holder change"}
+
+
+def split(change):
+    """Both counters read the same broken season. Returns what the first one says about the later match."""
+    s = sample()
+    fifth = s.rows["maps"][4]["series_id"]
+    change(s, fifth)
+    table = habits.Table(*s.loaded(), "defence")
+    row = questions.recounts(table, habits._cases(table))["cups-yard-defence-turret"]
+    assert not compare.compare(s)[2]
+    return row
+
+
+def test_no_lineup_before_means_no_group():
+    def change(s, fifth):
+        s.rows["player_round"] = [
+            r
+            for r in s.rows["player_round"]
+            if (r["series_id"], r["round_number"], r["team_id"]) != (fifth, 9, "Cups")
+        ]
+
+    # Rounds 1, 9 and 10 have no round before that we can use. Nine are left, one too few.
+    assert split(change)["after"]["won"]["later"] is None
+
+
+def test_a_winner_that_did_not_play_is_no_loss():
+    def change(s, fifth):
+        for r in s.rows["rounds"]:
+            if r["series_id"] == fifth and r["round_number"] < 12:
+                r["winner_id"] = "Mugs"
+
+    after = split(change)["after"]
+    assert after["won"]["later"] is None
+    assert after["lost"]["later"] is None
+
+
+def test_a_round_with_no_end_hides_the_watch_time_in_both_counters():
+    def change(s, fifth):
+        for r in s.rows["rounds"]:
+            if r["series_id"] == fifth and r["round_number"] == 12:
+                r["ended_at"] = None
+
+    assert "watch" not in split(change)

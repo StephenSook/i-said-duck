@@ -40,11 +40,14 @@ def recount(s, early, later, others, hits, events, center):
     after = {outcome: {"early": [], "later": []} for outcome in ("won", "lost")}
     for part, group in (("early", early), ("later", later)):
         for i, team in group:
-            before = s.rounds.get((*i[:-1], i[-1] - 1))
+            key = (*i[:-1], i[-1] - 1)
+            before = s.rounds.get(key)
             side = "attacker_id" if s.rounds[i]["attacker_id"] == team else "defender_id"
-            if before is None or before[side] != team or before["winner_id"] is None:
+            if before is None or before[side] != team or not s.people.get((key, team)):
                 continue
-            after["won" if before["winner_id"] == team else "lost"][part].append((i, team))
+            winner = before["winner_id"]
+            if winner in (before["attacker_id"], before["defender_id"]):
+                after["won" if winner == team else "lost"][part].append((i, team))
     result["after"] = {
         outcome: {
             part: count(rows, hits.__contains__) if len(rows) >= 10 else None for part, rows in parts.items()
@@ -95,7 +98,7 @@ def picks(s, side, devices):
                     first[i] = min(first.get(i, second), second)
             usual = median(first[i] for i in mine if i in first)
             limit = usual if usual > 40 else 0
-            kept = {i for i in pool if s.duration[i] >= limit}
+            kept = {i for i in pool if (s.duration[i] or -1) >= limit}
             mine &= kept
             if len(mine) < 30 or len({i[:2] for i in mine}) < 2:
                 short = True
@@ -118,7 +121,7 @@ def picks(s, side, devices):
         late = {
             i
             for i, t in s.roster[board, side, devices[device]].items()
-            if t == team and s.starts[i[:2]] >= cut and s.duration[i] >= limit
+            if t == team and s.starts[i[:2]] >= cut and (s.duration[i] or -1) >= limit
         }
         if len(late) >= 10:
             dates = [str(s.starts[i[:2]].date()) for i in late]

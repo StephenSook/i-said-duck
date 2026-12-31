@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { Finding } from '../habits/Finding.tsx'
-import { oldNotes } from '../habits/say.ts'
+import { firstNote } from '../habits/say.ts'
 import { switchVisit } from '../local/liveTicket.ts'
 import { selected } from '../source/index.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -60,7 +60,7 @@ export async function leaveLink(ask: typeof fetch = fetch) {
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
   const real = selected && !selected.data.madeUp
-  const note = real && oldNotes(selected!.data)[0]
+  const note = real && firstNote(selected!.data)
   const { hash } = useLocation()
   const navigate = useNavigate()
   const [entry, setEntry] = useState<'none' | 'asking' | 'closed' | 'lost' | 'cut'>(() => !given(hash) ? 'none' : codeIn(given(hash)) ? 'asking' : 'cut')

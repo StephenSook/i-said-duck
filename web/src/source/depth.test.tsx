@@ -80,7 +80,7 @@ test('the counts after a won and a lost round never hold more than the habit its
   const count = (hits: number, rounds: number) => ({ hits, rounds, series: 1, from: '2031-03-01', to: '2031-03-01' })
   const wrong = (after: unknown) => {
     Object.assign(row, { after })
-    return expect(() => checkFields(docs))
+    return expect(() => seasonOf(docs))
   }
   const [hits, rounds] = [h.early.hits, h.early.rounds]
   const good = { won: { early: count(10, 20), later: null }, lost: { early: count(hits - 10, rounds - 20), later: null } }
@@ -90,8 +90,12 @@ test('the counts after a won and a lost round never hold more than the habit its
   wrong({ ...good, won: { ...good.won, early: count(11, 20) } }).toThrow()
   wrong({ ...good, won: { ...good.won, early: count(1, 9) } }).toThrow()
   wrong({ ...good, lost: { early: null } }).toThrow()
+  // More misses than the habit has, a match too many, and a day outside its own dates.
+  wrong({ ...good, lost: { ...good.lost, early: { ...good.lost.early, hits: 0 } } }).toThrow()
+  wrong({ ...good, lost: { ...good.lost, early: { ...good.lost.early, series: 5 } } }).toThrow()
+  wrong({ ...good, lost: { ...good.lost, early: { ...good.lost.early, to: '2032-01-01' } } }).toThrow()
   Reflect.deleteProperty(row, 'after')
-  expect(() => checkFields(docs)).not.toThrow()
+  expect(() => seasonOf(docs)).not.toThrow()
 })
 
 test('only a season with evidence shows the comparisons', () => {
@@ -137,6 +141,8 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   docs.scenes = []
   docs.places.places = {}
   // One use at another spot is one round, so it may not come along either.
+  expect(() => checkFields(docs)).toThrow()
+  for (const row of Object.values(docs.tried.depth!.checks!)) delete row.after
   const spots = Object.values(docs.tried.depth!.next!)
   for (const row of spots) for (const part of ['early', 'later'] as const) if (row[part]?.hits === 1) row[part] = null
   const allowed = spots[0]!.early

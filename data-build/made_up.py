@@ -490,7 +490,7 @@ def from_plan(plan: dict) -> Season:
     starts = {name: m["starts"] for name, m in read_maps().items()}
     for m in plan["matches"]:
         s.match(m["home"], m["away"], m["day"], m["map"], defence_rounds=plan["defenceRounds"],
-                attackers_win=tuple(plan["attackersWin"]),
+                attackers_win=tuple(plan.get("attackersWin", ())),
                 live_seconds=lambda n: float(brief if n == short else long), series=m["id"],
                 patch=m["patch"], low_rate=m["oncePerSecond"], agents=m["lineups"],
                 weapon=lambda n: plan["weaponInRound"][n])  # fmt: skip

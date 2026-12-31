@@ -20,9 +20,10 @@ function summary(h: Habit, data: HabitData) {
 const heading = (look: Pick<Look, 'team' | 'map'>, data: HabitData) =>
   [look.team, nice(look.map), data.madeUp && 'Made-up season'].filter(Boolean).join(' • ')
 
-export function habitText(h: Habit, data: HabitData) {
-  const words = summary(h, data)
-  return [heading(h, data), ...Object.values(words), holds(h).word, ...watchLines(h)].join('\n')
+/** `open` = the later matches are open. Until then a habit that can be guessed keeps its answer. */
+export function habitText(h: Habit, data: HabitData, open = true) {
+  const { later, ...words } = summary(h, data)
+  return [heading(h, data), ...Object.values(words), ...(open ? [later, holds(h).word, ...watchLines(h)] : [])].join('\n')
 }
 
 export function Copy({ label, text }: { label: string; text: () => string }) {

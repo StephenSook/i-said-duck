@@ -281,10 +281,8 @@ export function checkFields(input: unknown): asserts input is Documents {
   for (const h of habits) {
     const { watch, after } = evidence?.checks?.[h.id] ?? {}
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
-    // The rounds after a won and a lost round are some of the habit's own rounds, never more.
-    if (after) requireValid([after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))
-    if (after) requireValid((['early', 'later'] as const).every(part => (['hits', 'rounds'] as const)
-      .every(k => (after.won[part]?.[k] ?? 0) + (after.lost[part]?.[k] ?? 0) <= h[part][k])))
+    // A small group, or what is left beside a large one, could give one round away.
+    if (after) requireValid(allow?.singleRounds !== false && [after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))
     requireValid(h.boxes.every(b => !!b.date === dates && (allow?.opponents !== false || b.opponent === null)))
   }
 }

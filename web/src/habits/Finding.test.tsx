@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
 import { Finding } from './Finding.tsx'
 import { Page } from './Page.tsx'
-import { oldNotes } from './say.ts'
+import { firstNote, oldNotes } from './say.ts'
+import { habitText } from './Sheet.tsx'
 import { habit, shipped } from './testing.ts'
 
 const old = (later: [number, number], more: Partial<Habit> = {}) => habit([[12, 20], [12, 20]], [later], { id: 'old', state: 'dead', ...more })
@@ -26,7 +27,7 @@ const map = (h: Habit, madeUp: boolean, query = '') => words(renderToStaticMarku
 test('the finding has both counts, the dates and where they went', () => {
   const say = card(old([1, 20]))
   expect(say).toMatch(/For Pans Made up An old note on Teapots would be out of date\./)
-  expect(say).toMatch(/They set the turret from near .+ in 24 of 40 rounds, then in 1 of 20\. Later they set it most near .+, in 19 of 20 rounds\. Check there first\./)
+  expect(say).toMatch(/They set the turret from near .+ in 24 of 40 rounds, then in 1 of 20\. Later they set it more near .+, in 19 of 20 rounds\. Check there first\./)
   expect(say).toMatch(/Courtyard, defence\. Mar 1 to Mar 2, 2031, 2 matches\. Then Mar 3, 2031, 1 match\./)
 })
 
@@ -41,7 +42,7 @@ test('it names no new spot when they did not go to one, or when the habit still 
 
 test('real matches open on the finding with both counts, and made-up ones open on practice', () => {
   const real = map(old([1, 20]), false)
-  expect(real).toMatch(/For Pans.*Teapots set the turret.*24 of 40.*1 of 20.*Mostly gone\..*Later they set it most near/)
+  expect(real).toMatch(/For Pans.*Teapots set the turret.*24 of 40.*1 of 20.*Mostly gone\..*Later they set it more near/)
   for (const other of [map(old([1, 20]), true), map(old([1, 20]), false, '?team=Lanterns&map=courtyard&side=defence&ability=trapwire')]) {
     expect(other).not.toContain('For Pans')
     expect(other).not.toContain('Teapots set the turret')
@@ -76,4 +77,33 @@ test('the finding says how long its rounds take to watch, and only when that was
   }
   expect(say({ early: 3600, later: 1500 })).toContain('Watching all 60 rounds takes 1 h 25 min.')
   expect(say()).not.toContain('Watching')
+})
+
+test('a note on a habit that can still be guessed is told nowhere, and the next note takes its place', () => {
+  const data = season(old([1, 20]), false)
+  const other = data.habits.find(h => h.state === 'dead' && h.id !== 'old')!
+  data.oldNotes = [{ keptBy: 'Pans', habitId: 'old' }, { keptBy: 'Pans', habitId: other.id }]
+  expect(firstNote({ ...data, ready: ['old'] })?.habit.id).toBe(other.id)
+  const page = words(renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?team=Geese&map=pondside&side=defence&ability=alarmbot']}><Page data={{ ...data, ready: ['old'] }} /></MemoryRouter>))
+  expect(page).not.toContain('An old note on Teapots')
+})
+
+test('with dates off the finding still says what they did', () => {
+  const data = season(old([1, 20]))
+  data.permissions = { dates: false, opponents: true, singleRounds: true, roundPairs: false }
+  const h = data.habits.find(x => x.id === 'old')!
+  Object.assign(h, {
+    early: { ...h.early, from: null, to: null },
+    later: { ...h.later, from: null, to: null },
+  })
+  const html = words(renderToStaticMarkup(<Finding note={oldNotes(data)[0]!} data={data}>Open</Finding>))
+  expect(html).toMatch(/They set the turret from near [^.]+\./)
+  expect(html).not.toMatch(/Check there first|null/)
+})
+
+test('a copied habit keeps its later matches until they are open', () => {
+  const data = season(old([1, 20]))
+  const h = data.habits.find(x => x.id === 'old')!
+  expect(habitText(h, data)).toMatch(/Later: 1 of 20[^]*Mostly gone/)
+  expect(habitText(h, data, false)).not.toMatch(/Later|1 of 20|gone|Watch/)
 })

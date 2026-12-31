@@ -794,7 +794,7 @@ def test_partial_permission(copy, capsys, key):
     }
     assert source
     assert all("after" in row for row in source.values())
-    if key == "dates":
+    if key in ("dates", "singleRounds"):
         assert all("after" not in row for row in checks.values())
     else:
         assert {item["id"]: checks[item["id"]]["after"] for item in kept} == {

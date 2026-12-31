@@ -251,16 +251,20 @@ export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, ha
   return [{
     keptBy, habit: h, madeUp: data.madeUp,
     short: `An old note on ${h.team} ${tail}.`,
-    counted: counts && !smallSample(h) ? `They ${action(h, data)} in ${rate(h.early)}, then in ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.` : '',
+    counted: smallSample(h) ? '' : !counts ? `They ${action(h, data)}.`
+      : `They ${action(h, data)} in ${rate(h.early)}, then in ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.`,
     say: `An old note on ${h.team} ${tail}${counts}.`,
     more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
   }]
 })
+
+/** The note a page may open on. A habit that somebody can still guess would give its answer away. */
+export const firstNote = (data: HabitData) => oldNotes(data).find(n => !data.ready.includes(n.habit.id))
 
 /** Where they went once a habit was gone. Only a spot that is busier than the old one, in a third of the rounds or more, is worth a look first. */
 export function went(h: Habit, data: HabitData) {
   const spot = h.state === 'dead' && !smallSample(h) && h.later.from && h.later.rounds >= LATER_ROUNDS ? nextSpot(h, data, 'later') : null
   if (!spot || spot.hits <= h.later.hits || spot.hits * 3 < h.later.rounds) return ''
   const often = rate({ ...h.later, hits: spot.hits })
-  return `Later they ${verb(h, data)} it most near ${near(spot.at, h.map, data)}, in ${often}. Check there first.`
+  return `Later they ${verb(h, data)} it more near ${near(spot.at, h.map, data)}, in ${often}. Check there first.`
 }

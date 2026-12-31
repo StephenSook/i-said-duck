@@ -146,7 +146,8 @@ class Season:
                 continue
             i = rid(r)
             self.rounds[i] = r
-            self.duration[i] = (r["ended_at"] - r["live_at"]).total_seconds()
+            timed = r["ended_at"] is not None and r["live_at"] is not None
+            self.duration[i] = (r["ended_at"] - r["live_at"]).total_seconds() if timed else None
         if not self.rounds:
             raise ValueError
         self.gear = {
@@ -194,7 +195,7 @@ class Season:
                 self.omitted["position"] += 1
                 continue
             s = r["round_seconds"]
-            if s > self.duration[i]:
+            if self.duration[i] is not None and s > self.duration[i]:
                 self.omitted["outside"] += 1
                 continue
             if (
@@ -338,7 +339,8 @@ class Season:
         middle = median(hits[i] for i, _ in early if i in hits)
         if middle > 40:
             early, later, others = (
-                [pair for pair in rows if self.duration[pair[0]] >= middle] for rows in (early, later, others)
+                [pair for pair in rows if (self.duration[pair[0]] or -1) >= middle]
+                for rows in (early, later, others)
             )
         if not others:
             if agent:
