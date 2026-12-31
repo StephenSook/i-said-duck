@@ -20,13 +20,18 @@ export function positionsAt({ players }: After, at: number) {
   })
 }
 
-export function nearLine({ map, players, end }: After, spot: Point[]) {
-  const gaps = players.some(({ track }) => track.some(([t], i) => (track[i + 1]?.[0] ?? end) > t + 2))
+/** One player can be out of sight while the others are not. */
+const hasGaps = ({ players, end }: After) =>
+  players.some(({ track }) => track.some(([t], i) => (track[i + 1]?.[0] ?? end) > t + 2))
+
+export function nearLine(film: After, spot: Point[]) {
+  const { players, end } = film
+  const gaps = hasGaps(film)
   const times = players.flatMap(({ track }) => {
     const first = track.find(([, x, y]) => inSpot({ x, y }, spot, constants.abilityReach))
     return first ? [first[0]] : []
   })
-  const moments = momentsOf({ map, players, end })?.length
+  const moments = momentsOf(film)?.length
   if (!times.length) return moments ? `Nobody was near the spot in these ${moments} moments.` : gaps ? 'Nobody came near the spot on screen. At least one track has gaps.'
     : `Nobody came near the spot in these ${end} seconds.`
   const count = `${times.length} of ${players.length} came near the spot.`
@@ -67,7 +72,10 @@ function Smooth(props: Film) {
   const at = Math.floor((clock.at ?? 0) * 10) / 10
   return <Picture {...props} at={at} dots={positionsAt(props.film, clock.at ?? 0)}
     slider={<input {...clock.slider} autoFocus aria-label="Round time" aria-valuetext={`${at} seconds after the freeze`} />}
-    button={clock.button} />
+    button={<>
+      {clock.button}
+      {hasGaps(props.film) && <p className="m-0">A dot leaves the map when we lose sight of that player. We do not know where they walked then.</p>}
+    </>} />
 }
 
 function Moments({ moments, ...props }: Film & { moments: number[] }) {
