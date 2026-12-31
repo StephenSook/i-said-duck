@@ -268,6 +268,7 @@ test('coach can reach invitations after picking', () => {
   assert.ok(read('../App/Screens/LiveRoom.swift').includes("taken"), "taken")
   assert.ok(read(app + 'screens/OnlineCoachPages.kt').includes("Seats and big screen"), "Seats and big screen")
   assert.ok(read(app + 'screens/OnlineCoachPages.kt').includes("taken"), "taken")
+  for (const file of ['../App/Screens/LiveRoom.swift', app + 'screens/OnlineCoachPages.kt']) assert.ok(read(file).includes('may be taken'), file)
 })
 
 test('nearby exits ask first', () => {

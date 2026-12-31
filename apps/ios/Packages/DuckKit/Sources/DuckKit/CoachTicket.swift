@@ -104,6 +104,9 @@ public struct CoachTicket: Sendable, CustomStringConvertible {
         self = next
     }
 
+    /// Only the lobby and the writing page hear who joins. After that a new code may be used already.
+    public func mayBeTaken(_ seat: Seat) -> Bool { notes.replaced?.contains(seat) == true }
+
     public var available: [ServerMsg.Place] {
         Seat.allCases.compactMap { seat in
             guard notes.taken?.contains(seat) != true, notes.unavailable?.contains(seat) != true else { return nil }

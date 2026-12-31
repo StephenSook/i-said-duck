@@ -339,6 +339,8 @@ private struct Desk {
     #expect(desk.give(.command(pick)).isEmpty)
     let writing = try sample("view-writing-seats", "new-code")
     try desk.receive(writing)
+    #expect(desk.give(.command(pick)).isEmpty) // It is open already.
+    try desk.receive(writing.replacingOccurrences(of: #""habitId":"made-up-habit-1""#, with: #""habitId":"made-up-habit-0""#))
     #expect(desk.room.coachSeats == [.one, .two, .four])
     #expect(desk.give(.command(.pick("missing"))).isEmpty)
     #expect(desk.give(.command(pick)) == [.post(pick)])
@@ -395,6 +397,7 @@ private struct Desk {
     let hidden = !String(reflecting: reply).contains(values[8])
     #expect(hidden)
     ticket.replaceCode(replacement.seat, with: replacement.code)
+    #expect(ticket.mayBeTaken(replacement.seat))
     ticket.notes.offered?.insert(replacement.seat)
     var back = try CoachTicket(saved: ticket.stored(match: false), site: site)
     back.updateSeats([empty])
@@ -408,6 +411,7 @@ private struct Desk {
     #expect(back.unused.map(\.seat).contains(.three))
     #expect(back.notes.draft?.words == "Stay here.")
     ticket.replaceCode(.three, with: nil)
+    #expect(!ticket.mayBeTaken(.three))
     ticket.updateSeats([empty])
     let lost = ticket.link(empty) == nil
     #expect(lost)
@@ -443,25 +447,42 @@ private struct Desk {
 
 @Test func aPlayerWhoJoinsDoesNotEndTheCoachsWait() throws {
     let writing = try sample("view-writing-seats", "new-code")
-    let joined = writing.replacingOccurrences(of: "[1,2,4]", with: "[1,2,3,4]")
-    let other = writing.replacingOccurrences(of: "made-up-habit-1", with: "made-up-habit-0")
-    #expect(joined != writing)
+    let old = writing.replacingOccurrences(of: #""habitId":"made-up-habit-1""#, with: #""habitId":"made-up-habit-0""#)
+    #expect(old != writing)
     var desk = Desk()
     try desk.join()
-    try desk.receive(other)
-    let pick = CoachAction.pick("made-up-habit-0")
+    try desk.receive(old)
+    let pick = CoachAction.pick("made-up-habit-1")
     #expect(desk.give(.command(pick)) == [.post(pick)])
-    try desk.receive(joined)
+    try desk.receive(old.replacingOccurrences(of: "[1,2,4]", with: "[1,2,3,4]"))
     #expect(desk.room.waiting && desk.room.wakeAt == 5)
     let seal = CoachAction.seal("made-up-round-1", "Wait here.", [.oneClears])
     #expect(desk.give(.command(seal)).isEmpty)
-    try desk.receive(other)
+    try desk.receive(writing)
     #expect(!desk.room.waiting)
     #expect(desk.give(.command(seal)) == [.post(seal)])
-    try desk.receive(joined)
+    try desk.receive(writing.replacingOccurrences(of: "[1,2,4]", with: "[1,2,3,4]"))
     #expect(desk.room.waiting)
     try desk.receive(sample("view-coach-waiting"))
     #expect(!desk.room.waiting)
+}
+
+// madeUp: true
+@Test func aLostHabitChangeEndsWithTheNewLine() throws {
+    let old = try sample("view-writing-seats", "new-code").replacingOccurrences(of: #""habitId":"made-up-habit-1""#, with: #""habitId":"made-up-habit-0""#)
+    let pick = CoachAction.pick("made-up-habit-1")
+    var desk = Desk()
+    try desk.join()
+    try desk.receive(old)
+    #expect(desk.give(.command(pick)) == [.post(pick)])
+    desk.give(.lost(0))
+    desk.time = 1
+    #expect(desk.give(.tick) == [.connect])
+    desk.give(.opened)
+    desk.give(.coachWelcome("made-up-token-3"))
+    try desk.receive(old)
+    #expect(!desk.room.waiting)
+    #expect(desk.give(.command(pick)) == [.post(pick)])
 }
 
 // madeUp: true

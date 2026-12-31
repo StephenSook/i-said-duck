@@ -35,7 +35,7 @@ sealed class CoachAction(private val type: String, private val id: String? = nul
         return when (this) {
             is NewCode -> true
             is Pick -> (page is CoachPage.Lobby && page.habits.any { it.id == habitId }) ||
-                (page is CoachPage.Writing && state.coachHabits?.any { it.id == habitId } == true)
+                (page is CoachPage.Writing && page.notes.habitId != habitId && state.coachHabits?.any { it.id == habitId } == true)
             is Seal -> page is CoachPage.Writing && page.roundId == id && goals.isNotEmpty()
             is Reveal -> page is CoachPage.Waiting && page.round.id == id && page.ready(now)
             is ReadRound -> state.view is View.Revealed && state.view.now.id == id &&

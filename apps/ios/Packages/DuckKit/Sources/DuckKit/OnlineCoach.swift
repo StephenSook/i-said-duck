@@ -96,7 +96,7 @@ extension CoachAction {
         switch (self, page, view) {
         case (.newCode, _, _): true
         case (.pick(let id), .lobby(_, let choices), _): choices.contains { $0.id == id }
-        case (.pick(let id), .writing, _): habits?.contains { $0.id == id } == true
+        case (.pick(let id), .writing(let round, _), _): round.notes.habitId != id && habits?.contains { $0.id == id } == true
         case (.seal(let id, _, let goals), .writing(let round, _), _): id == round.id && !goals.isEmpty
         case (.reveal(let id), .waiting(let round, let locked, _, let from), _):
             id == round.id && (locked == Seat.allCases.count || now >= from)

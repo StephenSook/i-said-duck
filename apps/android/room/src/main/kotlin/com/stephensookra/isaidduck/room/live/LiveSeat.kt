@@ -171,6 +171,7 @@ class LiveSeat(
         val old = current
         current = null
         old?.stop()
+        asked = null
         if (state.pendingCode != null) state = state.copy(pendingCode = null, sending = false)
     }
 

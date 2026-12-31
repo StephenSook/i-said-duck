@@ -162,8 +162,9 @@ private fun Invitations(coach: OnlineCoach, page: CoachPage.Lobby?) {
         val pending = coach.state.pendingCode == seat
         val place = available.find { it.seat == seat }
         val taken = seats?.contains(number) == true && coach.state.status == Status.Online
+        val unsure = seats == null && selected != number && ticket.mayBeTaken(seat)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(if (taken) "Seat $number taken" else "Seat $number")
+            Text(if (taken) "Seat $number taken" else if (unsure) "Seat $number may be taken" else "Seat $number")
             QuietButton(if (pending) "Sending" else "New code",
                 spoken = if (pending) "Sending for seat $number" else "New code for seat $number", enabled = coach.ready) {
                 asking = number

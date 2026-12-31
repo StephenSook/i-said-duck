@@ -411,8 +411,9 @@ private struct Invitations: View {
         let number = seat.rawValue
         let pending = line.player.pendingCode == seat
         let taken = line.player.status == .online && line.player.coachSeats?.contains(seat) == true
+        let unsure = line.player.coachSeats == nil && selected != "seat-\(number)" && line.ticket?.mayBeTaken(seat) == true
         return HStack {
-            Text(taken ? "Seat \(number) taken" : "Seat \(number)")
+            Text(taken ? "Seat \(number) taken" : unsure ? "Seat \(number) may be taken" : "Seat \(number)")
             Button(pending ? "Sending" : "New code") { asking = seat }
                 .buttonStyle(.quiet).disabled(line.busy)
                 .accessibilityLabel(pending ? "Sending for seat \(number)" : "New code for seat \(number)")

@@ -70,6 +70,9 @@ class CoachTicket(
 
     fun offering(number: Int) = copy(offered = offered?.plus(number))
 
+    /** Only the lobby and the writing page hear who joins. After that a new code may be used already. */
+    fun mayBeTaken(seat: Seat) = seat.number in replaced
+
     val available get() = Seat.all.filter { it.number !in taken && it.number !in unavailable }
         .map { View.Lobby.Place(it, false, seatCodes[it.number - 1]) }
     val unused get() = available.filter { it.seat.number in replaced || offered?.contains(it.seat.number) == false }
