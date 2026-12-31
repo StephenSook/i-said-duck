@@ -600,7 +600,7 @@ internal fun PlayerScreen(
                         Text("Waiting for the others.")
                         val draft = savedSketch(room.drawingJson).draft(round.scene.dot(seat))
                         if (room.locked && draft.path.isNotEmpty()) MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
-                            Modifier.picture("Your own arrow"), me = seat,
+                            Modifier.picture("Your own arrow. They set up at ${rounds.content.world.nearestPlace(round.notes.spot.middle)}."), me = seat,
                             arrows = listOf(MapArrow(seat, draft.path, draft.stamp, hold = draft.hold)))
                     }
                 }

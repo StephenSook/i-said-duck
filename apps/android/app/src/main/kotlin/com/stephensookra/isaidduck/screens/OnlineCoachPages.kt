@@ -254,7 +254,6 @@ private fun RoundChoices(coach: OnlineCoach, choices: List<CoachPage.Choice>, pi
 @Composable
 private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
     val choices = coach.state.coachHabits
-    Title("Write the words")
     if (choices != null) {
         var picking by remember { mutableStateOf(false) }
         QuietButton(if (picking) "Cancel" else "Pick another round") { picking = !picking }
@@ -263,7 +262,7 @@ private fun Writing(coach: OnlineCoach, floor: Floor, page: CoachPage.Writing) {
     Card {
         MapPicture(floor.world, page.scene, page.notes.spot, "They set up here",
             Modifier.picture("They set up at ${floor.world.nearestPlace(page.notes.spot.middle)}."))
-        Text(readable(page.notes.text))
+        Text(readable(page.notes.text), Modifier.semantics { heading() })
         key(page.roundId, page.scene.id) {
             CoachSentence(if (page.before == null) "Your sentence" else "Change the words", coach.words) {
                 if (coach.state.coachPage === page) coach.edit(it, coach.goals)

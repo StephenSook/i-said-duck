@@ -177,11 +177,11 @@ struct LockedArrow: View {
             Title(text: locked ? "Locked in" : "Round closed")
             Text("Waiting for the others.").font(.quote)
             if let draft {
-                MapPicture(world: live?.maps.map(for: round)?.world ?? game.map(for: round.scene).world,
-                           scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
+                let world = live?.maps.map(for: round)?.world ?? game.map(for: round.scene).world
+                MapPicture(world: world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
                            me: seat, arrows: [MapArrow(seat: seat, path: draft.path,
                                                           stamp: draft.stamp, mine: true, hold: draft.hold)])
-                    .accessibilityElement().accessibilityLabel("Your own arrow")
+                    .accessibilityElement().accessibilityLabel("Your own arrow. They set up at \(world.nearestPlace(to: round.notes.middle)).")
                 MapSource(madeUp: round.scene.madeUp)
             }
             Text(readable(round.wording))
@@ -602,7 +602,7 @@ private struct OnlineWords: View {
                             .accessibilityElement().accessibilityLabel("They set up at \(world.nearestPlace(to: round.notes.middle)).")
                     }
                     MapSource(madeUp: round.scene.madeUp)
-                    Text(readable(round.notes.text))
+                    Text(readable(round.notes.text)).accessibilityAddTraits(.isHeader)
                 }.card()
             } right: {
                 VStack(alignment: .leading, spacing: 12) {
