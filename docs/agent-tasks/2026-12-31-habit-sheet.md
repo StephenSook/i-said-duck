@@ -19,3 +19,9 @@ The sample season is marked `madeUp: true`.
 - TypeScript, lint, build, leak scan, size and `git diff --check` passed. The look check caught an 8 px corner. It passed with 12 px.
 - `pnpm check` stopped at the facts check. The sandbox blocked the local `tsx` pipe. Facts, words, look, scenes and test routes passed directly with `node --import tsx`. I did not run the separate server suite.
 - Playwright listed 27 selected cases. None ran. The sandbox blocked the preview server on port 4391. Both permission requests failed. Keyboard, touch, double presses, reduced motion, copy, reload and the one-page A4 and Letter prints remain unchecked in a browser. So do the 320, 390, 768 and 1366 px layouts and the 25 px card limit.
+
+## After the task
+
+Claude Code read the change and ran the habit and state pages in a browser on a laptop and a small phone: 60 passed. One test had failed first. The round list and the block under it had the same key, so the old list stayed when the habit changed. That was fixed.
+
+Commits: b5f51bfde0ae
