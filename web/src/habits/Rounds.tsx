@@ -117,6 +117,13 @@ function Watch({ title, boxes, habit, data }: { title: string; boxes: Box[]; hab
   )
 }
 
+function setWhen(box: Box) {
+  if (box.window === 's0to20') return 'in the first 20 seconds'
+  if (box.window === 's20to40') return '20 to 40 seconds in'
+  if (box.window === 'after') return 'later than 40 seconds in'
+  return ''
+}
+
 export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; habit: Habit; later: boolean; data: HabitData }) {
   const { id, map } = habit
   const change = later && turn(habit)
@@ -141,9 +148,12 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
       {picks.length ? <details className="hb-fold">
         <summary>Watch {picks.length > 1 && 'these '}{many(picks.length, 'round')} first, out of {boxes.length.toLocaleString('en-US')}</summary>
         <ol className="grid list-decimal gap-2 pl-6">
-          {picks.map(({ box, why }) => <li key={why}>
-            <b>{why}</b> {exampleLine(box, map)}
-          </li>)}
+          {picks.map(({ box, why }) => {
+            const timing = setWhen(box)
+            return <li key={why}>
+              <b>{why}</b> {exampleLine(box, map)}{timing && ` When: ${timing}`}
+            </li>
+          })}
         </ol>
         {prompt}
       </details> : (examples.length > 0 || miss) && prompt}
