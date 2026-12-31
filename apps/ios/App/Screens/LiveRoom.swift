@@ -516,11 +516,12 @@ private struct OnlineCoach: View {
             } footer: { EmptyView() }
         case .writing(let round, let before):
             OnlineWords(line: line, round: round, before: before).id([round.id, round.scene.id])
-        case .waiting(let round, let locked, let said, let from):
+        case .waiting(let round, let locked, let said, let from, let lockLine):
             Page(tone: Look.paleSky, maxWidth: 760, waitingForRoom: true) {
                 Title(text: "\(locked) of 5 locked")
                 Text(round.wording).font(.quote)
                 Text("\(said) of \(locked) said why.")
+                if let lockLine { Text(lockLine).font(.small).fixedSize(horizontal: false, vertical: true) }
                 Once(from) { ready in
                     if locked < 5 && !ready { Text("You can show it when all five lock, or after 30 seconds.") }
                 }

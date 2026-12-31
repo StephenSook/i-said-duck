@@ -300,6 +300,7 @@ private fun Waiting(page: CoachPage.Waiting) {
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Title(count) }
     Text(page.round.wording, style = Type.quote)
     Text("${page.reasonCount} of ${page.lockedCount} said why.")
+    page.lockLine?.let { Text(it, style = Type.small) }
     if (!open(page)) Text("You can show it when all five lock, or after 30 seconds.")
 }
 

@@ -2,8 +2,41 @@ package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.*
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
+
+private val sealAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+private val lockClock = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+private fun sealCode(hash: String?): String? {
+    if (hash?.matches(Regex("[0-9a-fA-F]{64}")) != true) return null
+    var value = hash.take(12).toLong(16)
+    val code = CharArray(8)
+    for (index in 7 downTo 0) {
+        code[index] = sealAlphabet[(value % sealAlphabet.length).toInt()]
+        value /= sealAlphabet.length
+    }
+    return "${code.concatToString().take(4)} ${code.concatToString().takeLast(4)}"
+}
+
+private fun lockLine(round: LiveRound, goals: List<LiveShown.Mark>): String? {
+    if (goals.isEmpty()) return null
+    val sealedAt = round.sealedAt ?: return null
+    val time = runCatching { Instant.parse(sealedAt).atZone(ZoneId.systemDefault()) }.getOrNull() ?: return null
+    val words = goals.joinToString(". ") { goal ->
+        when (goal.how to goal.who) {
+            "clear-with-ability" to "one" -> Goal.OneClears.say
+            "go-around" to "any" -> Goal.GoAround.say
+            "ignore" to "any" -> Goal.Ignore.say
+            else -> goal.how
+        }
+    }
+    val code = sealCode(round.sealHash)?.let { " Code $it" }.orEmpty()
+    return "Locked at ${lockClock.format(time)}, before anyone drew: $words.$code"
+}
 
 fun Goal.mark() = buildJsonObject {
     put("who", if (this@mark == Goal.OneClears) "one" else "any")
@@ -90,10 +123,14 @@ sealed interface CoachPage {
         init { scene.checkSeats() }
     }
 
-    @Serializable class Waiting(val round: LiveRound, val lockedCount: Int, val reasonCount: Int, val revealFrom: String) : CoachPage {
+    @Serializable class Waiting(
+        val round: LiveRound, val lockedCount: Int, val reasonCount: Int, val revealFrom: String,
+        val goals: List<LiveShown.Mark> = emptyList(),
+    ) : CoachPage {
         init { require(lockedCount in 0..5 && reasonCount in 0..lockedCount) }
         @kotlinx.serialization.Transient var opensAt = Instant.parse(revealFrom).toEpochMilli()
             private set
+        val lockLine get() = lockLine(round, goals)
 
         /** The room keeps the real time. A slow phone clock must not hold the button longer than the 30 seconds. */
         internal fun openAfter(old: CoachPage?, now: Long) {

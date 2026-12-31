@@ -190,7 +190,10 @@ internal fun wordKeys(wording: String) = wording.split(spaces).flatMap(::pieces)
 fun wordChoices(wording: String) = wordKeys(wording).filter { it.length in 1..140 }.distinct()
 
 @Serializable
-data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
+data class LiveRound(
+    val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double,
+    val sealedAt: String? = null, val sealHash: String? = null,
+) {
     init {
         scene.checkSeats()
         require(roundEndsAt in 0.0..600.0 && id.length <= 256 && wording.length <= 200)
