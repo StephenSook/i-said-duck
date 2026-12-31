@@ -1,6 +1,6 @@
 // pnpm -s rooms:crowd --site <address>   Plays two full rounds in 20 rooms with six screens each, all at once, with made-up rounds only.
 // It never prints the address, a key or what a room said. It ends every room it opened and deletes it.
-// Any address but this computer also needs --stephen-agreed, because it uses the free limits of the live site.
+// Any address but this computer, also after --beside, needs --stephen-agreed, because it uses the free limits of the live site.
 // --one-at-a-time plays the same rooms one after another, each with its six joins close together, as one team would.
 // --beside <address> also fetches the start page of another site once a second, to tell this computer's network from ours.
 import type { ClientMsg, Draft, Goal, PublicScene, RoomCreated, Seat, ServerMsg, SessionCreated, View } from '@duck/contracts'
@@ -44,7 +44,8 @@ export function options(args: string[]): Options | 'address' | 'agreement' {
   const beside = at < 0 ? undefined : address(rest.splice(at, 2).slice(1))
   const site = rest[0] === '--site' ? address(rest.slice(1)) : null
   if (!site || beside === null) return 'address'
-  if (!site.startsWith('http://127.0.0.1:') && !args.includes('--stephen-agreed')) return 'agreement'
+  const here = [site, beside].every((one) => !one || one.startsWith('http://127.0.0.1:'))
+  if (!here && !args.includes('--stephen-agreed')) return 'agreement'
   return { site, ...(args.includes('--one-at-a-time') && { oneByOne: true }), ...(beside && { beside }) }
 }
 
@@ -431,7 +432,7 @@ async function main({ site, oneByOne = false, beside }: Options, say: (line: str
 if (import.meta.main) {
   const asked = options(process.argv.slice(2))
   if (typeof asked === 'string') {
-    console.log(asked === 'address' ? 'Refused to start: give one address after --site.' : 'Refused to start: this is not a server on this computer. Ask Stephen first, then add --stephen-agreed.')
+    console.log(asked === 'address' ? 'Refused to start: give one address after --site.' : 'Refused to start: an address is not on this computer. Ask Stephen first, then add --stephen-agreed.')
     process.exitCode = 1
   } else {
     try { process.exitCode = await main(asked, console.log) } catch { console.log('room crowd failed'); process.exitCode = 1 }
