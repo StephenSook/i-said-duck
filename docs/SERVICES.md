@@ -8,7 +8,7 @@ Names only, never a key. Anything not checked says so. "Pending" means the perso
 | Cloudflare | Site, rooms and saved sessions | Stephen | No key in the repo. Stephen's computer is signed in and deploys by command | Stephen | pending | pending | Free plan: 100,000 room requests a day | none | Dec 30: live, by script |
 | Vercel | A second copy of the page for one person, if the main site is down | Stephen | No key in the repo. Stephen's computer is signed in and deploys by command | Stephen | pending | pending | not checked | none | Dec 30: opens, by script |
 | JetBrains | IDEs, Junie and Air | Each of us, own account | No key | Each of us, own account | pending | pending | Air had no AI credits left on Dec 27. Free Junie Lite ran tasks on Dec 29. | January 2027. Nothing a judge opens needs it | Dec 30: Junie Lite started a task |
-| Apple | TestFlight | Stephen | Upload key on Stephen's computer | Stephen | pending | pending | not checked | not checked | Dec 29: test build 0.1.1 is up, for Stephen only |
+| Apple | TestFlight | Stephen | Upload key on Stephen's computer | Stephen | pending | pending | not checked | not checked | Dec 31: test build 0.1.10 is up, for Stephen only |
 | Google | Not used. The Android app is a file on GitHub | none | No key | nobody | not needed | not needed | none | none | Dec 29, on the releases page |
 | Greptile | Reviews pull requests | Stephen | No key | Both, through GitHub | pending | pending | not checked | not checked | Dec 28: it can see this repo, and reviews are on |
 | Socket | Checks packages in pull requests | Stephen | No key | Both, through GitHub | pending | pending | not checked | not checked | Dec 28: two checks ran on a pull request |

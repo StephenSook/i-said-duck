@@ -214,7 +214,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - [ ] Alive: later rate at least 40% and still twice the others. Dead: 10% or less. Everything else: unclear.
 - [ ] Tests with made-up rows: 30 of 60 then 0 of 20 is dead. A player who changed teams never carries a habit across. Hits never exceed rounds. A dead player never appears on a map. A missing other-teams rate fails the build.
 - [ ] The counts are done again in SQL and must match exactly.
-- [ ] Scenes freeze at second 10, before any death. Similar rounds are picked by distance, and the coach approves each pair.
+- [ ] Scenes freeze at second 8, 10 or 12, the same in both rounds of a pair, before any death. Similar rounds are picked by distance, and the coach approves each pair.
 - [ ] Example habits use devices placed close to the player only: turret, trapwire, alarmbot, trademark.
 - [ ] A habit that fails without its biggest match is marked thin.
 - [ ] Every example is recounted at 2, 3 and 4 metres and with the cut moved one match. If the answer changes, the page says so.
