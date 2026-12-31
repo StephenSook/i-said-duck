@@ -406,8 +406,6 @@ function WhichRounds({ habit, data, later, counts = habit }: {
 /** What stands beside the count: other teams and what makes the count weak. */
 function Facts({ look, seen: { habit, early, narrowed }, data }: { look: Look; seen: Of<'habit'>; data: HabitData }) {
   const last = data.recounts?.leftOut?.[habit.id]?.otherLast
-  const watch = !narrowed && data.depth?.checks?.[habit.id]?.watch
-  const rounds = habit.early.rounds + (look.later ? habit.later.rounds : 0)
   // The habit's own event and patches stand beside its count. Say them again only if they differ.
   const total = totalPeriod(habit.others, habit.map, data, look.later)
   const dated = total.endsWith(`On this map: ${eventsAndPatches(habit.boxes, look.later ? undefined : 'early')}`) ? when(habit.others) : total
@@ -418,9 +416,6 @@ function Facts({ look, seen: { habit, early, narrowed }, data }: { look: Look; s
       <OtherTeams habit={habit} data={data}>
         <b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {dated}. With {nice(habit.agent)}.{habit.others.hits > 0 && last && ` ${lastDate(last)}.`}
       </OtherTeams>
-      {watch && (
-        <p>Watching {look.later ? 'all' : 'these'} {many(rounds, 'round')} takes {watchTime(watch.early + (look.later ? watch.later : 0))}.</p>
-      )}
       {narrowed && <p><b>Only {only.join(', ')}.</b> In all first rounds: {rate(habit.early)}, {period(habit, 'early')}.</p>}
       {(habit.thin || habit.quality === '1hz' || (narrowed && early.rounds < EARLY_ROUNDS)) && (
         <p className="flex flex-wrap gap-2">
@@ -494,10 +489,14 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const { habit, boxes, early, later } = seen
   const part = (p: Part) => boxes.filter((b) => b.part === p)
   const [after, open] = useOpen<HTMLHeadingElement>(look, go)
-  if (look.table) return <RoundTable boxes={look.later ? boxes : part('early')} map={habit.map} data={data} />
+  const watch = !seen.narrowed && data.depth?.checks?.[habit.id]?.watch
+  const rounds = habit.early.rounds + (look.later ? habit.later.rounds : 0)
+  const long = watch && <p className="m-0">Watching {look.later ? 'all' : 'these'} {many(rounds, 'round')} takes {watchTime(watch.early + (look.later ? watch.later : 0))}.</p>
+  if (look.table) return <>{long}<RoundTable boxes={look.later ? boxes : part('early')} map={habit.map} data={data} /></>
   const key = `${habit.id} ${look.patch} ${look.when} ${look.weapon} ${look.comp}`
   return (
     <>
+      {long}
       <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1"><span className="hb-key" data-hit="true">They did it here</span><span className="hb-key" data-hit="false">We did not see it</span></p>
       {early.rounds > 0 && <>
         <h3 className="hb-part">{partName(early, 'early')}: {rate(early)}</h3>

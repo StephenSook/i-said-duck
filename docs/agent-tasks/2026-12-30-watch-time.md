@@ -31,6 +31,7 @@ Show the length of the counted rounds under "Other teams". Keep later matches ou
 
 - We ran what its sandbox could not: all Python tests, Ruff, the made-up season's own generator and `pnpm check`. The new file differs from the old one only in the watch times.
 - The note for our own team on the page for judges now says the time too.
+- We moved the line from "Other teams" to "Every round". Beside the counts it made the card jump by two lines when the later matches opened, and a browser test caught that.
 - We never call it time saved. Nobody has timed a coach.
 
 Commits: e81af92d1249, 56af779efd60
