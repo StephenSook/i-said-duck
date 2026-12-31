@@ -18,6 +18,13 @@ Asked, from Pravin: a run of the 20 rooms on the live site finished every room, 
 - One at a time: 20 of 20 rooms in 66 seconds, 0 of 126 joins failed, the slowest join took 0.3 seconds.
 - All at once through a proxy that spoils some joins on purpose: each was named with its reason, and the run failed as it should.
 
+**Two runs on the live site on December 31, 2026**, agreed by Stephen, on build 19e107fbebc7, with made-up rounds only
+- One at a time: 20 of 20 rooms in 110 seconds, 0 of 126 joins failed, the slowest join took 0.8 seconds.
+- All at once: 20 of 20 rooms in 31 seconds, 7 of 133 joins failed, and up to 94 lines were opening at the same moment. All 7 timed out while reaching the site: the connection was not ready, so the request to join was never sent. Each seat was in after about 12 seconds. 10 more joins worked but took over 5 seconds.
+- In the same 31 seconds, one new connection a second to a plain file of our site worked 31 of 31 times, and so did one to another site.
+- So our room code did not cause these 7. This laptop sends everything through one VPN. The runs do not show if the VPN, this laptop, or the front door of Cloudflare dropped the connections.
+- All 40 rooms were deleted, and the script checked that each was gone.
+
 **What a player sees during a failed join**, read from the real page on a local server, with its first line spoiled:
 - A line that is cut: "Joining the room.", then "Trying to join again." for about 1 second, then the seat.
 - A line that says nothing: "Joining the room." for 5 seconds, "Trying to join again." for 1 second, then the seat. Twice in a row takes about 13 seconds.
@@ -26,5 +33,6 @@ Asked, from Pravin: a run of the 20 rooms on the live site finished every room, 
 The script waits 10 seconds for an answer and the page waits 5, so the times in the list are not what a player waits.
 
 **Not done, and what this does not say**
-- Nothing here ran on the live site yet. That waits for Stephen's yes. So the cause of the 23 failed joins is not known yet.
+- The 23 failed joins of the earlier run were not recorded, so we can only suppose that they had the same cause.
+- No run was made without the VPN or from another network.
 - No person has reviewed the code.
