@@ -15,6 +15,7 @@ Tool: Claude Code, outside Air. Stephen saw the merge and asked for a look.
 - "Try to peek" and "Try to cheat" come in one file, and "Privacy" comes with "How it works". The first page names two files less. We did not raise the limit.
 - Closing the page drops a round that still waits. A new test holds the game back, leaves the page, lets the game in and checks that no round ran.
 - The slow phone test skips other browsers.
+- The page has a drawing before the first press, as every other page has.
 - The page for judges has a "Try to cheat" button, with the cheat that we cannot stop.
 - Our first fix for that did not work. The page was only hidden while the next one loaded, and the round ran in that gap. The new test showed it.
 
@@ -27,4 +28,4 @@ Tool: Claude Code, outside Air. Stephen saw the merge and asked for a look.
 
 - We did not try the page on a real phone.
 
-Commits: a84800d080b4, 521b5f409d31
+Commits: a84800d080b4, 521b5f409d31, 60a25b4d69a4
