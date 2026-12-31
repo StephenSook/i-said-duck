@@ -88,6 +88,18 @@ test('a clear guess scores once, stays on this page and resets on reload', async
   await expect(page.locator('[data-later]')).toContainText('Your guess: Still there')
   await expect(page.locator('[data-state]')).toContainText(score)
 
+  // A look at our own habits keeps the score, and the same habit still counts once.
+  await enter(page.getByRole('button', { name: 'Us', exact: true }))
+  await expect(page.locator('h1')).toContainText('habits')
+  await enter(page.getByRole('button', { name: 'Them', exact: true }))
+  await expect(page.locator('main')).not.toContainText('You called')
+  if (!await otherGuess.isVisible()) await enter(page.locator('summary').filter({ hasText: 'Guess' }))
+  await enter(otherGuess)
+  await expect(page.locator('[data-state]')).toContainText(/You called \d of [12] right\./)
+  const habit = new URL(page.url()).searchParams.get('habit')
+  if (habit === 'lanterns-courtyard-defence-trapwire') await expect(page.locator('[data-state]')).toContainText(score)
+  else await expect(page.locator('[data-state]')).toContainText('of 2 right.')
+
   await page.reload()
   await expect(page.locator('main')).not.toContainText('You called')
   await expect(page.locator('[data-later]')).not.toContainText('Your guess')

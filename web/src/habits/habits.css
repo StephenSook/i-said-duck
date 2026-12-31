@@ -69,10 +69,10 @@
 .hb-below { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
 .hb-actions { margin-top: 12px; }
 .hb-actions .button, .hb-actions .toggle { padding-inline: 12px; }
-.hb-strip, .hb-strip > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 1rem; }
+.hb-strip, .hb-strip > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1rem; }
 .hb-strip { gap: 16px 32px; }
 .hb-strip > b { width: 100%; }
-.hb-strip button { display: grid; place-items: center; min-width: 48px; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 12px; background: #fff; color: var(--color-deep-sky); cursor: pointer; line-height: 1.2; }
+.hb-strip button { display: grid; place-items: center; min-width: 48px; min-height: 48px; padding: 4px 8px; border: 2px solid currentColor; border-radius: 12px; background: #fff; color: var(--color-deep-sky); cursor: pointer; line-height: 1.2; }
 .hb-strip button span { font-size: 0.875rem; color: var(--color-ink); }
 .hb-fold > summary { font-size: 1.25rem; font-weight: 900; cursor: pointer; min-height: 48px; padding-block: 8px; }
 .hb-watch { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }

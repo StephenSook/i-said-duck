@@ -3,8 +3,6 @@ import { LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
 import { dates as period, day, share as fraction } from '@duck/contracts/lines'
 
 export { day }
-export const date = (s: unknown): s is string => typeof s === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(s)
-  && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s
 export const dates = (c: Habit['early']) => c.from ? period(c) : 'Dates unavailable'
 // With no dates we never give a share, only how many rounds.
 // noinspection RateWithoutCount

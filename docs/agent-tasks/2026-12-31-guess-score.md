@@ -23,6 +23,6 @@ Count clear guesses once per habit for this open page only. Show the score after
 
 ## After Junie
 
-The two failures were not an old fault. Junie had changed the address in that test to another habit, so its counts no longer fitted. Claude Code read the change, put the address back and ran the habit pages again on a laptop and a small phone. Its record says the full check passed, but the new test had a type error. That is fixed too. The time also stood beside rounds where nobody did it. Now only a round where we saw it has a time.
+The two failures were not an old fault. Junie had changed the address in that test to another habit, so its counts no longer fitted. Claude Code read the change, put the address back and ran the habit pages again on a laptop and a small phone. Its record says the full check passed, but the new test had a type error. That is fixed too. The time also stood beside rounds where nobody did it. Now only a round where we saw it has a time. A reviewer saw that a look at Us or Both lost the score. The page now keeps it.
 
 Commits: 32170997bf44

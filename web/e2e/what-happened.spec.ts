@@ -78,3 +78,24 @@ test('a recording with few moments steps through them and never plays', async ({
   await expect(map).toContainText('Second 6 of 20')
   expect(faults).toEqual([])
 })
+
+test('says that a dot leaves the map when only one player goes out of sight', async ({ page }) => {
+  const line = 'A dot leaves the map when we lose sight of that player.'
+  let gap = false
+  await page.route(/\/clips(?:-[^/]+)?\.json/, async route => {
+    const response = await route.fetch()
+    const file = await response.json()
+    if (gap) for (const film of Object.values<{ players: { track: number[][] }[] }>(file.after)) {
+      film.players[0]!.track = film.players[0]!.track.filter(([t]) => t === 0)
+    }
+    await route.fulfill({ response, json: file })
+  })
+  for (gap of [false, true]) {
+    await page.goto('/')
+    await enter(page.getByRole('button', { name: 'Draw what you would do' }))
+    await answerAllFive(page, Array(5).fill('The corner'), enter)
+    await enter(page.getByRole('button', { name: 'What happened in this round' }))
+    await expect(page.getByRole('slider', { name: 'Round time' })).toBeFocused()
+    await expect(page.getByText(line)).toHaveCount(gap ? 1 : 0)
+  }
+})

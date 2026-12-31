@@ -1,5 +1,5 @@
 import type { Habit } from '@duck/contracts'
-import { date } from '../ui/words.ts'
+import { date } from '../ui/date.ts'
 import { countOf, smallSample, strongest } from './count.ts'
 import { LATER_ROUNDS } from './rule.ts'
 import type { HabitData } from './join.ts'
