@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type { Habit, Point } from '@duck/contracts'
 import type { ReactNode } from 'react'
 import { middle } from './cluster.ts'
@@ -48,6 +49,7 @@ function fromBoxes(habit: Habit, part: 'early' | 'later') {
 export function Elsewhere(props: Props & { later: boolean }) {
   const { habit, data, later } = props
   const full = data.depth?.checks?.[habit.id]?.full
+  const after = data.depth?.checks?.[habit.id]?.after
   if (data.permissions?.dates === false || !habit.early.from) return null
   return <>
     <OtherSpot {...props} />
@@ -61,6 +63,19 @@ export function Elsewhere(props: Props & { later: boolean }) {
           const label = { early: 'First matches', others: 'Other teams', later: 'Later with full gear' }[part]
           return <span key={part}>{label}, {count ? `${rate(count)}, ${when(count)}` : 'no rounds'}.</span>
         })}
+      </div>
+    </details>}
+    {after && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Do they do it after a lost round too?</summary>
+      <div className="hb-answer">
+        {(later ? ['early', 'later'] as const : ['early'] as const).map(part => <Fragment key={part}>
+          <b>{part === 'early' ? 'First matches' : 'Later matches'}</b>
+          {(['lost', 'won'] as const).map(result => {
+            const count = after[result][part]
+            return <span key={result}>After a {result} round: {count ? `${rate(count)}, ${when(count)}` : 'too few rounds to say'}.</span>
+          })}
+        </Fragment>)}
+        <span>We leave out the first round of each half.</span>
       </div>
     </details>}
   </>

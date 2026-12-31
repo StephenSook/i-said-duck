@@ -792,6 +792,14 @@ def test_partial_permission(copy, capsys, key):
     assert {k: row["watch"] for k, row in checks.items()} == {
         item["id"]: source[item["id"]]["watch"] for item in kept
     }
+    assert source
+    assert all("after" in row for row in source.values())
+    if key == "dates":
+        assert all("after" not in row for row in checks.values())
+    else:
+        assert {item["id"]: checks[item["id"]]["after"] for item in kept} == {
+            item["id"]: source[item["id"]]["after"] for item in kept
+        }
     if key == "dates":
         assert not any(re.search(r"\d{4}-\d\d-\d\d", p.read_text()) for p in site.rglob("*.json"))
     if h["boxes"]:

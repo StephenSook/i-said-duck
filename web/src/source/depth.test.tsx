@@ -34,6 +34,7 @@ test('watch time needs two whole totals within the counted rounds', () => {
   const docs = soloFiles(false)
   const h = docs.season.habits[0]!
   const row = docs.tried.depth!.checks![h.id]!
+  delete row.after
   const valid = { early: 300 * h.early.rounds, later: 300 * h.later.rounds }
   row.watch = valid
   expect(() => checkFields(docs)).not.toThrow()
@@ -46,6 +47,50 @@ test('watch time needs two whole totals within the counted rounds', () => {
   h.later = { ...h.later, hits: 0, rounds: 0, series: 0 }
   expect(() => checkFields(docs)).toThrow()
   delete row.watch
+  expect(() => checkFields(docs)).not.toThrow()
+})
+
+test('the counts after a won and a lost round, and the later ones only when the later matches are open', () => {
+  const docs = soloFiles(false)
+  const id = 'lanterns-courtyard-defence-trapwire'
+  const row = docs.tried.depth!.checks![id]!
+  const later = { hits: 0, rounds: 11, series: 1, from: '2031-03-05', to: '2031-03-05' }
+  const render = (query = '') => renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?habit=' + id + query]}>
+    <Page data={seasonOf(docs).data} />
+  </MemoryRouter>)
+  const first = render()
+  expect(first).toContain('Do they do it after a lost round too?')
+  expect(first).toContain('After a won round: 13 of 20 rounds, Mar 1 to Mar 4, 2031, 4 matches.')
+  expect(first).toContain('After a lost round: 12 of 24 rounds, Mar 1 to Mar 4, 2031, 4 matches.')
+  expect(first).toContain('We leave out the first round of each half.')
+  expect(first).not.toContain('Later matches')
+  expect(first).not.toContain('too few rounds to say')
+
+  row.after!.won.later = later
+  const opened = render('&later=1')
+  expect(opened).toContain('After a won round: 0 of 11 rounds, Mar 5, 2031, 1 match.')
+  expect(opened).toContain('After a lost round: too few rounds to say.')
+})
+
+test('the counts after a won and a lost round never hold more than the habit itself, and a season may leave them out', () => {
+  const docs = soloFiles(false)
+  const id = 'lanterns-courtyard-defence-trapwire'
+  const row = docs.tried.depth!.checks![id]!
+  const h = docs.season.habits.find(one => one.id === id)!
+  const count = (hits: number, rounds: number) => ({ hits, rounds, series: 1, from: '2031-03-01', to: '2031-03-01' })
+  const wrong = (after: unknown) => {
+    Object.assign(row, { after })
+    return expect(() => checkFields(docs))
+  }
+  const [hits, rounds] = [h.early.hits, h.early.rounds]
+  const good = { won: { early: count(10, 20), later: null }, lost: { early: count(hits - 10, rounds - 20), later: null } }
+  wrong(good).not.toThrow()
+  wrong({ ...good, won: { ...good.won, early: count(21, 20) } }).toThrow()
+  wrong({ ...good, won: { ...good.won, early: count(10, 21) } }).toThrow()
+  wrong({ ...good, won: { ...good.won, early: count(11, 20) } }).toThrow()
+  wrong({ ...good, won: { ...good.won, early: count(1, 9) } }).toThrow()
+  wrong({ ...good, lost: { early: null } }).toThrow()
+  Reflect.deleteProperty(row, 'after')
   expect(() => checkFields(docs)).not.toThrow()
 })
 

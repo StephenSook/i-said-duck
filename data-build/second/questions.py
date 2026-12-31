@@ -37,6 +37,20 @@ def recount(s, early, later, others, hits, events, center):
             key: count([pair for pair in group if s.gear.get(pair[0], 0) >= 17500], hits.__contains__)
             for key, group in (("early", early), ("later", later), ("others", others))
         }
+    after = {outcome: {"early": [], "later": []} for outcome in ("won", "lost")}
+    for part, group in (("early", early), ("later", later)):
+        for i, team in group:
+            before = s.rounds.get((*i[:-1], i[-1] - 1))
+            side = "attacker_id" if s.rounds[i]["attacker_id"] == team else "defender_id"
+            if before is None or before[side] != team or before["winner_id"] is None:
+                continue
+            after["won" if before["winner_id"] == team else "lost"][part].append((i, team))
+    result["after"] = {
+        outcome: {
+            part: count(rows, hits.__contains__) if len(rows) >= 10 else None for part, rows in parts.items()
+        }
+        for outcome, parts in after.items()
+    }
     return result
 
 

@@ -172,6 +172,51 @@ def test_no_gear_records_and_too_few_live_rounds():
     assert not compare.compare(s)[2]
 
 
+def test_every_counted_round_is_split_by_who_won_the_round_before():
+    s = made_up.Season()
+    for day in range(5):
+        s.match(
+            "Cups",
+            "Pots",
+            day,
+            uses={
+                ("Cups", "turret"): made_up.first(7, 10, 10, 55),
+                ("Pots", "turret"): made_up.always(30, 30),
+            },
+        )
+    # Lost: 9 rounds of the first match and 11 of the second. Nobody knows who won one round of the third.
+    first, second, third = [row["series_id"] for row in s.rows["maps"]][:3]
+    for row in s.rows["rounds"]:
+        n = row["round_number"]
+        if row["series_id"] in (first, second) and n < 12:
+            row["winner_id"] = "Pots"
+        if row["series_id"] == first and n == 5:
+            row["side_schedule_ok"] = False
+        if row["series_id"] == third and n == 1:
+            row["winner_id"] = None
+
+    table = habits.Table(*s.loaded(), "defence")
+    cases = habits._cases(table)
+    case = next(c for c in cases if c.habit_id == "cups-yard-defence-turret")
+    checked = questions.recounts(table, cases)
+    row = checked[case.habit_id]
+    assert row["after"] == {
+        "won": {
+            "early": {"hits": 11, "rounds": 21, "series": 2, "from": "2031-03-03", "to": "2031-03-04"},
+            "later": {"hits": 6, "rounds": 11, "series": 1, "from": "2031-03-05", "to": "2031-03-05"},
+        },
+        "lost": {
+            "early": {"hits": 10, "rounds": 20, "series": 2, "from": "2031-03-01", "to": "2031-03-02"},
+            "later": None,
+        },
+    }
+    second_half = checked["pots-yard-defence-turret"]["after"]
+    assert second_half["won"]["early"]["rounds"] == 44
+    assert second_half["won"]["later"]["rounds"] == 11
+    assert second_half["lost"] == {"early": None, "later": None}
+    assert not compare.compare(s)[2]
+
+
 def test_comparison_rejects_changed_counts(monkeypatch):
     from second import holders
     from second import questions as other
