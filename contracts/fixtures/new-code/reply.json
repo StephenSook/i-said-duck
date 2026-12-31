@@ -1,0 +1,9 @@
+{
+ "madeUp": true,
+ "about": "The new code. Only the line that asked for it gets this.",
+ "msg": {
+  "type": "new-code",
+  "seat": 3,
+  "code": "made-up-code-3b"
+ }
+}

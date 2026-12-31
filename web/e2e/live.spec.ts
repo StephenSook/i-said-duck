@@ -121,11 +121,21 @@ test.describe('live ways back', () => {
     await coach.close()
     await page.goto('/coach')
     await enter(page.getByRole('button', { name: 'Go back to your room' }))
+    // While she writes, the room says who is in and what she can still pick.
+    await expect(page.getByRole('button', { name: 'Change habit' })).toBeVisible()
     await enter(page.getByText('Seat codes', { exact: true }))
-    await expect(page.getByText('Change habit')).toHaveCount(0)
     await expect(page.getByLabel('Seat 1 joined')).toBeVisible()
-    await expect(page.getByText('May be taken')).toHaveCount(4)
     const seats = page.locator('.doors li:not(:last-child)')
+    await expect(seats.getByRole('link')).toHaveCount(4)
+    // Once the round is on, it does not. The page shows only what it knew before.
+    await page.getByRole('textbox').fill('Wait by the door.')
+    await press(page, /Lock the words/)
+    await expect(page.getByText('0 of 5 locked')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('0 of 5 locked')).toBeVisible()
+    await enter(page.getByText('Seat codes', { exact: true }))
+    await expect(page.getByLabel('Seat 1 joined before')).toBeVisible()
+    await expect(page.getByText('May be taken')).toHaveCount(4)
     await expect(seats.locator('a, svg')).toHaveCount(0)
     for (const width of [320, 390, 768, 1366]) {
       await page.setViewportSize({ width, height: 844 })

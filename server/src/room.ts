@@ -14,11 +14,12 @@ import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
 import { viewFor } from './view.ts'
 
-/** `proven` means the phone has used its private key, so its one-use code is spent for good. */
-type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean }> }
+/** `proven` means the phone has used its private key, so its one-use code is spent for good. `code` is set once the coach made a new one, and then it is the only code of that seat. */
+type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean; code?: string }> }
 /** `session` is set once this room has been saved, so saving again gives the same link and the same key. `match` is the version of the match files it plays, and `key` the fingerprint of the judge link it was opened with. The first build with match files wrote `true` there, which is no version, so its rooms stay closed. */
 type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated; match?: string; key?: string | null }
-type Badge = { role: Role | null; since: number }
+/** `out` means another phone has this seat now. The line is closing, and nothing it still says counts. */
+type Badge = { role: Role | null; since: number; out?: true }
 
 const secret = () => randomBytes(16).toString('base64url')
 export const LIFE = 24 * 60 * 60 * 1000
@@ -192,7 +193,8 @@ export class Room extends DurableObject<Env> {
   }
   private hear(ws: WebSocket, raw: string | ArrayBuffer): void | Promise<void> {
     if (!this.saved) return ws.close(4004, 'This room has closed.')
-    const { role } = ws.deserializeAttachment() as Badge
+    const { role, out } = ws.deserializeAttachment() as Badge
+    if (out) return
     const speed = this.tooFast(ws)
     if (speed === 'cut') return ws.close(4008, 'Too many messages.')
     if (speed === 'drop') return
@@ -240,12 +242,31 @@ export class Room extends DurableObject<Env> {
       this.refuse(ws, step.refused)
       return this.show([role], ws)
     }
+    if (msg.type === 'new-code') return this.newCode(ws, msg.seat, step.state)
     if (step.state !== this.saved.state) this.save({ ...this.saved, state: step.state })
     // Other players learn nothing when somebody locks, not even that it happened.
     if (msg.type === 'lock' || msg.type === 'reason') this.show([role, 'coach'])
     // A guess about a teammate is for one player only. Not even the coach learns that it was made.
     else if (msg.type === 'guess' || msg.type === 'skip-guess') this.show([role])
     else this.show(['coach', 'screen', ...SEATS])
+  }
+
+  /** One save makes the new code and ends the old code and key. The code goes to the line that asked and nowhere else. */
+  private newCode(ws: WebSocket, seat: Seat, state: RoomState) {
+    const { keys } = this.saved!
+    const code = secret()
+    this.save({ ...this.saved!, state, keys: { ...keys, seats: { ...keys.seats, [seat]: { token: null, proven: false, code } } } })
+    this.sendOut(seat)
+    this.send(ws, { type: 'new-code', seat, code })
+    // The lobby shows every screen who is in. After it only the coach knows.
+    this.show(state.phase === 'lobby' ? ['coach', 'screen', ...SEATS] : ['coach'])
+  }
+  /** Closes every line of this seat. A message that is already on its way from the old phone must not count, so the line loses its seat first. */
+  private sendOut(seat: Seat) {
+    for (const old of this.sockets([seat])) {
+      old.serializeAttachment({ role: null, since: Date.now(), out: true } satisfies Badge)
+      old.close(4009, 'Another page took this place.')
+    }
   }
 
   override webSocketClose(ws: WebSocket) { this.pace.delete(ws) }
@@ -280,24 +301,24 @@ export class Room extends DurableObject<Env> {
       enter('screen', keys.screen)
       return this.show(['screen'], ws)
     }
-    const place = state.seats.find((s) => s.code === msg.seatCode)
-    if (!place) return this.refuse(ws, { field: 'seatCode', why: 'This code does not open this room.', fix: 'Scan the code again.' })
-    const { seat } = place
+    const seat = SEATS.find((s) => (keys.seats[s].code ?? state.seats.find((p) => p.seat === s)!.code) === msg.seatCode) ?? null
+    if (seat === null) return this.refuse(ws, { field: 'seatCode', why: 'This code does not open this room.', fix: 'Scan the code again.' })
     // If the connection dropped or went silent before the phone got its key, the same code works again. After that it never does.
     const before = this.sockets([seat])
     const alive = before.some((old) => Date.now() - (old.deserializeAttachment() as Badge).since < KEY_LOST)
     if (keys.seats[seat].token && (keys.seats[seat].proven || alive)) {
       return this.refuse(ws, { field: 'seatCode', why: 'This seat is taken.', fix: 'Ask the coach for another code.' })
     }
-    for (const old of before) old.close(4009, 'Another page took this place.')
+    this.sendOut(seat)
     const token = secret()
     this.save({
-      ...this.saved!, keys: { ...keys, seats: { ...keys.seats, [seat]: { token, proven: false } } },
+      ...this.saved!, keys: { ...keys, seats: { ...keys.seats, [seat]: { ...keys.seats[seat], token, proven: false } } },
       state: { ...state, seats: state.seats.map((s) => (s.seat === seat ? { ...s, joined: true } : s)) },
     })
     enter(seat, token)
-    if (state.phase === 'lobby') this.show(['coach', 'screen', ...SEATS])
-    else this.show([seat], ws)
+    if (state.phase === 'lobby') return this.show(['coach', 'screen', ...SEATS])
+    this.show([seat], ws)
+    if (state.phase === 'writing') this.show(['coach']) // her page says who is in
   }
 
   private prove(seat: Seat) {

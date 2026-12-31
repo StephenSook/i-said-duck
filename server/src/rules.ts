@@ -22,7 +22,8 @@ export type Live = {
 /** `habit` and `now.record` are copies, kept from the moment they are picked. A deploy in the middle of a room changes neither. */
 export type RoomState = {
   id: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'; habit: Habit | null
-  seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null
+  /** `code` is the first code of a seat. A later one is never in here, so no view and no saved session can hold it. */
+  seats: { seat: Seat; joined: boolean; code: string | null }[]; now: Live; shown: Shown[]; card: Card | null
 }
 /** What the room lends the rules: the time, a number under `n` by chance, a fresh salt, a hash and the rounds. `floors` are the maps of the match files, if it plays any. */
 export type Tools = { now: number; draw?: (n: number) => number; salt: () => string; seal: (room: string, round: string, wording: string, goals: Goal[], salt: string) => string; rounds: Rounds; floors?: Floor[] }
@@ -60,7 +61,7 @@ export function drawingFault(draft: Draft, { scene, roundEndsAt }: Pick<Round, '
 /** Each player may guess about the next seat round the table, as in solo. So it is never their own. */
 export const guessAbout = (seat: Seat) => ((seat % SEATS.length) + 1) as Seat
 
-const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'seal', 'reveal', 'next', 'finish', 'coach-reading'])
+const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'new-code', 'seal', 'reveal', 'next', 'finish', 'coach-reading'])
 const PLAYER_ONLY = new Set<ClientMsg['type']>(['lock', 'reason', 'guess', 'skip-guess'])
 
 export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools): Step {
@@ -81,6 +82,9 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       const record = ready[tools.draw?.(ready.length) ?? 0]!
       return { state: { ...state, phase: 'writing', habit, now: fresh(1, record) } }
     }
+    // The seat is empty until somebody uses the new code, which the room makes. An arrow that is locked stays, whoever sits there next.
+    case 'new-code':
+      return { state: { ...state, seats: state.seats.map((s) => (s.seat === msg.seat ? { ...s, joined: false, code: null } : s)) } }
     case 'seal': {
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()

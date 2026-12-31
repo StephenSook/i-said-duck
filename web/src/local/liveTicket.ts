@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RoomCreated, Seat } from '@duck/contracts'
+import type { ClientMsg, RoomCreated, Seat, ServerMsg, View } from '@duck/contracts'
 import { forgetMatching, keep, kept, keptKeys } from './keep.ts'
 import { roomKind, roomSeason } from './roomKind.ts'
 
@@ -21,7 +21,8 @@ const day = 24 * 60 * 60 * 1000
 type Visit = 'judge' | 'open'
 type Kind = Visit | 'unknown'
 type Saved = { madeAt: number; season: string; visit: Kind }
-type Coach = RoomCreated & Saved & { joined?: Seat[] }
+export type CoachTicket = RoomCreated & { joined?: Seat[]; invites?: Partial<Record<Seat, 'new' | 'missing'>> }
+type Coach = CoachTicket & Saved
 type Player = Saved & { invite: string; token: string }
 let visit: Kind = 'unknown'
 let checking: Promise<void> | undefined
@@ -189,9 +190,36 @@ export function recentCoach(roomId?: string | null) {
   return { ...row, joined: Array.isArray(row.joined) ? seats(row.joined) : [] }
 }
 
-export function rememberJoined(roomId: string, joined: number[]) {
+// Only the requesting line gets the new code. A null lobby code alone cannot restore an invite.
+export function updateTicket(roomId: string,
+  event: number[] | Extract<View, { phase: 'lobby' }> | Extract<ClientMsg | ServerMsg, { type: 'new-code' }>, current?: CoachTicket, unsaved = false) {
   const row = recentCoach(roomId)
-  return !!row && writeCoach({ ...row, joined: seats([...row.joined, ...joined]) })
+  // After a refused save the page knows more than the browser kept.
+  const ticket = unsaved ? current : row ?? current
+  if (!ticket || ticket.roomId !== roomId) return
+  const invites = { ...ticket.invites }
+  let joined = ticket.joined ?? []
+  let seatCodes = ticket.seatCodes
+  if (Array.isArray(event)) joined = seats(event)
+  else if ('phase' in event) {
+    joined = event.seats.filter(s => s.joined).map(s => s.seat)
+    for (const { seat, code } of event.seats) {
+      if (code) delete invites[seat]
+      else if (invites[seat] !== 'new') invites[seat] = 'missing'
+    }
+  } else if ('code' in event) {
+    joined = joined.filter(n => n !== event.seat)
+    seatCodes = seatCodes.with(event.seat - 1, event.code)
+    invites[event.seat] = 'new'
+  } else {
+    // The line may drop after the room has retired this invite.
+    invites[event.seat] = 'missing'
+  }
+  for (const seat of joined) invites[seat] = 'missing'
+  const next = { ...ticket, joined, seatCodes, invites }
+  if (!isTicket(next)) return
+  const saved = !!row && (JSON.stringify(next) === JSON.stringify(row) || writeCoach({ ...row, joined, seatCodes, invites }))
+  return { ticket: next, saved }
 }
 
 export function forgetCoach(roomId: string) {

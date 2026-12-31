@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
 import { keep } from '../local/keep.ts'
-import { setVisit, storeCoach, rememberJoined } from '../local/liveTicket.ts'
+import { setVisit, storeCoach, updateTicket } from '../local/liveTicket.ts'
 import { openTicket } from '../local/ticket.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import Practice from '../table/Practice.tsx'
@@ -48,6 +48,7 @@ it('reserves a room while joining and offers a way back after a closed room', ()
 })
 
 it('keeps the last view on all three routes when a live room closes', () => {
+  vi.stubGlobal('location', { origin: 'https://example.test' })
   vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
   const roomId = 'r'.repeat(22)
   liveTicket(roomId)
@@ -103,7 +104,10 @@ it('keeps the last view on all three routes when a live room closes', () => {
     wire.message({ type: 'view', view: viewFor(role, role === 1 ? skipped.room : shown.room) })
     const open = render()
     expect(open.replace(/<[^>]+>/g, '')).toContain(wording)
-    if (role === 'coach') expect(open).toContain('Finish with these words')
+    if (role === 'coach') {
+      expect(open.includes('Finish with these words')).toBe(true)
+      expect(open.includes('New code')).toBe(true)
+    }
     expect(open).toContain('data-arrow="1"')
     wire.lost('no-room')
     const html = render()
@@ -112,7 +116,7 @@ it('keeps the last view on all three routes when a live room closes', () => {
     expect(html).toContain('data-arrow="1"')
     if (role === 'coach') {
       expect(html).toContain('Open a new room')
-      expect(html.match(/Finish with these words|Write the last line|Change the words/g)).toBeNull()
+      expect(html.match(/Finish with these words|Write the last line|Change the words|New code/g)).toBeNull()
     } else {
       expect(html).toContain('href="' + path + '"')
       expect(html).toContain('target="_blank"')
@@ -153,7 +157,7 @@ it('explains a local fallback and restores joined seats only for this room', () 
   expect(restored.includes('Code for Seat 2')).toBe(true)
   expect(page(openTicket()).includes('Code for Seat 1')).toBe(true)
   const live = liveTicket('j'.repeat(22))
-  rememberJoined(live.roomId, [2])
+  updateTicket(live.roomId, [2])
   const choices = viewFor('coach', { ...room, phase: 'lobby' })
   if (choices.phase !== 'lobby') throw Error('Expected a lobby')
   keep('duck-seen-' + live.roomId + '-choices', choices.habits)
