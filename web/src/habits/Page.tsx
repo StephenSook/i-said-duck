@@ -18,11 +18,19 @@ import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, firstNote, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, went, when } from './say.ts'
+import { WINDOW, answerLine, day, empty, eventsAndPatches, firstNote, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, went, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
 const FEW = 8   // habits in the list before "Show all"
+
+/** Our data does not hold every match, so this never says "their last match". */
+function lastMatchLine(h: Habit, data: HabitData) {
+  const match = data.lastMatch?.[h.id]
+  if (!match || data.permissions?.dates === false) return ''
+  const where = `${nice(h.agent)} in the last match we have on ${nice(h.map)}, ${day(match.date)}`
+  return match.agentPlayed ? `They played ${where}.` : `They did not play ${where}, so this may not come up.`
+}
 
 export function Page({ data }: { data: HabitData }) {
   const [query, setQuery] = useSearchParams()
@@ -59,6 +67,7 @@ export function Page({ data }: { data: HabitData }) {
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
   const now = 'habit' in seen ? seen.habit?.id ?? '' : ''
   const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
+  const lastMatch = look.later && seen.kind === 'habit' && lastMatchLine(seen.habit, data)
   // A note tells both numbers, so it waits while its own later matches are still shut.
   const notes = oldNotes(data).filter((n) => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later)
 
@@ -79,6 +88,7 @@ export function Page({ data }: { data: HabitData }) {
           {seen.kind === 'weapon' && <WeaponFacts view={seen.view} data={data} />}
         </div>
         <div className="hb-actions flex flex-wrap items-center gap-2">
+          {lastMatch && <p className="hb-legend font-bold" role="status">{lastMatch}</p>}
           <button type="button" className="button" ref={trigger} onClick={() => sheet(true)}>Opponent sheet</button>
           {seen.kind === 'habit' && <Copy key={now} label={seen.narrowed ? 'Copy full habit' : 'Copy habit'} text={() => habitText(seen.habit, data, look.later || !data.ready.includes(seen.habit.id))} />}
         </div>

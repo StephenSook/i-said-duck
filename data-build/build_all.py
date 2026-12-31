@@ -66,6 +66,33 @@ def opponents(rounds):
     return rounds.select("team", "opponent").unique().sort("team", "opponent").rows()
 
 
+def last_matches(rounds, cases, starts=None):
+    """Use both sides before filtering by agent. Keep the event for the page's permission check.
+
+    starts says when each team last played each map. A newer match without a line-up leaves the habit out.
+    """
+    key = ["team_id", "map"]
+    start = pl.col("match_start")
+    latest = (
+        rounds.filter(start.is_not_null().all().over(key) & (start == start.max().over(key)))
+        .select(*key, "match_start", "event", pl.col("agents").list.sort())
+        .unique()
+        .unique(subset=key, keep="none")  # Conflicting lineups at the newest start are unknown.
+    )
+    lineups = {}
+    for team, board, time, event, agents in latest.iter_rows():
+        if starts is not None and starts.get((team, board)) != time:
+            continue
+        if agents and len(agents) == len(set(agents)) == 5 and all(agents):
+            lineups[team, board] = time.date().isoformat(), event, agents
+    out = {}
+    for case in cases:
+        if case.is_habit and (case.team_id, case.map) in lineups:
+            date, event, agents = lineups[case.team_id, case.map]
+            out[case.habit_id] = {"date": date, "agentPlayed": case.agent in agents, "event": event}
+    return out
+
+
 def evidence(casts, rounds, found, comparisons, dropped, by_side):
     common, flags, shuffled, spots, fresh = [], {}, [], {}, []
     picks = []
@@ -240,6 +267,9 @@ def main() -> int:
             "depth": depth,
             "proof": proof,
             "faced": opponents(rounds),
+            "lastMatch": last_matches(
+                rounds, (c for cases, _, _ in by_side.values() for c in cases), load.known_starts(raw)
+            ),
             "tried": looked,
             "abilities": abilities,
             "answeredByOthers": answered,

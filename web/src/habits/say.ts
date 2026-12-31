@@ -20,6 +20,7 @@ export function watchTime(seconds: number) {
 
 export const rate = (c: Count) => !c.from ? many(c.hits, 'round') : `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
 export const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
+
 // Both pages that print it put the count beside it.
 // noinspection RateWithoutCount
 export const percents = (h: Pick<Habit, 'range'>) => `${Math.round(h.range[0] * 100)}% to ${Math.round(h.range[1] * 100)}%`

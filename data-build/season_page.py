@@ -481,6 +481,14 @@ def approved(folder, practice, sample, left):
     return records
 
 
+def last_matches(kept, matches, events):
+    return {
+        h["id"]: {"date": row["date"], "agentPlayed": row["agentPlayed"]}
+        for h in kept
+        if (row := matches.get(h["id"])) and row["event"] in events
+    }
+
+
 def prepare(folder, drawn, rules, data, sample):
     left = Counter(
         dict.fromkeys(
@@ -528,6 +536,8 @@ def prepare(folder, drawn, rules, data, sample):
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
+    if rules["dates"] and "lastMatch" in data["tried"]:
+        season["lastMatch"] = last_matches(kept, data["tried"]["lastMatch"], rules["events"])
     season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"])
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
