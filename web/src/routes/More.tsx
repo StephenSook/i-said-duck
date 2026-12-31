@@ -57,7 +57,7 @@ export function How() {
       <p className="mt-4 mb-0 text-xl font-bold">The coach writes one sentence. Players draw where they would go, then compare paths.</p>
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
-          const result = seat === 1 && selected?.tests?.arrows ? undefined : RESULTS[seat]
+          const result = RESULTS[seat]
           return (
             <section key={ask}>
               <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
@@ -66,7 +66,7 @@ export function How() {
                 <p className="m-0">{say}</p>
                 {seat === 5 && <div className="my-2 flex flex-wrap gap-3"><Link to="/peek" className="toggle">Try to peek</Link><Link to="/cheat" className="toggle">Try to cheat</Link></div>}
                 {result && (
-                  <details className="print:[&::details-content]:[content-visibility:visible]">
+                  <details id={seat === 1 ? 'marked-reader' : undefined} className="print:[&::details-content]:[content-visibility:visible]">
                     <summary className="min-h-12 cursor-pointer py-3 font-bold print:hidden">See the test: {score(result.text)}</summary>
                     <div className="mt-2">
                       <p className="m-0 font-bold">{result.text}</p>

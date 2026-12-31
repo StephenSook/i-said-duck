@@ -43,6 +43,34 @@ test('the other spot keeps the same arrows and shows its own evidence', async ({
   await fits(page)
 })
 
+test('the coach tries a spot of their own, by tap and by keyboard', async ({ page }) => {
+  await reveal(page, 1)
+  const arrows = () => page.locator('[data-arrow] path').evaluateAll(nodes => nodes.map(p => p.getAttribute('d')))
+  const before = await arrows()
+  await enter(page.getByRole('button', { name: 'What if they move it?' }))
+  const pad = page.locator('[data-try-spot]')
+  const ring = page.locator('[data-test-ring]')
+  const counted = await ring.getAttribute('d')
+  const box = (await pad.boundingBox())!
+  await pad.click({ position: { x: box.width * 0.75, y: box.height * 0.9 } })
+  await expect(page.getByText(/At your test spot: \d of 1 job still done/)).toBeVisible()
+  await expect(page.getByText('Your own test. We did not count anything there.')).toBeVisible()
+  await expect(page.getByText(/At their other spot/)).toHaveCount(0)
+  const tapped = await ring.getAttribute('d')
+  expect(tapped).not.toBe(counted)
+  const places = page.getByLabel('Or pick a place')
+  await places.selectOption({ index: 1 })
+  expect(await ring.getAttribute('d')).not.toBe(tapped)
+  await places.selectOption({ index: 0 })
+  await expect(page.getByText(/At their other spot/)).toBeVisible()
+  expect(await ring.getAttribute('d')).toBe(counted)
+  expect(await arrows()).toEqual(before)
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+})
+
 test('reopen two cards for the same habit and copy the dated mark', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: async (text: string) => { document.body.dataset.copy = text } },

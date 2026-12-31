@@ -14,16 +14,18 @@ async function closed(asking: Ask) {
 }
 
 /** A new judge link or the switch can close the match files while a page still holds them. The page asks again when somebody comes back to it, and every five minutes.
- *  It asks twice before it calls `end`, because the site also says "none" while its database is away for a moment. */
-export function watchStillOpen(end: () => void, asking: Ask = ask, pause = 3000) {
+ *  It asks three times in about 20 seconds before it calls `end`, because the site also says "none" while its database is away for a moment. */
+export function watchStillOpen(end: () => void, asking: Ask = ask, pauses = [3000, 15_000]) {
   let busy = false
   async function check() {
     if (busy || document.visibilityState !== 'visible') return
     busy = true
     try {
       if (!await closed(asking)) return
-      await new Promise(done => setTimeout(done, pause))
-      if (!await closed(asking)) return
+      for (const pause of pauses) {
+        await new Promise(done => setTimeout(done, pause))
+        if (!await closed(asking)) return
+      }
       stop()
       end()
     } finally { busy = false }

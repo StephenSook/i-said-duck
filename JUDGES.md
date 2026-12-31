@@ -16,11 +16,15 @@ Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and s
 
 [Rules](https://cloud9.devpost.com/rules) | Screen | Test
 ---|---|---
-"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`, or `pnpm ide:rule:plain` without it). 50 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
+"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`, or `pnpm ide:rule:plain` without it). 51 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
 "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | One person plays the whole loop alone at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
 "solving a real problem for a real audience" | A coach gives five players one sentence at `/coach` | [live.spec.ts](web/e2e/live.spec.ts), seven browsers in one round
 "How creative and novel is the concept and does the project differ from existing concepts?" | Five people draw the same sentence alone. All arrows open at once. New words go side by side | [secrecy.test.ts](server/test/secrecy.test.ts), [reveal.spec.ts](web/e2e/reveal.spec.ts)
 "Does the video clearly demonstrate the project working end-to-end?" | No film | None
+
+## Phone apps
+
+[iPhone](https://testflight.apple.com/join/Z1QVZPKu) through TestFlight, or [Android](https://github.com/StephenSook/i-said-duck/releases).
 
 ## Check privacy
 
@@ -35,7 +39,6 @@ The test below catches a planted leak, then checks that nobody sees another seat
 
 <!-- not-there-yet:start -->
 - **The film**.
-- **The iPhone app to install**. Android: GitHub Releases.
 - **Match data on the open site**. Judges get a private link.
 - **Sessions with people**. No coach or team.
 - **Live rooms on several devices**. The pages join the room server. Scripts played on a real iPhone and two real Android phones. Nobody played live yet.

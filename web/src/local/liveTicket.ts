@@ -261,7 +261,8 @@ export function storeSeat(roomId: string, invite: string, token: string) {
 export async function requestLiveTicket(cancel: AbortSignal, madeUp = false, onLimit?: () => void): Promise<RoomCreated | null> {
   const request = new AbortController()
   const stop = () => request.abort()
-  const timer = setTimeout(stop, 3000)
+  // Long enough for a slow line and a slow database. Nobody else can join the practice room that opens after this.
+  const timer = setTimeout(stop, 8000)
   cancel.addEventListener('abort', stop, { once: true })
   if (cancel.aborted) stop()
   try {
