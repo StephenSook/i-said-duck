@@ -80,6 +80,17 @@ fn every_example_reads_back_the_same_and_an_extra_or_missing_field_is_refused() 
 }
 
 #[test]
+fn the_writing_page_may_say_who_is_in_and_what_the_coach_can_still_pick() {
+    let full = read("new-code/view-writing-seats.json")["msg"].take();
+    assert_eq!(same(&server(&full).unwrap()), same(&full));
+    for key in ["seats", "habits"] {
+        assert!(server(&changed(&full, "/view", |o| drop(o.remove(key)))).is_ok(), "an older room sends no {key}");
+        assert!(server(&changed(&full, "/view", |o| drop(o.insert(key.into(), Value::Null)))).is_err(), "{key} is a list or not there");
+    }
+    assert!(server(&changed(&full, "/view", |o| drop(o.insert("seats".into(), json!([6]))))).is_err());
+}
+
+#[test]
 fn values_out_of_range_are_refused() {
     let drawing = &read("server/view-drawing-locked.json")["msg"];
     let revealed = &read("server/view-revealed.json")["msg"];

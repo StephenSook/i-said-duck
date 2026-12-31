@@ -301,7 +301,22 @@ jobs:
       - run: rustup toolchain install
         working-directory: core
       - name: the Swift and Kotlin files and the Android build are exactly what this code builds
+        id: bridges
         run: env -u ANDROID_NDK_HOME bash core/ffi/build.sh --check
+      # A Mac cannot build these files. When they differ, this keeps the right ones, ready to commit.
+      - name: build the files that this code needs
+        if: failure() && steps.bridges.outcome == 'failure'
+        run: env -u ANDROID_NDK_HOME bash core/ffi/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure() && steps.bridges.outcome == 'failure'
+        with:
+          name: bridge-files
+          path: |
+            core/ffi/kotlin/src/generated
+            core/ffi/kotlin/jniLibs
+            core/ffi/swift/Sources/DuckCore/Generated
+            core/ffi/swift/Include
+          retention-days: 3
       - name: Kotlin plays a whole round on the real core
         run: apps/android/gradlew -p core/ffi/kotlin test
       - name: Android plays nearby rooms on the same core
