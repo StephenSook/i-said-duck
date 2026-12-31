@@ -92,6 +92,7 @@ class NamedTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         } else {
             press("Coach a room online")
             controls += inspect("Coach a room online at font scale $fontScale")
+            press("Back")
         }
         return controls
     }

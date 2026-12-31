@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
@@ -45,6 +46,24 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         press("Start again")
         sees("Draw what you would do")
         doesNotSee("Start over")
+    }
+
+    @Test fun aLookAtTheJoinPageKeepsAWordThatIsNotSentYet() {
+        page.setContent { Look { App(page.activity.bundled()) } }
+        press("Draw what you would do")
+        press("Stay here")
+        press("Lock with a reason")
+        val word = page.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).onFirst()
+        word.performScrollTo().performClick()
+        word.assertIsOn()
+        press("Join a room")
+        sees("Scan code")
+        doesNotSee("Which word did you act on?")
+        press("Back")
+        sees("Which word did you act on?")
+        page.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).onFirst().assertIsOn()
+        press("I took it this way")
+        sees("Seat 2 of 5")
     }
 
     @Test fun onlyRevealedAnswersCanOpenTheTable() {

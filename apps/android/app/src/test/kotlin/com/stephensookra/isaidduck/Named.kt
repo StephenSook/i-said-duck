@@ -46,16 +46,11 @@ private fun SemanticsNode.isControl() =
 
 private fun SemanticsNode.isHidden() = config.contains(SemanticsProperties.HideFromAccessibility)
 
-private fun SemanticsNode.words(): String {
-    val name = buildList {
-        addAll(config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text })
-        config.getOrNull(SemanticsProperties.EditableText)?.text?.let(::add)
-        addAll(config.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
-    }.filter { it.isNotBlank() }.joinToString(" ")
-    if (name.isBlank()) return ""
-    return listOfNotNull(name, config.getOrNull(SemanticsProperties.StateDescription)?.takeIf { it.isNotBlank() })
-        .joinToString(" ")
-}
+/** The name alone. What a person typed or chose is not a name, so a filled field still needs its label. */
+private fun SemanticsNode.words() = buildList {
+    addAll(config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text })
+    addAll(config.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
+}.filter { it.isNotBlank() }.joinToString(" ")
 
 private fun SemanticsNode.hasScrollableParent() =
     generateSequence(parent) { it.parent }.any { it.config.contains(SemanticsActions.ScrollBy) }

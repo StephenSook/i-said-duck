@@ -37,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -260,15 +262,12 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
             dismissButton = { QuietButton("Leave it") { remind = false; nearby.discard() } },
         )
     }
-    if (joining || room.session != null) return LivePages(content, { code ->
-        joining = false
-        remind = true
-        nearby.join(code)
-    }) { joining = false }
+    val live = joining || room.session != null
+    val focus = LocalFocusManager.current
     val back = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
-    PredictiveBackHandler(enabled = game.open.isNotEmpty()) { swipe ->
+    PredictiveBackHandler(enabled = !live && game.open.isNotEmpty()) { swipe ->
         try {
             swipe.collect { back.snapTo(it.progress) }
             game.back()
@@ -279,45 +278,64 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
         }
     }
     // Before Android 12, back on the first page would throw the round away. This keeps it, as newer phones do.
-    BackHandler(enabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && game.open.isEmpty()) { activity.moveTaskToBack(true) }
+    BackHandler(enabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !live && game.open.isEmpty()) { activity.moveTaskToBack(true) }
 
-    Column(Modifier.fillMaxSize()) {
-        SaveNotice(game.notices)
-        Box(Modifier.fillMaxSize()) {
-            // The page behind shows only while a finger is swiping back to it.
-            if (back.value > 0) Box(Modifier.clearAndSetSemantics {}) { Screen(game, game.open.dropLast(1)) {} }
-            Box(
-                Modifier.graphicsLayer {
-                    val away = back.value
-                    scaleX = 1 - 0.1f * away
-                    scaleY = 1 - 0.1f * away
-                    translationX = away * 24.dp.toPx()
-                    clip = away > 0
-                    shape = RoundedCornerShape(32.dp)
-                },
-            ) {
-                val coach = game.coach
-                val begun = coach !is View.Finished && !(coach is View.Writing && coach.before == null)
-                CompositionLocalProvider(
-                    LocalBigScreen provides screen,
-                    LocalPracticeAction provides { action: PracticeAction ->
-                        when (action) {
-                            PracticeAction.JoinRoom -> {
+    Box(Modifier.fillMaxSize()) {
+        // The practice stays underneath until a room is joined, so Back finds every choice that was not locked yet.
+        if (room.session == null) {
+            Column(Modifier.fillMaxSize().then(if (live) Unseen else Modifier)) {
+                SaveNotice(game.notices)
+                Box(Modifier.fillMaxSize()) {
+                    // The page behind shows only while a finger is swiping back to it.
+                    if (back.value > 0) Box(Modifier.clearAndSetSemantics {}) { Screen(game, game.open.dropLast(1)) {} }
+                    Box(
+                        Modifier.graphicsLayer {
+                            val away = back.value
+                            scaleX = 1 - 0.1f * away
+                            scaleY = 1 - 0.1f * away
+                            translationX = away * 24.dp.toPx()
+                            clip = away > 0
+                            shape = RoundedCornerShape(32.dp)
+                        },
+                    ) {
+                        val coach = game.coach
+                        val begun = coach !is View.Finished && !(coach is View.Writing && coach.before == null)
+                        CompositionLocalProvider(
+                            LocalBigScreen provides screen,
+                            LocalPracticeAction provides { action: PracticeAction ->
+                                when (action) {
+                                    PracticeAction.JoinRoom -> {
+                                        focus.clearFocus()
+                                        remind = true
+                                        joining = true
+                                    }
+                                    PracticeAction.StartOver -> replacePractice = true
+                                }
+                            }.takeIf { begun },
+                        ) {
+                            Screen(game, game.open, nearby::host, { room.hostOnline(activity, content) }) {
                                 remind = true
                                 joining = true
                             }
-                            PracticeAction.StartOver -> replacePractice = true
                         }
-                    }.takeIf { begun },
-                ) {
-                    Screen(game, game.open, nearby::host, { room.hostOnline(activity, content) }) {
-                        remind = true
-                        joining = true
                     }
                 }
             }
         }
+        if (live) {
+            LivePages(content, { code ->
+                joining = false
+                remind = true
+                nearby.join(code)
+            }) { joining = false }
+        }
     }
+}
+
+/** Kept, but not drawn, not read out and out of reach of a finger. */
+private val Unseen = Modifier.clearAndSetSemantics {}.layout { page, space ->
+    val kept = page.measure(space)
+    layout(kept.width, kept.height) {}
 }
 
 @Composable
