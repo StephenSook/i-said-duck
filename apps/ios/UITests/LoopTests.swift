@@ -282,7 +282,9 @@ import XCTest
         press(app.buttons["Show all five"])
         XCTAssert(app.staticTexts["A small wobble could change who reaches the spot in time. So we do not score it."].exists)
         press(app.buttons["Open table"])
-        XCTAssert(app.staticTexts["Too close to call. The spot stays open for 3.77 s after the first attacker goes in at 8 s."].exists)
+        // A close call gives its reason and no time.
+        XCTAssert(app.staticTexts["A small wobble could change who reaches the spot in time."].exists)
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'stays open for'")).firstMatch.exists)
         press(app.buttons["Back to the arrows"])
         press(app.buttons["Put both side by side"])
         press(app.buttons["Finish with these words"])
