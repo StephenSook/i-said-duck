@@ -32,7 +32,7 @@ test('closed questions fit in the previous page height', async ({ page }) => {
 
 test('guess with a key, see the count and lose the guess on reload', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire')
+  await page.goto('/habits?habit=swans-pondside-alarm')
   const fold = (name: string) => page.locator('summary').filter({ hasText: name })
   const guess = page.getByRole('button', { name: 'Still there', exact: true })
   await expect(guess).toBeHidden()
