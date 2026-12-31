@@ -1,6 +1,7 @@
 import { sameWords, words } from '@duck/contracts/words'
 import type { Content } from '../content.ts'
-import { date, day } from '../ui/words.ts'
+import { date } from '../ui/date.ts'
+import { day } from '../ui/words.ts'
 import type { Room } from './room.ts'
 import { baseline, SEATS } from './setup.ts'
 

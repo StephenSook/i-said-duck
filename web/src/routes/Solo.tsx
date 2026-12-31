@@ -19,8 +19,10 @@ const failed = 'The next page did not load. Check your connection and press agai
 let play: typeof import('./Steps.tsx') | undefined
 const Steps = later<SessionProps>(async () => {
   play = await import('./Steps.tsx')
-  if (window.requestIdleCallback) window.requestIdleCallback(play.warmMap, { timeout: 1000 })
-  else void play.warmMap()
+  // Warm the result map for offline practice without holding up the first seat.
+  const warm = () => { void import('../reveal/Picture.tsx').catch(() => { /* The reveal retries. */ }) }
+  if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 1000 })
+  else warm()
   return Session
 })
 let restore: typeof import('../local/pack.ts').restore | undefined
