@@ -104,7 +104,7 @@ export function Page({ data }: { data: HabitData }) {
               <h2 id="hb-rounds" className="hb-title">The counts</h2>
               <p className="m-0">Only totals are available for this weapon.</p>
               <WeaponTable view={seen.view} data={data} />
-            </section> : <EveryRound key={now} look={look} seen={seen} data={data} go={go} />}
+            </section> : <EveryRound key={'rounds ' + now} look={look} seen={seen} data={data} go={go} />}
             {seen.kind === 'habit' && <Answers key={now} habit={seen.habit} later={look.later} data={data} />}
           </div>
         )}
