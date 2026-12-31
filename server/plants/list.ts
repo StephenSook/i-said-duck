@@ -291,7 +291,7 @@ export const PLANTS: Plant[] = [
   { id: 'NC9', where: 'new seat code', what: 'A new code takes away the arrow that was locked in that seat',
     edits: [[rules, 'return { state: { ...state, seats: state.seats.map((s) => (s.seat === msg.seat ?', 'return { state: { ...state, now: { ...now, answers: now.answers.filter((a) => a.seat !== msg.seat) }, seats: state.seats.map((s) => (s.seat === msg.seat ?']] },
   { id: 'NC10', where: 'new seat code', what: 'The new code goes to every page of the coach',
-    edits: [[room, "this.send(ws, { type: 'new-code', seat, code })", "for (const page of this.sockets(['coach'])) this.send(page, { type: 'new-code', seat, code })"]] },
+    edits: [[room, "this.send(ws, { type: 'new-code', seat, code })", "for (const page of new Set([ws, ...this.sockets(['coach'])])) this.send(page, { type: 'new-code', seat, code })"]] },
   { id: 'NC11', where: 'new seat code', what: 'The new code is kept with the seats, so the coach\'s lobby holds it',
     edits: [[room, 'this.save({ ...this.saved!, state, keys: { ...keys, seats: { ...keys.seats, [seat]: { token: null', 'this.save({ ...this.saved!, state: { ...state, seats: state.seats.map((s) => (s.seat === seat ? { ...s, code } : s)) }, keys: { ...keys, seats: { ...keys.seats, [seat]: { token: null']] },
   { id: 'NC12', where: 'new seat code', what: 'The server writes the new code in its log',
