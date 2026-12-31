@@ -30,3 +30,9 @@ Measured with `scripts/check_size.ts` after a production build each time, in com
 Playwright listed nine cases for the new solo round test in `web/e2e/coach-loop.spec.ts`. None ran. The sandbox blocked the preview server on port 4391. Permission requests failed for the pipe and the server.
 
 The browser test checks a save and delete across tabs, the link by mouse, touch and keyboard, and the reopened card. Print, reduced motion and widths of 320, 390, 768 and 1366 px still need browser checks. I did not run the separate server suite.
+
+## After the task
+
+Commits: 2704c8757e5d
+
+Claude Code read the change, ran the browser tests that the sandbox stopped, and looked at the line on a phone width and a laptop. 150 passed, on a laptop and a small phone, with print and the four widths. The full check passed when it ran alone. An earlier run beside another full check ran out of time in two other tests. Real phones and screen readers were not checked.
