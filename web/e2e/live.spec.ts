@@ -542,7 +542,8 @@ test('the page we built, on the real server, loads a season first when it is nam
   expect(await (await request.get('/solo/now')).json()).toHaveProperty('address')
   await page.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/no-such-version/' } }))
   const loader = page.waitForResponse(r => /\/assets\/season-start-[\w-]+\.js$/.test(new URL(r.url()).pathname))
-  const file = page.waitForResponse(r => new URL(r.url()).pathname === '/solo/no-such-version/world.json')
+  // The files load together and the first missing one stops the others, so any of them may be the one that answers.
+  const file = page.waitForResponse(r => /^\/solo\/no-such-version\/[\w/-]+\.json$/.test(new URL(r.url()).pathname))
   await page.goto('/')
   expect((await loader).headers()['content-type']).toContain('javascript')
   expect((await file).status()).toBe(404)

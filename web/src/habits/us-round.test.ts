@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs'
 import { hitsWall, inWorld, insideWall, route } from '../map/route.ts'
 import { files, habit, shipped } from './testing.ts'
 import { join } from './join.ts'
-import { ourHabits, smallSample } from './own.ts'
+import { ourHabits, ourNow, smallSample } from './own.ts'
 import { OwnPage } from './Page.tsx'
 
 it('shows only the attacking practice for the exact habit on the link', () => {
@@ -155,4 +155,10 @@ it.each([false, true])('the defence change belongs to the coach, with an attacke
   if (!answered) expect(chat).not.toContain('Answered by you')
   expect(chat).toContain(line)
   expect(chat).not.toMatch(/checks it|job/)
+})
+
+it('our own habit says so when our name or our five changed', () => {
+  const h = habit([[30, 60]], [[15, 30]], { state: 'alive' })
+  expect(ourNow({ ...h, roster: 'same-five' })).toMatch(/^We still do: /)
+  expect(ourNow({ ...h, roster: 'changed' })).toMatch(/^It was still there, but our name or our five changed: /)
 })
