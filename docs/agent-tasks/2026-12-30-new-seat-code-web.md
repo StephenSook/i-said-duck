@@ -44,6 +44,8 @@ The code of 45 letters was back under a new invite. We took it out again.
 
 A second reader, Codex, then read the whole change. After the lobby and the writing page the room does not say who joins, and a used code still looked good after a reload. The page now says "May be taken" there. The code stays in sight while the coach who made it has the page open.
 
+The review on GitHub found that our Rust reader refused the writing page with its two new fields. No app reads these messages with it, but it would have gone silent for a coach. It knows them now. The new test failed first, and all 191 Rust tests pass.
+
 Known and left as it is:
 
 - Two coach pages open at once can still cross. One can send a sentence while the other changes the habit. That was so before this change, and it is part of issue 134.
@@ -51,7 +53,7 @@ Known and left as it is:
 
 Not checked: two real phones in one online room with this code.
 
-Commits: d5f01d75f90d, ff6cf102fc7c, 32ea65d52f09, 8d9373b6b899
+Commits: d5f01d75f90d, ff6cf102fc7c, 32ea65d52f09, 8d9373b6b899, 97e5adb09a67
 
 ## Earlier draft review
 
