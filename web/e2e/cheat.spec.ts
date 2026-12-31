@@ -1,6 +1,7 @@
 // Presses every button of "Try to cheat". Each cheat is stopped, and gets through when its one check is taken out.
 import { expect, test, type Page } from '@playwright/test'
 import { phoneLimit } from '../../scripts/check_size.ts'
+import { TAB } from './help.ts'
 
 const CHEATS = [
   { button: 'Peek', stopped: 'You hold 4 fingerprints and no arrow. No screen shows an arrow.', through: 'You hold 4 arrows while seat 5 is still drawing.' },
@@ -58,7 +59,7 @@ test('every button works by keyboard with reduced motion, and nothing is wider t
     await expect(buttons.nth(i)).toHaveAttribute('aria-pressed', 'true')
     await expect(story(page)).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(TAB)
   }
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
   expect(faults).toEqual([])
@@ -69,11 +70,32 @@ test('the first page does not ask for the game', async ({ page }) => {
   page.on('request', (r) => asked.push(r.url()))
   await page.goto('/')
   await page.waitForLoadState('networkidle')
-  expect(asked.filter((url) => /Cheat|duck_cheat/.test(url))).toEqual([])
+  expect(asked.filter((url) => /Peek|Cheat|duck_cheat/.test(url))).toEqual([])
 })
 
-test('on a slow phone the first button is there within the limit', async ({ browser }, info) => {
+test('leaving while the game still loads drops the round', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route('**/duck_cheat*.wasm', async (route) => { await held; await route.continue() })
+  // The page asks for this when it starts a round, so the test hears it.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'duckUnchecked', { get: () => { document.documentElement.dataset.ran = 'yes'; return false } })
+  })
+  await open(page)
+  await page.getByRole('button', { name: 'Peek', exact: true }).click()
+  await expect(page.getByText('Playing the round.')).toBeVisible()
+  await page.getByRole('main').getByRole('link', { name: 'How it works' }).click()
+  await expect(page).toHaveURL('/how')
+  const arrived = page.waitForResponse('**/duck_cheat*.wasm')
+  send()
+  await (await arrived).finished()
+  await page.waitForTimeout(500)
+  await expect(page.locator('html')).not.toHaveAttribute('data-ran')
+})
+
+test('on a slow phone the first button is there within the limit', async ({ browser, browserName }, info) => {
   test.skip(info.project.name !== 'phone', 'the slow phone')
+  test.skip(browserName !== 'chromium', 'only Chromium can be slowed down')
   const { viewport, hasTouch, isMobile, baseURL } = info.project.use
   const times: number[] = []
   for (let i = 0; i < 3; i++) {

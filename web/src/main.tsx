@@ -20,9 +20,9 @@ const PAGES = {
   '/story': page(() => import('./story/Story.tsx').then((m) => m.default)),
   '/how': page(() => import('./routes/More.tsx').then((m) => m.How)),
   '/peek': page(() => import('./routes/Peek.tsx').then((m) => m.Peek)),
-  '/cheat': page(() => import('./routes/Cheat.tsx').then((m) => m.Cheat)),
+  '/cheat': page(() => import('./routes/Peek.tsx').then((m) => m.Cheat)),
   '/judges': page(() => import('./judges/Judges.tsx').then((m) => m.Judges)),
-  '/privacy': page(() => import('./routes/Privacy.tsx').then((m) => m.Privacy)),
+  '/privacy': page(() => import('./routes/More.tsx').then((m) => m.Privacy)),
   '*': page(() => import('./routes/More.tsx').then((m) => m.NotFound)),
 }
 // The page you open first is loaded before the first paint, so nothing waits behind an empty screen.
