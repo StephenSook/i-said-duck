@@ -303,6 +303,7 @@ class RoomsTest {
         desk.finish(card)
         loop.advance()
         assertTrue(phones.all { it.state.card == card })
+        loop.advance(3000)
         assertFalse(desk.state.cardsPending)
     }
 
@@ -316,9 +317,12 @@ class RoomsTest {
         assertNull(phones.first().state.card)
         assertTrue(phones.drop(1).all { it.state.card == card })
         assertTrue(desk.state.cardsPending)
-        loop.advance(1000)
+        loop.advance(4000)
         assertFalse(desk.state.cardsPending)
         assertEquals(card, phones.first().state.card)
+        lines.forEach { it.drop() }
+        loop.advance(1000)
+        assertFalse(desk.state.cardsPending) // Every phone has its card, so all of them may hang up.
         phones[0].close()
         phones[0] = PlayerRoom(loop, lines[0], files[0])
         phones[0].comeBack()

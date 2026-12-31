@@ -22,7 +22,7 @@ class DeskView(
     val readyPhones: Int = 0,
     private val cardsSent: Int = 0,
 ) {
-    // A send is the last thing we can see. A disconnected phone may still need its copy.
+    // No phone says that its copy arrived. One that stays three seconds after the send has it, and may then hang up for good.
     val cardsPending get() = card != null && cardsSent < (room?.phonesIn ?: 0)
 }
 
@@ -41,6 +41,7 @@ class CoachDesk(
     private var played = emptySet<String>()
     private val ready = mutableMapOf<Long, JsonObject>()
     private val subscribers = mutableSetOf<Long>()
+    private val given = mutableSetOf<JsonObject>()
     private var key: CardKey? = null
     private var card: NearbyCard? = null
     private var packet: String? = null
@@ -66,11 +67,17 @@ class CoachDesk(
         }
     }
 
-    private fun phones(lines: Set<Long>) = lines.mapNotNull { ready[it] }.distinct().size
+    private fun give(id: Long, message: String) {
+        link.send(id, message)
+        val phone = ready[id] ?: return
+        loop.later(3000) {
+            if (id in subscribers && given.add(phone)) publish()
+        }
+    }
 
     private fun publish() {
         state = DeskView(codes, link.count, link.state, phase, coach, roundJson, secondsLeft,
-            fault ?: link.fault ?: coach?.fault, played, taken, card, phones(ready.keys), phones(subscribers))
+            fault ?: link.fault ?: coach?.fault, played, taken, card, ready.values.distinct().size, given.size)
         show(state)
     }
 
@@ -79,7 +86,7 @@ class CoachDesk(
         if (text.startsWith(CardKey.PREFIX)) {
             if (id in ready && text == key?.let { CardKey.request(it.id) } && subscribers.add(id)) {
                 packet?.let {
-                    link.send(id, it)
+                    give(id, it)
                     publish()
                 }
             }
@@ -120,7 +127,7 @@ class CoachDesk(
         }
         packet = message
         card = decision
-        for (id in subscribers) link.send(id, message)
+        for (id in subscribers) give(id, message)
         publish()
     }
 
@@ -217,6 +224,7 @@ class CoachDesk(
         packet = null
         ready.clear()
         subscribers.clear()
+        given.clear()
         phase = DeskPhase.CLOSED
         codes = emptyList()
         seatCodes = emptyList()
