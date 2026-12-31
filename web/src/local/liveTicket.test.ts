@@ -174,6 +174,16 @@ it('asks for a made-up room when the page needs one', async () => {
   expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/rooms?made-up', expect.objectContaining({ method: 'POST' }))
 })
 
+it('says when the server has a limit on new rooms, and only then', async () => {
+  const full = vi.fn()
+  for (const status of [503, 404, 429]) {
+    expect(full).not.toHaveBeenCalled()
+    vi.stubGlobal('fetch', async () => new Response(null, { status }))
+    await expect(requestLiveTicket(new AbortController().signal, false, full)).resolves.toBeNull()
+  }
+  expect(full).toHaveBeenCalledOnce()
+})
+
 const ask = () => requestLiveTicket(new AbortController().signal)
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })

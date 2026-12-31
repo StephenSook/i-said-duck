@@ -1,6 +1,6 @@
 import type { Answer, Shown } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json'
-import { clearedSeats } from '@duck/contracts/lines'
+import { clearedSeats, goalResult } from '@duck/contracts/lines'
 import { pathLength, pointAlong, timing } from '@duck/reader'
 
 export function position(answer: Answer, second: number) {
@@ -48,3 +48,6 @@ export function timeline(shown: Shown) {
   })
   return { start, covered, limit, end, tracks }
 }
+
+/** When the verdict is uncertain, the table says the same thing. It gives no time and draws no wall. */
+export const isClose = (s: Shown) => s.answers.length > 0 && goalResult(s).status === 'uncertain'

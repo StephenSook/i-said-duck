@@ -34,7 +34,7 @@ struct TableScreen: View {
 
     /// On its side the picture has its own column, so it stays when the words scroll. Very large buttons go to the words, or they would push it away.
     private var wide: Bool { width > height && width >= 560 }
-    private var status: TableModel.Status { table.status(at: second) }
+    private var status: TableModel.Status { table.replayStatus(at: second) }
 
     var body: some View {
         Group {
@@ -90,7 +90,7 @@ struct TableScreen: View {
                     .buttonStyle(.quiet).foregroundStyle(Look.deepSky)
             }
             Text(TableWords.window(table)).font(.strong)
-            if table.coachWord == nil { Text(TableWords.ring(table)).font(.small) }
+            if table.timed { Text(TableWords.ring(table)).font(.small) }
             if let line = table.feelLine { Text(line) }
         }
         seats
@@ -159,7 +159,7 @@ struct TableScreen: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Seat \(seat.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))").font(.strong).foregroundStyle(Look.deepSky)
                             Text(TableWords.facts(of: ribbon)).font(.small)
-                            if let ability = TableWords.ability(of: ribbon) { Text(ability).font(.small) }
+                            if let ability = TableWords.ability(of: ribbon, close: !table.timed) { Text(ability).font(.small) }
                         }
                     }
                     .toggleStyle(FollowStyle())

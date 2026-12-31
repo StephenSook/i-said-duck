@@ -234,8 +234,8 @@ export function storeSeat(roomId: string, invite: string, token: string) {
   return shared || tab
 }
 
-/** Bound the wait for headers and for the body. A static host may serve HTML at this path. */
-export async function requestLiveTicket(cancel: AbortSignal, madeUp = false): Promise<RoomCreated | null> {
+/** Bound the wait for headers and for the body. A static host may serve HTML at this path. `onLimit` runs when the server allows no more new rooms for now. */
+export async function requestLiveTicket(cancel: AbortSignal, madeUp = false, onLimit?: () => void): Promise<RoomCreated | null> {
   const request = new AbortController()
   const stop = () => request.abort()
   const timer = setTimeout(stop, 3000)
@@ -243,6 +243,7 @@ export async function requestLiveTicket(cancel: AbortSignal, madeUp = false): Pr
   if (cancel.aborted) stop()
   try {
     const response = await fetch('/api/rooms' + (madeUp ? '?made-up' : ''), { method: 'POST', signal: request.signal })
+    if (response.status === 429) onLimit?.()
     if (response.status !== 201) return null
     const body: unknown = await response.json()
     return isTicket(body) ? body : null

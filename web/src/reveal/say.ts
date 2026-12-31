@@ -214,7 +214,7 @@ export function goalLine(shown: Evidence, big = false): string {
 }
 
 export function openLine(r: Reading, shown?: Shown) {
-  if (!r.sure || !r.groups.length) return ''
+  if (!weWereSure(shown ?? { reading: r }) || !r.groups.length) return ''
   const open = shown ? openSeconds(shown) : r.uncoveredFor
   const time = open < 1 ? 'less than 1 s' : Math.round(open) + ' s'
   return open > 0 ? `The spot stays open for ${time} after the first attacker goes in.` : 'The spot is covered when the first attacker goes in.'
@@ -223,8 +223,9 @@ export function openLine(r: Reading, shown?: Shown) {
 export const KIND = { first: 'First words', 'new-words': 'New words', 'same-words': 'Same words again' } as const
 
 /** An ability used at a spot the habit has left. It says where it went, never that anybody did something wrong. */
-export function spentLine({ reading: r, habit }: Pick<Shown, 'reading' | 'habit'>): string | null {
-  if (!r.sure || habit.state !== 'dead' || !r.usedAbility.length) return null
+export function spentLine(shown: Pick<Shown, 'reading' | 'habit'> & Partial<Shown>): string | null {
+  const { reading: r, habit } = shown
+  if (!weWereSure(shown) || habit.state !== 'dead' || !r.usedAbility.length) return null
   return `${usedHere(r.usedAbility)} ${r.usedAbility.length === 1 ? 'It was' : 'They were'} spent where this habit has stopped.`
 }
 
