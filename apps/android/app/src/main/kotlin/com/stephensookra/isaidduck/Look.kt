@@ -161,6 +161,7 @@ fun Modifier.mapIn(column: ColumnScope, ownColumn: Boolean) =
 
 /** The next page has its button in the same place. Waiting a moment stops a double tap from pressing both. */
 private val LocalAwake = staticCompositionLocalOf { { true } }
+internal val LocalPageControls = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /**
  * A coloured page: the header, what is on it, and one main button that is always on screen.
@@ -205,6 +206,7 @@ fun Page(
                 Column(Modifier.weight(if (beside == null) 1f else 0.42f).fillMaxHeight()) {
                     // The space at the sides is inside the scrolling part, so a thumb at the edge scrolls too.
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
+                        LocalPageControls.current?.invoke()
                         Header(dark, onAbout)
                         ScreenButton(dark)
                         content()

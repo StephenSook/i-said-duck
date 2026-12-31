@@ -134,7 +134,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (St
     var fault by remember { mutableStateOf<String?>(null) }
     fun connect(link: String, allowed: Boolean) {
         val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) ?: return
-        if (allowed) room.connect(content, store, LiveRoom.Incoming(link, ticket))
+        if (allowed) room.connect(content, store, LiveRoom.Incoming(ticket.playerLink, ticket))
         else fault = "Allow local network access to join."
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { connect(room.link, it) }
@@ -149,7 +149,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (St
             }
             return
         }
-        if (closed) {
+        if (closed && !isPracticeCode(link)) {
             fault = "Live rooms are not open yet."
             return
         }
@@ -158,11 +158,11 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (St
             fault = linkError(link, BuildConfig.ROOM_SITE)
             return
         }
-        room.link = link
+        room.link = ticket.playerLink
         if (ticket.local && Build.VERSION.SDK_INT >= 37 &&
             activity.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
         ) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        else connect(link, true)
+        else connect(room.link, true)
     }
     Page("Join a room", Paint.sun, null, footer = {
         MainButton("Join") { join(room.link.trim()) }
@@ -171,14 +171,21 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (St
         Text(if (closed) "Room with no internet" else "Live room or room with no internet")
         SaveNotice(store.notices)
         if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
-        ScanCode { join(it.trim()) }
+        ScanCode {
+            val scanned = it.trim()
+            val marked = fromTag(scanned, BuildConfig.ROOM_SITE)
+            if (marked == null) join(scanned) else {
+                room.link = marked
+                fault = null
+            }
+        }
         SentenceField("Invite link", room.link, inviteMask) {
             room.link = it
             fault = null
         }
         Text("Paste your code or player link here.", style = Type.small)
         WriteTag(room.link)
-        fault?.let { Fault(it, "Scan or paste the code again.") }
+        fault?.let { Fault(it, if (it == PRACTICE_CODE) "Ask for a live room code." else "Scan or paste the code again.") }
         instructions?.let { line ->
             Card {
                 Text("Seat ${line.seat.number}, your last line", style = Type.strong)

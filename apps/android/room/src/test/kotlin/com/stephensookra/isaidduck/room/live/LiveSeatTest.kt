@@ -489,6 +489,26 @@ class LiveSeatTest {
         assertEquals(Seat(3), seat.state.seat)
     }
 
+    @Test fun earlyCloseKeepsBothKindsOfSavedKey() {
+        for (coach in listOf(false, true)) {
+            val token = "made-up-token-3"
+            val player = LiveSeat("", ::after, { Fake(it).also(lines::add) },
+                initial = SeatState(token = token), coachToken = token.takeIf { coach })
+            player.start()
+            line.events.open()
+            line.events.lost(4009)
+            assertEquals(Status.Retrying, player.state.status)
+            assertEquals(token, player.state.token)
+            advance(1000)
+            line.events.open()
+            assertEquals(ClientMsg.Hello(token = token).text(), line.sent.single())
+            line.events.message(if (coach) """{"type":"welcome","role":"coach","token":"$token"}""" else fixture("welcome"))
+            line.events.lost(4009)
+            assertEquals(Status.Elsewhere, player.state.status)
+            assertNull(player.state.token)
+        }
+    }
+
     @Test fun sentLockOnlyRetriesOnce() {
         seat.start()
         line.welcome()
@@ -499,6 +519,11 @@ class LiveSeatTest {
         dropAndReturn()
         assertFalse(lock.text() in line.sent)
         assertNull(seat.state.pending)
+        assertEquals("Your arrow did not lock.", seat.state.fault?.why)
+        assertEquals("Tap Lock again.", seat.state.fault?.fix)
+        seat.submit(lock)
+        assertNull(seat.state.fault)
+        assertEquals(lock.text(), line.sent.last())
     }
 
     @Test fun aReplyOrRefusalCancelsTheRetry() {

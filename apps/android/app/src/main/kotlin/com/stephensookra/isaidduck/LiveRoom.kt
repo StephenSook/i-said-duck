@@ -362,7 +362,13 @@ internal class SeatStore(private val context: Context, val now: () -> Long = Sys
     }
 }
 
+internal const val PRACTICE_CODE = "Practice codes only work on the website."
+private val practice = Regex("""[\w-]{5}(?:\.|[-\s]+)\w{4}""")
+
+internal fun isPracticeCode(text: String) = practice.matches(text.substringAfter('#').trim())
+
 internal fun linkError(text: String, site: String) = when {
+    isPracticeCode(text) -> PRACTICE_CODE
     !text.contains("://") -> "Paste the whole player link."
     text.startsWith("$site/") -> "That is not a player link."
     else -> "That link is for another site."
@@ -393,12 +399,13 @@ internal class LiveRoom : ViewModel() {
 
     // Every link read from a tag waits for Join, even one another app wrote without our mark.
     internal fun receive(opened: Opened, site: String) {
-        val marked = fromTag(opened.link, site)
-        receive(marked ?: opened.link, site, opened.tag || marked != null)
+        receive(opened.link, site, opened.tag)
     }
 
     fun receive(text: String, site: String, fromTag: Boolean = false) {
-        incoming = appInvite(text, site)?.let { Incoming(text, it, fromTag) }
+        incoming = appInvite(text, site)?.let { ticket ->
+            Incoming(ticket.playerLink, ticket, fromTag || text != ticket.playerLink)
+        }
         invalid = if (incoming != null) null else linkError(text, site)
     }
 

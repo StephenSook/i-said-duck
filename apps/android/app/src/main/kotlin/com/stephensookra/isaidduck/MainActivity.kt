@@ -40,11 +40,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toDrawable
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.live.invite
@@ -81,17 +83,38 @@ class InviteActivity : Activity() {
     }
 }
 
+private const val LEAVE_NEARBY = "Leave nearby play first."
+
 class MainActivity : ComponentActivity() {
+    private var uncover: (() -> Unit)? = null
     private val practiceRequest = mutableStateOf(false)
 
     private fun receive(from: Intent) {
         if (takeWidgetPractice(this, from)) practiceRequest.value = true
         val room = ViewModelProvider(this)[LiveRoom::class.java]
-        InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
+        InviteActivity.take()?.let {
+            if (nearbyModel().session == null) room.receive(it, BuildConfig.ROOM_SITE)
+            else {
+                room.incoming = null
+                room.invalid = LEAVE_NEARBY
+            }
+        }
+    }
+
+    override fun onPause() {
+        if (Build.VERSION.SDK_INT < 33) {
+            val content = requireNotNull(findViewById<android.view.View>(android.R.id.content))
+            val previous = content.foreground
+            content.foreground = Paint.paper.toArgb().toDrawable()
+            uncover = { content.foreground = previous }
+        }
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        uncover?.invoke()
+        uncover = null
         val room = ViewModelProvider(this)[LiveRoom::class.java]
         room.session?.player?.checkTime()
         val site = BuildConfig.ROOM_SITE.removeSuffix("/")
@@ -108,6 +131,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         val tap = roundTap(this, intent)
         clearRoomAlerts(this)
         receive(intent)
@@ -221,19 +245,20 @@ fun App(content: Content, practiceRequest: MutableState<Boolean>) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Paint.ink) }
         return
     }
-    if (session != null) return CompositionLocalProvider(LocalBigScreen provides screen) {
-        WithAlerts(session.alerts) { NearbyPages(game, session) }
-    }
-    val next = room.incoming
     val problem = room.invalid
     if (problem != null) {
         AlertDialog(
             onDismissRequest = { room.invalid = null },
             title = { Text(problem) },
-            text = { Text("Ask the coach for a player link.") },
+            text = { if (problem != LEAVE_NEARBY) Text("Ask the coach for a player link.") },
             confirmButton = { QuietButton("OK") { room.invalid = null } },
         )
-    } else if (next != null) {
+    }
+    if (session != null) return CompositionLocalProvider(LocalBigScreen provides screen) {
+        WithAlerts(session.alerts) { NearbyPages(game, session) }
+    }
+    val next = room.incoming
+    if (problem == null && next != null) {
         fun join() {
             if (next.fromTag) {
                 room.leave()

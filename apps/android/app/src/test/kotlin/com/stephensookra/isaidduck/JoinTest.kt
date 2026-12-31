@@ -1,13 +1,16 @@
 package com.stephensookra.isaidduck
 
 import android.content.Intent
+import androidx.camera.core.CameraState
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.MutableLiveData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.screens.inviteMask
+import com.stephensookra.isaidduck.screens.watchCamera
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +79,27 @@ class JoinTest : Hands<MainActivity>(MainActivity::class.java) {
         sees("This code is from another version of the app.")
         doesNotSee("isaidduck-nearby:")
         press("Back")
+    }
+
+    @Test fun aPracticeCodeExplainsWhyItCannotJoin() {
+        press("Join a room")
+        page.onNode(hasContentDescription("Invite link")).performTextReplacement("abc23 5678")
+        press("Join")
+        sees("Practice codes only work on the website.")
+    }
+
+    @Test fun aCameraErrorAfterOpeningEndsTheScan() {
+        page.runOnIdle {
+            val states = MutableLiveData(CameraState.create(CameraState.Type.OPEN))
+            var failures = 0
+            val stop = watchCamera(page.activity, states) { failures++ }
+            assertEquals(0, failures)
+            val error = CameraState.StateError.create(CameraState.ERROR_CAMERA_IN_USE)
+            states.value = CameraState.create(CameraState.Type.CLOSED, error)
+            assertEquals(1, failures)
+            stop()
+            assertEquals(false, states.hasObservers())
+        }
     }
 
     @Test fun joinRejectsOtherSites() {
