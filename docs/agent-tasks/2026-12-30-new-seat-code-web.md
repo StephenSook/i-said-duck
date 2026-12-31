@@ -42,9 +42,16 @@ GitHub found one more. An older live test still said that a coach who comes back
 
 The code of 45 letters was back under a new invite. We took it out again.
 
+A second reader, Codex, then read the whole change. After the lobby and the writing page the room does not say who joins, and a used code still looked good after a reload. The page now says "May be taken" there. The code stays in sight while the coach who made it has the page open.
+
+Known and left as it is:
+
+- Two coach pages open at once can still cross. One can send a sentence while the other changes the habit. That was so before this change, and it is part of issue 134.
+- If the room never answers a request but the line stays good, the button stays off until a reload.
+
 Not checked: two real phones in one online room with this code.
 
-Commits: d5f01d75f90d, ff6cf102fc7c, 32ea65d52f09
+Commits: d5f01d75f90d, ff6cf102fc7c, 32ea65d52f09, 8d9373b6b899
 
 ## Earlier draft review
 

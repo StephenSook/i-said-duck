@@ -56,7 +56,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
                   }
                 }}>{status}</span>
               ) : invite === 'missing' || pendingCode === seat ? null
-                : live && page === 'play' && uncertain && invite !== 'new' && !shown.includes(name) ? (
+                : live && page === 'play' && uncertain && !shown.includes(name) ? (
                 <>
                   <span>May be taken</span>
                   <button type="button" className="toggle" onClick={() => setShown([...shown, name])}>Show it anyway</button>
@@ -91,6 +91,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
           setAsking(null)
           if (!disabled && e.currentTarget.returnValue === 'make') {
             reopening.current = asking
+            setShown([...shown, `Seat ${asking}`])
             onNewCode(asking)
           }
         }}>
