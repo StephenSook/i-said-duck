@@ -285,9 +285,9 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await judge.page.goto('/judges#' + code)
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in matches')
     database(set('JUDGE_LINK', createHash('sha256').update('another').digest('hex')), '--local')
-    // Nobody loads the page again. Somebody comes back to it, and it finds out by itself.
+    // Nobody loads the page again. Somebody comes back to it, and it finds out by itself. It asks three times in about 20 seconds first.
     await judge.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds', { timeout: 15_000 })
+    await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds', { timeout: 30_000 })
     expect(faults).toEqual([])
   } finally {
     putBack(original, version)
