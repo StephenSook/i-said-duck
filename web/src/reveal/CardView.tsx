@@ -35,7 +35,7 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
   const gone = habit.state === 'dead'
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
-  const done = doneMeans(shown, world)
+  const done = doneMeans(shown, world, card)
   const teamCard = useTeamCard(shown, us || recording ? supplied : endLine(card, habit), canShare, done)
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
     ? ['These notes', 'are old'] : card.leftOpen ? ['Round recap'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']

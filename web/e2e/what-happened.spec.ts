@@ -23,7 +23,7 @@ test('only pressing the recording after reveal downloads it, Escape restores the
   await expect(page.getByText('This is what happened. It is not the right answer.')).toBeVisible()
   const map = page.locator('.reveal-map')
   await expect(map).toContainText('Made-up round')
-  await expect(map).toContainText('came near the spot')
+  await expect(map).toContainText(/We saw .*near the spot/)
   await expect(map.locator('[data-dot]')).toHaveCount(5)
   await expect(map.locator('[data-line]')).toHaveCount(5)
   await expect(slider).toHaveValue('0')

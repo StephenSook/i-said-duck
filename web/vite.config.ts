@@ -83,6 +83,9 @@ export default defineConfig(({ command, isPreview }) => {
       rolldownOptions: { output: { codeSplitting: { groups: [
         { name: 'Solo', test: /\/(routes\/Solo|ui\/Broken)\.tsx$/, priority: 2 },
         { name: 'Figures', test: /\/art\/Figures\.tsx$/, priority: 1 },
+        // Each small file of its own adds a name to the lists that every page reads first.
+        { name: 'clipSource', test: /\/source\/(clipSource|bundledClips|clips|matchEnd)\.ts$/ },
+        { name: 'maps', test: /\/(OtherMaps|recordingMaps|maps)\.tsx?$/ },
         { name: 'Pad', test: /\/(draw\/(DrawPad|Why)|local\/(recorded|fingerprint)|ui\/Seats)\.tsx?$/ },
       ] } } },
     },

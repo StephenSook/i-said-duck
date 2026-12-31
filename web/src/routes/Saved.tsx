@@ -103,7 +103,7 @@ export function RoundResult({ room }: { room: Room | null }) {
     <section className="card result-card grid gap-4">
       <h2 className="m-0 text-xl font-black">The card</h2>
       <p className="typed m-0 text-2xl font-extrabold">{result.line}</p>
-      <p className="typed m-0 font-bold">{doneMeans(last, world)}</p>
+      <p className="typed m-0 font-bold">{doneMeans(last, world, result.card)}</p>
       <FeelLine shown={last} />
       <CardDetails world={world} shown={last} card={result.card} shared />
       <p className="m-0 text-base">{CARD_USE}</p>
@@ -330,7 +330,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
     <section className="card grid gap-2">
       <h2 className="m-0 text-2xl font-black">The last line</h2>
       <p className="typed m-0">{roomLine(session, round)}</p>
-      <p className="typed m-0 font-bold">{doneMeans(round, world)}</p>
+      <p className="typed m-0 font-bold">{doneMeans(round, world, session.card)}</p>
       {other ? <button className="button justify-self-start" type="button" onClick={() => setRetry(other)}>Try a similar round</button>
         : <p className="m-0">No other round for this habit.</p>}
       {savedHere(session.id) && <Sentences />}

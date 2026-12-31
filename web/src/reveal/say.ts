@@ -6,7 +6,7 @@ import { inSpot } from '@duck/reader'
 import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runFacts, SKIPPED, type RunSource } from '../local/recorded.ts'
 import type { CoachReading, LocalShown } from '../local/room.ts'
-import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, spotName, weWereSure, type Evidence } from '../local/lines.ts'
+import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, spotName, teamGoal, weWereSure, type Evidence } from '../local/lines.ts'
 import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, goalsUsed, goalWords, mixedPatches, nice, share } from '../ui/words.ts'
@@ -184,12 +184,14 @@ function matchedGoal(shown: Evidence, result: ReturnType<typeof goalResult>) {
   return shown.goals.find(g => g.how === (result.team ?? 'clear-with-ability') && (g.who === 'any' || clear === 1))
 }
 
-export function doneMeans(shown: Shown, world: World) {
-  if (!shown.goals.length) return ''
+export function doneMeans(shown: Shown, world: World, card?: Card) {
   const spot = shown.scene.map === world.name && world.places.length && shown.notes.spot.length
     ? spotName(shown.notes.spot, world.places) : 'the spot'
   const met = matchedGoal(shown, goalResult(shown))
-  const goals = met ? [met] : shown.goals
+  // The coach can give another job than the one the round met. Then only a goal that fits that job may stand beside it.
+  const job = card && !card.leftOpen && card.who && shown.habit.id !== ourTurret ? teamGoal(card) ?? 'clear-with-ability' : null
+  const goals = (met ? [met] : shown.goals).filter(g => !job || g.how === job)
+  if (!goals.length) return ''
   const words = goals.map(g => goalWords(g).toLowerCase().replace(/\bit\b/, () => spot))
   const side = shown.habit.id === ourTurret ? ', for the attackers' : ''
   return `Done means${side}: ${words.join(' or ')}.`

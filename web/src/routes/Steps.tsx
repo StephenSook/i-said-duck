@@ -16,7 +16,8 @@ import { later } from '../ui/later.tsx'
 import { day, readable } from '../ui/words.ts'
 
 const replay = () => import('../local/replay.ts')
-const DrawingVoice = lazy(() => import('../reveal/CoachVoice.tsx').catch(() => ({ default: () => <></> })))
+const nothing = () => ({ default: () => <></> })
+const DrawingVoice = lazy(() => import('../reveal/CoachVoice.tsx').catch(nothing))
 async function sharedStep(room: Room, link: StepLink): Promise<Step> {
   if (link.step === 'draw' && !link.prior) return { room, side: '' }
   return (await replay()).sharedStep(room, link)
@@ -36,6 +37,7 @@ export async function advance(role: Parameters<typeof apply>[1], msg: Parameters
 }) {
   const { step, link, go, entry, setWaiting, setFault, failed } = session
   const { room } = step
+  const from = entry()
   const recording = recordingFor(room)
   if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
     // The visitor's arrow never enters this room, but it must be one that the room would take.
@@ -43,7 +45,6 @@ export async function advance(role: Parameters<typeof apply>[1], msg: Parameters
     if (tried && 'refused' in tried) {
       return setFault(`${tried.refused.why} ${tried.refused.fix}`)
     }
-    const from = entry()
     setWaiting(true)
     try {
       const { recordedRoom } = await replay()
@@ -59,11 +60,11 @@ export async function advance(role: Parameters<typeof apply>[1], msg: Parameters
     }
     return
   }
-  const from = entry()
-  const salt = msg.type === 'seal' ? secret() : ''
-  const hash = msg.type === 'seal' ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
+  const seal = msg.type === 'seal'
+  const salt = seal ? secret() : ''
+  const hash = seal ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
   const next = apply(room, role, msg, { now: Date.now(), salt, hash })
-  if (msg.type === 'seal' && link && 'room' in next) {
+  if (seal && link && 'room' in next) {
     const shared = await sharedStep(next.room, link).catch(() => null)
     if (entry() !== from) return
     if (!shared) return setFault(failed)
@@ -87,7 +88,7 @@ export const rest = After.first
 const figures = () => import('../art/Figures.tsx')
 const Head = lazy(() => figures().then(m => ({ default: m.Head }), () => ({ default: () => <span className="head" /> })))
 const SeatPicker = lazy(() => import('../ui/SeatPicker.tsx').then(m => ({ default: m.SeatPicker }), () => ({ default: Seats })))
-const Five = lazy(() => figures().then(m => ({ default: m.Five }), () => ({ default: () => <></> })))
+const Five = lazy(() => figures().then(m => ({ default: m.Five }), nothing))
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown

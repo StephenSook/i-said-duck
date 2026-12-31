@@ -113,7 +113,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
         <div className="hb-actions flex flex-wrap items-center gap-2">
           {lastMatch && <p className="hb-legend font-bold" role="status">{lastMatch}</p>}
           <button type="button" className="button" ref={trigger} onClick={() => sheet(true)}>Opponent sheet</button>
-          {seen.kind === 'habit' && <Copy key={now} label={seen.narrowed ? 'Copy full habit' : 'Copy habit'} text={() => habitText(seen.habit, data, look.later || !data.ready.includes(seen.habit.id))} />}
+          {seen.kind === 'habit' && <Copy key={now} label={seen.narrowed ? 'Copy full habit' : 'Copy habit'} text={() => habitText(seen.habit, data, look.later)} />}
         </div>
       </section>
 

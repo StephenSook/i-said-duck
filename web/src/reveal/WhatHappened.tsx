@@ -32,10 +32,10 @@ export function nearLine(film: After, spot: Point[]) {
     return first ? [first[0]] : []
   })
   const moments = momentsOf(film)?.length
-  if (!times.length) return moments ? `Nobody was near the spot in these ${moments} moments.` : gaps ? 'Nobody came near the spot on screen. At least one track has gaps.'
-    : `Nobody came near the spot in these ${end} seconds.`
-  const count = `${times.length} of ${players.length} came near the spot.`
-  return `${gaps ? 'At least ' : ''}${count} ${gaps ? 'The first we saw' : 'The first'} at ${Math.min(...times)} s.`
+  if (!times.length) return moments ? `Nobody was near the spot in these ${moments} moments.` : gaps ? 'We saw nobody near the spot. At least one track has gaps.'
+    : `We saw nobody near the spot in these ${end} seconds.`
+  // A player can cross the spot between two places in the file, so this says only what we saw.
+  return `We saw ${gaps ? 'at least ' : ''}${times.length} of ${players.length} near the spot. The first at ${Math.min(...times)} s.`
 }
 
 type Props = { shown: LocalShown; world: World; still: boolean }
