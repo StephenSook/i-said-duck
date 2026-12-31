@@ -4,6 +4,7 @@ import { MapView } from '../map/MapView.tsx'
 import { middle } from './cluster.ts'
 import { strongest, type Look } from './count.ts'
 import type { HabitData } from './join.ts'
+import { ourLine, ourNow, smallSample } from './own.ts'
 import { holds, nice, period, rate, sentence, totalPeriod, watchLines } from './say.ts'
 import './sheet.css'
 
@@ -20,10 +21,25 @@ function summary(h: Habit, data: HabitData) {
 const heading = (look: Pick<Look, 'team' | 'map'>, data: HabitData) =>
   [look.team, nice(look.map), data.madeUp && 'Made-up season'].filter(Boolean).join(' • ')
 
-/** `open` = the later matches are open. Until then a habit that can be guessed keeps its answer. */
-export function habitText(h: Habit, data: HabitData, open = true) {
+const proof = (origin: string, params: URLSearchParams) => new URL('/habits?' + params, origin).href
+
+/** A habit that can be guessed keeps its answer out of both the text and the link. */
+export function habitText(h: Habit, data: HabitData, open = true, origin = globalThis.location?.origin) {
   const { later, ...words } = summary(h, data)
-  return [heading(h, data), ...Object.values(words), ...(open ? [later, holds(h).word, ...watchLines(h)] : [])].join('\n')
+  const params = new URLSearchParams({ habit: h.id })
+  if (open) params.set('later', '1')
+  return [heading(h, data), ...Object.values(words), ...(open ? [later, holds(h).word, ...watchLines(h)] : []),
+    origin && proof(origin, params)].filter(Boolean).join('\n')
+}
+
+export const ourQuestion = 'What will we change?'
+
+export function ourText(h: Habit, data: HabitData) {
+  const words = summary(h, data)
+  const counts = smallSample(h)
+    ? ['Too few rounds to say.', words.title, words.first, words.later]
+    : [ourLine(h, data), period(h, 'early') + '.', ourNow(h)]
+  return [heading(h, data), words.agent, ...counts, words.others, ourQuestion, '__________'].join('\n')
 }
 
 export function Copy({ label, text }: { label: string; text: () => string }) {
@@ -63,7 +79,8 @@ export function Sheet({ look, data, close }: { look: Look; data: HabitData; clos
     ...(gone.length ? [stop, ...gone.flatMap(h => {
       const w = summary(h, data)
       return [w.title, w.agent, w.first, w.later]
-    })] : []), !current.length && !gone.length ? empty : rule].filter(Boolean).join('\n')
+    })] : []), !current.length && !gone.length ? empty : rule,
+    proof(location.origin, new URLSearchParams({ team: look.team, map: look.map, sheet: '1' }))].join('\n')
 
   return (
     <section className="card hb-plan" ref={sheet} tabIndex={-1} aria-label="Opponent sheet" onKeyDown={e => { if (e.key === 'Escape') close() }}>

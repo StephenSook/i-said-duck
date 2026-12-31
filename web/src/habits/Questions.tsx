@@ -68,9 +68,12 @@ function OtherSpot({ habit, data, later }: Props & { later: boolean }) {
     if (part === 'early' ? count.rounds < EARLY_ROUNDS || count.series < EARLY_MATCHES : count.rounds < LATER_ROUNDS)
       return <p>Too few rounds to say.</p>
     const spot = nextSpot(habit, data, part)
+    const boxes = part === 'later' && data.permissions?.singleRounds !== false
+      ? habit.boxes.filter(b => b.part === 'later') : []
     return <div className="hb-answer">
       <b>{part === 'early' ? 'First matches' : 'Later matches. We looked afterwards.'}</b>
       <span>Here, {rate(count)}, {when(count)}.</span>
+      {boxes.length === count.rounds && count.to && <span>Used anywhere on this map: {rate({ ...count, hits: boxes.filter(b => b.hit || b.stood).length })}, {span(count)}.</span>}
       {spot ? <span>Near {near(spot.at, habit.map, data)}, {rate({ ...count, hits: spot.hits })}, {when(count)}.
         {spot.hits === 1 && ' Too few rounds to say they kept going there.'}</span>
         : <span>{data.permissions?.singleRounds === false ? 'We saw no other spot more than once in the rounds they missed here.'

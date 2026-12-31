@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- read both sides of the reveal
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
-import { Page } from './Page.tsx'
-import { shipped, soloFiles } from './testing.ts'
+import { OwnPage, Page } from './Page.tsx'
+import { Boxes, RoundTable } from './Rounds.tsx'
+import { habitText, ourText } from './Sheet.tsx'
+import { habit, shipped, soloFiles } from './testing.ts'
 import { seasonOf } from '../source/season.ts'
 
 const id = 'swans-pondside-alarm'
@@ -10,9 +12,36 @@ const render = (query = '', data = shipped()) => renderToStaticMarkup(
   <MemoryRouter initialEntries={['/habits?habit=' + id + query]}><Page data={data} /></MemoryRouter>,
 )
 
+test('copy ends with one link that opens only what the text shows', () => {
+  const data = shipped()
+  const h = data.habits.find(h => h.id === id)!
+  const origin = 'https://example.test:4391'
+  for (const open of [false, true]) {
+    const text = habitText(h, data, open, origin)
+    expect(text.includes('Later:')).toBe(open)
+    const url = origin + '/habits?habit=' + id + (open ? '&later=1' : '')
+    expect(text.match(/https?:\/\/\S+/g)).toEqual([url])
+    expect(text.endsWith('\n' + url)).toBe(true)
+  }
+})
+
+test('Us asks once and copies the dated counts with space to answer', () => {
+  const data = shipped()
+  const h = data.habits.find(h => h.id === id)!
+  const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?view=us&own=The+Swans']}><OwnPage data={data} /></MemoryRouter>)
+  expect(html.match(/What will we change\?/g)).toHaveLength(1)
+  expect(html.includes('>Copy</button>')).toBe(true)
+  const text = ourText(h, data)
+  for (const words of ['Made-up season', '24 of 50 rounds', 'Jan 10 to Apr 10, 2030', '1 of 20 rounds, May 10 to Jun 10, 2030']) {
+    expect(html.includes(words), words).toBe(true)
+    expect(text).toContain(words)
+  }
+  expect(text).toMatch(/What will we change\?\n_+$/)
+})
+
 test('the early spot and comparison can open before the guess, the outcomes wait', () => {
   const first = render()
-  for (const word of ['If not here, then where?', 'It is higher than in', 'Guess</summary>', 'Watch these rounds first'])
+  for (const word of ['If not here, then where?', 'It is higher than in', 'Guess</summary>', 'Watch these 4 rounds first, out of 50'])
     expect(first.includes(word), word).toBe(true)
   expect(first).not.toMatch(/looked afterwards|were still there later|What changed|Your guess/)
   const later = render('&later=1')
@@ -23,6 +52,57 @@ test('the early spot and comparison can open before the guess, the outcomes wait
   expect(later).not.toMatch(/Guess<\/summary>|Your guess/)
 })
 
+test('only counts with individual rounds lead to Every round', () => {
+  expect(render().match(/href="#hb-rounds"/g)).toHaveLength(1)
+  const data = shipped()
+  expect(render('&later=1', data).match(/href="#hb-rounds"/g)).toHaveLength(2)
+  data.permissions = { dates: true, singleRounds: false, opponents: true, roundPairs: false }
+  const page = render('&later=1', data)
+  expect(page).toContain('<small>rounds</small>')
+  expect(page).not.toMatch(/#hb-rounds|Only the misses|Used anywhere on this map/)
+})
+
+test('only the open, gone habit counts later uses anywhere, once per round', () => {
+  const data = shipped()
+  const h = data.habits.find(h => h.id === id)!
+  const later = h.boxes.filter(b => b.part === 'later')
+  const line = 'Used anywhere on this map: 15 of 20 rounds, May 10 to Jun 10, 2030.'
+  expect(render('', data)).not.toContain('Used anywhere')
+  expect(render('&later=1', data).includes(line)).toBe(true)
+  later.find(b => b.hit)!.stood = null
+  expect(render('&later=1', data).includes(line)).toBe(true)
+  h.state = 'alive'
+  expect(render('&later=1', data)).not.toContain('Used anywhere')
+})
+
+test('the picks and miss switch use only the open rounds', () => {
+  const h = habit([[1, 1]], [[0, 2]], { id })
+  const data = { ...shipped(), madeUp: true, habits: [h], lastMatch: undefined }
+  const first = render('', data)
+  expect(first.includes('Watch 1 round first, out of 1')).toBe(true)
+  expect(first).not.toContain('Only the misses')
+  const open = render('&later=1', data)
+  expect(open.includes('Watch these 3 rounds first, out of 3')).toBe(true)
+  expect(open.match(/Only the misses/g)).toHaveLength(1)
+})
+
+test('misses hide hits in both views and leave the count for the whole match', () => {
+  const data = shipped()
+  const h = habit([[2, 3]])
+  const boxes = h.boxes.map(b => ({ ...b, there: b.hit }))
+  const props = { data, boxes, map: h.map, misses: true }
+  const row = renderToStaticMarkup(<Boxes {...props} />)
+  const table = renderToStaticMarkup(<RoundTable {...props} />)
+  for (const html of [row, table]) {
+    expect(html).toContain('2 of 3 rounds')
+    expect(html).toContain('Mar 1, 2031')
+  }
+  expect(row.match(/class="hb-box"/g)).toHaveLength(1)
+  expect(row).toContain('Round 3, no')
+  expect(table.match(/<tr data-part=/g)).toHaveLength(1)
+  expect(table).toContain('<b>No</b>')
+})
+
 test('a season without extra fields still opens and missing permissions hide the new evidence', () => {
   const docs = soloFiles(false)
   delete docs.tried.depth
@@ -30,13 +110,14 @@ test('a season without extra fields still opens and missing permissions hide the
   expect(render('', old)).toContain('data-seen="habit"')
   const data = shipped()
   data.permissions = { dates: false, singleRounds: false, opponents: false, roundPairs: false }
-  expect(render('&later=1', data)).not.toMatch(/looked afterwards|were still there later|higher than in|What changed|Watch these rounds first/)
+  expect(render('&later=1', data)).not.toMatch(/looked afterwards|were still there later|higher than in|What changed|rounds? first, out of|Used anywhere/)
 })
 
 test('small groups and short periods do not give a verdict', () => {
   const data = shipped()
   const h = data.habits.find(h => h.id === id)!
   data.habits = [h]
+  data.lastMatch = undefined
   h.boxes = h.boxes.slice(0, 5)
   h.early = { ...h.early, hits: h.boxes.filter(b => b.hit).length, rounds: h.boxes.length, series: 1 }
   expect(render('', data).includes('Too few rounds')).toBe(true)
@@ -77,9 +158,9 @@ test('older seasons use recorded positions only when rounds and dates can be sho
   const data = seasonOf(docs).data
   expect(render('&later=1', data).includes('If not here, then where?')).toBe(true)
   data.permissions = { dates: true, singleRounds: false, opponents: true, roundPairs: true }
-  expect(render('&later=1', data)).not.toMatch(/If not here|Watch these rounds first/)
+  expect(render('&later=1', data)).not.toMatch(/If not here|rounds? first, out of/)
   data.permissions = { ...data.permissions, singleRounds: true, opponents: false }
-  expect(render('&later=1', data)).not.toMatch(/Watch these rounds first/)
+  expect(render('&later=1', data)).not.toMatch(/rounds? first, out of/)
 })
 
 test('a new spot can be found even when the team had no early habit to open', () => {
