@@ -2,7 +2,7 @@ import { nice, patchNames } from '../ui/words.ts'
 // Every sentence on the habit map. One place, so the tests can read them all.
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
-import { WINDOWS, countOf, smallSample, type Box, type Look, type Part, type Why } from './count.ts'
+import { WINDOWS, countOf, nextSpot, smallSample, type Box, type Look, type Part, type Why } from './count.ts'
 import { same, type HabitData, type Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS, MOVED } from './rule.ts'
 
@@ -256,3 +256,11 @@ export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, ha
     more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
   }]
 })
+
+/** Where they went once a habit was gone. Only a spot that is busier than the old one, in a third of the rounds or more, is worth a look first. */
+export function went(h: Habit, data: HabitData) {
+  const spot = h.state === 'dead' && !smallSample(h) && h.later.from && h.later.rounds >= LATER_ROUNDS ? nextSpot(h, data, 'later') : null
+  if (!spot || spot.hits <= h.later.hits || spot.hits * 3 < h.later.rounds) return ''
+  const often = rate({ ...h.later, hits: spot.hits })
+  return `Later they ${verb(h, data)} it most near ${near(spot.at, h.map, data)}, in ${often}. Check there first.`
+}

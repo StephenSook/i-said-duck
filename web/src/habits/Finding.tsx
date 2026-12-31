@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import type { HabitData } from './join.ts'
-import { went } from './next.ts'
-import { many, nice, watchTime, when, type Note } from './say.ts'
+import { many, nice, watchTime, went, when, type Note } from './say.ts'
 
 /** What a team should know first: an old habit that no longer holds, and where they went instead. */
 export function Finding({ note, data, children }: { note: Note; data: HabitData; children: ReactNode }) {
