@@ -137,6 +137,7 @@ export function Start({ children, stepSaved = true, content, passing, onPass, sl
     <StepShell saved={stepSaved} tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<>
       <Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>
       {!tour && !passing && <Link to="/#tour" className="inline-flex min-h-12 items-center text-lg font-black">Watch the whole round (1 minute)</Link>}
+      {!tour && !passing && selected?.data.ownTeam && <Link to="/habits?view=us" className="inline-flex min-h-12 items-center text-lg font-black">What {selected.data.ownTeam} does</Link>}
     </>}>
       {canPlay && <Suspense fallback={null}><IdleDemo content={content} sceneId={view.scene.id} open={example} onClose={tryIt => {
         setExample(false)

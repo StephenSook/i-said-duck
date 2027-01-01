@@ -41,13 +41,17 @@ export function SizeMatters({ data, habit }: Props) {
 export function SpotSize({ data, habit }: { data: HabitData; habit: Habit | Stand }) {
   const check: HabitCheck | undefined = 'id' in habit ? data.depth?.checks?.[habit.id] : habit
   if (!check) return missing('counts for other circle sizes')
-  const changes = [
+  const other = [
     { size: 2, state: check.small, count: check.smallLater },
     { size: 4, state: check.large, count: check.largeLater },
   ].filter(c => c.state !== habit.state)
-  if (!changes.length) return null
+  // Without a verdict, the spot failed our test before any later match counted.
+  const changes = other.filter(c => verdict[c.state])
+  const failed = other.filter(c => !verdict[c.state]).map(c => c.size).join(' and ')
+  const fails = failed && `At ${failed} metres it does not pass our habit test.`
+  if (!changes.length) return fails ? <p className="m-0">{fails}</p> : null
   if (!changes.some(c => c.count)) {
-    return <p>The answer changes at {changes.map(c => c.size).join(' and ')} metres{'id' in habit && ', but this season does not list the new count'}.</p>
+    return <p>The answer changes at {changes.map(c => c.size).join(' and ')} metres{'id' in habit && ', but this season does not list the new count'}. {fails}</p>
   }
   const dates = span(habit.later)
   const describe = (size: number, state: string, count?: Count) => {
@@ -55,7 +59,7 @@ export function SpotSize({ data, habit }: { data: HabitData; habit: Habit | Stan
     return `${verdict[state] ?? state} at ${size} metres (${total})`
   }
   const alternatives = changes.map(c => describe(c.size, c.state, c.count)).join(' and ')
-  return <p className="m-0">In later matches ({dates}), the habit was {describe(METRES, habit.state, habit.later)} but {alternatives}.</p>
+  return <p className="m-0">In later matches ({dates}), the habit was {describe(METRES, habit.state, habit.later)} but {alternatives}. {fails}</p>
 }
 
 function SharedSpot({ row, data }: { row: Common; data: HabitData }) {

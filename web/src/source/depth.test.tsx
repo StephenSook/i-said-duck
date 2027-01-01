@@ -27,8 +27,14 @@ test('only a different verdict puts the two dated counts inside How sure after o
   row.large = 'unclear'
   row.largeLater = { ...h.later, hits: 3, rounds: 11 }
   expect(sure()).toContain('mostly gone at 2 metres (1 of 12 rounds) and unclear at 4 metres (3 of 11 rounds).')
-  row.small = h.state
+  row.small = 'not a habit'
   row.smallLater = { ...h.later }
+  expect(sure()).toContain('but unclear at 4 metres (3 of 11 rounds). At 2 metres it does not pass our habit test.')
+  row.large = h.state
+  expect(sure()).toContain('At 2 metres it does not pass our habit test.')
+  expect(sure()).not.toMatch(/In later matches \(|does not list the new count/)
+  row.large = 'unclear'
+  row.small = h.state
   expect(sure()).toContain('but unclear at 4 metres (3 of 11 rounds).')
   expect(sure()).not.toContain('at 2 metres')
   row.large = h.state
