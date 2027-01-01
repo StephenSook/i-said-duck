@@ -34,4 +34,4 @@ Let a coach compare where the holder stood in the first and second parts of a ro
 
 Claude Code read every line and ran it in a browser. The judge guide pointed at a made-up team, which the open site does not have, so the links are general again. A security read found that a window taken from the whole could leave one round. Both counts now stay out of a season without single rounds, in the build and in the page's own check.
 
-Commits: f597f4c9c857, 10f93c52e8cb
+Commits: f597f4c9c857, df95b3082aa5

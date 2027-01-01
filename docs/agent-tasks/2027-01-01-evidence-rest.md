@@ -25,4 +25,4 @@ The sandbox blocked the tsx pipe in `pnpm check` and the Playwright preview on p
 
 Claude Code read every line. The short line that an answer changes with the circle had moved into a closed part. It is back beside the verdict, and the counts stay inside. A season without single rounds no longer carries the second counts.
 
-Commits: d74c03150007, 10f93c52e8cb
+Commits: d74c03150007, df95b3082aa5
