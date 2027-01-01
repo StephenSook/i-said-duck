@@ -36,21 +36,25 @@ function lastMatchLine(h: Habit, data: HabitData) {
 
 function LastMatch({ habit, data }: { habit: Habit; data: HabitData }) {
   const line = lastMatchLine(habit, data)
-  const lineup = newestFive(habit, data)
-  if (!line && !lineup) return null
-  return <div className="hb-legend wrap-anywhere" role="status">
-    {line && <b className="block">{line}</b>}
-    {lineup?.five && <span className="block">On {day(lineup.five.date)} they played {lineup.five.agents.map(nice).join(', ')}.</span>}
-    {lineup?.missing && <span>We do not have the five from {day(lineup.missing)}.</span>}
-  </div>
+  return line && <p className="hb-legend font-bold" role="status">{line}</p>
 }
 
-const noScore = { right: 0, answered: new Map<string, string>() }
+function NewestFive({ habit, data }: { habit: Habit; data: HabitData }) {
+  const lineup = newestFive(habit, data)
+  if (!lineup) return null
+  return <p className="hb-five wrap-anywhere">
+    {lineup.five && <>On {day(lineup.five.date)} they played <b>{lineup.five.agents.map(nice).join(', ')}</b>. </>}
+    {lineup.missing && <>We do not have the five from {day(lineup.missing)}.</>}
+  </p>
+}
+
+const noScore = { right: 0, answered: new Map<string, string>(), shown: new Set<string>() }
 export const useScore = () => useState(noScore)
 
 export function scoreGuess(score: typeof noScore, habit: Habit, guess: string) {
-  if (habit.state === 'unclear' || score.answered.has(habit.id)) return score
+  if (habit.state === 'unclear' || score.answered.has(habit.id) || score.shown.has(habit.id)) return score
   return {
+    ...score,
     right: score.right + Number(guess === (habit.state === 'alive' ? 'Still there' : 'Gone')),
     answered: new Map(score.answered).set(habit.id, guess),
   }
@@ -69,6 +73,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
   const lost = !!asked && !data.habits.some(h => h.id === asked)
   const [more, setMore] = useState(() => ['agent', 'patch', 'when', 'weapon', 'comp'].some((k) => query.get(k)))
   const own = useScore()
+  const setScore = (kept ?? own)[1]
   const top = useRef<HTMLElement>(null)
   const showSheet = query.get('sheet') === '1'
   const trigger = useRef<HTMLButtonElement>(null)
@@ -95,6 +100,12 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
   const visit = (next: Look) => { go(next, true); scrollTo({ top: 0 }); top.current?.focus({ preventScroll: true }) }
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
   const now = 'habit' in seen ? seen.habit?.id ?? '' : ''
+  // A guess counts only before its later matches were on the screen, here or on the opponent sheet.
+  const told = showSheet ? data.habits.filter(h => h.team === look.team && h.map === look.map).map(h => h.id).join()
+    : look.later ? now : ''
+  useEffect(() => {
+    if (told) setScore(score => ({ ...score, shown: new Set([...score.shown, ...told.split(',')]) }))
+  }, [told, setScore])
   const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
   // A note tells both numbers, so it waits while its own later matches are still shut.
   const notes = oldNotes(data).filter((n) => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later)
@@ -122,6 +133,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
         </div>
       </section>
 
+      {look.later && seen.kind === 'habit' && <NewestFive habit={seen.habit} data={data} />}
       <div className="hb-below">
         {hasRounds && (
           <div className="grid content-start gap-4">
@@ -149,7 +161,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
               {look.later && <LikeThis habit={seen.habit} data={data} />}
               <Chance habit={seen.habit} data={data} />
               <ul className="hb-list">{sure(seen.habit, look.later).map((line) => <li key={line}>{line}</li>)}</ul>
-              <NoteAge habit={seen.habit} data={data} />
+              {look.later && <NoteAge habit={seen.habit} data={data} />}
             </details>
           )}
           <section aria-labelledby="hb-old">
@@ -384,7 +396,7 @@ function HabitWords({ look, seen, data, go, kept }: {
           {asking && <div className="flex flex-wrap gap-2">
             {['Still there', 'Gone'].map(word => <button type="button" className="toggle" key={word}
               onClick={() => {
-                if (habit.state === 'unclear') setUnscored(word)
+                if (habit.state === 'unclear' || (!firstGuess && score.shown.has(habit.id))) setUnscored(word)
                 else setScore(current => scoreGuess(current, habit, word))
                 open()
               }}>{word}</button>)}

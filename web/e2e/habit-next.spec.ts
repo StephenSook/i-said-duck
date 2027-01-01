@@ -110,6 +110,25 @@ test('a clear guess scores once, stays on this page and resets on reload', async
   await expect(page.locator('[data-later]')).not.toContainText(/guess/i)
 })
 
+test('a guess after the opponent sheet or an opened answer shows no score', async ({ page }) => {
+  await page.goto('/habits?habit=swans-pondside-alarm')
+  const guess = async () => {
+    const gone = page.getByRole('button', { name: 'Gone', exact: true })
+    if (!await gone.isVisible()) await enter(page.locator('summary').filter({ hasText: 'Guess' }))
+    await enter(gone)
+    await expect(page.locator('[data-later]')).toContainText('Your guess: Gone')
+    await expect(page.locator('main')).not.toContainText('You called')
+  }
+  await enter(page.getByRole('button', { name: 'Opponent sheet', exact: true }))
+  await enter(page.getByRole('button', { name: 'Back to map', exact: true }))
+  await guess()
+
+  await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire')
+  await enter(page.locator('.hb-words').getByRole('button', { name: /Open the later/ }))
+  await page.goBack()
+  await guess()
+})
+
 test('no guess and an unclear answer do not show a score', async ({ page }) => {
   await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire&later=1')
   await expect(page.locator('main')).not.toContainText('You called')

@@ -24,7 +24,7 @@ test('check both spots by keyboard, then open later matches and the newest five'
   await expect(link).toBeFocused()
   await enter(page.locator('.hb-words').getByRole('button', { name: /Open the later/ }))
   await expect(fold).toContainText('2 of 20 rounds')
-  await expect(card).toContainText(/Jun 10, 2030.*Fixer/)
+  await expect(page.locator('.hb-five')).toContainText(/Jun 10, 2030.*Fixer/)
   await enter(fold.getByRole('link').last())
   await expect(fold.locator('li')).toHaveCount(2)
   await expect(fold.locator('li').last()).toContainText('Round 16')
@@ -33,6 +33,6 @@ test('check both spots by keyboard, then open later matches and the newest five'
     await fits(page)
   }
   await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire&later=1')
-  await expect(card).toContainText('We do not have the five from Mar 6, 2031.')
-  await expect(card).toContainText('Cypher, Jett, Killjoy, Omen, Sova')
+  await expect(page.locator('.hb-five')).toContainText('We do not have the five from Mar 6, 2031.')
+  await expect(page.locator('.hb-five')).toContainText('Cypher, Jett, Killjoy, Omen, Sova')
 })

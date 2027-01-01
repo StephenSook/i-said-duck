@@ -24,7 +24,7 @@ const page = (data: HabitData, query = '') => renderToStaticMarkup(
   <MemoryRouter initialEntries={['/habits?habit=' + data.habits[0]!.id + query]}><Page data={data} /></MemoryRouter>)
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 const pairs = (data: HabitData, query = '') => words(page(data, query).split('What else was there?</summary>')[1]?.split('</details>')[0] ?? '')
-const card = (data: HabitData, query = '&later=1') => words(page(data, query).split('</section>')[0]!.split('class="hb-actions')[1] ?? '')
+const card = (data: HabitData, query = '&later=1') => words(page(data, query).split('class="hb-below')[0]!.split('class="hb-actions')[1] ?? '')
 
 test('both spots use all shared rounds, the comparison has its own dates and matches', () => {
   const data = season()
@@ -46,6 +46,13 @@ test('a second match that fits leaves the whole unclear day out, even with a fil
   wire.boxes.pop()
   wire.boxes.push({ ...wire.boxes.at(-1)! })
   expect(pairs(data)).toContain('3 of 19 rounds')
+})
+
+test.each(['event', 'patch'] as const)('a round with another %s is another match', key => {
+  const data = season()
+  expect(pairs(data)).toContain('4 of 20 rounds')
+  for (const b of data.habits[1]!.boxes) b[key] = 'other'
+  expect(pairs(data)).toBe('')
 })
 
 test('a missing agent in both copies never counts, even if both spots say yes', () => {

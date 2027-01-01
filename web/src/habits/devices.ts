@@ -40,7 +40,8 @@ export function sameRounds(habit: Habit, data: HabitData, later: boolean) {
       if (!later && b.part === 'later') return
       const key = round(b)
       const second = rounds.get(key)
-      if (own.get(key) && second && !unclear.has(matchDay(b)) && lineup(b) === lineup(second)) return second
+      if (own.get(key) && second && !unclear.has(matchDay(b)) &&
+        b.event === second.event && b.patch === second.patch && lineup(b) === lineup(second)) return second
     }
     return { other, find }
   })

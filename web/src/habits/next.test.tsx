@@ -13,7 +13,7 @@ test('a revealed habit shows its own first guess from the page score', () => {
   const data = shipped()
   const swansHabit = data.habits.find(h => h.id === id)!
   const lanterns = data.habits.find(h => h.id === 'lanterns-courtyard-defence-trapwire')!
-  const first = scoreGuess({ right: 0, answered: new Map() }, swansHabit, 'Still there')
+  const first = scoreGuess({ right: 0, answered: new Map(), shown: new Set() }, swansHabit, 'Still there')
   const score = scoreGuess(first, lanterns, 'Gone')
   expect(scoreGuess(score, swansHabit, 'Gone')).toBe(score)
   expect(scoreGuess(score, data.habits.find(h => h.state === 'unclear')!, 'Gone')).toBe(score)
@@ -25,6 +25,21 @@ test('a revealed habit shows its own first guess from the page score', () => {
   expect(swans.includes('You called 1 of 2 right.')).toBe(true)
   expect(page(lanterns.id).includes('Your first guess (Gone) counted.')).toBe(true)
   expect(page('geese-pondside-alarm').includes('You called')).toBe(false)
+})
+
+test('a guess after its answer was on the screen is not scored', () => {
+  const swans = shipped().habits.find(h => h.id === id)!
+  const told = { right: 0, answered: new Map(), shown: new Set([id]) }
+  expect(scoreGuess(told, swans, 'Gone')).toBe(told)
+})
+
+test('how long a note lasted waits for the later matches', () => {
+  const data = shipped()
+  const h = data.habits.find(item => item.id === id)!
+  data.depth!.stale = [{ device: h.ability, weeks: 4, held: 0, watched: 1, from: '2030-01-01', to: '2030-01-02' }]
+  const page = (later: string) => renderToStaticMarkup(<MemoryRouter initialEntries={[`/habits?habit=${id}${later}`]}><Page data={data} /></MemoryRouter>)
+  expect(page('')).not.toContain('0 of 1 still held')
+  expect(page('&later=1')).toContain('0 of 1 still held')
 })
 
 test('Us keeps the chosen habits first and opens the rest from a link', () => {
