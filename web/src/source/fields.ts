@@ -312,7 +312,8 @@ export function checkFields(input: unknown): asserts input is Documents {
   requireValid(allow?.singleRounds !== false || (Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)) &&
     (score?.calls ?? []).every(c => c.early.hits > 1)))
   // A second count beside the first could leave one round when the two are compared.
-  requireValid(allow?.singleRounds !== false || Object.values(d.weapons.mainPlayer).every(r => !r.windows))
+  requireValid(allow?.singleRounds !== false || (Object.values(d.weapons.mainPlayer).every(r => !r.windows) &&
+    Object.values(evidence?.checks ?? {}).every(c => !c.full && !c.wider)))
   for (const h of habits) {
     const { watch, after, smallLater, largeLater } = evidence?.checks?.[h.id] ?? {}
     for (const c of [smallLater, largeLater]) if (c) requireValid(dates && allow?.singleRounds !== false && c.rounds > 0 && c.from >= h.early.to)

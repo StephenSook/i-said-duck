@@ -1100,7 +1100,8 @@ def test_two_counts_never_leave_one_round_behind(copy, capsys, single):
     assert rows
     assert all(("windows" in row) == single for row in rows)
     checks = read(copy / "output/tried.json")["depth"]["checks"]
-    assert any("smallLater" in c or "largeLater" in c for c in checks.values()) == single
+    for names in (("smallLater", "largeLater"), ("full",), ("wider",), ("sameEvent",)):
+        assert any(n in c for c in checks.values() for n in names) == single, names
 
 
 def test_notes_use_all_opponents_even_on_another_map(sample):

@@ -396,7 +396,7 @@ def select(data, rules, left):
     if not rules["singleRounds"]:
         # What is left beside a large group, or between two circles, could be one round.
         for check in doc.get("depth", {}).get("checks", {}).values():
-            for key in ("after", "smallLater", "largeLater"):
+            for key in ("after", "smallLater", "largeLater", "full", "wider", "sameEvent"):
                 check.pop(key, None)
         for h in kept:
             left["boxes"] += len(h["boxes"])
