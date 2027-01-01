@@ -21,4 +21,6 @@ export async function matchesOpen(site: string, now = Date.now(), ask: typeof fe
   const { address } = await (await ask(site + '/solo/now', { redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(5000) })).json() as { address: string }
   const file = await ask(site + address + 'maps.json', { redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(5000) })
   if (file.status !== 200 || file.headers.get('x-season-version') !== address.split('/')[2]) throw Error('a match file does not open')
+  const made = (await file.json() as { madeUp?: unknown } | null)?.madeUp
+  if (made !== false) throw Error('the site gives made-up rounds')
 }

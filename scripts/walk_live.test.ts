@@ -76,13 +76,14 @@ it('checks the backup delete response and never follows a redirect with the key'
 
 it('says so when everyone should get match files and the site gives made-up ones', async () => {
   const before = ENDS - 1
-  const site = (now: unknown, version = 'v9', status = 200) => async (url: RequestInfo | URL) => String(url).endsWith('/solo/now')
-    ? Response.json(now) : new Response('{}', { status, headers: { 'x-season-version': version } })
+  const site = (now: unknown, version = 'v9', status = 200, file: unknown = { madeUp: false }) => async (url: RequestInfo | URL) => String(url).endsWith('/solo/now')
+    ? Response.json(now) : new Response(JSON.stringify(file), { status, headers: { 'x-season-version': version } })
   const ask = (now: unknown, version?: string, status?: number) => matchesOpen('https://duck.example', before, site(now, version, status))
   await expect(ask({ address: '/solo/v9/' })).resolves.toBeUndefined()
   await expect(ask({ address: null })).rejects.toThrow('made-up')
   await expect(ask({ address: '/solo/v9/', judge: true })).rejects.toThrow()
   await expect(ask({ address: '/solo/v9/' }, 'v8')).rejects.toThrow('file')
   await expect(ask({ address: '/solo/v9/' }, 'v9', 404)).rejects.toThrow('file')
+  for (const file of [{ madeUp: true }, {}, null]) await expect(matchesOpen('https://duck.example', before, site({ address: '/solo/v9/' }, 'v9', 200, file))).rejects.toThrow('made-up')
   await expect(matchesOpen('https://duck.example', ENDS, site({ address: null }))).resolves.toBeUndefined()
 })
