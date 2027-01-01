@@ -1,4 +1,4 @@
-import { nice, patchNames } from '../ui/words.ts'
+import { nice as written, patchNames } from '../ui/words.ts'
 // Every sentence on the habit map. One place, so the tests can read them all.
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
@@ -7,7 +7,9 @@ import { same, type HabitData, type Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS, MOVED } from './rule.ts'
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
-export { nice }
+/** KAY/O's abilities, as the game writes them. */
+const OWN: Record<string, string> = { 'frag-ment': 'FRAG/ment', 'flash-drive': 'FLASH/drive', 'zero-point': 'ZERO/point' }
+export const nice = (name: string) => OWN[name] ?? written(name)
 export const plain = (name: string) => nice(name).toLowerCase()
 
 export function watchTime(seconds: number) {

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
-import { dates, habitLine, nice, readable, share } from './words.ts'
+import { nice } from '../habits/say.ts'
+import { dates, habitLine, readable, share } from './words.ts'
 
 it('every habit sentence carries its count and dates', () => {
   expect(madeUp.habits.length).toBeGreaterThan(2)

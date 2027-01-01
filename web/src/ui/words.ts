@@ -8,11 +8,8 @@ export const dates = (c: Habit['early']) => c.from ? period(c) : 'Dates unavaila
 // noinspection RateWithoutCount
 export const share = (c: Habit['early']) => c.from ? fraction(c) : `${c.hits} ${c.hits === 1 ? 'round' : 'rounds'}`
 
-/** KAY/O's abilities, as the game writes them. */
-const OWN: Record<string, string> = { 'frag-ment': 'FRAG/ment', 'flash-drive': 'FLASH/drive', 'zero-point': 'ZERO/point' }
-
 /** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
-export const nice = (name: string) => OWN[name] ?? (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
+export const nice = (name: string) => (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
 
 /** Notes are written with dates like 2030-01-10. People read Jan 10, 2030. */
 export const readable = (text: string) => text.replace(/\b\d{4}-\d\d-\d\d\b/g, day)

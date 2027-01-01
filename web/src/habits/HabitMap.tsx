@@ -6,6 +6,7 @@ import { Word } from '../map/Word.tsx'
 import { apart, clear, distance, middle, squares, type Box2 } from './cluster.ts'
 
 const INK = '#0a1a33'
+const PLUM = '#8c0068' // An estimate, and nothing else.
 /** One hue, light to dark. Ink on the first two and white on the last two all pass 4.5. */
 const HEAT = [['#6fb2de', INK], ['#3a8fce', INK], ['#0067b8', '#fff'], ['#003f78', '#fff']] as const
 export const heat = (count: number, most: number) => HEAT[Math.min(3, Math.max(0, Math.ceil((4 * count) / (most || 1)) - 1))]!
@@ -55,7 +56,7 @@ export function HabitMap({ world, marks = [], ring, stand, letters = [], doors =
     <div ref={frame} className="hb-map">
       <MapView world={world} showNames={false} label={[label, ...estimates.map(e => e.name)].join(' ')}>
         {estimates.map(({ x, y, count, radius, from = stand ?? at }, i) => (
-          <g key={i} data-landing={count} className="stroke-plum">
+          <g key={i} data-landing={count} stroke={PLUM}>
             {from && <line x1={from.x} y1={from.y} x2={x} y2={y} strokeWidth={1.5 * px} />}
             <circle cx={x} cy={y} r={radius} fill="white" fillOpacity={0.3} strokeWidth={3 * px}
               strokeDasharray={`${Math.min(7 * px, radius)} ${Math.min(4 * px, radius / 2)}`} />
@@ -102,7 +103,7 @@ export function HabitMap({ world, marks = [], ring, stand, letters = [], doors =
         </g>
         {estimates.map(({ x, y, count }, i) => (
           <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={15 * px}
-            className="fill-plum" stroke="white" strokeWidth={3 * px} paintOrder="stroke">{count}</text>
+            fill={PLUM} stroke="white" strokeWidth={3 * px} paintOrder="stroke">{count}</text>
         ))}
       </MapView>
       {scale > 0 && doors.map((d) => (
