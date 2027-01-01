@@ -92,10 +92,6 @@ class Model:
             step = np.random.default_rng(42).permutation(step)
         return rows.select("x", "y").to_numpy() + step
 
-    def errors(self, rows, shuffle=False):
-        actual = rows.select("vx", "vy").to_numpy()
-        return np.linalg.norm(actual - self.predict(rows, shuffle), axis=1)
-
 
 def fit(rows):
     direction, angle = aim(rows)
@@ -111,11 +107,12 @@ def fit(rows):
     return Model(cuts, lengths)
 
 
-def check(hits, casts):
+def check(hits, casts, floors):
     """Split only series with a usable throw, or the newest part would start too early."""
     first = pl.col("occurred_at").min()
     order = eligible(casts).group_by("series_id").agg(first).sort("occurred_at", "series_id")
     n = len(order)
+    hits = hits.filter(pl.col("map").is_in(list(floors)))
     ranked = hits.join(order.with_row_index("rank"), on="series_id", maintain_order="left")
     days = order["occurred_at"][4 * n // 5 :].dt.date()
     tests, models = [], {}
@@ -136,16 +133,16 @@ def check(hits, casts):
         reason = "few"
         if min(len(train), len(tune)) >= 60:
             model = fit(train)
-            ring = math.ceil(np.quantile(model.errors(tune), 0.8))
-            errors = model.errors(new)
-            held = int((errors <= ring).sum())
+            ring = math.ceil(np.quantile(errors(model, tune, floors), 0.8))
+            misses = errors(model, new, floors)
+            held = int((misses <= ring).sum())
             result.update(ring=ring, held=held)
             if len(new) >= 100:
                 if 4 * held < 3 * len(new):
                     reason = "coverage"
                 elif ring > 15:
                     reason = "wide"
-                elif 2 * np.median(errors) >= np.median(model.errors(new, shuffle=True)):
+                elif 2 * np.median(misses) >= np.median(errors(model, new, floors, shuffle=True)):
                     reason = "aim"
                 else:
                     reason = None
@@ -154,10 +151,12 @@ def check(hits, casts):
     return tests, models
 
 
-def on_floor(points, steps, bounds, drawing=None):
-    """The sample has a hand-drawn floor. Other maps use the same squares as floor.py."""
+def settle(steps, bounds, drawing=None):
+    """Moves a point that nobody can stand on to the nearest walked place. None without a walked floor.
+
+    The sample has a hand-drawn floor. Other maps use the same squares as floor.py.
+    """
     w, h = math.ceil(bounds.width), math.ceil(bounds.height)
-    cells = np.rint(points).astype(int)
     if drawing:
 
         def inside(x, y):
@@ -165,7 +164,6 @@ def on_floor(points, steps, bounds, drawing=None):
 
         walked = np.unique(np.rint(steps.select("x", "y").to_numpy()), axis=0)
         walk = np.array([p for p in walked if inside(*p)])
-        outside = np.array([not inside(x, y) for x, y in cells])
     else:
         grid = floor.walked(steps, w, h)
         walk = (
@@ -177,28 +175,53 @@ def on_floor(points, steps, bounds, drawing=None):
         )
         ix, iy = np.floor(walk).astype(int).T
         walk = walk[grid[iy, ix]]
-        outside = np.array(
-            [not (0 <= x < w and 0 <= y < h and grid[y, x]) for x, y in np.floor(points).astype(int)]
-        )
     if not len(walk):
         return None
-    nearest = cKDTree(walk).query(points[outside])[1]
-    cells[outside] = np.rint(walk[nearest])
-    return cells
+    tree = cKDTree(walk)
+
+    def move(points):
+        cells = np.rint(points).astype(int)
+        if drawing:
+            outside = np.array([not inside(x, y) for x, y in cells], bool)
+        else:
+            squares = np.floor(points).astype(int)
+            outside = np.array([not (0 <= x < w and 0 <= y < h and grid[y, x]) for x, y in squares], bool)
+        cells[outside] = np.rint(walk[tree.query(points[outside])[1]])
+        return cells
+
+    return move
 
 
-def estimates(casts, models, bounds, walks, drawn):
-    out = []
-    uses = eligible(casts).filter(pl.col("ability").is_in(list(models)))
-    for (board,), rows in uses.group_by("map", maintain_order=True):
+def walked_floors(bounds, walks, drawn=None):
+    out = {}
+    for board, box in bounds.items():
         steps = walks.filter(pl.col("map") == board).select("player_id", "x", "y").collect()
-        points = np.empty((len(rows), 2))
-        for (ability,), group in rows.with_row_index("_row").group_by("ability"):
-            points[group["_row"].to_numpy()] = models[ability].predict(group)
-        cells = on_floor(points, steps, bounds[board], (drawn or {}).get(board))
-        if cells is not None:
-            out.append(rows.with_columns(x=pl.Series(cells[:, 0]), y=pl.Series(cells[:, 1])))
-    return pl.concat(out).sort("cast") if out else uses.head(0)
+        move = settle(steps, box, (drawn or {}).get(board)) if len(steps) else None
+        if move:
+            out[board] = move
+    return out
+
+
+def spots(model, rows, floors, shuffle=False):
+    """The places the page draws. The ring is checked on these, never on a point that moves later."""
+    points, boards = model.predict(rows, shuffle), rows["map"].to_numpy()
+    for board in set(boards):
+        points[boards == board] = floors[board](points[boards == board])
+    return points
+
+
+def errors(model, rows, floors, shuffle=False):
+    actual = rows.select("vx", "vy").to_numpy()
+    return np.linalg.norm(actual - spots(model, rows, floors, shuffle), axis=1)
+
+
+def estimates(casts, models, floors):
+    uses = eligible(casts).filter(pl.col("ability").is_in(list(models)), pl.col("map").is_in(list(floors)))
+    out = []
+    for (ability,), rows in uses.group_by("ability", maintain_order=True):
+        x, y = spots(models[ability], rows, floors).astype(int).T
+        out.append(rows.with_columns(x=pl.Series(x), y=pl.Series(y)))
+    return pl.concat(out).sort("cast") if out else uses
 
 
 def places(t, c, base, ring):
@@ -210,15 +233,15 @@ def places(t, c, base, ring):
             break
         rows = c["row"][indices]
         xy = np.column_stack((c["x"][indices], c["y"][indices]))
-        best = []
+        best, centre = [], 0
         for i, group in enumerate(cKDTree(xy).query_ball_point(xy, ring)):
             hit = np.unique(rows[group])
             if len(hit) > len(best) and len(hit) >= 3 and len(np.unique(t.match[hit])) >= 2:
                 best = hit
-                centre = xy[i]
+                centre = i
         if not len(best):
             break
-        out.append({"at": point(centre), "count": habits._count(t, best, base).out()})
+        out.append({"at": point(xy[centre]), "count": habits._count(t, best, base).out()})
         available[best] = False
     return out
 
@@ -286,9 +309,10 @@ def nearby(predicted, throws, radii):
 
 
 def build(raw, casts, rounds, bounds, walks, by_side, bases, throws, drawn=None):
-    tests, models = check(link(casts, raw["damage"], bounds), casts)
+    floors = walked_floors(bounds, walks, drawn)
+    tests, models = check(link(casts, raw["damage"], bounds), casts, floors)
     radii = {t["ability"]: t["ring"] for t in tests if t["passed"]}
-    predicted = estimates(casts, models, bounds, walks, drawn)
+    predicted = estimates(casts, models, floors)
     return {
         "tests": tests,
         "looks": looks(predicted, rounds, by_side, bases, radii),

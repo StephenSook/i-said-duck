@@ -298,7 +298,8 @@ def main() -> int:
             "lastMatch": last_matches(
                 rounds, (c for cases, _, _ in by_side.values() for c in cases), load.known_starts(raw)
             ),
-            "scored": held_back(by_side["defence"][0]),
+            "scored": held_back(by_side["defence"][0])
+            | {"print": None if sample else fit.same_score(casts, rounds, out)},
             "tried": looked,
             "abilities": abilities,
             "answeredByOthers": answered,

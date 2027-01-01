@@ -13,6 +13,8 @@ import landing
 import load
 import made_up
 
+FLAT = dict.fromkeys(made_up.MAPS, np.rint)  # Every place is walked.
+
 
 def test_planted_distances_and_random_aims():
     sample = made_up.read_season()
@@ -20,7 +22,7 @@ def test_planted_distances_and_random_aims():
     casts, _ = sample.loaded()
     bounds = dict.fromkeys(made_up.MAPS, made_up.BOX)
     hits = landing.link(casts, tables["damage"], bounds)
-    tests, models = landing.check(hits, casts)
+    tests, models = landing.check(hits, casts, FLAT)
     assert len(tests) == 11
     assert list(models) == ["nanoswarm"]
     nano = next(t for t in tests if t["ability"] == "nanoswarm")
@@ -33,7 +35,7 @@ def test_planted_distances_and_random_aims():
     assert models["nanoswarm"].distance(np.arctan([-0.5, 0.5])) == pytest.approx([10, 22])
     angle = np.random.default_rng(1).uniform(-np.pi, np.pi, len(hits))
     random = hits.with_columns(aim_x=pl.Series(np.cos(angle)), aim_y=pl.Series(np.sin(angle)))
-    failed, models = landing.check(random, casts)
+    failed, models = landing.check(random, casts, FLAT)
     assert not models
     assert all(t["reason"] for t in failed)
 
@@ -137,7 +139,7 @@ def test_off_floor_goes_to_the_nearest_walk():
             "y": [2.8] * 6,
         }
     )
-    cells = landing.on_floor(np.array([[-2, 3], [40, 8]]), steps, made_up.BOX)
+    cells = landing.settle(steps, made_up.BOX)(np.array([[-2, 3], [40, 8]]))
     assert cells.tolist() == [[2, 3], [11, 3]]
 
 
@@ -164,11 +166,31 @@ def test_a_series_without_a_usable_throw_does_not_move_the_newest_part():
     sample = made_up.read_season()
     casts, _ = sample.loaded()
     hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
-    tests, _ = landing.check(hits, casts)
+    tests, _ = landing.check(hits, casts, FLAT)
     last = casts["occurred_at"].max()
     empty = casts.head(40).with_columns(
         series_id=pl.Series([f"empty {i}" for i in range(40)]),
         ability=pl.lit("trapwire"),
         occurred_at=pl.lit(last + timedelta(days=9)),
     )
-    assert landing.check(hits, pl.concat([casts, empty.cast(casts.schema)]))[0] == tests
+    assert landing.check(hits, pl.concat([casts, empty.cast(casts.schema)]), FLAT)[0] == tests
+
+
+def test_the_ring_is_checked_where_the_page_draws_it():
+    sample = made_up.read_season()
+    casts, _ = sample.loaded()
+    hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
+    assert landing.check(hits, casts, FLAT)[1]
+    # Moving every estimate 40 m breaks the same aim, so the check must see the move.
+    moved = dict.fromkeys(made_up.MAPS, lambda p: np.rint(p) + 40)
+    tests, models = landing.check(hits, casts, moved)
+    assert not models
+    assert not any(t["passed"] for t in tests)
+    casts = casts.with_row_index("cast")
+    drawn = landing.estimates(casts, landing.check(hits, casts, FLAT)[1], moved)
+    flat = landing.estimates(casts, landing.check(hits, casts, FLAT)[1], FLAT)
+    assert (drawn["x"] - flat["x"]).unique().to_list() == [40]
+    # A map without a walked floor has no ring, and its throws are not counted.
+    some = {k: v for k, v in FLAT.items() if k != hits.sort("occurred_at")["map"][-1]}
+    fewer = landing.check(hits, casts, some)[0]
+    assert sum(t["casts"] for t in fewer) < sum(t["casts"] for t in landing.check(hits, casts, FLAT)[0])

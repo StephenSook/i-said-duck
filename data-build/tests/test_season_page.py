@@ -569,17 +569,18 @@ def test_the_model_score_reaches_the_page_as_cases_and_never_from_a_made_up_seas
     call(copy, capsys, success=True)
     assert "methods" not in read(copy / "output/season/habits.json")["tests"]
     used = {"from": "2030-01-02", "to": "2030-03-04"}
-    tried = {"scored": used | {"cases": 20}}
+    tried = {"scored": used | {"cases": 20, "print": "one"}}
+    scored["print"] = "one"
     count = {"from": "2030-01-01", "to": "2030-02-01"}
     kept = [{"id": "a", "state": "alive", "later": count}]
     assert page.season_tests(kept, tried, False, True, scored)["methods"] == used | {
-        "countedBy": "fit.py", "total": 20, "simple": -1.23, "raw": -1.23, "model": -1.23,
+        "countedBy": "fit.py", "total": 20, "simple": -1.234, "raw": -1.234, "model": -1.234,
         "inside": {"simple": 15, "raw": 12, "model": 17},
         "habits": {"total": 10, "inside": {"simple": 7, "raw": 5, "model": 8}},
     }  # fmt: skip
     assert "methods" not in page.season_tests(kept, tried, False, False, scored)
-    with pytest.raises(page.Stop, match="Score the model again"):
-        page.season_tests(kept, {"scored": used | {"cases": 21}}, False, True, scored)
+    with pytest.raises(page.Stop, match="Count again"):
+        page.season_tests(kept, {"scored": used | {"cases": 20, "print": "other"}}, False, True, scored)
 
 
 def test_an_approved_pair_cannot_override_the_roster_check(copy, capsys):

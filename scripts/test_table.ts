@@ -7,6 +7,7 @@ const fields = (value: unknown): Fields =>
 const count = (n: unknown, total: number): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= total
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
+const short = (n: number) => Number(n.toFixed(2))
 const date = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
   && new Date(s).toISOString().startsWith(s)
@@ -94,7 +95,7 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
         `Each method gave a range for the later rounds. Of ${total} defence cases, the real count fell inside ${all.model} times for our model, ${all.simple} for the simple count and ${all.raw} for the plain rate. We aimed for 9 in 10. On the ${some.total} habits alone: ${few.model}, ${few.simple} and ${few.raw}.`]
     }
     return [simple > best ? 'Yes, it scored highest' : simple === best ? 'It tied for first' : 'No, it lost',
-      `${total} cases. Simple ${simple}, plain ${raw}, model ${model}.`]
+      `${total} cases. Simple ${short(simple)}, plain ${short(raw)}, model ${short(model)}.`]
   }, PRIVATE)
   const why = 'Rounds in one match are linked, so counting them separately makes luck look less likely than it is.'
   row('Could it be luck?', '', tests.luck, ({ round, team, match }, total) => {

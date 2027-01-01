@@ -226,7 +226,9 @@ def season_tests(kept, tried, sample, dates, scored=None):
     if dates and scored:
         # The score covers every tested defence case, so its dates are theirs, not the listed teams'.
         cases = tried["scored"]
-        need(cases["cases"] == scored["all"]["cases"], "Score the model again. The cases have changed.")
+        need(
+            cases.get("print") == scored["print"], "Count again. This score is not the one the count checked."
+        )
         held = {
             part: {m: round(scored[part][m]["inside its 90% range"] * scored[part]["cases"]) for m in METHODS}
             for part in ("all", "habits")
@@ -236,7 +238,7 @@ def season_tests(kept, tried, sample, dates, scored=None):
             "to": cases["to"],
             "countedBy": "fit.py",
             "total": scored["all"]["cases"],
-            **{m: round(scored["all"][m]["score"], 2) for m in METHODS},
+            **{m: round(scored["all"][m]["score"], 6) for m in METHODS},
             "inside": held["all"],
             "habits": {"total": scored["habits"]["cases"], "inside": held["habits"]},
         }
@@ -632,6 +634,8 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
         season["lastMatch"] = last_matches(kept, data["tried"]["lastMatch"], rules["events"])
     path = folder / "model" / "score.json"
     scored = read(path, "model/score.json") if path.exists() and not sample else None
+    if scored:
+        scored["print"] = sha256(path.read_bytes()).hexdigest()
     season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"], scored)
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own

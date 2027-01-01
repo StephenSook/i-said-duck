@@ -273,6 +273,27 @@ def with_model_ranges(found: list[dict], casts, rounds, out: Path) -> tuple[list
     return [h | {"range": ranges[h["id"]]} for h in found], "model"
 
 
+def same_score(casts, rounds, out: Path) -> str | None:
+    """The print of score.json while today's matches still give that score. Otherwise the build stops."""
+    path = out / "model" / "score.json"
+    if not path.exists():
+        return None
+    scored, kept = json.loads(path.read_text()), np.load(out / "model" / "draws.npz")
+    d = gather(casts, rounds)
+
+    def numbers(result):
+        parts = [result[part] for part in ("all", "habits")]
+        scores = [part[m] for part in parts for m in ("raw", "simple", "model")]
+        return [p["cases"] for p in parts] + [s[k] for s in scores for k in ("score", "inside its 90% range")]
+
+    # Any later round that changed moves these numbers, even when the number of cases stays.
+    if kept["mu"].shape[1] != len(d.cases) or not np.allclose(
+        numbers(score(d, kept["mu"], kept["phi"])), numbers(scored), rtol=1e-9, atol=0
+    ):
+        raise ValueError("The score is for other matches. Score again, or take the model folder away.")
+    return sha256(path.read_bytes()).hexdigest()
+
+
 def main(words: list[str]) -> int:
     if words not in (["early"], ["score"]):
         print(__doc__)
