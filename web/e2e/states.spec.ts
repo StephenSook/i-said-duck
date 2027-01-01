@@ -184,7 +184,11 @@ test.describe('double press', () => {
       await press(page, 'Draw what you would do')
       await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
       await page.waitForLoadState('networkidle')
-      if (without === 'a connection') await context.setOffline(true)
+      if (without === 'a connection') {
+        // The other maps load last, a moment after the network first looks idle.
+        await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => /OtherMaps-.*\.js/.test(r.name) && (r as PerformanceResourceTiming).responseEnd > 0))
+        await context.setOffline(true)
+      }
       await press(page, 'Stay here')
       await lock(page).click()
       await press(page, 'Show it with 1 of 5')
