@@ -45,14 +45,14 @@ export function Privacy() {
         <h2 className="m-0 text-2xl leading-tight font-black">Phone apps</h2>
         <p className="m-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Expired saves clear on reading.</p>
         <p className="m-0">Android keeps links and seat keys for up to four live rooms, and coach keys, for 24 hours after their last save.</p>
-        <p className="m-0">On iPhone and iPad, seat keys have no time limit. Coach keys go when you finish, or 24 hours after an unanswered save. "Forget rooms" clears live keys, codes and links.</p>
+        <p className="m-0">On iPhone and iPad, seat keys have no time limit. Finished, unsaved rooms stay listed with their coach key for up to 24 hours from opening. Coach keys expire 24 hours after an unanswered save. "Forget rooms" clears live keys, codes and links.</p>
         <p className="m-0">Offline rooms use Bluetooth. Your camera reads cards and codes. Dictation uses the microphone. Neither saves recordings. The room file and its key stay until you leave.</p>
         <h3 className="mt-4 mb-0 text-xl leading-tight font-black">Sharing</h3>
         <ul className="m-0 grid list-none gap-3 p-0">
-          <li>Anyone who sees your widget can read your last finished line. On iPhone, press "Clear the widget".</li>
-          <li>Optional lock screen updates show totals. They never show your words or arrows.</li>
-          <li>Android writes player links to NFC tags. Anyone with that tag can use the link.</li>
-          <li>iPhone and iPad backups may include practice and live drafts. Android backups never do.</li>
+          <li>Anyone can read your widget's last line. Android updates it only for solo and nearby cards. On iPhone, press "Clear the widget".</li>
+          <li>Lock screens can show totals. They never show your words or arrows.</li>
+          <li>Anyone can use player links Android writes to NFC tags.</li>
+          <li>iPhone and iPad backups may include practice and live drafts. Android excludes them.</li>
         </ul>
         <p className="mt-4 mb-0">{!voice && 'Questions? '}<a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>
       </div>

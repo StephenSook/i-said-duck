@@ -343,10 +343,10 @@ fun About(onClose: () -> Unit) {
     val notice = remember { riotNotice(context.shared("NOTICE.md")).orEmpty() }
     Page("About I Said Duck", Paint.paper, onAbout = null, footer = { MainButton("Close", onClick = onClose) }) {
         Title("I Said Duck")
-        Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
+        Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so the coach can compare the plans.")
         Section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
         Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
-        Section("Home screen", "This phone keeps the last line of your finished coach card for the widget. The next card replaces it.")
+        Section("Home screen", "Only solo and nearby cards update the widget. It shows the last line. A live coach card leaves it unchanged.")
         Section("Room with no internet", "Bluetooth links the phones. This phone keeps the final card with your saved room until you leave it. On older phones, Android asks for location to find the room.")
         Text("With room alerts on, Bluetooth can stay connected while the screen is locked.")
         Text("Scan a code or paste it. The app reads camera frames in memory and does not save them.")

@@ -34,7 +34,7 @@ for (const { heading, text, command } of [
   },
   {
     heading: 'Is this habit real?',
-    text: '1 of 3 made-up habits still held in later matches, May 10, 2030 to Jun 10, 2030.',
+    text: '1 of 3 made-up Pondside habits still held in later matches, May 10, 2030 to Jun 10, 2030.',
     command: 'pnpm -s habits:count',
   },
   {

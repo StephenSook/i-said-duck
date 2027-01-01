@@ -9,6 +9,21 @@ const kit = '../Packages/DuckKit/Sources/DuckKit/'
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const web = read('../../../web/src/local/room.ts')
 
+test('release notes explain how to keep and delete a session', () => {
+  const release = read('../../../docs/APP-RELEASE.md')
+  assert.ok(/24 hours after.*opens.*Save for someone new.*until.*Delete this session/.test(release))
+})
+
+test('both About pages say what the coach can compare', () => {
+  for (const file of ['../App/Screens/About.swift', app + 'screens/LastPages.kt']) {
+    assert.ok(read(file).includes('so the coach can compare the plans.'), file)
+  }
+})
+
+test('Android names the cards that update the widget', () => {
+  assert.ok(read(app + 'screens/LastPages.kt').includes('Only solo and nearby cards update the widget.'))
+})
+
 const coachRead = read('../../../web/src/reveal/CoachRead.tsx')
 for (const [phone, live, form, words] of [
   ['iPhone', '../App/Screens/LiveRoom.swift', '../App/Screens/Reveal.swift', kit + 'Words.swift'],

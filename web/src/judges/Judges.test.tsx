@@ -116,7 +116,10 @@ it('the category links open the promised views of the made-up season', async () 
 it('shows who ran the made-up leak checks and both dated counts in a small table', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect(html).toContain('The same agent chose the leaks and ran them.')
-  expect(html).toContain('pnpm leaks:plant')
+  expect(html).toContain('first 30 planted privacy faults')
+  const command = html.match(/<code>pnpm leaks:plant<\/code> runs all \d+ planted faults/)?.[0]
+  expect(command).toBeDefined()
+  expect(readFileSync('AI_SHOWCASE.md', 'utf8')).toContain(command!.replace(/<\/?code>/g, '`'))
   expect(html).toContain('We fixed the checks, not the product.')
   expect(html.match(/December 28, 2026/g)).toHaveLength(2)
   for (const count of ['9 of 20', '8 of 10', '17 of 30', '20 of 20', '10 of 10', '30 of 30']) {
