@@ -93,6 +93,16 @@ def last_matches(rounds, cases, starts=None):
     return out
 
 
+def held_back(cases):
+    """The later matches that fit.py scores: how many defence cases, and their dates."""
+    later = [c.later for c in cases]
+    return {
+        "cases": len(later),
+        "from": str(min((c.start for c in later), default="")),
+        "to": str(max((c.end for c in later), default="")),
+    }
+
+
 def evidence(casts, rounds, found, comparisons, dropped, by_side):
     common, flags, shuffled, spots, fresh = [], {}, [], {}, []
     picks = []
@@ -273,6 +283,7 @@ def main() -> int:
             "lastMatch": last_matches(
                 rounds, (c for cases, _, _ in by_side.values() for c in cases), load.known_starts(raw)
             ),
+            "scored": held_back(by_side["defence"][0]),
             "tried": looked,
             "abilities": abilities,
             "answeredByOthers": answered,

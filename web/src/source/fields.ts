@@ -104,11 +104,16 @@ const seconds = number(Number.MIN_VALUE, Number.MAX_VALUE)
 const agreement = (people: number): Check => v => object(v) && Number(v.agreements) <= Number(v.pairs)
   && fields({ ...tested, agreements: n, pairs: integer(1), people: integer(people) })(v)
 const heldOnly = fields({ ...span, held: n })
+/** In how many cases the later count fell inside each method's range. */
+const inside = fields({ simple: n, raw: n, model: n })
+const within = (v: unknown, total: unknown) => object(v) && Object.values(v).every(k => Number(k) <= Number(total))
 const breakdown = fields({ ...span, from: countDay, to: countDay, held: n, faded: n, unclear: n })
+const short = fields({ ...span, simple: score, raw: score, model: score })
+const whole = fields({ ...span, simple: score, raw: score, model: score, inside, habits: fields({ total: integer(1), inside }) })
 const results: Record<string, Check> = {
   habits: v => heldOnly(v) || (object(v) && breakdown(v) && !!v.from === !!v.to
     && Number(v.held) + Number(v.faded) + Number(v.unclear) === v.total),
-  methods: fields({ ...span, simple: score, raw: score, model: score }),
+  methods: v => short(v) || (object(v) && whole(v) && within(v.inside, v.total) && object(v.habits) && within(v.habits.inside, v.habits.total)),
   luck: fields({ ...span, round: n, team: n, match: n }),
   doorway: fields({ ...span, advice: n, metres: one(1, 2, 4) }),
   arrows: fields({ ...span, agreed: n, target: integer(1) }),
