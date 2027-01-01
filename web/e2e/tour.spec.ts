@@ -217,8 +217,12 @@ test('an open round needs permission and survives the tour', async ({ page }) =>
   await page.goto('/#tour')
   await play(page, 500)
   await expect(control(page, 'Start tour')).toBeVisible()
+  // The page below is locked until she answers, so it must look locked.
+  const round = page.locator('.tour-round')
+  await expect(round).toHaveCSS('opacity', '0.5')
   await control(page, 'Start tour').click()
   await expect(control(page, 'Pause')).toBeVisible()
+  await expect(round).toHaveCSS('opacity', '1')
   await play(page, 74_000)
   await card(page)
   expect(await storage(page)).toEqual(before)
