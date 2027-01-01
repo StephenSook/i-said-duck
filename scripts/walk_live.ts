@@ -245,7 +245,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
         // Saving the room and deleting it again is what removes the room.
         ['session', async () => { if (six !== false) await session() }, () => skipped() || [cleanup, left()].filter(Boolean).join(' ')],
       ] satisfies Part[] : []),
-      ['requests', async () => { if (unexpected || rooms !== 1 || sessions !== Number(six)) throw Error() }],
+      ['requests', async () => { if (unexpected || rooms !== Number(mode === '--robot') || sessions !== Number(six)) throw Error() }],
     ])
   }
   return runParts([
