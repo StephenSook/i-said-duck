@@ -7,7 +7,7 @@ test('a landing stays in the link and waits for the later matches', async ({ pag
   const button = page.getByRole('button', { name: 'Where it lands' })
   await expect(page.locator('[data-early]')).toBeVisible()
   await expect(button).toHaveCount(0)
-  await page.getByRole('button', { name: 'Open the later match', exact: true }).click()
+  await page.getByRole('region', { name: 'The habit' }).getByRole('button', { name: 'Open the later match' }).click()
   await expect(button).toHaveAttribute('aria-pressed', 'false')
   await button.press('Space')
   await expect(page).toHaveURL(/landing=1/)

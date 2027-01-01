@@ -254,20 +254,30 @@ def looks(predicted, rounds, by_side, bases, radii):
 
 
 def nearby(predicted, throws, radii):
-    xy = {i: (x, y) for i, x, y in predicted.select("cast", "x", "y").iter_rows()}
+    """A ring needs 3 rounds in 2 matches, as every other place on the map does."""
+    rows = {r["cast"]: r for r in predicted.select("cast", *load.ROUND, "x", "y").iter_rows(named=True)}
     out = []
     for key, ids in sorted(throws.items()):
-        points = [xy[i] for i in ids if i in xy]
-        if len(points) < 3:
+        uses = [rows[i] for i in ids if i in rows]
+        if len(uses) < 3:
             continue
-        counts = cKDTree(points).query_ball_point(points, radii[key[1]], return_length=True)
-        best = int(counts.argmax())
+        points = [(u["x"], u["y"]) for u in uses]
+        played = [tuple(u[k] for k in load.ROUND) for u in uses]
+        matches = [tuple(u[k] for k in load.MATCH) for u in uses]
+        groups = [
+            (len(g), i)
+            for i, g in enumerate(cKDTree(points).query_ball_point(points, radii[key[1]]))
+            if len({played[j] for j in g}) >= 3 and len({matches[j] for j in g}) >= 2
+        ]
+        if not groups:
+            continue
+        hits, best = max(groups, key=lambda g: (g[0], -g[1]))
         out.append(
             {
                 **dict(zip(ANSWER, key, strict=True)),
                 "at": point(points[best]),
-                "hits": int(counts[best]),
-                "throws": len(points),
+                "hits": hits,
+                "throws": len(uses),
             }
         )
     return out

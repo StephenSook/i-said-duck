@@ -65,7 +65,7 @@ test('reject private fields, failed tests, impossible counts and points outside 
   for (const [target, change] of [[look, { team: 'Unknown' }], [look, { map: 'Missing' }],
     [place, { at: { x: 999, y: 1 } }], [place.count, { hits: 2 }], [place.count, { rounds: 999 }],
     [t, { passed: false, reason: 'aim' }], [t, { from: '' }], [t, { held: 0 }], [t, { ring: 16 }],
-    [l.answers[0]!, { habitId: 'unknown' }], [l.answers[0]!, { throws: 2 }], [l.answers[0]!, { hits: 99999 }]] as const) {
+    [l.answers[0]!, { habitId: 'unknown' }], [l.answers[0]!, { throws: 2 }], [l.answers[0]!, { hits: 2 }], [l.answers[0]!, { hits: 99999 }]] as const) {
     const copy = { ...target }
     Object.assign(target, change)
     expect(() => seasonOf(docs)).toThrow()

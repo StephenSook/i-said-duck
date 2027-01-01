@@ -156,7 +156,7 @@ const landingTest = fields<LandingTest>({
 const landings = fields<Landings>({
   tests: list(landingTest, throws.length, throws.length),
   looks: list(fields({ ...team, ability: text, part: one('early', 'later'), places: list(fields({ at: metre, count }), 1, 3) })),
-  answers: list(fields({ habitId: id, ...ability, window: one('buy', 's0to20', 's20to40', 'after'), at: metre, hits: integer(1), throws: integer(3) })),
+  answers: list(fields({ habitId: id, ...ability, window: one('buy', 's0to20', 's20to40', 'after'), at: metre, hits: integer(3), throws: integer(3) })),
 })
 const repeat = { moreThanChance: flag, small: verdict, large: verdict, earlier: verdict }
 const stand = fields<Stand>({

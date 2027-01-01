@@ -139,3 +139,22 @@ def test_off_floor_goes_to_the_nearest_walk():
     )
     cells = landing.on_floor(np.array([[-2, 3], [40, 8]]), steps, made_up.BOX)
     assert cells.tolist() == [[2, 3], [11, 3]]
+
+
+def test_nearby_ring_needs_three_rounds_in_two_matches():
+    def found(rounds):
+        rows = [
+            {"cast": i, "series_id": s, "session": 1, "game_id": 1, "round_number": r, "x": x, "y": 0}
+            for i, (s, r, x) in enumerate(rounds)
+        ]
+        key = ("habit", "nanoswarm", "killjoy", "s0to20")
+        return landing.nearby(pl.DataFrame(rows), {key: list(range(len(rows)))}, {"nanoswarm": 5})
+
+    assert not found([("a", 1, 0), ("b", 1, 50), ("b", 2, 90)])
+    assert not found([("a", 1, 0), ("a", 1, 1), ("b", 1, 2)])
+    assert not found([("a", 1, 0), ("a", 2, 1), ("a", 3, 2)])
+    (kept,) = found([("a", 1, 0), ("a", 1, 1), ("a", 2, 2), ("b", 1, 3), ("b", 2, 60)])
+    assert (kept["hits"], kept["throws"]) == (4, 5)
+    # A tight pile in one match must not hide the ring that two matches share.
+    (kept,) = found([("a", r, 0) for r in range(1, 6)] + [("a", 9, 40), ("b", 1, 41), ("b", 2, 42)])
+    assert kept["at"]["x"] in (40, 41, 42)
