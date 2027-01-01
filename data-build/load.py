@@ -143,6 +143,16 @@ def balance(rows: dict, kind: str, before: int, kept: int, lost: int) -> None:
     rows[kind] = {"in": before, "kept": kept, "left out": lost}
 
 
+def known_starts(t: dict[str, pl.DataFrame]) -> dict[tuple, object]:
+    """When each team last played each map, before any match or round is dropped."""
+    # A map has its own started_at. Rounds carry the start of the match, so compare that one.
+    starts = t["series"].select(*MATCH, pl.col("started_at").alias("match_start"))
+    games = t["maps"].join(starts, on=MATCH, how="left", validate="m:1")
+    both = [games.select(pl.col(f"team{n}_id").alias("team_id"), "map", "match_start") for n in (1, 2)]
+    newest = pl.concat(both).group_by("team_id", "map").agg(pl.col("match_start").max())
+    return {(team, board): start for team, board, start in newest.iter_rows()}
+
+
 def team_rounds(t: dict[str, pl.DataFrame], *, rows=None) -> tuple[pl.DataFrame, Counter]:
     """One row for each team in each round, with its line-up. Bad rounds are dropped and counted."""
     dropped = Counter()
@@ -189,7 +199,8 @@ def team_rounds(t: dict[str, pl.DataFrame], *, rows=None) -> tuple[pl.DataFrame,
                 pl.col(f"{theirs}_id").alias("opponent_id"),
                 pl.col(f"{mine}_loadout").alias("loadout"),
                 pl.col(f"{theirs}_loadout").alias("their_loadout"),
-                (pl.col("winner_id") == pl.col(f"{mine}_id")).alias("won"),
+                pl.when(pl.col("winner_id") == team).then(True)
+                .when(pl.col("winner_id") == pl.col(f"{theirs}_id")).then(False).alias("won"),
             )
         )  # fmt: skip
     every = pl.concat(sides).sort("match_start", *ROUND, "side")

@@ -6,7 +6,8 @@ import { FeelLine, Paths } from './Paths.tsx'
 import { ourTurret, attack } from '../us.ts'
 import { TableView } from '../table/TableView.tsx'
 import type { Shown } from '@duck/contracts'
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { availableClips } from '../source/clipSource.ts'
 import { Crowd, Five } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { answerSource } from '../ui/source.ts'
@@ -26,6 +27,7 @@ import { plansOf, type Plan } from './plans.ts'
 import { and, coachCredit, ourLine, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut, wordLines } from './say.ts'
 
 export { Picture } from './Picture.tsx'
+const WhatHappened = lazy(() => import('./WhatHappened.tsx'))
 
 // Dots, then every arrow at once, then a pause so eyes can compare, then the spot, then one sentence.
 export const AT = { dots: 0.3, arrows: 0.45, drawn: 1.05, spot: 1.65, words: 2.1, next: 2.4 }
@@ -58,11 +60,13 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
   const us = shown.habit.id === ourTurret
   const [table, showTable] = useState(false)
   const [at, setAt] = useState(shown.entryAt)
-  const [side, setSide] = useState<'' | 'replay' | 'stood'>('')
+  const [side, setSide] = useState<'' | 'replay' | 'stood' | 'after'>('')
+  const recording = !moving && !live && !big && !mine && !group && shown.answers.length === 5 &&
+    availableClips(shown.scene.madeUp)?.after?.includes(shown.scene.id)
   const map = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (side && map.current && document.documentElement.hasAttribute('data-keyboard')) {
+    if (side && side !== 'after' && map.current && document.documentElement.hasAttribute('data-keyboard')) {
       introduce(map.current, side === 'replay' ? 'input' : '[data-stood-note]')
     }
   }, [side])
@@ -100,6 +104,9 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
         <div className="reveal-map result-options" aria-label={phone ? 'Coach screen' : undefined} data-viewer={phone ? 'coach' : undefined}>
           {phone && <b>Coach</b>}
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} visitor={phone ? null : visitor} />
+            : side === 'after' && recording ? <Suspense fallback={<p role="status">Getting the recording.</p>}>
+              <WhatHappened key={shown.scene.id} world={world} shown={shown} still={still} />
+            </Suspense>
             : <WhatIf shown={shown} world={world} coach={!big && !mine && !!action} ready={!moving && !side}>
               <div aria-hidden="true"><Picture world={world} shown={shown} places={places} {...timing} visitor={phone ? null : visitor} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>
             </WhatIf>}
@@ -158,6 +165,9 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
             <div ref={controls} className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>
               <button type="button" className={action ? 'toggle' : 'button'} aria-pressed={side === 'replay'} onClick={() => look(side === 'replay' ? '' : 'replay')}>{side === 'replay' ? 'Show all arrows' : 'Play it back'}</button>
               <button type="button" className="toggle" aria-pressed={side === 'stood'} onClick={() => look(side === 'stood' ? '' : 'stood')}>{us ? 'Where our defender stood' : 'Where the player stood'}</button>
+              {recording && <button type="button" className="toggle" aria-pressed={side === 'after'} onClick={() => look(side === 'after' ? '' : 'after')}>
+                {shown.scene.madeUp ? 'What happened in this round' : 'What they really did'}
+              </button>}
             </div>
           </div>
         </div>

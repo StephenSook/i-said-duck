@@ -285,12 +285,18 @@ public enum ServerMsg: Decodable, Sendable {
         }
     }
 
-    public struct Place: Decodable, Sendable { public let seat: Seat; public let joined: Bool; let code: String? }
+    public struct Place: Decodable, Sendable, CustomStringConvertible {
+        public let seat: Seat
+        public let joined: Bool
+        let code: String?
+        public var description: String { "Seat \(seat.rawValue)" }
+    }
     public struct LastCard: Decodable, Sendable {
         public let who, withWhat, when, skipIf: String
         public let leftOpen: Bool
         public let early, later, others: Count
         public internal(set) var feelLine: String?
+        public internal(set) var doneMeans: String?
         private enum CodingKeys: CodingKey { case who, withWhat, when, skipIf, leftOpen, early, later, others }
 
         var plan: LastLine { LastLine(who: who, withWhat: withWhat, when: when, skipIf: skipIf, leftOpen: leftOpen) }

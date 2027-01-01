@@ -1,4 +1,5 @@
 import DuckKit
+import NearbyKit
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -143,6 +144,8 @@ struct CardPage: View {
     private let seat: Seat?
     private let nearby: Bool
     private var mine: String?
+    @Environment(\.nearbyBar) private var nearbyBar
+    @State private var confirmingClose = false
     @Environment(\.dismiss) private var dismiss
 
     init(card: Card, world: World) {
@@ -174,7 +177,7 @@ struct CardPage: View {
                     if nearby { Text(card.title).font(.strong) }
                 }
                 Text(card.text).font(.quote)
-                ForEach(card.caption, id: \.self) { Text($0) }
+                ForEach(card.caption, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) }
                 Text(Sentences.counts).font(.strong).accessibilityAddTraits(.isHeader)
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
@@ -207,7 +210,16 @@ struct CardPage: View {
 
     @ViewBuilder private var actions: some View {
         if nearby {
-            if mine == nil { Button("Done") { dismiss() } }
+            if mine == nil {
+                Button("Done") {
+                    if nearbyBar?.desk?.shouldConfirmClose == true { confirmingClose = true }
+                    else { dismiss() }
+                }
+                .alert("Some phones do not have the last line yet.", isPresented: $confirmingClose) {
+                    Button("Keep open", role: .cancel) {}
+                    Button("Close anyway", role: .destructive) { dismiss() }
+                }
+            }
         } else {
             Button("Start again") { game.startAgain() }
             if let next = game.room.nextPractice(in: game.content) {

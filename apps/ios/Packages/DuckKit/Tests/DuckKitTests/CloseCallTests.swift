@@ -35,7 +35,9 @@ import Testing
         #expect(now.result == .uncertain)
         #expect(now.suggestedLine.who.isEmpty)
         #expect(!now.suggestedLine.leftOpen)
-        #expect(TableWords.window(TableModel(content: content, shown: now)).hasPrefix("Too close to call. "))
+        let table = TableModel(content: content, shown: now)
+        #expect(TableWords.window(table) == "Too close to call.")
+        #expect(TableWords.spoken(table, at: table.start, following: nil).contains("Too close to call"))
         #expect(now.goalLine == "A small wobble could change who reaches the spot in time. So we do not score it.")
         if goal == .oneClears {
             #expect(throws: Refusal.self) { try room.finish(line) }

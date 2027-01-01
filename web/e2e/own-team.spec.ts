@@ -3,6 +3,65 @@ import { files, habit } from '../src/habits/testing.ts'
 import { bothTeams } from '../src/habits/fake.ts'
 import { enter, fits } from './help.ts'
 
+test('Us opens both extra attack habits by keyboard and keeps the choice in Both', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?view=us')
+  const nav = page.getByRole('navigation', { name: 'More of our habits' })
+  const all = nav.locator('summary')
+  await expect(nav.getByRole('button')).toHaveText(['Trapwire, Courtyard, attack', 'Trapwire, Rooftops, attack'])
+  await expect(all).toHaveText('All our habits (2)')
+  await enter(all)
+  const extra = nav.locator('details button')
+  await expect(extra).toHaveText(['Cyber cage, Courtyard, attack', 'Nanoswarm, Courtyard, attack'])
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+  await enter(extra.first())
+  const own = page.locator('.hb-own')
+  await expect(own).toBeFocused()
+  await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '22')
+  await enter(nav.getByRole('button', { name: /Nanoswarm/ }))
+  await page.reload()
+  await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '23')
+  await enter(page.getByRole('button', { name: 'Both', exact: true }))
+  await expect(page.getByRole('region', { name: 'Both teams' })).toContainText('Us, Teapots on attack')
+  await page.goBack()
+  await page.getByLabel('Our team').selectOption('The Swans')
+  await expect(own).toContainText('Pondside')
+  await expect(own).not.toContainText('All our habits')
+})
+
+test('Did we change opens by keyboard and keeps our match date through a map switch and reload', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?view=us')
+  const summary = page.getByText('Did we change?', { exact: true })
+  const field = page.getByLabel('Match date', { exact: true })
+  await expect(summary).toBeVisible()
+  await expect(field).toBeHidden()
+  await enter(summary)
+  await expect(field.locator('option')).toHaveText(['Choose a date', ...[1, 2, 3, 4, 5].map(d => 'Mar ' + d + ', 2031')])
+  await field.focus()
+  await page.keyboard.type('Mar')
+  await expect(field).toHaveValue('2031-03-01')
+  await expect(page.getByText(/0 of 0 rounds before Mar 1, 2031.*Too few rounds to tell/)).toBeVisible()
+  await field.selectOption('2031-03-05')
+  await expect(field).toHaveValue('2031-03-05')
+  await expect(field).toBeFocused()
+  await enter(page.getByRole('button', { name: 'Later match', exact: true }))
+  expect(new URL(page.url()).searchParams.get('since')).toBe('2031-03-05')
+  await page.reload()
+  await expect(field).toHaveValue('2031-03-05')
+  await expect(page.getByText('30 of 48 rounds before Mar 5, 2031. 8 of 12 rounds since.')).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+  await page.getByLabel('Our team').selectOption('The Swans')
+  await expect(field).toBeHidden()
+  expect(new URL(page.url()).searchParams.has('since')).toBe(false)
+})
+
 test('Both opens from the example with two numbered pairs in the shipped season', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/habits')
@@ -143,10 +202,10 @@ test('a small sample that never did it still shows the other teams', async ({ pa
   await expect(own).toContainText(/Other teams: \d+ of \d+ rounds, .*20\d\d/)
 })
 
-test('only our four surest habits are reachable, each in one press', async ({ page }) => {
+test('our four surest habits are reachable in one press', async ({ page }) => {
   const season = files().season
   const habits = season.habits.filter(h => h.side === 'defence').map(h => ({ ...h, team: 'Teapots' }))
-  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, habits } }))
+  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, lastMatch: undefined, habits } }))
   await page.goto('/habits?view=us')
   const other = page.getByRole('navigation', { name: 'More of our habits' }).getByRole('button')
   await expect(other).toHaveText(['Spycam, Rooftops, defence', 'Trapwire, Courtyard, defence', 'Alarmbot, Rooftops, defence'])

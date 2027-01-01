@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 export type Plant = {
   id: string
-  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files' | 'walls' | 'sure or guessing' | 'teammate guess'
+  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files' | 'walls' | 'sure or guessing' | 'teammate guess' | 'new seat code'
   what: string
   /** [file, the text that is there once, what takes its place] */
   edits?: [file: string, find: string, put: string][]
@@ -270,4 +270,48 @@ export const PLANTS: Plant[] = [
     edits: [[rules, 'return update({ mateGuesses: [] }, {', 'return update({}, {'], [rules, 'card: { who, withWhat, when, skipIf, leftOpen, early, later, others } }', "card: { who: state.now.mateGuesses?.some((g) => g.draft) ? 'Seat 2' : who, withWhat, when, skipIf, leftOpen, early, later, others } }"]] },
   { id: 'TM17', where: 'teammate guess', what: 'A player who has not locked can guess',
     edits: [[rules, "if (!now.answers.some((a) => a.seat === seat)) return refuse('role', 'Lock your arrow first.', 'Then guess.')", "if (!now.answers.length) return refuse('role', 'Lock your arrow first.', 'Then guess.')"]] },
+
+  // A new code for a seat, and who is in on the page where the coach writes.
+  { id: 'NC1', where: 'new seat code', what: 'A player can make a new code for any seat',
+    edits: [[rules, "['pick', 'new-code', 'seal'", "['pick', 'seal'"]] },
+  { id: 'NC2', where: 'new seat code', what: 'The old code still opens the seat',
+    edits: [[rules, '{ ...s, joined: false, code: null }', '{ ...s, joined: false }'], [room, 'const seat = SEATS.find((s) => (keys.seats[s].code ??', 'const seat = SEATS.find((s) => keys.seats[s].code === msg.seatCode || (']] },
+  { id: 'NC3', where: 'new seat code', what: 'The key of the old phone still opens the seat',
+    edits: [[room, '[seat]: { token: null, proven: false, code }', '[seat]: { token: keys.seats[seat].token, proven: false, code }']] },
+  { id: 'NC4', where: 'new seat code', what: 'The line of the old phone stays open',
+    edits: [[room, '    this.sendOut(seat)\n    this.send(ws, {', '    this.send(ws, {']] },
+  { id: 'NC5', where: 'new seat code', what: 'An arrow that was on its way from the old phone still counts',
+    edits: [[room, '      old.serializeAttachment({ role: null, since: Date.now(), out: true } satisfies Badge)\n', '']] },
+  { id: 'NC6', where: 'new seat code', what: 'The closing line of the old phone can take the seat again with the new code',
+    edits: [[room, '    if (out) return\n', '    void out\n']] },
+  { id: 'NC7', where: 'new seat code', what: 'The new code works a second time',
+    edits: [[room, 'if (keys.seats[seat].token && (', 'if (!keys.seats[seat].code && keys.seats[seat].token && (']] },
+  { id: 'NC8', where: 'new seat code', what: 'A coach who asks again gets the same code again',
+    edits: [[room, 'const code = secret()\n', 'const code = keys.seats[seat].code ?? secret()\n']] },
+  { id: 'NC9', where: 'new seat code', what: 'A new code takes away the arrow that was locked in that seat',
+    edits: [[rules, 'return update(now.mateGuesses ? {', 'return update(1 ? { answers: now.answers.filter((a) => a.seat !== msg.seat) } : now.mateGuesses ? {']] },
+  { id: 'NC10', where: 'new seat code', what: 'The new code goes to every page of the coach',
+    edits: [[room, "this.send(ws, { type: 'new-code', seat, code })", "for (const page of new Set([ws, ...this.sockets(['coach'])])) this.send(page, { type: 'new-code', seat, code })"]] },
+  { id: 'NC11', where: 'new seat code', what: 'The new code is kept with the seats, so the coach\'s lobby holds it',
+    edits: [[room, 'this.save({ ...this.saved!, state, keys: { ...keys, seats: { ...keys.seats, [seat]: { token: null', 'this.save({ ...this.saved!, state: { ...state, seats: state.seats.map((s) => (s.seat === seat ? { ...s, code } : s)) }, keys: { ...keys, seats: { ...keys.seats, [seat]: { token: null']] },
+  { id: 'NC12', where: 'new seat code', what: 'The server writes the new code in its log',
+    edits: [[room, "    this.send(ws, { type: 'new-code', seat, code })", "    console.error(`new code ${code}`)\n    this.send(ws, { type: 'new-code', seat, code })"]] },
+  { id: 'NC13', where: 'new seat code', what: 'A phone that comes too late is refused, and the refusal holds the new code',
+    edits: [[room, "why: 'This seat is taken.', fix: 'Ask the coach for another code.'", "why: 'This seat is taken.', fix: `Ask the coach for another code than ${keys.seats[seat].code}.`"]] },
+  { id: 'NC14', where: 'new seat code', what: 'The new code is saved with the session',
+    edits: [[room, 'keep(this.env.DB, this.saved.state, made', 'keep(this.env.DB, { ...this.saved.state, id: this.saved.keys.seats[3].code ?? this.saved.state.id }, made']] },
+  { id: 'NC15', where: 'new seat code', what: 'Every screen gets a message in the middle of a round when somebody changes phones',
+    edits: [[room, "this.show(state.phase === 'lobby' ? ['coach', 'screen', ...SEATS] : ['coach'])", "this.show(['coach', 'screen', ...SEATS])"]] },
+  { id: 'NC16', where: 'new seat code', what: 'The writing page does not follow who joins',
+    edits: [[room, "    if (state.phase === 'writing') this.show(['coach']) // her page says who is in\n", '']] },
+  { id: 'NC17', where: 'new seat code', what: 'The writing page says that all five are in',
+    edits: [[view, 'seats: state.seats.filter((s) => s.joined).map((s) => s.seat)', 'seats: state.seats.map((s) => s.seat)']] },
+  { id: 'NC18', where: 'new seat code', what: 'Players and the big screen see who is in while the coach writes',
+    edits: [[view, "if (!coach) return { phase: 'waiting-for-coach' }", "if (!coach) return { phase: 'waiting-for-coach', seats: state.seats.filter((s) => s.joined).map((s) => s.seat) } as View"]] },
+  { id: 'NC19', where: 'new seat code', what: 'The habits on the writing page have their later counts',
+    edits: [[view, '...(!state.shown.length && { habits: rounds.habits.map(earlyOnly) })', '...(!state.shown.length && { habits: rounds.habits })']] },
+  { id: 'NC20', where: 'new seat code', what: 'The writing page still offers the habits after a round has been shown',
+    edits: [[view, '...(!state.shown.length && { habits: rounds.habits.map(earlyOnly) })', 'habits: rounds.habits.map(earlyOnly)']] },
+  { id: 'NC21', where: 'new seat code', what: 'The next player in the seat gets the guess of the player before',
+    edits: [[rules, 'now.mateGuesses.filter((g) => g.seat !== msg.seat)', 'now.mateGuesses']] },
 ]

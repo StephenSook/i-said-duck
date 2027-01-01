@@ -17,7 +17,7 @@ import { ExampleAnswers, SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
-import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
+import { cardCaption, cardText, doneMeans, habitCounts, lineSource, type CardRecording } from './say.ts'
 import { drawCard, pictureName, savePicture } from './save.ts'
 
 export { downloadNotice } from './save.ts'
@@ -35,7 +35,8 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
   const gone = habit.state === 'dead'
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
-  const teamCard = useTeamCard(shown, us || recording ? supplied : endLine(card, habit), canShare)
+  const done = doneMeans(shown, world, card)
+  const teamCard = useTeamCard(shown, us || recording ? supplied : endLine(card, habit), canShare, done)
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
     ? ['These notes', 'are old'] : card.leftOpen ? ['Round recap'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
   const title = words.join(' ')
@@ -44,7 +45,7 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
   const [told, setTold] = useState('')
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(example ? `Example answers on made-up rounds.\n${line}`
+      await navigator.clipboard.writeText(example ? `Example answers on made-up rounds.\n${line}\n${done}`
         : cardText(line, card, shown, alone, repeat, recording) + teamCard.ending())
       setTold('Copied.')
     } catch {
@@ -62,6 +63,7 @@ export function CardView({ world, roomId, line: supplied, card, shown: sealed, a
       <div className="grid gap-1">
         <SourceTag {...lineSource(shown, alone, card)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
+        {done && <p className="typed m-0 font-bold">{done}</p>}
         {!example && <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording, line)}</p>}
       </div>
       <CardDetails world={world} shown={shown} card={card} alone={alone} />

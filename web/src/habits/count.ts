@@ -1,8 +1,8 @@
 // Counting and filtering. Every number on the page comes from one list of rounds, through countOf.
-import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
+import type { Count, Habit, Point, RoundBox, WeaponView } from '@duck/contracts'
 import type { Stand } from './depth.ts'
 import type { AbilityInfo, HabitData, Kind } from './join.ts'
-import { ANSWER_CLOSE, EARLY_MATCHES, EARLY_ROUNDS, ENOUGH, LATER_ROUNDS } from './rule.ts'
+import { ANSWER_CLOSE, EARLY_MATCHES, EARLY_ROUNDS, ENOUGH, LATER_ROUNDS, METRES } from './rule.ts'
 import { distance, middle } from './cluster.ts'
 
 export type Part = RoundBox['part']
@@ -48,9 +48,11 @@ export const slice = (h: Habit, look: Pick<Look, Extra>): Box[] => h.boxes
 
 type Known = Record<Pick4, string> & { agent: string }
 export const spots = (data: HabitData) => [...strongest(data.habits), ...(data.depth?.stands ?? [])]
-const views = (data: HabitData): Known[] => [
+const views = (data: HabitData, own = data.ownTeam): Known[] => [
   ...spots(data),
-  ...data.weapons.map((w) => ({ ...w, ability: w.weapon, agent: '' })),
+  // The fullest count says most. Our own team comes last, because this page is about the others.
+  ...[...data.weapons].sort((a, b) => Number(a.team === own) - Number(b.team === own) || b.held.hits - a.held.hits)
+    .map((w) => ({ ...w, ability: w.weapon, agent: '' })),
 ]
 
 export function find(look: Look, data: HabitData): Seen {
@@ -176,7 +178,7 @@ export function read(query: URLSearchParams, data: HabitData): Look {
     if (value && (key !== 'side' || value === 'attack' || value === 'defence')) said[key] = value
   }
   const agent = text('agent')
-  const all = views(data).filter((v) => !agent || said.ability || v.agent === agent)
+  const all = views(data, query.get('own') ?? data.ownTeam).filter((v) => !agent || said.ability || v.agent === agent)
   let base = Object.keys(said).length ? undefined : all.find((v) => data.ready.includes((v as Partial<Habit>).id ?? ''))
   if (text('view') === 'both' && ![...PICKS, ...EXTRAS, 'habit', 'agent', 'later', 'on'].some(k => text(k))) {
     base = firstPair(data, query.get('own') ?? data.ownTeam) ?? base
@@ -192,7 +194,7 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   const extra = totals || isWeapon(pick.ability) || data.permissions?.singleRounds === false ? () => '' : text
   return {
     ...pick, agent: data.abilities.some((a) => (!pick.ability || a.ability === pick.ability) && a.agent === agent) ? agent : '',
-    patch: extra('patch'), when: extra('when'), weapon: extra('weapon'), comp: extra('comp'),
+    patch: extra('patch'), when: WINDOWS.find(w => w === extra('when')) ?? '', weapon: extra('weapon'), comp: extra('comp'),
     later, on: later && text('on') === 'later' ? 'later' : 'early', table: text('table') === '1',
   }
 }
@@ -271,4 +273,39 @@ export function placesNear(h: Pick<Habit, 'map' | 'spot'>, data: HabitData): str
   const at = middle(h.spot)
   const all = [...(data.worlds[h.map]?.places ?? [])].sort((a, b) => distance(a.at, at) - distance(b.at, at))
   return all.filter((p, i) => !i || distance(p.at, at) <= 10).map((p) => p.name)
+}
+
+// Older files have one rounded position per round. Count nearby metres once per distinct position.
+function fromBoxes(habit: Habit, part: 'early' | 'later') {
+  const cells = new Map<string, { at: Point; hits: number }>()
+  for (const b of habit.boxes) {
+    if (b.part !== part || b.hit || !b.stood) continue
+    const key = JSON.stringify([b.stood.x, b.stood.y])
+    const cell = cells.get(key)
+    if (cell) cell.hits++
+    else cells.set(key, { at: b.stood, hits: 1 })
+  }
+  let best = null
+  for (const { at } of cells.values()) {
+    let hits = 0
+    for (let x = -METRES; x <= METRES; x++) for (let y = -METRES; y <= METRES; y++) {
+      if (x * x + y * y <= METRES ** 2) hits += cells.get(JSON.stringify([at.x + x, at.y + y]))?.hits ?? 0
+    }
+    if (!best || hits > best.hits) best = { at, hits }
+  }
+  return best
+}
+
+/** Undefined means too little evidence. Null means we looked and found no other spot. */
+export function nextSpot(habit: Habit, data: HabitData, part: 'early' | 'later') {
+  const count = habit[part]
+  if (data.permissions?.dates === false || !count.from || !count.to) return undefined
+  if (part === 'early' ? count.rounds < EARLY_ROUNDS || count.series < EARLY_MATCHES : count.rounds < LATER_ROUNDS)
+    return undefined
+  const row = data.depth?.next?.[habit.id]
+  if (data.permissions?.singleRounds === false) {
+    const spot = row?.[part]
+    return spot && spot.hits > 1 ? spot : null
+  }
+  return row ? row[part] : fromBoxes(habit, part)
 }

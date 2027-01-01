@@ -184,7 +184,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 
 **Task 3b. The made-up world (S).** Many steps need it, and no task made it.
 - [ ] By Dec 28: `content/made-up/map.svg`, drawn by hand, `places.json`, and two rounds as SceneRecords marked made up.
-- [ ] By Dec 29: `print/map-card.pdf` with a busy border.
+- [x] By Dec 29: `print/map-card.pdf` with a busy border. (`scripts/map_card.test.ts`, `scripts/map_card.ts`)
 - [ ] By Dec 31: a made-up season with five planted habits, and its answer file.
 - **Done means:** the same file draws the web map, the printed card and both app maps.
 
@@ -196,9 +196,9 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - Produces `readArrows(answers: Answer[], spot: Point[], goals: Goal[], deadline: number): Reading` and `isUsable(d: Draft, limits: Limits): 'ok' | 'empty' | 'too-short' | 'scribble' | 'too-far'`.
 - [ ] Tests: a dot is `too-short`. `too-far` means the path is longer than top speed times the time from leaving to the end of the round. Arriving after the enemy but before the round ends is `ok` and counts as late. One arrow into the spot in time gives `one`, none gives `nobody`, two gives `many`, one second late gives `nobody`.
 - [ ] More tests: walking in with no ability does not meet `clear-with-ability`. If the goal is `ignore`, spending an ability there does not meet it.
-- [ ] Finger, mouse and tap-to-place all work. Drawing never scrolls the page at 360 px wide.
+- [x] Finger, mouse and tap-to-place all work. Drawing never scrolls the page at 360 px wide. (`web/e2e/browser.spec.ts`, `web/playwright.config.ts`)
 - [ ] Keyboard path: choose a callout and a time from a list. The list never hints at the spot.
-- [ ] A ring shows how far a player can get. The ability stamp sits on the path.
+- [x] A ring shows how far a player can get. The ability stamp sits on the path. (`web/src/draw/DrawPad.tsx`)
 - **Done means:** ten hand-marked drawings, at least 8 read correctly.
 
 **Task 5. Data pipeline (S).** `data-build/habits.py`, `scenes.py`, `floor.py`.
@@ -214,7 +214,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - [ ] Alive: later rate at least 40% and still twice the others. Dead: 10% or less. Everything else: unclear.
 - [ ] Tests with made-up rows: 30 of 60 then 0 of 20 is dead. A player who changed teams never carries a habit across. Hits never exceed rounds. A dead player never appears on a map. A missing other-teams rate fails the build.
 - [ ] The counts are done again in SQL and must match exactly.
-- [ ] Scenes freeze at second 10, before any death. Similar rounds are picked by distance, and the coach approves each pair.
+- [ ] Scenes freeze at second 8, 10 or 12, the same in both rounds of a pair, before any death. Similar rounds are picked by distance, and the coach approves each pair.
 - [ ] Example habits use devices placed close to the player only: turret, trapwire, alarmbot, trademark.
 - [ ] A habit that fails without its biggest match is marked thin.
 - [ ] Every example is recounted at 2, 3 and 4 metres and with the cut moved one match. If the answer changes, the page says so.
@@ -224,36 +224,36 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - **Done means:** 8 to 12 scenes, with a second model family agreeing on every count. If staff said yes in writing, the outside coach approves each scene. If not, Stephen approves them, the page says "chosen by us", and she approves the made-up rounds only.
 
 **Task 8. Coach screen, reveal, compare (S).** `web/src/routes/Coach.tsx`, `web/src/reveal/Reveal.tsx`.
-- [ ] Coach writes, marks the answers she would be happy with, and locks them. A lock icon and time show she did it first.
-- [ ] Reveal timing: 0.30 s dots, 0.45 to 1.05 s all arrows together, then nothing moves until 1.65 s. Then the spot, then one sentence at 2.10 s. "Change the words" at 2.40 s.
-- [ ] The spot is visible from the start, because the notes show it. At the reveal it changes state and shows its word.
-- [ ] Any click jumps to the end. Reduced motion and keyboard get the finished picture at once.
-- [ ] "Play it back" runs all five on one clock. The spot fills with deep coral stripes and shows the word "Open" while it is uncovered.
+- [x] Coach writes, marks the answers she would be happy with, and locks them. A lock icon and time show she did it first. (`web/e2e/room.spec.ts`, `web/src/routes/Coach.tsx`)
+- [x] Reveal timing: 0.30 s dots, 0.45 to 1.05 s all arrows together, then nothing moves until 1.65 s. Then the spot, then one sentence at 2.10 s. "Change the words" at 2.40 s. (`web/e2e/look.spec.ts`, `web/src/reveal/Reveal.tsx`)
+- [x] The spot is visible from the start, because the notes show it. At the reveal it changes state and shows its word. (`web/e2e/reading.spec.ts`, `web/src/reveal/Picture.tsx`)
+- [x] Any click jumps to the end. Reduced motion and keyboard get the finished picture at once. (`web/e2e/look.spec.ts`, `web/src/reveal/Reveal.tsx`)
+- [x] "Play it back" runs all five on one clock. The spot fills with deep coral stripes and shows the word "Open" while it is uncovered. (`web/e2e/reading.spec.ts`, `web/src/reveal/PlayBack.tsx`)
 - [ ] Compare: two maps side by side, never one, because the round is different. The same-words group has equal size.
 - [ ] Final line prints on one page, with a "skip this if" line and "no change for you" for players whose job stayed the same.
 - **Done means:** shown for two seconds, a non-player can say what went wrong.
 
 **Task 8b. The big screen for a web room (S).** By Jan 3. `web/src/routes/Screen.tsx`.
-- [ ] It opens from a code on the coach's page. It shows the map, the sentence and "Waiting for the others", then all five arrows at the reveal. It never shows goals, the later count, or how many have locked. Test `screen_never_shows_goals_before_reveal`.
+- [x] It opens from a code on the coach's page. It shows the map, the sentence and "Waiting for the others", then all five arrows at the reveal. It never shows goals, the later count, or how many have locked. Test `screen_never_shows_goals_before_reveal`. (`web/e2e/room.spec.ts`, `web/src/routes/Screen.tsx`)
 
 **Task 9. Player phone (S, P for reconnect).** `web/src/routes/Play.tsx`.
 - [ ] Join by QR code. No name, no account. Sentence, map, time, lock.
 - [ ] Test on five real phones: reload, screen lock, Wi-Fi off mid-draw, late join. The drawing returns, or the page says it did not save.
-- [ ] Right after the lock, before the reveal: tap the word, then "took it this way" or "chose this".
+- [x] Right after the lock, before the reveal: tap the word, then "took it this way" or "chose this". (`web/e2e/states.spec.ts`, `web/src/draw/Why.tsx`)
 
 **Task 10. The judge's path (S).** `web/src/routes/Solo.tsx`, `content/recorded/`.
 - [ ] Opens on the habit map from Task 13. That map is also the drawing surface.
 - [ ] Works from uploaded files with the room server switched off. Test `solo_works_without_rooms` finishes the whole path that way.
-- [ ] The answers file loads only after the judge locks an arrow, presses "Skip drawing", or the recorded run starts.
-- [ ] Each visit starts fresh. The link can reopen a given step.
+- [x] The answers file loads only after the judge locks an arrow, presses "Skip drawing", or the recorded run starts. (`web/src/local/recorded.test.ts`, `web/src/local/replay.ts`)
+- [x] Each visit starts fresh. The link can reopen a given step. (`web/e2e/practice.spec.ts`, `web/e2e/whole-recording.spec.ts`)
 - [ ] A small link, "Skip drawing, show the five". Phone and coach screens also show side by side, for a judge with one laptop.
-- [ ] If a judge types their own words, show the closest recorded sentence and ask "Is this what you mean?" If not, say "Nobody has answered this yet". It never makes up arrows.
+- [x] If a judge types their own words, show the closest recorded sentence and ask "Is this what you mean?" If not, say "Nobody has answered this yet". It never makes up arrows. (`web/e2e/whole-recording.spec.ts`, `web/src/reveal/diff.test.ts`)
 - **Done means:** one cold stranger finishes alone, and we write down how long it took.
 
 **Task 13. Habit map (S). Moved into the core, because this is what Category 1 asks for.** `web/src/routes/Habits.tsx`.
 - [ ] By Jan 3: opponent, map, side and ability filters, already filled in. Counts, dates and other teams' rate beside every number.
 - [ ] By Jan 6: agent, patch, round time, weapon and team composition filters. Operator and Odin positions use the same map.
-- [ ] One box per round, grouped by match. A number that no longer holds is struck out, with the new one beside it.
+- [x] One box per round, grouped by match. A number that no longer holds is struck out, with the new one beside it. (`web/e2e/habits.spec.ts`, `web/src/habits/Rounds.tsx`)
 - [ ] Thin samples say "too few to say". The same data is one click away as a table.
 - **Done means:** a stranger reads out who, where and how often within ten seconds.
 
@@ -303,7 +303,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 
 **Task 19. Art (S).** 8 scenes, 6 adult characters: one coach, five players who differ by hair, shape and clothes.
 - [ ] Three anchor drawings first: the coach, one player in three poses, the main joke. **Stephen approves them before the rest.** Stephen picks the best version of each. Blender helps where a drawing needs real depth.
-- [ ] All eight scenes are in scope: the hero with one wire, five heads in a row, one wire into five tangles, one person checking a doorway, five straight wires, the unplugged cable, five empty chairs, and a loose plug for the 404.
+- [x] All eight scenes are in scope: the hero with one wire, five heads in a row, one wire into five tangles, one person checking a doorway, five straight wires, the unplugged cable, five empty chairs, and a loose plug for the 404. (`web/src/art/scenes.test.ts`, `web/src/art/Quiet.tsx`)
 - [ ] The duck is in, on its own layer so it can move on its own. It never sits at the end of a wire and never faces the coach across one.
 - [ ] All SVG, all ours, sources in the repo. Characters never look like Riot agents, real players or our testers.
 - [ ] Final art does not wait for the paper test.
@@ -344,7 +344,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 
 **Task 29. Table view (S).** By Jan 7, after the reveal works.
 - [ ] Ribbons, hollow column, time slider, tap a path to follow one seat. Only after the reveal.
-- [ ] The same numbers as the flat map. A test compares both at five moments.
+- [x] The same numbers as the flat map. A test compares both at five moments. (`web/e2e/table.spec.ts`)
 - [ ] A version with no camera on phone and web. Reduced motion gets a still model. On the web, Three.js draws it and loads only when someone opens it.
 - **Done means:** a non-player looks for two seconds and points at the gap.
 
@@ -375,12 +375,12 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - [ ] With 20 adults, add a fourth wording that is only shorter. Check: written before the test.
 
 ## 25. Added to Task 4 and Task 11, drawing and reading
-- [ ] The spot you see and the spot we score come from the same points. Check: `drawn_spot_is_scored_spot`.
+- [x] The spot you see and the spot we score come from the same points. Check: `drawn_spot_is_scored_spot`. (`web/e2e/alone.spec.ts`)
 - [ ] If the answer changes when the spot grows or shrinks by 1 metre, say "too close to call".
 - [ ] The reveal sentence comes from real arrival times: "Right place, but the entry gets there first." Check: three marked cases give the exact words.
 - [ ] Group the five arrows by path, with time kept: "5 arrows, 3 plans". Check: the groups match a human's.
 - [ ] The reach ring fades at the edge. Refuse only past the outer edge, and say "No recorded player got here this fast." Dashes and teleports are left out of the speed limit.
-- [ ] Locking with nothing drawn is refused and scores nothing. Check: `empty_is_refused`.
+- [x] Locking with nothing drawn is refused and scores nothing. Check: `empty_is_refused`. (`web/src/local/room.test.ts`)
 - [ ] Pauses in a drawing replay but never change the reading. Check: `stroke_never_changes_reading`.
 
 ## 26. Added to Task 5, match data
@@ -398,33 +398,33 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - [ ] For throws that did damage, test the landing guess again with the plan written first. Show it only as a ring as wide as its real error, called "our estimate".
 
 ## 28. Added to Task 8, reveal and last line
-- [ ] Under the map, one time strip: five ticks, who arrives first, the gap, and when it was set in the early rounds, with the count.
-- [ ] The empty uniform: if nobody takes the job, a faint outline stands there with "Nobody took this job." If two do, both light up.
-- [ ] After the reveal, underline the words players tapped and grey the rest. Label it "Players said".
-- [ ] When she rewords, old words are struck out and new ones marked. If more than one thing changed, say so.
-- [ ] One fixed hint: "Say who. Say when. Say what to do if it changes." No AI rewriting.
-- [ ] The card holds who, with what, when, the count with dates, the other teams' rate, and "skip it if" with one enemy fact. It prints only when the plan meets a goal she marked, or she ticks "leave this open on purpose". On the judge's path, if the recorded group met no goal, the card reads "Still open: nobody has this job."
-- [ ] A gone habit prints its own line: "We rarely saw it set from this spot: (count) rounds. Skip this check unless you see it," with the dates.
-- [ ] Each player's phone ends with their own line, using a landmark, not only seconds.
-- [ ] "Copy for team chat" and "Save as picture".
-- [ ] The replay slider works by mouse, finger and arrow keys, with the real pauses.
+- [x] Under the map, one time strip: five ticks, who arrives first, the gap, and when it was set in the early rounds, with the count. (`web/src/reveal/say.test.ts`, `web/src/reveal/TimeStrip.tsx`)
+- [x] The empty uniform: if nobody takes the job, a faint outline stands there with "Nobody took this job." If two do, both light up. (`web/src/reveal/result.test.tsx`, `web/src/reveal/Picture.tsx`)
+- [x] After the reveal, underline the words players tapped and grey the rest. Label it "Players said". (`web/src/reveal/result.test.tsx`, `web/src/style.css`)
+- [x] When she rewords, old words are struck out and new ones marked. If more than one thing changed, say so. (`web/e2e/reading.spec.ts`, `web/src/reveal/diff.test.ts`)
+- [x] One fixed hint: "Say who. Say when. Say what to do if it changes." No AI rewriting. (`web/src/ui/CoachForms.tsx`)
+- [x] The card holds who, with what, when, the count with dates, the other teams' rate, and "skip it if" with one enemy fact. It prints only when the plan meets a goal she marked, or she ticks "leave this open on purpose". On the judge's path, if the recorded group met no goal, the card reads "Still open: nobody has this job." (`web/src/local/tomorrow.test.tsx`, `web/e2e/reading.spec.ts`)
+- [x] A gone habit prints its own line: "We rarely saw it set from this spot: (count) rounds. Skip this check unless you see it," with the dates. (`web/src/local/lines.test.ts`)
+- [x] Each player's phone ends with their own line, using a landmark, not only seconds. (`web/e2e/room.spec.ts`, `web/src/local/lines.test.ts`)
+- [x] "Copy for team chat" and "Save as picture". (`web/e2e/alone.spec.ts`)
+- [x] The replay slider works by mouse, finger and arrow keys, with the real pauses. (`web/e2e/slider.spec.ts`, `web/e2e/pauses.spec.ts`)
 - [ ] Under each result: how many people, how many rounds, recorded or live, and if this group saw the round before.
-- [ ] An ability used where the habit has gone says "spent where this habit has stopped", never "wasted".
-- [ ] After several rounds, the worst split is listed first.
-- [ ] A button shows where the player stood when setting the device in those rounds, over the five arrows: "The player stood here in these rounds."
+- [x] An ability used where the habit has gone says "spent where this habit has stopped", never "wasted". (`web/src/reveal/say.test.ts`, `web/src/reveal/change.test.tsx`)
+- [x] After several rounds, the worst split is listed first. (`web/src/reveal/say.test.ts`, `web/src/reveal/Compare.tsx`)
+- [x] A button shows where the player stood when setting the device in those rounds, over the five arrows: "The player stood here in these rounds." (`web/e2e/alone.spec.ts`, `web/src/reveal/Picture.tsx`)
 - [ ] After the compare step, a small link shows what happened in the round, marked "What happened, not the right answer". It waits for the staff answer on Riot's rules.
 - [ ] By Jan 8: after locking, a player may guess one teammate's arrow. It stays hidden until the reveal, is never scored or saved, and can be skipped. Its message is already in the contract. Check: `guess_never_changes_reading`.
 
 ## 29. Added to Task 9 and Task 10, phone page and judge's path
-- [ ] First visit: a ghost finger draws one arrow. "Drag where you go", then "Set when". Each hint leaves once done. Nothing from practice is saved.
+- [x] First visit: a ghost finger draws one arrow. "Drag where you go", then "Set when". Each hint leaves once done. Nothing from practice is saved. (`web/e2e/alone.spec.ts`)
 - [ ] A lock tapped while joining is kept. If a save fails, it says "Not saved".
-- [ ] One glowing gap marked "You". The judge's arrow never changes the recorded group's result.
-- [ ] A true count after the judge draws: "Three of the five went this way too." If they skipped: "You skipped this one."
-- [ ] If the judge does nothing, the loop plays to the end, marked "Recorded run, not you". Any touch gives control back.
-- [ ] Typed words: show the closest recorded sentence and ask "Is this what you mean?" No AI decides.
-- [ ] The coach and phone side by side share one session inside the browser, with no server. When the judge locks, both reveal the recorded five.
-- [ ] The link holds the round, wording and step, never a room key. A judge's arrow stays in their browser.
-- [ ] If recordings are missing, the judge draws all five seats, and the page says "All five are you."
+- [x] One glowing gap marked "You". The judge's arrow never changes the recorded group's result. (`web/src/local/recorded.test.ts`, `web/src/map/Arrows.tsx`)
+- [x] A true count after the judge draws: "Three of the five went this way too." If they skipped: "You skipped this one." (`web/src/local/recorded.test.ts`)
+- [x] If the judge does nothing, the loop plays to the end, marked "Recorded run, not you". Any touch gives control back. (`web/e2e/whole-recording.spec.ts`, `web/src/reveal/idle.ts`)
+- [x] Typed words: show the closest recorded sentence and ask "Is this what you mean?" No AI decides. (`web/e2e/whole-recording.spec.ts`, `web/src/local/recordings.ts`)
+- [x] The coach and phone side by side share one session inside the browser, with no server. When the judge locks, both reveal the recorded five. (`web/e2e/whole-recording.spec.ts`, `web/src/local/recorded.test.ts`)
+- [x] The link holds the round, wording and step, never a room key. A judge's arrow stays in their browser. (`web/e2e/alone.spec.ts`, `web/e2e/whole-recording.spec.ts`)
+- [x] If recordings are missing, the judge draws all five seats, and the page says "All five are you." (`web/e2e/whole-recording.spec.ts`)
 - [ ] The page opens with a few real rounds flipping past while the spot stays still, then the count. It can be skipped. The public round total stays under the limit staff gave.
 - [ ] The outside coach's own voice plays the sentence if she agrees. In the replay, one soft note as each player reaches the spot. Sound is off until pressed.
 
@@ -432,26 +432,26 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - [ ] **Task 13b (S), answers to a habit. By Jan 6.** `data-build/answers.py`. Cloud9 asked for this and no task had it. Under each habit: what attacking teams did there, with which ability and agent, from where and when, with rounds and dates. "Used by N teams", never "wins". Check: a second model recounts.
 - [ ] Ability order: Cypher, Killjoy, Vyse and Chamber devices first, then recon, smokes, stall and flashes. Thrown ones say "used from here".
 - [ ] Operator view: rounds held out of rounds played, bought or kept, which agent, how often it moved, forward or back, 0 to 20 against 20 to 40 seconds. Odin the same. It says "their main Operator player", with no name: how many Operator rounds that one player held, and how often it went to someone else. Check: a coach agrees on 20 rounds.
-- [ ] "Check an old note": she picks what her note says and gets alive, unclear, gone or no count. Typed text stays in her browser.
+- [x] "Check an old note": she picks what her note says and gets alive, unclear, gone or no count. Typed text stays in her browser. (`web/e2e/habits.spec.ts`)
 - [ ] "See it yourself": three rounds per example with date, opponent, map and round number, so she can find the public video. It comes down if staff say no. We never copy footage.
 - [ ] Boxes and counts come from one list. A box opens to its date and opponent. That comes down if staff say no.
 - [ ] Four different sentences: "They never did this in 40 rounds", "Too few rounds to say", "No matches in the data", and "The match data does not record this ability". Some abilities never appear in the feed, so without the last one the map would say something false. Check: a test picks an unrecorded ability and gets the fourth sentence.
-- [ ] Sort by the low end of the range, so 30 of 60 beats 2 of 3.
-- [ ] The number is struck out in front of you when the later matches open.
+- [x] Sort by the low end of the range, so 30 of 60 beats 2 of 3. (`web/src/habits/count.test.ts`)
+- [x] The number is struck out in front of you when the later matches open. (`web/e2e/habits.spec.ts`)
 - [ ] Shading goes light to dark by count, with the number on it. Every count shows event, patch, dates and how many matches.
-- [ ] Say which positions are fast and which are once a second.
+- [x] Say which positions are fast and which are once a second. (`web/src/habits/say.test.ts`, `web/src/habits/Page.tsx`)
 - [ ] Show five strangers real rounds and a set with no habit. Four must find the spot in ten seconds, and nobody should find one in the other set.
 
 ## 32. Added to Tasks 17, 18 and 19, the whole look
 - [ ] Story page, full: a big turning disc of four scenes (say it, draw it, see it split, fix it), double tilted photo frames, titles that pop in, the giant word SPLIT falling apart letter by letter, sloped edges, drifting clouds, flying cards, a "next stop" block, and a footer where our characters peek over a giant logo.
 - [ ] White pill menu in the corner. The logo shrinks to an icon on scroll and takes the page's colour. The menu is one big tilted sheet.
-- [ ] Characters blink and move a little every 4 to 8 seconds, only on screen, never while someone draws. One button pauses all of it.
+- [x] Characters blink and move a little every 4 to 8 seconds, only on screen, never while someone draws. One button pauses all of it. (`web/e2e/look.spec.ts`, `web/src/ui/frame.css`)
 - [ ] **The first screen had a clash:** the plan opened on the habit map and on the example card. It is now one card, with four filters in one line above the map. Sentence, map and button all show at 1366 x 768, 1920 x 1080 and on a real phone.
 - [ ] Main title sits left, figure sits right on the bottom edge. On a phone the figure peeks over the card. It never covers words.
-- [ ] Exact colours: white `#ffffff`, sky `#00aeef`, pale sun `#fff1bf`, pale night `#e2e0fa`, pale mint `#d3f5e6`, deep mint `#0b6b4c`, coral `#ff5a36`, mint `#2fc48d`. An uncovered spot uses deep coral, because plain coral is too weak on paper.
-- [ ] Your arrow gets a paper gap and a thicker line, because ink and deep sky are close in brightness.
+- [x] Exact colours: white `#ffffff`, sky `#00aeef`, pale sun `#fff1bf`, pale night `#e2e0fa`, pale mint `#d3f5e6`, deep mint `#0b6b4c`, coral `#ff5a36`, mint `#2fc48d`. An uncovered spot uses deep coral, because plain coral is too weak on paper. (`web/src/style.css`, `web/src/map/MapView.tsx`)
+- [x] Your arrow gets a paper gap and a thicker line, because ink and deep sky are close in brightness. (`web/src/reveal/change.test.tsx`, `web/src/map/Arrows.tsx`)
 - [ ] Title font at its narrowest, heaviest and roundest, stretched 1.35 times tall. If a letter closes up, use Bebas Neue with a round outline.
-- [ ] Move timings: open 0.9 s, sheet 0.4 in and 0.2 out, pop 0.8, press 0.12, hover 0.4, swing 0.5 in and 0.2 out, turn 1, throw 1, frame 0.8, sweep 0.7.
+- [x] Move timings: open 0.9 s, sheet 0.4 in and 0.2 out, pop 0.8, press 0.12, hover 0.4, swing 0.5 in and 0.2 out, turn 1, throw 1, frame 0.8, sweep 0.7. (`web/src/ui/timing.test.ts`)
 - [ ] Every move can be interrupted. Things leave faster than they arrive. The first click works before anything finishes moving. Pages start still if reduced motion is on.
 - [ ] Spacing uses only 4, 8, 12, 16, 20, 24, 32, 48, 64, 96 and 128. Text aligns left. Smooth scroll on the story page only.
 - [ ] Waiting says "Getting the five answers", and never draws them one by one. Each arrowhead shows its second. Phones say "Look at the big screen".
@@ -463,9 +463,9 @@ The repo also holds one made-up sample round and a made-up season with five plan
 
 ## 33. Added to Task 20, breaking it
 - [ ] A robot opens every filter, scene and link. It fails on NaN, "undefined", a blank map, sideways scroll or a console error, and on opening zero screens.
-- [ ] Test very short and very long names, a Korean name, 0, 1 and 1,284 rounds.
+- [x] Test very short and very long names, a Korean name, 0, 1 and 1,284 rounds. (`web/e2e/habits.spec.ts`)
 - [ ] Our weakest test result is on the live page, not only in the README. Check: a script compares the two.
-- [ ] Pressing any button twice does the action once. Check: a test double-presses every button in the loop.
+- [x] Pressing any button twice does the action once. Check: a test double-presses every button in the loop. (`web/e2e/states.spec.ts`)
 - [ ] `review-animations`, `interrupt-ui`, `animation-performance`, `fix-layout-shift`, `ux-expert` and `dataviz` on every screen. The model family that did not build it reviews it.
 - [ ] An agent drives our page in the IDE browser, finds one fault and fixes it. We claim it only if it happens.
 

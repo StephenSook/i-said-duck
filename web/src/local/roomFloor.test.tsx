@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the live lobby
+import { parseServerMsg } from '@duck/contracts/parse'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
@@ -14,13 +15,13 @@ import { BigScreen } from '../routes/Screen.tsx'
 import { seasonOf, type Season } from '../source/season.ts'
 import { RoomRound } from '../ui/Join.tsx'
 import { InLiveRoom, roomFloor } from './inLiveRoom.ts'
-import { setVisit, storeCoach } from './liveTicket.ts'
+import { recentCoach, setVisit, storeCoach } from './liveTicket.ts'
 import { dialLive } from './liveRoom.ts'
 import { keep } from './keep.ts'
-import { connect, writingKey } from './link.ts'
+import { connect, writingKey, type Heard } from './link.ts'
 import { dialRoom } from '../net/dial.ts'
 import { apply, newRoom, viewFor } from './room.ts'
-import { earlyOnly } from './setup.ts'
+import { earlyOnly, writingView } from './setup.ts'
 import { sealCode, sealHash } from './seal.ts'
 import { GOALS } from '../ui/words.ts'
 
@@ -214,18 +215,132 @@ it('labels a mixed live lobby by habit', () => {
   }
 })
 
-it('keeps match lobby choices out of every browser entry', () => {
-  const ticket = { madeUp: true, roomId: 'r'.repeat(22), coachToken: 'c'.repeat(22),
-    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)), screenCode: 's'.repeat(22) }
-  const room = newRoom(matches.examples[0]!, { id: ticket.roomId, codes: ticket.seatCodes })
-  const view = viewFor('coach', room)
-  if (view.phase !== 'lobby' || !view.habits?.length) throw Error('Expected lobby choices')
+function coachStorage() {
   const entries = [new Map<string, string>(), new Map<string, string>()]
   for (const [i, store] of entries.entries()) vi.stubGlobal(i ? 'localStorage' : 'sessionStorage', {
     setItem: (k: string, v: string) => store.set(k, v), getItem: (k: string) => store.get(k), removeItem: (k: string) => store.delete(k),
   })
   vi.stubGlobal('location', { origin: 'https://example.test' })
   vi.stubGlobal('window', new EventTarget())
+  return entries
+}
+
+function seatPages() {
+  const ticket = { madeUp: true, roomId: 'r'.repeat(22), coachToken: 'c'.repeat(22),
+    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)), screenCode: 's'.repeat(22) }
+  const room = newRoom(sample, { id: ticket.roomId, codes: ticket.seatCodes })
+  room.seats[1]!.joined = true
+  const lobby = viewFor('coach', room)
+  if (lobby.phase !== 'lobby' || !lobby.habits?.length) throw Error('Expected lobby choices')
+  const writing = writingView(room)
+  const habits = [...lobby.habits, { ...lobby.habits[0]!, id: 'another' }]
+  const stores = coachStorage()
+  setVisit({ address: null })
+  expect(storeCoach(ticket)).toBe(true)
+  let line!: Heard
+  const link = connect({ roomId: room.id, token: ticket.coachToken, remember: false, dial: (_, heard) => {
+    line = heard
+    return { send: vi.fn(), close: vi.fn() }
+  } })
+  line.message({ type: 'welcome', role: 'coach', token: ticket.coachToken })
+  const render = (view: ReturnType<typeof viewFor>, connected = true) => {
+    line.message(parseServerMsg({ type: 'view', view }))
+    const state = link.get()
+    return renderToStaticMarkup(<MemoryRouter><InLiveRoom value>
+      <CoachScreen view={view} ticket={state.ticket ?? ticket} slot={room.id} connected={connected} busy={state.waiting} pendingCode={state.pendingCode} fault={null} send={link.send} onNew={vi.fn()} />
+    </InLiveRoom></MemoryRouter>)
+  }
+  return { lobby, writing, habits, room, render, stores, ticket, link, line }
+}
+
+it('uses seat numbers while writing and keeps the choices out of the ticket', () => {
+  try {
+    const { render, lobby, writing, habits, room, stores } = seatPages()
+    expect(render(lobby).includes('New code')).toBe(true)
+    expect(/<button[^>]*disabled[^>]*>New code/.test(render(lobby, false))).toBe(true)
+    const old = render(writing)
+    expect(old.includes('May be taken')).toBe(true)
+    expect(/New code|Change habit/.test(old)).toBe(false)
+    expect(render({ ...writing, habits: [writing.habit], seats: [2] }).includes('Change habit')).toBe(true)
+    keep(`duck-words-${room.id}-${room.now.id}-${room.habitId}`, { madeUp: true, text: 'Check the gate.' })
+    const html = render({ ...writing, habits, seats: [1, 2, 4] })
+    expect(html.includes('Change habit') && html.includes('Check the gate.')).toBe(true)
+    expect(html.includes('Seat 2 joined') && html.includes('Code for Seat 3')).toBe(true)
+    expect(html.includes('Code for Seat 2') || html.includes('May be taken')).toBe(false)
+    expect(recentCoach()?.joined).toEqual([1, 2, 4])
+    for (const store of stores) expect([...store.values()].some(value => value.includes(habits[0]!.team))).toBe(false)
+    const late = render({ ...writing, seats: [3] })
+    expect(late.includes('Seat 3 joined')).toBe(true)
+    expect(late.includes('Change habit')).toBe(false)
+    expect(recentCoach()?.joined).toEqual([3])
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('offers a fresh code when a lobby seat has no usable invite on this device', () => {
+  try {
+    const { render, lobby, ticket } = seatPages()
+    const seats = lobby.seats.map(s => s.seat === 2 ? { ...s, joined: false, code: null } : s).reverse()
+    const row = render({ ...lobby, seats }).split('<b>Seat 2</b>')[1]!.split('</li>')[0]!
+    expect(row.includes('New code')).toBe(true)
+    expect(row.includes(ticket.seatCodes[1]!) || /Joined|<svg|href=/.test(row)).toBe(false)
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('changes the invite on every coach page and retires it as soon as the seat joins', () => {
+  try {
+    const { render, room, writing, lobby, link, line } = seatPages()
+    const seats = lobby.seats.map(s => s.seat === 2 ? { ...s, joined: false, code: null } : s)
+    const drawing = { ...room, phase: 'drawing' as const, now: { ...room.now, wording: 'Watch the corner.' } }
+    const shown = apply(drawing, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
+    if ('refused' in shown) throw Error('Expected a reveal')
+    const views = [{ ...lobby, seats }, { ...writing, seats: [] }, viewFor('coach', drawing), viewFor('coach', shown.room)]
+    let previous = ''
+    for (const [i, view] of views.entries()) {
+      render(view)
+      link.send({ type: 'new-code', seat: 2 })
+      expect(/<button[^>]*disabled[^>]*>Waiting for code/.test(render(view))).toBe(true)
+      const code = 'klmn'[i]!.repeat(22)
+      line.message(parseServerMsg({ type: 'new-code', seat: 2, code }))
+      expect(JSON.stringify(link.get().view).includes(code)).toBe(false)
+      const html = render(view)
+      const row = html.split('<b>Seat 2</b>')[1]!.split('</li>')[0]!
+      const qr = row.match(/<path d="([^"]+)"/)?.[1]
+      // Only these two pages hear who joins. On the others a code may be used by now.
+      const sure = view.phase === 'lobby' || view.phase === 'writing'
+      expect(row.includes('May be taken')).toBe(!sure)
+      expect(sure ? !!qr && qr !== previous : !qr).toBe(true)
+      previous = qr ?? ''
+      expect(row.split(room.id + '.' + code).length).toBe(sure ? 2 : 1) // only in the link: nobody types it
+      expect(recentCoach()?.seatCodes[1] === code).toBe(true)
+    }
+    render({ ...writing, seats: [2] })
+    expect(render({ ...lobby, seats }).includes('Code for Seat 2')).toBe(false)
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('keeps the last seat list on waiting and reveal without claiming it is current', () => {
+  try {
+    const { render, room, writing } = seatPages()
+    render({ ...writing, seats: [3] })
+    const drawing = { ...room, phase: 'drawing' as const, now: { ...room.now, wording: 'Watch the corner.' } }
+    const shown = apply(drawing, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
+    if ('refused' in shown) throw Error('Expected a reveal')
+    for (const state of [drawing, shown.room]) {
+      const html = render(viewFor('coach', state))
+      expect(html.includes('Seat codes') && html.includes('New code')).toBe(true)
+      expect(html.includes('Joined before') && html.includes('May be taken')).toBe(true)
+      expect(html.includes('>Joined<') || html.includes('Code for Seat 3')).toBe(false)
+    }
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('keeps match lobby choices out of every browser entry', () => {
+  const ticket = { madeUp: true, roomId: 'r'.repeat(22), coachToken: 'c'.repeat(22),
+    seatCodes: [1, 2, 3, 4, 5].map(n => String(n).repeat(22)), screenCode: 's'.repeat(22) }
+  const room = newRoom(matches.examples[0]!, { id: ticket.roomId, codes: ticket.seatCodes })
+  const view = viewFor('coach', room)
+  if (view.phase !== 'lobby' || !view.habits?.length) throw Error('Expected lobby choices')
+  const entries = coachStorage()
   page.selected = matches
   try {
     setVisit({ address: '/solo/test/', judge: true })

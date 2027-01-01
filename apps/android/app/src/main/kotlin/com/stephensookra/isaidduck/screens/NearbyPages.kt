@@ -44,6 +44,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 private const val ROOM = NEARBY_ROOM
+private const val NO_ARROW = "No arrow from you in this one."
+private const val LATE_ARROW = "Your arrow did not reach the coach in time."
 
 @Composable
 internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
@@ -106,7 +108,10 @@ internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
         }
         host != null -> key(session) { CoachScreen(rounds, host, session::coachAction, session::close, session::restart) }
         player != null -> PlayerScreen(rounds, player, session::playerAction, session::leave, session::close)
-        else -> Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
+        else -> Page(ROOM, Paint.sun, null, footer = {}) {
+            Text(if (session.coach) ROOM else ROOM_NOTICE)
+            QuietButton("Back", onClick = session::close)
+        }
     }
 }
 
@@ -171,16 +176,17 @@ private fun seatNames(seats: List<Int>): String = if (seats.size == 1) "seat ${s
 
 @Composable
 private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
-    var asking by rememberSaveable { mutableStateOf(false) }
+    var asking by rememberSaveable(view.card != null) { mutableStateOf(false) }
+    val pending = view.cardsPending
     fun request() {
-        if ((view.room?.phonesIn ?: 0) > 0) asking = true else exit()
+        if (pending || (view.card == null && (view.room?.phonesIn ?: 0) > 0)) asking = true else exit()
     }
     BackHandler { request() }
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
-        title = { Text("Leave and end the room for everyone?") },
-        confirmButton = { QuietButton("End the room") { asking = false; exit() } },
-        dismissButton = { QuietButton("Stay") { asking = false } },
+        title = { Text(if (pending) "Some phones do not have the last line yet." else "Leave and end the room for everyone?") },
+        confirmButton = { QuietButton(if (pending) "Close anyway" else "End the room") { asking = false; exit() } },
+        dismissButton = { QuietButton(if (pending) "Keep open" else "Stay") { asking = false } },
     )
     return ::request
 }
@@ -218,9 +224,11 @@ internal fun CoachScreen(
     var scene by rememberSaveable { mutableStateOf(rounds.first.scene.id) }
     val signed = view.roundJson
     val round = remember(signed) { rounds.read(signed) }
+    var coachGoal by rememberSaveable(round?.id) { mutableStateOf<String?>(null) }
     val record = rounds.content.scenes.first { it.scene.id == scene }
     val context = LocalContext.current.applicationContext
     var showDigits by rememberSaveable { mutableStateOf(false) }
+    val requestExit = coachExit(view, exit)
     view.card?.let { card ->
         if (showDigits && room?.digits != null) {
             BackHandler { showDigits = false }
@@ -230,10 +238,9 @@ internal fun CoachScreen(
             }
         }
         LaunchedEffect(card) { saveWidgetLine(context, nearbyLine(card)) }
-        return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, exit,
+        return NearbyCardPage(CardCopy(card.text, rounds.habit(record), doneMeans = coachGoal), rounds.content.world, requestExit,
             digits = if (room?.digits != null) ({ showDigits = true }) else null)
     }
-    val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
     val opening = rounds.content.opening(scene)
     fun choose(id: String) {
@@ -245,7 +252,7 @@ internal fun CoachScreen(
         }
         refusal = null
     }
-    var noPhone by remember(view.lines) { mutableStateOf(false) }
+    var noPhone by remember(view.readyPhones) { mutableStateOf(false) }
     val phase = view.phase
     if (room != null) waitingPage(phase, round?.wording)?.let { Project(it) }
     LaunchedEffect(phase) {
@@ -267,7 +274,7 @@ internal fun CoachScreen(
         if (finishing) {
             fun back() { finishing = false }
             BackHandler(onBack = ::back)
-            return NearbyLastLine(rounds, view, round, goals, act, ::back)
+            return NearbyLastLine(rounds, view, round, goals, act, ::back) { coachGoal = it }
         }
         val next = rounds.remaining(view.played + current.scene.id, current).firstOrNull()
         return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,
@@ -375,7 +382,7 @@ internal fun CoachScreen(
                     }
                     if (noPhone) Text(NO_PHONE, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
                     MainButton("Start the round") {
-                        if (view.lines == 0) {
+                        if (view.readyPhones == 0) {
                             refusal = null
                             noPhone = true
                             return@MainButton
@@ -403,7 +410,7 @@ internal fun CoachScreen(
 @Composable
 private fun NearbyLastLine(
     rounds: NearbyRounds, view: DeskView, round: LiveRound, goals: List<Goal>,
-    act: (CoachDesk.() -> Unit) -> Unit, back: () -> Unit,
+    act: (CoachDesk.() -> Unit) -> Unit, back: () -> Unit, keepGoal: (String?) -> Unit,
 ) {
     val room = requireNotNull(view.room)
     val seats = room.seats.orEmpty()
@@ -423,23 +430,32 @@ private fun NearbyLastLine(
         if (refusal != null) return@LastLineForm false
         val refused = Seat.all.filter { seats.getOrNull(it.number - 1) == SeatState.REFUSED }.toSet()
         val decision = shown?.card(plan)
-        val card = if (decision != null) {
-            NearbyCard(decision.text, decision.personalLines(rounds.content.world, refused))
-        } else {
-            NearbyCard(LastLine(leftOpen = true).text, Seat.all.map { seat ->
-                when {
-                    seat in refused -> "Your arrow was refused."
-                    moves.any { it.seat == seat } -> ""
-                    else -> "No arrow from you in this one."
-                }
-            })
-        }
+        val personal = decision?.personalLines(rounds.content.world, refused)
+        val card = NearbyCard(decision?.text ?: LastLine(leftOpen = true).text, Seat.all.map { seat ->
+            val index = seat.number - 1
+            val own = when {
+                personal != null -> personal[index]
+                seat in refused -> "Your arrow was refused."
+                moves.any { it.seat == seat } -> ""
+                else -> NO_ARROW
+            }
+            // Only these words change. The job in the plan stays.
+            if (seats.getOrNull(index) == SeatState.LOCKED_NOT_OPENED) own.replace(NO_ARROW, LATE_ARROW) else own
+        })
         if (!card.safeToShare(round.id, room.digits, view.codes)) {
             refusal = Step.Refused("phase", "Keep the room code off the card.", "Take it out of your sentence.")
             return@LastLineForm false
         }
+        val done = if (decision != null) {
+            decision.shown?.doneMeans(decision.line)
+        } else {
+            rounds.cardGoal(view.roundJson, round, goals, room.answersJson, seats, card)
+        }
         act {
-            if (state.roundJson == view.roundJson && state.room?.answersJson == room.answersJson) finish(card)
+            if (state.roundJson == view.roundJson && state.room?.answersJson == room.answersJson) {
+                finish(card)
+                if (state.card === card) keepGoal(done)
+            }
         }
         true
     }
@@ -516,11 +532,19 @@ internal fun PlayerScreen(
         }
     }
     if (!view.stopped && (view.digitsConfirmed || view.card != null) && room?.digits != null && round != null && room.seats != null && view.shown) {
+        val result = room.goals
+        val goals = if (result is CoachGoals.Opened) openedGoals(result.goalsJson) else emptyList()
         view.card?.let { card ->
-            val mine = card.personal[seat.number - 1]
+            // A late opening can change the seat list after the coach made this card.
+            val personal = card.personal[seat.number - 1]
+            val mine = if (room.locked) personal.replace(NO_ARROW, LATE_ARROW) else personal
             val record = rounds.content.scenes.find { it.scene.id == round.scene.id }
             if (record != null) {
-                return NearbyCardPage(CardCopy(card.text, rounds.habit(record)), rounds.content.world, { leaving = true }, mine, fault = view.fault)
+                val done = remember(card, signed, goals, room.answersJson, room.seats) {
+                    rounds.cardGoal(signed, round, goals, room.answersJson, room.seats.orEmpty(), card)
+                }
+                val copy = CardCopy(card.text, rounds.habit(record), doneMeans = done)
+                return NearbyCardPage(copy, rounds.content.world, { leaving = true }, mine, fault = view.fault)
             }
             return Page(ROOM, Paint.night, null, footer = {}) {
                 JobCard(null) {
@@ -532,8 +556,6 @@ internal fun PlayerScreen(
                 }
             }
         }
-        val result = room.goals
-        val goals = if (result is CoachGoals.Opened) openedGoals(result.goalsJson) else emptyList()
         return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,
             goals, seat, room.phonesIn ?: 0, counted, notice = {
                 notice()
@@ -591,7 +613,7 @@ internal fun PlayerScreen(
                         Text("Waiting for the others.")
                         val draft = savedSketch(room.drawingJson).draft(round.scene.dot(seat))
                         if (room.locked && draft.path.isNotEmpty()) MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
-                            Modifier.picture("Your own arrow"), me = seat,
+                            Modifier.picture("Your own arrow. They set up at ${rounds.content.world.nearestPlace(round.notes.spot.middle)}."), me = seat,
                             arrows = listOf(MapArrow(seat, draft.path, draft.stamp, hold = draft.hold)))
                     }
                 }

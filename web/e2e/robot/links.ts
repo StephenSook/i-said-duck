@@ -37,7 +37,7 @@ export function navigation(page: Page, check: Check) {
     }
     await check('link ' + target)
     seen.add(id)
-    if (page.url() !== source && (!url.hash || tour)) await open(page, source)
+    if (page.url() !== source && (!url.hash || tour || url.pathname !== new URL(source).pathname)) await open(page, source)
   }
 
   // Every step waits for Next here, because this robot asks for no motion.

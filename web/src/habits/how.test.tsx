@@ -4,6 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import config from '../../vite.config.ts'
 import { here } from '../../../scripts/check_facts.ts'
 import { pnpm } from '../../../scripts/pnpm.ts'
+import { shipped } from './testing.ts'
+import { countHeld } from './held.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -24,6 +26,7 @@ test('each command prints exactly the result next to it on /how', async () => {
   const { How } = await import('../routes/More.tsx')
   const page = renderToStaticMarkup(<MemoryRouter><How /></MemoryRouter>)
   expect(page).toContain('On your own, you draw every seat.')
+  expect(page).toMatch(/<summary[^>]*>[^<]*1 of 3 made-up Pondside habits, May 10, 2030 to Jun 10, 2030/)
   expect(page).not.toContain('Nobody has answered these rounds yet except you.')
   const commands = [...page.matchAll(/<details\b[^>]*>.*?<code>pnpm ([^<]+)<\/code>/g)]
   expect(commands).toHaveLength(3)
@@ -45,7 +48,9 @@ test('the open table matches the printed table, including the missed AI check', 
   const rows = [...open.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/gs)].map(([, row]) =>
     [...row!.matchAll(/<t[hd]\b[^>]*>(.*?)<\/t[hd]>/gs)].map(([, cell]) => cell!))
   expect(rows).toHaveLength(7)
-  expect(rows[1]?.join(' ')).toMatch(/1 of 3 made-up habits.*May 10, 2030 to Jun 10, 2030/)
+  const { held, total } = countHeld(shipped().habits)
+  expect(rows[1]?.join(' ')).toContain(`All maps. ${held} of ${total} made-up habits held.`)
+  expect(rows[1]?.[3]).toBe('May 10, 2030 to Mar 15, 2031')
   expect(rows[5]?.join(' ')).toMatch(/Not tested yet.*AI.*missed.*24 of 30.*26.*Dec 26, 2026/)
   expect(open).toContain('pnpm -s tests:count')
   expect(rows.map(row => row.join(' | ')).join('\n').trim()).toBe(pnpm(['-s', 'tests:count']).trim().replaceAll('\r\n', '\n'))

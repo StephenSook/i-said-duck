@@ -13,6 +13,7 @@ import pytest
 
 import build_all
 import floor
+import habits
 import load
 import made_up
 import mark_known
@@ -129,6 +130,48 @@ def add_pair(out, season, empty, team):
     save(out / ("candidates/example-1.json" if team == "Teapots" else "candidates/example-2.json"), pairs)
 
 
+def test_changed_circles_keep_their_own_later_counts():
+    # madeUp: true. Later uses are just inside and just outside the usual circle.
+    season = made_up.Season()
+    for day in range(5):
+        use = made_up.first(8, 30, 40) if day < 4 else lambda n: (32.5 if n < 3 else 33.5, 40, -5)
+        season.match("Teapots", "Mugs", day, uses={("Teapots", "turret"): use})
+    casts, rounds = season.loaded()
+    found = habits.find_habits(casts, rounds)
+    cases = habits.count_cases(casts, rounds)
+    seen = build_all.checks(casts, rounds, "defence", found)
+    by_side = {"defence": (cases, seen, habits.passes(habits.luck_units(casts, rounds), "match"))}
+    depth = build_all.evidence(casts, rounds, found, [], {}, by_side)
+    (h,) = found
+    row = depth["checks"][h["id"]]
+    assert (row["small"], h["state"], row["large"]) == ("dead", "unclear", "alive")
+    assert row["smallLater"] == h["later"] | {"hits": 0}
+    assert row["largeLater"] == h["later"] | {"hits": 12}
+
+
+def test_changed_circle_counts_follow_date_permission(copy, capsys):
+    h = next(h for h in read(copy / "counts/habits-defence.json") if h["state"] == "alive")
+    tried = read(copy / "counts/tried.json")
+    small = h["later"] | {"hits": 0}
+    tried["depth"]["checks"][h["id"]].update(small="dead", smallLater=small)
+    recount(copy, "tried", tried)
+    for dates in (True, False):
+        call(copy, capsys, success=True, dates=dates)
+        row = read(copy / "output/tried.json")["depth"]["checks"][h["id"]]
+        assert row["small"] == "dead"
+        assert row.get("smallLater") == (small if dates else None)
+
+
+def test_one_arrow_to_one_place_wins_both_rounds(copy, capsys):
+    path = copy / "drawn/courtyard.json"
+    drawing = read(path)
+    drawing["places"][0]["at"] = {"x": 30, "y": 25}
+    save(path, drawing)
+    _, error = call(copy, capsys)
+    assert "solo-1, solo-2" in error
+    assert "one arrow" in error.lower()
+
+
 def test_bad_example_names_the_habit_before_writing_files(copy, capsys):
     _, error = call(copy, capsys, secondHabit="missing-habit")
     assert "missing-habit" in error
@@ -175,6 +218,65 @@ def args(root, to):
         str(to),
         "--made-up",
     ]
+
+
+def test_after_uses_only_approved_seats_and_public_ids(copy, sample):
+    folder = copy / "counts"
+    settings = copy / "settings.json"
+    save(settings, read(settings) | {"clips": True})
+    _, rounds = made_up.read_season(sample).loaded()
+    rows = []
+    for half in read(folder / "candidates/example-1.json")[0]["rounds"]:
+        key = half["private"]["round"]
+        scene = half["record"]["scene"]
+        attack = rounds.filter(
+            *(pl.col(c) == v for c, v in zip(load.ROUND, key, strict=True)), pl.col("side") == "attack"
+        ).row(0, named=True)
+        players = dict(zip(attack["agents"], attack["players"], strict=True))
+        for p in scene["players"]:
+            if p["ours"]:
+                for t in (0, 1):
+                    rows.append((*key, players[p["agent"]], scene["freezeSecond"] + t, p["x"] + t, p["y"]))
+    tracks = pl.DataFrame(rows, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row")
+    tracks.write_parquet(folder / "positions_map.parquet")
+    site = copy / "output"
+    assert page.main([*args(copy, site), "--after-tables", str(sample / "tables")]) == 0
+    film = read(site / "season/clips.json")
+    ids = ["solo-1", "solo-2"]
+    assert list(film["after"]) == ids
+    assert read(site / "season/habits.json")["clipIndex"]["after"] == ids
+    for r in read(site / "scenes.json"):
+        scene = r["scene"]
+        assert film["after"][scene["id"]]["players"] == [
+            {"seat": p["seat"], "track": [[0, p["x"], p["y"]], [1, p["x"] + 1, p["y"]]]}
+            for p in scene["players"]
+            if p["ours"]
+        ]
+
+
+def test_after_leaves_out_a_team_we_may_not_name(copy, sample):
+    """The ten-second clips have this rule. The recording of a whole round needs it too."""
+    folder = copy / "counts"
+    keys = [h["private"]["round"] for h in read(folder / "candidates/example-1.json")[0]["rounds"]]
+    halves = read(folder / "candidates/example-1.json")[0]["rounds"]
+    records = [
+        h["record"] | {"scene": h["record"]["scene"] | {"id": f"solo-{i}"}} for i, h in enumerate(halves)
+    ]
+    by_scene = {f"solo-{i}": tuple(key) for i, key in enumerate(keys)}
+    seen = []
+
+    def ask(**rules):
+        seen.clear()
+        page.after_freeze(folder, sample / "tables", records, by_scene, rules)
+        return len(seen)
+
+    real, page.clips.after = page.clips.after, lambda picks, *_: seen.extend(picks) or {}
+    try:
+        assert ask(teams=[], clipsWithoutName=False) == 0
+        assert ask(teams=[], clipsWithoutName=True) == 2
+        assert ask(teams=read(copy / "settings.json")["teams"], clipsWithoutName=False) == 2
+    finally:
+        page.clips.after = real
 
 
 def test_whole_line(sample, tmp_path, monkeypatch, capsys):
@@ -263,10 +365,14 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
             for a in answers
             if a["habitId"] == h["id"]
         } == c["answers"]
-    views = read(packed / "weapons.json")["weapons"]
+    weapons = read(packed / "weapons.json")
+    views = weapons["weapons"]
     assert views == read(sample / "counts/weapons.json")
     assert sum(v["held"]["hits"] for v in views) == sum(g["held"] for g in other.weapons.values())
     for v in views:
+        main = weapons["mainPlayer"]["/".join((v["team"], v["map"], v["side"], v["weapon"].lower()))]
+        assert main["windows"]["map"] == v["map"]
+        assert "change" in main
         group = other.weapons[v["team"], v["map"], sides[v["side"]], v["weapon"].lower()]
         assert v["held"]["hits"] == group["held"]
         for key in ("bought", "kept", "early", "late", "moved"):
@@ -311,6 +417,62 @@ def call(root, capsys, *, success=False, **changes):
     assert len(err.splitlines()) == (0 if success else 1)
     assert not any(s in out + err for s in [*made_up.TEAMS, "2031-", "made-up-", "round-", "PlantedName"])
     return json.loads(out) if out else {}, err
+
+
+@pytest.mark.parametrize("side", ["attack", "defence"])
+def test_last_match_uses_either_side_before_filtering_by_agent(side):
+    season = made_up.read_season()
+    cases = habits.count_cases(*season.loaded(), side)
+    case = next(c for c in cases if c.is_habit and c.team == "Teapots" and c.agent == "killjoy")
+    five = ["sage", "cypher", "sova", "omen", "jett"]
+    season.match("Teapots", "Mugs", 6, case.map, agents={"Teapots": five})
+    season.match("Teapots", "Mugs", 7, "yard")
+    _, rounds = season.loaded()
+    # Only the opposite side survived for the newest match on this map.
+    rounds = rounds.filter(pl.col("side") != side).reverse()
+    last = build_all.last_matches(rounds, [case])[case.habit_id]
+    assert last["date"] == "2031-03-07"
+    assert last["agentPlayed"] is False
+
+
+def test_last_match_leaves_out_an_unknown_lineup():
+    casts, rounds = made_up.read_season().loaded()
+    cases = habits.count_cases(casts, rounds, "defence")
+    case = next(c for c in cases if c.team == "Lanterns" and c.is_habit)
+    assert build_all.last_matches(rounds, [case])[case.habit_id]["agentPlayed"] is True
+    latest = (pl.col("team_id") == case.team_id) & (pl.col("match_start").dt.day() == 5)
+    unknown = rounds.with_columns(agents=pl.when(latest).then(None).otherwise(pl.col("agents")))
+    assert build_all.last_matches(unknown, [case]) == {}
+    assert build_all.last_matches(rounds.filter(pl.col("map") != case.map), [case]) == {}
+
+
+def test_last_match_says_nothing_when_a_newer_match_was_dropped():
+    season = made_up.read_season()
+    casts, rounds = season.loaded()
+    case = next(
+        c for c in habits.count_cases(casts, rounds, "defence") if c.team == "Lanterns" and c.is_habit
+    )
+    raw = season.tables()
+    # Each map in a match starts later than the match itself.
+    raw["maps"] = raw["maps"].with_columns(started_at=pl.lit(None, pl.Datetime("us", "UTC")))
+    starts = load.known_starts(raw)
+    assert build_all.last_matches(rounds, [case], starts)[case.habit_id]["agentPlayed"] is True
+    newest = rounds.filter((pl.col("team_id") == case.team_id) & (pl.col("map") == case.map))[
+        "match_start"
+    ].max()
+    older = rounds.filter(pl.col("match_start") != newest)
+    assert build_all.last_matches(older, [case])[case.habit_id]["date"] == "2031-03-04"
+    assert build_all.last_matches(older, [case], starts) == {}
+
+
+def test_last_match_only_for_published_habits_with_dates(copy, capsys):
+    call(copy, capsys, success=True, habitsPerTeam=1)
+    site = copy / "output"
+    season = read(site / "season/habits.json")
+    shown = read(site / "habits.json")["habits"] + season["habits"]
+    assert season["lastMatch"] == {h["id"]: {"date": h["later"]["to"], "agentPlayed": True} for h in shown}
+    call(copy, capsys, success=True, dates=False)
+    assert "lastMatch" not in read(site / "season/habits.json")
 
 
 @pytest.mark.parametrize("limit", [1, 5])
@@ -385,6 +547,9 @@ def test_renamed_team_loses_both_device_and_standing_comparisons(sample, copy, m
 
 def test_without_dates_publish_totals_only(copy, capsys):
     call(copy, capsys, success=True, dates=False)
+    main = read(copy / "output/weapons.json")["mainPlayer"]
+    assert main
+    assert all("windows" in row and "change" not in row for row in main.values())
     tests = read(copy / "output/season/habits.json")["tests"]
     assert tests["habits"]["from"] == tests["habits"]["to"] == ""
     assert tests["habits"]["total"] == 11
@@ -447,7 +612,7 @@ def test_pair_credit_comes_from_the_approval_file(copy, capsys, by, label):
     assert all("missingMovement" in m for m in main.values())
 
 
-def test_the_goal_of_an_approved_pair_reaches_both_rounds(copy, capsys):
+def test_the_goal_of_an_approved_pair_reaches_both_rounds(copy, sample, capsys):
     path = copy / "counts/approved.json"
     approvals = read(path)
     (line,) = approvals.values()
@@ -455,8 +620,14 @@ def test_the_goal_of_an_approved_pair_reaches_both_rounds(copy, capsys):
     assert all("goal" not in r for r in read(copy / "output/scenes.json"))
     line["goal"] = "go-around"
     save(path, approvals)
+    # Both scenes now accept the same walk to Gate. Stop before writing the files.
+    assert "solo-1, solo-2" in call(copy, capsys)[1]
+    season = made_up.read_season(sample)
+    empty = season.tables()["rounds"].select(load.ROUND).head(0).with_columns(round_seconds=pl.lit(0.0))
+    add_pair(copy / "counts", season, empty, "Kettles")
     call(copy, capsys, success=True)
-    assert [r["goal"] for r in read(copy / "output/scenes.json")] == ["go-around", "go-around"]
+    records = read(copy / "output/scenes.json")
+    assert [r.get("goal") for r in records] == ["go-around", "go-around", None, None]
     line["goal"] = "win"
     save(path, approvals)
     assert "Approve" in call(copy, capsys)[1]
@@ -786,6 +957,20 @@ def test_partial_permission(copy, capsys, key):
     assert bool(read(site / "scenes.json")) == (key != "roundPairs")
     assert bool(read(site / "places.json")["places"]) == (key != "roundPairs")
     assert bool(h["early"]["from"]) == (key != "dates")
+    checks = read(site / "tried.json")["depth"]["checks"]
+    source = read(copy / "counts/tried.json")["depth"]["checks"]
+    kept = read(site / "habits.json")["habits"] + read(site / "season/habits.json")["habits"]
+    assert {k: row["watch"] for k, row in checks.items()} == {
+        item["id"]: source[item["id"]]["watch"] for item in kept
+    }
+    assert source
+    assert all("after" in row for row in source.values())
+    if key in ("dates", "singleRounds"):
+        assert all("after" not in row for row in checks.values())
+    else:
+        assert {item["id"]: checks[item["id"]]["after"] for item in kept} == {
+            item["id"]: source[item["id"]]["after"] for item in kept
+        }
     if key == "dates":
         assert not any(re.search(r"\d{4}-\d\d-\d\d", p.read_text()) for p in site.rglob("*.json"))
     if h["boxes"]:
@@ -797,6 +982,10 @@ def test_page_depth(copy, capsys):
     call(copy, capsys, success=True)
     doc = read(copy / "output/tried.json")
     depth = doc["depth"]
+    score = depth["picks"]
+    assert len(score["calls"]) == score["tried"] > 0
+    assert {c["side"] for c in score["calls"]} == {"attack", "defence"}
+    assert all("events" not in c for c in score["calls"])
     dropped = read(copy / "counts/totals.json")["dropped"]
     del dropped["positions while dead"]
     assert depth["dropped"] == dropped
@@ -814,6 +1003,51 @@ def test_page_depth(copy, capsys):
         assert sum(c["moreThanChance"] for c in checks) == totals[side]["beatLuck"]["match"]
     assert len(depth["common"]) > 0
     assert depth["comparisons"]
+
+
+def test_first_picks_keep_unapproved_events_private(copy, capsys):
+    tried = read(copy / "counts/tried.json")
+    calls = tried["depth"]["picks"]["calls"]
+    calls[0]["events"].append("Other Cup")
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True)
+    score = read(copy / "output/tried.json")["depth"]["picks"]
+    assert score["tried"] == len(calls) - 1 == len(score["calls"])
+    assert all(
+        c["team"] != calls[0]["team"] or c["map"] != calls[0]["map"] or c["side"] != calls[0]["side"]
+        for c in score["calls"]
+    )
+
+
+@pytest.mark.parametrize("extra", [9, 10])
+def test_the_whole_season_score_stays_beside_the_listed_first_picks(copy, capsys, extra):
+    tried = read(copy / "counts/tried.json")
+    picks = tried["depth"]["picks"]
+    listed = len(picks["calls"])
+    picks["calls"] += [picks["calls"][0] | {"team": f"Other {i}"} for i in range(extra)]
+    picks |= page.questions.score(picks["calls"])
+    tried["depth"]["picks"] = picks
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True)
+    score = read(copy / "output/tried.json")["depth"]["picks"]
+    assert score["tried"] == len(score["calls"]) == listed
+    if extra < 10:
+        assert "season" not in score
+    else:
+        assert score["season"] == {k: picks[k] for k in ("ours", "plain", "tried", "from", "to")}
+        assert score["season"]["tried"] == listed + extra
+
+
+@pytest.mark.parametrize("single", [True, False])
+def test_a_first_pick_used_once_follows_the_single_round_permission(copy, capsys, single):
+    tried = read(copy / "counts/tried.json")
+    calls = tried["depth"]["picks"]["calls"]
+    calls[0]["early"]["hits"] = 1
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True, singleRounds=single)
+    score = read(copy / "output/tried.json")["depth"]["picks"]
+    assert any(c["early"]["hits"] == 1 for c in score["calls"]) == single
+    assert score["tried"] == len(score["calls"]) == len(calls) - (not single)
 
 
 def test_one_event_that_nobody_approved_hides_a_setup(copy, capsys):
@@ -850,6 +1084,26 @@ def test_without_single_rounds_no_spot_stands_for_one_round(copy, capsys):
     assert rows[0]["early"] is None
     assert rows[1]["early"] == nexts[1]["early"]
     assert all(row[part] is None or row[part]["hits"] > 1 for row in rows for part in ("early", "later"))
+
+
+@pytest.mark.parametrize("single", [True, False])
+def test_two_counts_never_leave_one_round_behind(copy, capsys, single):
+    """madeUp: true. A spot with 8 rounds in 40 seconds and 7 in the first 20 shows the one that is left."""
+    tried = read(copy / "counts/tried.json")
+    key, check = next(iter(tried["depth"]["checks"].items()))
+    found = [h for side in ("defence", "attack") for h in read(copy / f"counts/habits-{side}.json")]
+    later = next(h["later"] for h in found if h["id"] == key)
+    check["smallLater"] = later | {"hits": max(later["hits"] - 1, 0)}
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True, singleRounds=single)
+    rows = read(copy / "output/weapons.json")["mainPlayer"].values()
+    assert rows
+    assert all(("windows" in row) == single for row in rows)
+    checks = read(copy / "output/tried.json")["depth"]["checks"]
+    assert any("change" in row for row in rows) == single
+    assert ("comparisons" in read(copy / "output/tried.json")["depth"]) == single
+    for names in (("smallLater", "largeLater"), ("full",), ("wider",), ("sameEvent",)):
+        assert any(n in c for c in checks.values() for n in names) == single, names
 
 
 def test_notes_use_all_opponents_even_on_another_map(sample):

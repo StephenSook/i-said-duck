@@ -30,7 +30,8 @@ import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { FeelLine, Paths } from '../reveal/Paths.tsx'
 import { Picture, ResultSummary } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
-import { groupLine, seatState } from '../reveal/say.ts'
+import { roundLabel } from '../reveal/history.ts'
+import { doneMeans, groupLine, seatState } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
 import { SessionNotice } from '../local/SessionNotice.tsx'
 import { findSaved, MissingDelete, savedHere, SaveSession } from '../ui/SaveSession.tsx'
@@ -53,13 +54,15 @@ export function Saved() {
   const id = url.hash.slice(1)
   const [seen, setSeen] = useState('')
   const [ended, setEnded] = useState('')
+  // Deleting here also takes the answers off the page.
+  const [deleted, setDeleted] = useState('')
   if (isRoundLink(url)) return <Shell title="Shared practice" tone="sky" bare>
     <SharedRound key={url.hash} link={location.href} />
   </Shell>
   if (id && ended === id) return <MatchOver />
-  return <Shell title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
-    {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} onEnd={setEnded} /> : <Notice>{missing}</Notice>}
-    <Mine key={'mine-' + id} id={id} />
+  return <Shell title="Saved session" tone={seen && seen === id && deleted !== id ? 'night' : 'sun'} bare>
+    {sessionId(id) && deleted !== id ? <Visit key={id} id={id} onSeen={setSeen} onEnd={setEnded} /> : <Notice>{missing}</Notice>}
+    <Mine key={'mine-' + id} id={id} onGone={() => setDeleted(id)} />
   </Shell>
 }
 
@@ -93,7 +96,7 @@ export function RoundResult({ room }: { room: Room | null }) {
     {pending && <p className="m-0 font-bold">Your practice is still here. Try this one in a new tab.</p>}
     <div className={room.shown.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'mx-auto grid w-full max-w-2xl'}>
       {room.shown.map((s, i) => <section key={s.id} className="card grid content-start gap-3">
-        <h2 className="m-0 text-xl font-black">{room.shown.length === 2 ? (i ? 'After' : 'Before') : 'Round ' + (i + 1)}</h2>
+        <h2 className="m-0 text-xl font-black">{room.shown.length === 2 ? (i ? 'After' : 'Before') : roundLabel(s)}</h2>
         <p className="typed m-0 text-2xl font-black">"{s.wording}"</p>
         <Group world={world} shown={s} shared />
       </section>)}
@@ -101,6 +104,7 @@ export function RoundResult({ room }: { room: Room | null }) {
     <section className="card result-card grid gap-4">
       <h2 className="m-0 text-xl font-black">The card</h2>
       <p className="typed m-0 text-2xl font-extrabold">{result.line}</p>
+      <p className="typed m-0 font-bold">{doneMeans(last, world, result.card)}</p>
       <FeelLine shown={last} />
       <CardDetails world={world} shown={last} card={result.card} shared />
       <p className="m-0 text-base">{CARD_USE}</p>
@@ -110,11 +114,11 @@ export function RoundResult({ room }: { room: Room | null }) {
 }
 
 /** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
-function Mine({ id }: { id: string }) {
+function Mine({ id, onGone }: { id: string; onGone: () => void }) {
   const [{ room, unreadable }] = useState(() => findSaved(id))
   if (!room && !unreadable) return null
   return <div className="mt-4 grid gap-4">
-    {room ? <><SaveSession roomId={room} boxed /><SessionNotice roomId={room} /></> : <MissingDelete />}
+    {room ? <><SaveSession roomId={room} boxed onGone={onGone} /><SessionNotice roomId={room} /></> : <MissingDelete />}
   </div>
 }
 
@@ -318,7 +322,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
       <h2 className="m-0 text-2xl font-black">Other saved rounds</h2>
       <div className="grid gap-4 md:grid-cols-2">{session.rounds.slice(0, -1).map((shown, i) =>
         <section className="card grid gap-3" key={shown.id}>
-          <h3 className="m-0 text-xl font-black">Round {i + 1}</h3>
+          <h3 className="m-0 text-xl font-black">{roundLabel(shown)}</h3>
           <p className="typed m-0">"{shown.wording}"</p>
           <SourceTag from="counted" madeUp={shown.scene.madeUp} />
           <Group world={worlds[i]!} shown={shown} />
@@ -327,6 +331,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
     <section className="card grid gap-2">
       <h2 className="m-0 text-2xl font-black">The last line</h2>
       <p className="typed m-0">{roomLine(session, round)}</p>
+      <p className="typed m-0 font-bold">{doneMeans(round, world, session.card)}</p>
       {other ? <button className="button justify-self-start" type="button" onClick={() => setRetry(other)}>Try a similar round</button>
         : <p className="m-0">No other round for this habit.</p>}
       {savedHere(session.id) && <Sentences />}

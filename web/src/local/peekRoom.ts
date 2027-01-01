@@ -139,7 +139,7 @@ export function peekRoom(update: (state: PeekState) => void) {
             if (typeof role === 'number') say(role, { type: 'hello', token: msg.token })
             return
           }
-          if (!welcomed) return stop(incomplete)
+          if (!welcomed || msg.type !== 'view') return stop(incomplete)
           see(role, msg.view, raw)
         } catch { stop(incomplete) }
       }

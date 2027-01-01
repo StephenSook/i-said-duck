@@ -67,6 +67,13 @@ class RecordingTest {
         assertContains(result.rounds.last().shown.goalLine, Sentences.LEFT_OPEN)
     }
 
+    @Test fun drawingPausesOpenToo() {
+        val run = Recording.list(madeUp, index).single()
+        val timed = rows.replace("\"leaveAt\":", "\"strokeMs\":[0,120],\"leaveAt\":")
+        assertTrue(timed != rows)
+        assertEquals(run.play(rows, null), run.play(timed, null))
+    }
+
     @Test fun onlyTheRetryHasAChoice() {
         val run = Recording.list(madeUp, index).single()
         fun replay(feel: String) = run.play(rows.replace("\"basis\":", "\"feel\":\"$feel\",\"basis\":"), null).rounds

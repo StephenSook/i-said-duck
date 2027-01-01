@@ -10,7 +10,7 @@ T, L = "Teapots", "Lanterns"
 WHO = f"{T} 5"  # the holder
 
 
-def build(hold, walk, matches=2, defence_rounds=5, dies=(), extras=None):
+def build(hold, walk, matches=2, defence_rounds=5, dies=(), extras=None, weapon="operator"):
     """`hold(n)` says who has the weapon in round n. `walk` is {second: (x, y)} for the holder."""
     s = Season()
     for day in range(matches):
@@ -18,15 +18,16 @@ def build(hold, walk, matches=2, defence_rounds=5, dies=(), extras=None):
     for p in s.rows["player_round"]:
         if p["side"] == "defender" and p["team_id"] == T:
             if p["player_id"] in hold(p["round_number"]):
-                p["weapon"] = "operator"
+                p["weapon"] = weapon
             p["alive"] = p["round_number"] not in dies
     t = s.tables()
     _, rounds = s.loaded()
     rows = []
     for r in rounds.filter((pl.col("team_id") == T) & (pl.col("side") == "defence")).iter_rows(named=True):
         key = (r["series_id"], r["session"], r["game_id"], r["round_number"])
+        steps = walk(r) if callable(walk) else walk
         rows += [(*key, player, second, "yard", x, y) for player in hold(r["round_number"])
-                 for second, (x, y) in walk.items()]  # fmt: skip
+                 for second, (x, y) in steps.items()]  # fmt: skip
         rows += [(*key, f"{L} {i}", 0, "yard", 100.0, 40.0) for i in range(1, 6)]
     names = ["series_id", "session", "game_id", "round_number", "player_id", "second", "map", "x", "y"]
     positions = pl.DataFrame(rows, schema=names, orient="row").with_columns(
@@ -37,6 +38,37 @@ def build(hold, walk, matches=2, defence_rounds=5, dies=(), extras=None):
 
 
 STILL = {0: (30.0, 40.0), 20: (31.0, 40.0), 40: (31.0, 41.0)}
+
+
+def test_windows_count_each_round_once_and_split_after_second_20():
+    extras = []
+    a, b, c = (10.0, 40.0), (20.0, 40.0), (30.0, 40.0)
+    walk = {0: a, 1: a, 20: b, 21: c, 39: c, 40: a, 41: b}
+    view = build(lambda n: [WHO], walk, extras=extras, weapon="odin")[0]
+    cells = [{"x": x, "y": 40, "level": 0, "count": 10} for x in (10, 20, 30)]
+    assert view["cells"] == cells
+    assert extras[0]["windows"] == {
+        "map": view["map"],
+        "minCell": weapons.MIN_CELL,
+        "s0to20": cells[:2],
+        "s20to40": [cells[0], cells[2]],
+    }
+    assert extras[0]["change"]["changed"] is False
+    assert WHO not in str(extras)
+
+
+def test_one_round_in_each_window_only_reaches_the_minimum_together():
+    def walk(r):
+        if r["round_number"] != 1:
+            return {}
+        second = 20 if r["match_start"].day == 1 else 21
+        return {second: (30.0, 40.0)}
+
+    extras = []
+    view = build(lambda n: [WHO], walk, extras=extras)[0]
+    assert view["cells"] == [{"x": 30, "y": 40, "level": 0, "count": 2}]
+    assert extras[0]["windows"]["s0to20"] == []
+    assert extras[0]["windows"]["s20to40"] == []
 
 
 @pytest.mark.parametrize(

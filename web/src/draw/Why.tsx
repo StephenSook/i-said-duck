@@ -17,7 +17,7 @@ export function Why({ round, busy, onSay }: { round: Pick<Round, 'wording'>; bus
         {parts.map(({ label, key }) => {
           if (!key || seen.has(key)) return null
           seen.add(key)
-          return <button key={key} type="button" className="word" aria-pressed={word === key} onClick={() => setWord(key)}>{label}</button>
+          return <button key={key} type="button" className="word" aria-pressed={word === key} disabled={busy} onClick={() => setWord(key)}>{label}</button>
         })}
       </div>
       <div role="group" aria-labelledby={id + '-feel'} className="flex flex-wrap items-center gap-2">
@@ -33,14 +33,12 @@ export function Why({ round, busy, onSay }: { round: Pick<Round, 'wording'>; bus
         ))}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="grid gap-1">
-          <button type="button" className="button" aria-describedby={id} disabled={!word || busy} onClick={() => send('took-it-this-way')}>I took it this way</button>
-          <span id={id}>I thought the words meant this.</span>
-        </div>
-        <div className="grid gap-1">
-          <button type="button" className="button" aria-describedby={id + '-choice'} disabled={!word || busy} onClick={() => send('chose-it')}>I chose this</button>
-          <span id={id + '-choice'}>I picked the move myself.</span>
-        </div>
+        {([['took-it-this-way', 'I took it this way', 'I thought the words meant this.'], ['chose-it', 'I chose this', 'I picked the move myself.']] as const).map(([basis, say, means]) => (
+          <div key={basis} className="grid gap-1">
+            <button type="button" className="button" aria-describedby={id + basis} disabled={!word} aria-disabled={busy || undefined} onClick={() => !busy && send(basis)}>{say}</button>
+            <span id={id + basis}>{means}</span>
+          </div>
+        ))}
       </div>
     </div>
   )

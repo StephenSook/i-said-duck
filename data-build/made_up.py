@@ -77,6 +77,7 @@ class Season:
         agents: dict[str, list[str]] | None = None, names: dict[str, str] | None = None,
         attack_uses: dict[tuple[str, str], Callable[[int], Use]] | None = None,
         series: str | None = None, patch: str = "0.1", weapon: Callable[[int], str] = lambda n: "vandal",
+        attackers_win: tuple[int, ...] = (),
     ) -> str:  # fmt: skip
         """One match of one map. `home` defends first. `uses[team, ability](n)` says where the device
         went in that team's n-th defence round, counted from 0."""
@@ -98,7 +99,8 @@ class Season:
             rkey = {**gkey, "round_number": number}
             self.rows["rounds"].append(
                 {**rkey, "live_at": live, "ended_at": live + timedelta(seconds=live_seconds(n)),
-                 "attacker_id": attacker, "defender_id": defender, "winner_id": defender,
+                 "attacker_id": attacker, "defender_id": defender,
+                 "winner_id": attacker if number in attackers_win else defender,
                  "attacker_loadout": 20000, "defender_loadout": 20000,
                  "side_schedule_ok": number not in broken}
             )  # fmt: skip
@@ -226,7 +228,18 @@ CONTENT = Path(__file__).resolve().parents[1] / "content" / "made-up"
 FOLDER = CONTENT / "season"
 TEAMS = ["Teapots", "Lanterns", "Kettles", "Mugs", "Anchors", "Acorns"]
 MAPS = ["courtyard", "rooftops"]
+# Only the lineup is available for this later match. It adds no rounds to the saved counts.
+LATER_LINEUP = {
+    "team_id": "Lanterns",
+    "map": "courtyard",
+    "match_start": FIRST_DAY + timedelta(days=5),
+    "event": "Made-up Cup",
+    "agents": ["killjoy", "sage", "sova", "omen", "jett"],
+}
 DEFENCE = 12
+ATTACKERS_WIN = [
+    n for half in (0, DEFENCE) for n in (half + 2, half + 4, half + 5, half + 8, half + 10, half + 11)
+]
 
 # team, map, ability, where, second, hits in each of the five matches, state
 PLANTED = [
@@ -470,6 +483,7 @@ def plan_season(seed: int = 5) -> dict:
                             "uses": uses})  # fmt: skip
     return {"madeUp": True, "note": "No real team, player, map or match is in this file.",
             "size": {"w": 120, "h": 90}, "defenceRounds": DEFENCE, "agents": AGENTS,
+            "attackersWin": ATTACKERS_WIN,
             "useIs": ["round", "team", "ability", "x", "y", "second"],
             "answerIs": ["round", "team", "ability", "agent", "x", "y", "second", "aim right", "aim down"],
             "holdIs": ["round", "team", "weapon", "agent", "lived", "place at second 0, 10, 20, 30, 40"],
@@ -484,6 +498,7 @@ def from_plan(plan: dict) -> Season:
     starts = {name: m["starts"] for name, m in read_maps().items()}
     for m in plan["matches"]:
         s.match(m["home"], m["away"], m["day"], m["map"], defence_rounds=plan["defenceRounds"],
+                attackers_win=tuple(plan.get("attackersWin", ())),
                 live_seconds=lambda n: float(brief if n == short else long), series=m["id"],
                 patch=m["patch"], low_rate=m["oncePerSecond"], agents=m["lineups"],
                 weapon=lambda n: plan["weaponInRound"][n])  # fmt: skip

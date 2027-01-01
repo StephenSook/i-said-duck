@@ -27,17 +27,16 @@ public enum TableWords {
     /// How long the spot stays open.
     public static func window(_ table: TableModel) -> String {
         if table.coachWord != nil { return "Times follow the drawn paths." }
+        if !table.timed { return table.reason ?? unsure }
         let start = entry(table.start, madeUp: table.madeUp)
         let gap = table.covered - table.start
-        let said: String
         if gap <= 0 {
-            said = "The spot is covered when the first attacker goes in at \(start)."
+            return "The spot is covered when the first attacker goes in at \(start)."
         } else if !table.madeUp && gap < 1 {
-            said = "The spot gets covered around when the first attacker goes in at \(start)."
+            return "The spot gets covered around when the first attacker goes in at \(start)."
         } else {
-            said = "The spot stays open for \(seconds(gap)) after the first attacker goes in at \(start)."
+            return "The spot stays open for \(seconds(gap)) after the first attacker goes in at \(start)."
         }
-        return table.result != .uncertain ? said : "\(unsure) \(said)"
     }
 
     /// What the ring looks like, in words.
@@ -59,14 +58,14 @@ public enum TableWords {
     }
 
     /// What their ability does, or nil. Without it, nobody could see why the spot is covered at the entry.
-    public static func ability(of ribbon: Ribbon) -> String? {
+    public static func ability(of ribbon: Ribbon, close: Bool = false) -> String? {
         guard let stamp = ribbon.arrow.stamp, let used = ribbon.used else { return nil }
-        return "Uses \(stamp.ability.lowercased()) at \(seconds(used))." + (ribbon.clears ? " That covers the spot when the first attacker goes in." : "")
+        return "Uses \(stamp.ability.lowercased()) at \(seconds(used))." + (ribbon.clears && !close ? " That covers the spot when the first attacker goes in." : "")
     }
 
     /// The whole moment as one piece of speech: the second, the spot, and where each seat is.
     public static func spoken(_ table: TableModel, at second: Double, following seat: Seat?, status: TableModel.Status? = nil) -> String {
         let seats = table.ribbons.filter { seat == nil || $0.id == seat }.map { "Seat \($0.id.rawValue). \(position(of: $0, at: second, in: table.world))" }
-        return (["\(seconds(second)), \((status ?? table.status(at: second)).rawValue)"] + seats).joined(separator: ". ")
+        return (["\(seconds(second)), \((status ?? table.replayStatus(at: second)).rawValue)"] + seats).joined(separator: ". ")
     }
 }

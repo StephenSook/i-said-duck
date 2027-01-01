@@ -19,18 +19,19 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 const comeBack = async () => {
   page.dispatchEvent(new Event('visibilitychange'))
   await vi.advanceTimersByTimeAsync(3000)
+  await vi.advanceTimersByTimeAsync(15_000)
 }
 
-it('ends once after the site says twice that there are no match files', async () => {
+it('ends once after the site says three times that there are no match files', async () => {
   const end = vi.fn()
   const ask = vi.fn(() => Promise.resolve(none))
   watchStillOpen(end, ask)
   await comeBack()
-  expect(ask).toHaveBeenCalledTimes(2)
+  expect(ask).toHaveBeenCalledTimes(3)
   expect(end).toHaveBeenCalledOnce()
   await comeBack()
   await vi.advanceTimersByTimeAsync(20 * 60_000)
-  expect(ask).toHaveBeenCalledTimes(2)
+  expect(ask).toHaveBeenCalledTimes(3)
   expect(end).toHaveBeenCalledOnce()
 })
 
@@ -49,6 +50,7 @@ it('asks every five minutes on a page that nobody leaves, and never on a hidden 
 it('keeps the round when the answer is open, unclear, a fault, or "none" only once', async () => {
   for (const answers of [
     [open], [say({ address: null }, 503)], [say({})], [say(null)], [Error('no network')], [none, open], [none, Error('no network')],
+    [none, none, open], [none, none, Error('no network')],
   ]) {
     const end = vi.fn()
     const left = [...answers]

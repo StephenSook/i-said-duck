@@ -255,7 +255,7 @@ import Observation
                 // Joined makes the core answer with Key, even on a reconnect
                 // where the saved count and digits are already on screen.
                 if deadline != nil || state.canLookAgain, step.phonesIn != state.phonesIn || step.warnings != state.warnings ||
-                    step.send.contains(where: Self.isKeyReply) {
+                    step.send.contains(where: { Self.keySeat($0) != nil }) {
                     cancelTimeout()
                 }
                 return step
@@ -269,11 +269,12 @@ import Observation
         }
     }
 
-    static func isKeyReply(_ text: String) -> Bool {
+    /// The seat in a phone's key reply. Any other message gives nil.
+    static func keySeat(_ text: String) -> Int? {
         struct Packet: Decodable { let msg: String }
-        struct Reply: Decodable { let type: String }
-        guard let packet: Packet = try? decode(text), let reply: Reply = try? decode(packet.msg) else { return false }
-        return reply.type == "key"
+        struct Reply: Decodable { let type: String; let seat: Int }
+        guard let packet: Packet = try? decode(text), let reply: Reply = try? decode(packet.msg), reply.type == "key" else { return nil }
+        return reply.seat
     }
 
     func checkCoach(at now: ContinuousClock.Instant) {

@@ -35,6 +35,7 @@ async function card(page: Page) {
   await expect(page.locator('.print')).toContainText('Seat 2')
   await expect(bar(page).getByRole('link', { name: 'Try it yourself' })).toHaveAttribute('href', '/')
   await expect(bar(page).getByRole('link', { name: 'Open a coach room' })).toHaveAttribute('href', '/coach')
+  await expect(bar(page).getByRole('link', { name: 'See the habit map' })).toHaveAttribute('href', '/habits')
 }
 
 test('the whole tour plays on the practice screens in about a minute', async ({ page }, info) => {
@@ -78,7 +79,17 @@ test('the whole tour plays on the practice screens in about a minute', async ({ 
   expect(lines.size).toBe(9)
   expect(await updates.jsonValue()).toEqual([...lines])
   await card(page)
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `tour is too wide at ${width}`).toBeLessThanOrEqual(width)
+    const sizes = await bar(page).locator('button, a').evaluateAll(els => els.map(el => el.getBoundingClientRect().height))
+    expect(Math.min(...sizes), `tour controls are too small at ${width}`).toBeGreaterThanOrEqual(48)
+  }
   expect(await storage(page)).toEqual([{}, {}])
+  await bar(page).getByRole('link', { name: 'See the habit map' }).click()
+  await expect(page).toHaveURL('/habits')
+  await expect(page).toHaveTitle('Habit map | I Said Duck')
+  await expect(page.locator('[data-seen="habit"]')).toBeVisible()
   expect(faults).toEqual([])
 })
 
@@ -206,8 +217,12 @@ test('an open round needs permission and survives the tour', async ({ page }) =>
   await page.goto('/#tour')
   await play(page, 500)
   await expect(control(page, 'Start tour')).toBeVisible()
+  // The page below is locked until she answers, so it must look locked.
+  const round = page.locator('.tour-round')
+  await expect(round).toHaveCSS('opacity', '0.5')
   await control(page, 'Start tour').click()
   await expect(control(page, 'Pause')).toBeVisible()
+  await expect(round).toHaveCSS('opacity', '1')
   await play(page, 74_000)
   await card(page)
   expect(await storage(page)).toEqual(before)

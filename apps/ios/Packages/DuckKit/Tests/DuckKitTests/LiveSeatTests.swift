@@ -308,8 +308,11 @@ private func reply(_ name: String) throws -> ServerMsg {
                     line.give(.message(try reply("welcome")))
                 }
                 line.give(.message(.view(.finished(sent, card, nil))))
-                guard case .finished(let text, _, _) = line.seat.display(in: content) else { Issue.record("Missing card"); return }
+                guard case .finished(let text, let end, _) = line.seat.display(in: content) else { Issue.record("Missing card"); return }
                 #expect(text == (gap ? sent : expected))
+                if row["round"] == "team" {
+                    #expect((end.doneMeans != nil) == (!gap && row["card"] == "ignore"))
+                }
             }
         }
     }
@@ -898,6 +901,86 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     #expect(line.effects == [.send(newer)])
 }
 
+// madeUp: true
+@Test(arguments: [false, true]) func inviteOwnsTheDrawing(_ guessing: Bool) throws {
+    let site = "https://duck.example"
+    let link = site + "/play#abcdefghijklmnopqrstuv."
+    let old = try Invite(link + String(repeating: "a", count: 22), site: site, local: false)
+    let new = try Invite(link + String(repeating: "b", count: 22), site: site, local: false)
+    let content = try madeUp()
+    let room = Room(content: content)
+    let draft = Draft.staying(at: room.scene.start(of: guessing ? .two : .one))
+    let files = MemoryStore()
+    func id(_ invite: Invite) -> DrawingID {
+        DrawingID(round: room.roundID, seat: .one, invite: invite, guessingAbout: guessing ? .two : nil)
+    }
+    func read(_ invite: Invite) -> Draft? {
+        SavedPlay(store: files).drawing(id(invite), scene: room.scene, endsAt: room.endsAt, content: content)
+    }
+    SavedPlay(store: files).save(draft, for: id(old))
+    let bytes = try #require(files[.liveDrawing])
+    #expect(!String(decoding: bytes, as: UTF8.self).contains(old.code))
+    #expect(read(old) == draft)
+    #expect(read(new) == nil)
+
+    var row = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+    var legacy = try #require(row["id"] as? [String: Any])
+    legacy["inviteTag"] = nil
+    row["id"] = legacy
+    files[.liveDrawing] = try JSONSerialization.data(withJSONObject: row)
+    let play = SavedPlay(store: files)
+    #expect(play.drawing(id(old), scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+    #expect(play.notice == "Could not restore your drawing.")
+    #expect(files[.liveDrawing] == nil)
+}
+
+@Test(arguments: [false, true]) func exhaustedLockKeepsTheDrawing(_ reconnectAgain: Bool) throws {
+    let invite = try Invite("https://duck.example/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw",
+                            site: "https://duck.example", local: false)
+    var line = FakeLine()
+    try line.join()
+    guard case .drawing(let round, _, _) = line.seat.view else { Issue.record("Missing drawing"); return }
+    let files = MemoryStore()
+    let saved = SavedPlay(store: files)
+    let id = try #require(line.seat.drawingID(in: invite))
+    let draft = Draft.staying(at: round.round.scene.start(of: .three))
+    let lock = ClientMsg.lock(round.round.id, draft)
+    saved.save(draft, for: id)
+    line.give(.submit(lock))
+    for attempt in 1...2 {
+        #expect(line.effects == [.send(lock)])
+        saved.sync(line.seat, in: invite)
+        if attempt == 1 || reconnectAgain {
+            line.give(.lost(1006))
+            line.advance(1)
+            line.give(.opened)
+            line.give(.message(try reply("welcome")))
+        }
+        line.give(.message(try reply("view-drawing")))
+        if attempt == 1 { #expect(line.seat.fault == nil) }
+    }
+    saved.sync(line.seat, in: invite)
+    #expect(line.effects.isEmpty && !line.seat.waiting && !line.seat.held)
+    #expect(line.seat.fault?.why == "Your arrow did not lock.")
+    #expect(line.seat.fault?.fix == "Tap Lock again.")
+    #expect(files[.locks] == nil)
+    line.give(.lost(1006))
+    line.advance(1)
+    line.give(.opened)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-drawing")))
+    #expect(line.seat.fault?.fix == "Tap Lock again.")
+    let content = try madeUp()
+    #expect(saved.drawing(id, scene: round.round.scene, endsAt: round.roundEndsAt, content: content) == draft)
+    if reconnectAgain {
+        line.give(.submit(lock))
+        #expect(line.effects == [.send(lock)] && line.seat.fault == nil)
+    } else {
+        line.give(.message(try reply("view-drawing-locked")))
+        #expect(line.seat.fault == nil)
+    }
+}
+
 @Test func sentLockOnlyRetriesOnceOnTheSameDrawing() throws {
     let lock = ClientMsg.lock("made-up-round-1", .staying(at: Point(x: 2, y: 6)))
     let raw = String(decoding: try fixture("server/view-drawing"), as: UTF8.self)
@@ -963,6 +1046,55 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     #expect(line.effects == [.send(.key("made-up-token-3"))])
     line.give(.message(try reply("refused")))
     #expect(line.seat.status == .stopped)
+}
+
+// madeUp: true
+@Test @MainActor func spokenInviteIncludesBothCodes() throws {
+    let sample = CoachSessionTests()
+    let ticket = try sample.ticket()
+    let place = try #require(ticket.available.first)
+    let spoken = try #require(ticket.spokenCode(place, includeRoom: true))
+    #expect(spoken.replacing(" ", with: "") == "Room\(sample.codes[0]).Seatcode\(sample.codes[2]).")
+}
+
+@Test func joinByLiveCode() throws {
+    let site = "https://duck.example/"
+    let room = "Abcdefghijklmnopqr_12-"
+    let code = "-bcdefghijklmnopqr-123"
+    let link = site + "play#" + room + "." + code
+    let full = try Invite(link, site: site, local: false)
+    for separator in [".", " ", "-", " - ", "\n"] {
+        let pair = room + separator + code
+        for input in [pair, " #\(pair) ", site + "play#" + pair] {
+            let invite = try? Invite(input, site: site, local: false)
+            #expect(invite?.socket == full.socket && invite?.code == code)
+        }
+    }
+    for input in ["abcde abcd", "ABCDE-ABCD", site + "play#abcde.abcd"] {
+        do { _ = try Invite(input, site: site, local: false); Issue.record("Accepted practice") }
+        catch { #expect(error.rawValue == "That is a practice code. Ask the coach for a live room code.") }
+    }
+    for bad in [room + code, room + "--" + code, room + "." + code + ".", "other#" + room + "." + code] {
+        #expect(throws: Invite.Fault.self) { try Invite(bad, site: site, local: false) }
+    }
+    #expect(throws: Invite.Fault.self) { try Invite(room + "." + code, site: "", local: true) }
+}
+
+@Test func onlyExactNFCMarker() throws {
+    let site = RoomSite("https://duck.example", debug: false)
+    let fragment = "#Abcdefghijklmnopqr_123.Zbcdefghijklmnopqr-123"
+    let page = site.origin + "/play"
+    let full = try Invite(page + fragment, site: site.origin, local: false)
+    let marked = page + "?via=nfc" + fragment
+    let paste = try? Invite(marked, site: site.origin, local: false)
+    let tap = try? site.universalLink(URL(string: marked)!)
+    #expect(paste?.socket == full.socket && paste?.code == full.code)
+    #expect(tap?.socket == full.socket && tap?.code == full.code)
+    for query in ["?", "?via=NFC", "?via=%6efc", "?v%69a=nfc", "?via=nfc&", "?via=nfc&via=nfc", "?x=nfc"] {
+        #expect(throws: Invite.Fault.self) { try site.universalLink(URL(string: page + query + fragment)!) }
+    }
+    #expect(throws: Invite.Fault.self) { try site.universalLink(URL(string: "https://other.example/play?via=nfc" + fragment)!) }
+    #expect(throws: Invite.Fault.self) { try site.universalLink(URL(string: fragment)!) }
 }
 
 @Test func onlyTrustedPlayerLinks() throws {

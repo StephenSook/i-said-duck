@@ -23,10 +23,12 @@ const leakCounts = {
     overall: { caught: 30, total: 30 },
   },
 } as const
+const markedReaderResult = 'Our marked examples did not reach our goal.'
 vi.stubGlobal('__BUILD_ID__', null)
 vi.stubGlobal('__JUDGE_GUIDE__', guide)
 vi.stubGlobal('__LEAK_COUNTS__', leakCounts)
-const { Judges, openLink, leaveLink } = await import('./Judges.tsx')
+vi.stubGlobal('__MARKED_READER_RESULT__', markedReaderResult)
+const { Judges, openLink, leaveLink, featuredTaskHashes } = await import('./Judges.tsx')
 
 it('only leaves the judge visit after the server sends the browser back home', async () => {
   const ask = vi.fn<typeof fetch>()
@@ -59,7 +61,7 @@ it('sends the code of the private link in the body, never in an address', async 
 it('puts the habit map first and keeps all judging points, records and limits visible', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual([
-    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story',
+    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table?example', '/story', '/cheat', '/how#marked-reader',
   ])
   expect(html).toMatch(/href="\/#tour"[^>]*>Watch a round</)
   expect(html.replaceAll('&#x27;', "'")).toContain("Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1")
@@ -67,9 +69,26 @@ it('puts the habit map first and keeps all judging points, records and limits vi
   expect.soft(html.split('</ol>')[0]!.includes(`Air or Junie ran ${guide.tasks.length} of ${guide.total} tasks`)).toBe(true)
   expect.soft(html.match(/Air or Junie/g)).toHaveLength(1)
   expect.soft(guide.missing.join(' ')).toContain('Most work ran outside JetBrains tools')
-  expect(html).not.toContain('<details')
+  const featured = featuredTaskHashes.map(hash => {
+    const matches = guide.tasks.filter(task => task.commit.startsWith(hash))
+    expect(matches, `Expected one guide task for ${hash}`).toHaveLength(1)
+    return matches[0]!
+  })
+  const other = guide.tasks.filter(task => !featured.includes(task))
+  const built = html.split('<section aria-labelledby="built">')[1]!.split('</section>')[0]!
+  expect([...built.matchAll(/\/blob\/main\/docs\/agent-tasks\/([^"?]+)/g)].map(([, record]) => record))
+    .toEqual([...featured, ...other].map(task => task.record))
+  expect(built).toContain(`<details class="card codes"><summary>See the other ${other.length} tasks</summary>`)
+  expect(built).not.toContain('<details open')
+  expect([...built.matchAll(/<details\b/g)]).toHaveLength(1)
   const list = html.split('Not done yet</h2>')[1]
   expect(list?.match(/<li>/g)).toHaveLength(guide.missing.length)
+})
+
+it('shows the marked reader result and links to it on How it works', () => {
+  const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
+  expect(html).toContain(`<b>A goal we missed. </b>${markedReaderResult}`)
+  expect(html).toMatch(/href="\/how#marked-reader"[^>]*>See the test<\/a>/)
 })
 
 it('the category links open the promised views of the made-up season', async () => {
@@ -82,10 +101,15 @@ it('the category links open the promised views of the made-up season', async () 
     return renderToStaticMarkup(<MemoryRouter initialEntries={[url.pathname + url.search]}><View data={data} /></MemoryRouter>)
   }
   expect(screen('Filter spots')).toContain('data-seen="habit"')
-  expect(screen('where recon starts')).toContain('Stands here to use it')
+  // The made-up season has one standing spot, and it is for a recon bolt. So for a smoke its page offers that one.
+  expect(screen('where a smoke starts')).toContain('Show a standing spot')
   for (const weapon of ['Operator', 'Odin']) expect(screen(weapon)).toContain('held the ' + weapon)
-  expect(screen('Early positions')).toContain('Holder positions')
-  expect(screen('main holder and agents')).toContain('one Operator holder')
+  expect(screen('map')).toContain('Holder positions ')
+  for (const [team, weapon] of [['Teapots', 'Operator'], ['Anchors', 'Odin']] as const) {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={[`/habits?team=${team}&map=courtyard&side=defence&ability=${weapon}`]}><Page data={data} /></MemoryRouter>)
+    expect(html).toContain(`Did the main ${weapon} holder change?`)
+    expect(html).toContain('Holder positions from 0 to 20 seconds.')
+  }
   expect(screen('More filters')).toContain('Fewer filters')
   expect(screen('Darker spots')).toContain('Darker is more often.')
   expect(screen('Every round')).toContain('Every round, newest first')
@@ -97,7 +121,10 @@ it('the category links open the promised views of the made-up season', async () 
 it('shows who ran the made-up leak checks and both dated counts in a small table', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect(html).toContain('The same agent chose the leaks and ran them.')
-  expect(html).toContain('pnpm leaks:plant')
+  expect(html).toContain('first 30 planted privacy faults')
+  const command = html.match(/<code>pnpm leaks:plant<\/code> runs all \d+ planted faults/)?.[0]
+  expect(command).toBeDefined()
+  expect(readFileSync('AI_SHOWCASE.md', 'utf8')).toContain(command!.replace(/<\/?code>/g, '`'))
   expect(html).toContain('We fixed the checks, not the product.')
   expect(html.match(/December 28, 2026/g)).toHaveLength(2)
   for (const count of ['9 of 20', '8 of 10', '17 of 30', '20 of 20', '10 of 10', '30 of 30']) {

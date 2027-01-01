@@ -92,6 +92,13 @@ function checkHabits(data: HabitData) {
       if (c) check(c.hits <= all.hits && c.rounds - c.hits <= all.rounds - all.hits &&
         c.series <= all.series && c.from >= all.from && c.to <= all.to)
     }
+    if (row.after) for (const part of ['early', 'later'] as const) {
+      const all = h[part]
+      const groups = [row.after.won[part], row.after.lost[part]].filter(c => c !== null)
+      const sum = (k: 'hits' | 'rounds') => groups.reduce((n, c) => n + c[k], 0)
+      check(sum('hits') <= all.hits && sum('rounds') - sum('hits') <= all.rounds - all.hits &&
+        groups.every(c => c.series <= all.series && c.from >= all.from && c.to <= all.to))
+    }
   }
   for (const [id, row] of Object.entries(data.depth?.next ?? {})) {
     const habit = index.get(id)
@@ -101,9 +108,22 @@ function checkHabits(data: HabitData) {
       check(!spot || (inWorld(spot.at, worlds[habit.map]!) && spot.hits <= habit[part].rounds - habit[part].hits))
     }
   }
-  const { common = [], newSpots = [], stands = [], standTries } = data.depth ?? {}
+  const { common = [], newSpots = [], stands = [], standTries, picks } = data.depth ?? {}
+  const calls = picks?.calls ?? []
+  check(distinct(calls.map(c => JSON.stringify([c.team, c.map, c.side]))))
+  if (calls.length) {
+    const devices = new Set(abilities.filter(a => a.kind === 'device' && a.recorded).map(a => a.ability))
+    const key = (c: typeof calls[number] | typeof tried[number]) => JSON.stringify([c.team, c.map, c.side, c.ability])
+    const used = new Map(tried.map(t => [key(t), t.used]))
+    for (const c of calls) {
+      const all = used.get(key(c))
+      check(all && devices.has(c.ability) && c.early.hits + Math.max(c.later.hits, c.plain) <= all.hits &&
+        c.early.rounds + c.later.rounds <= all.rounds && c.early.series + c.later.series <= all.series &&
+        c.early.from >= all.from && c.later.to <= all.to)
+    }
+  }
   const counted = (c: { team: string; map: string; side: string }) => tried.filter(t => t.team === c.team && t.map === c.map && t.side === c.side)
-  for (const c of [...common, ...newSpots, ...stands]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+  for (const c of [...common, ...newSpots, ...stands, ...calls]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
   check(distinct(stands.map(s => JSON.stringify([s.team, s.map, s.side, s.ability]))))
   check((data.depth?.stands === undefined) === (standTries === undefined))
   if (standTries) {
@@ -135,8 +155,20 @@ function checkHabits(data: HabitData) {
     const map = worlds[w.map]
     check(map && w.cells.every(c => inWorld(c, map) && c.count <= held))
     check(main && main.mainPlayerRounds + main.someoneElseRounds === held)
-    const c = main.change
-    if (c) check(w.weapon === 'Operator' && c.hits <= c.rounds && c.rounds < held &&
+    const { windows, change: c } = main
+    if (windows) {
+      check(windows.map === w.map)
+      const key = (cell: typeof w.cells[number]) => JSON.stringify([cell.x, cell.y, cell.level])
+      const totals = new Map(w.cells.map(cell => [key(cell), cell.count]))
+      for (const cells of [windows.s0to20, windows.s20to40]) {
+        check(distinct(cells.map(key)) && cells.every(cell =>
+          cell.count >= windows.minCell && cell.count <= (totals.get(key(cell)) ?? 0)))
+      }
+      // A window leaves out counts under the limit, so each missing one can hide at most that many rounds.
+      const most = (cells: typeof w.cells, k: string) => cells.find(cell => key(cell) === k)?.count ?? windows.minCell - 1
+      check([...totals].every(([k, count]) => count <= most(windows.s0to20, k) + most(windows.s20to40, k)))
+    }
+    if (c) check(c.hits <= c.rounds && c.rounds < held &&
       c.from >= w.held.from && c.from <= c.to && c.to <= w.held.to)
     check((main.missingMovement ?? 0) + w.moved <= held)
     check(w.forward + w.back <= w.moved && w.moved <= held && w.early <= held && w.late <= held)

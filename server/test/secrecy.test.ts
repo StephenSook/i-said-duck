@@ -2,7 +2,7 @@ import type { Card, Role, Seat } from '@duck/contracts'
 import { endLine } from '@duck/contracts/lines'
 import { describe, expect, it } from 'vitest'
 import type { viewFor } from '../src/view.ts'
-import { GOALS, Phone, SEATS, type Table, WORDS, arrow, inside, lock, mark, sitDown, startRound, web, HABIT, ROUNDS } from './help.ts'
+import { GOALS, Phone, SEATS, type Table, WORDS, arrow, inside, lock, mark, newCode, sitDown, startRound, web, HABIT, ROUNDS } from './help.ts'
 
 /** Everything this screen was sent that it should not have before the reveal. */
 function leaks(role: Role | null, text: string): string[] {
@@ -27,6 +27,12 @@ async function attack(t: Table): Promise<string[]> {
   for (const seat of [1, 2, 3, 4] as Seat[]) await lock(t, seat)
   await t.players[0]!.ask({ type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'took-it-this-way', feel: 'guessing' } })
   await t.players[0]!.ask({ type: 'guess', roundId: 'round-1', aboutSeat: 2, draft: arrow(2, { path: [arrow(2).path[0]!, { x: 9.2537, y: 9 }] }) })
+  // Two players change phones, one before the lock and one after it. The first code for seat 5 is never used.
+  const old = [t.players[3]!, t.players[4]!]
+  const codes = [await newCode(t.coach, 5), await newCode(t.coach, 5), await newCode(t.coach, 4)]
+  t.players[3] = await Phone.join(t.room.roomId, { seatCode: codes[2]! })
+  t.players[4] = await Phone.join(t.room.roomId, { seatCode: codes[1]! })
+  await Phone.join(t.room.roomId, { seatCode: codes[1]! }).catch((e: Error) => { if (codes.some((c) => e.message.includes(c))) throw new Error('the refusal holds the new code') })
   const again: Phone[] = []
   for (const phone of [t.coach, t.screen, ...t.players]) {
     const fresh = await Phone.join(t.room.roomId, { token: phone.token })
@@ -36,6 +42,12 @@ async function attack(t: Table): Promise<string[]> {
   stranger.raw('{"type":"reveal","roundId":"round-1"}')
   for (const phone of [t.coach, t.screen, ...t.players, ...again, stranger]) await phone.sync()
   const found = [t.coach, t.screen, ...t.players, ...again, stranger].flatMap((p) => leaks(p.role, p.heard.join('\n')).map((l) => `${p.role ?? 'stranger'} got ${l}`))
+  // Only the coach's own line may have a new code, and only in the answer to her question.
+  for (const p of [t.coach, t.screen, ...t.players, ...old, ...again, stranger]) {
+    const said = p === t.coach ? p.heard.filter((h) => JSON.parse(h).type !== 'new-code') : p.heard
+    if (codes.some((code) => said.join().includes(code))) found.push(`${p.role ?? 'stranger'} got a new seat code`)
+  }
+  for (const phone of old) found.push(...leaks(phone.role, phone.heard.join('\n')).map((l) => `the old phone of seat ${phone.role} got ${l}`))
   for (const path of [`/api/rooms/${t.room.roomId}`, `/api/rooms/${t.room.roomId}/socket`, '/api/rooms', '/api/health', '/api/scenes', '/api/habits', `/api/sessions/${t.room.roomId}`]) {
     found.push(...leaks(null, await (await web(path)).text()).map((l) => `${path} gave ${l}`))
   }
@@ -91,6 +103,18 @@ describe('no_early_answers', () => {
       return view.phase === 'coach-waiting' ? { ...view, round: { ...view.round, notes: { ...view.round.notes, text: state.now.mateGuesses?.length ? 'mateGuess' : '' } } } : view
     })
     expect(await attack(t)).toContain('coach got a guess about a teammate')
+  })
+  it('catches a new seat code if a view of the coach holds it', async () => {
+    const t = await sitDown()
+    await inside(t, (room) => {
+      const real = room.view as ViewFor
+      room.view = ((role, state, rounds) => {
+        const view = real(role, state, rounds)
+        const { seats } = (room.saved as unknown as { keys: { seats: Record<Seat, { code?: string }> } }).keys
+        return view.phase === 'coach-waiting' ? { ...view, round: { ...view.round, notes: { ...view.round.notes, text: seats[5].code ?? '' } } } : view
+      }) satisfies ViewFor
+    })
+    expect(await attack(t)).toContain('coach got a new seat code')
   })
   it('finds nothing in the real room', async () => expect(await attack(await sitDown())).toEqual([]))
 })

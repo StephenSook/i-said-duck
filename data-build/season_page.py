@@ -13,10 +13,14 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import polars as pl
+
 import answers
 import build_all
+import clips
 import load
 import mark_known
+import questions
 import scenes
 import stale
 
@@ -341,9 +345,11 @@ def select(data, rules, left):
             key = "/".join([view["team"], view["map"], view["side"], view["weapon"].lower()])
             need(key not in main, "Two weapon rows share one public name.")
             main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
-            if "missingMovement" in extra:
-                main[key]["missingMovement"] = extra["missingMovement"]
-            if rules["dates"] and "change" in extra:
+            # A window taken from the whole 40 seconds could leave the place of one round.
+            for field in ("missingMovement", "windows") if rules["singleRounds"] else ("missingMovement",):
+                if field in extra:
+                    main[key][field] = extra[field]
+            if rules["dates"] and rules["singleRounds"] and "change" in extra:
                 main[key]["change"] = extra["change"]
             views.append(view)
     ids = {h["id"] for h in kept}
@@ -362,15 +368,37 @@ def select(data, rules, left):
         notes = old_notes(kept, own, data["tried"].get("faced", []))
     doc = {"tried": tried, "abilities": info, "oldNotes": notes}
     if depth:
+        picks = depth.get("picks", {})
+        if "calls" in picks:
+            keys = ("team", "map", "side", "ability")
+            visible = {tuple(t[k] for k in keys) for t in tried}
+            calls = approved_events(picks["calls"], rules, left)
+            shown = [c for c in calls if tuple(c[k] for k in keys) in visible]
+            if not rules["singleRounds"]:
+                # A spot used once is the place of one round.
+                several = [c for c in shown if c["early"]["hits"] > 1]
+                left["oneUse"] += len(shown) - len(several)
+                shown = several
+            spots["picks"] = picks | questions.score(shown)
+            # The list names approved teams only. Its score must not stand in for the whole season.
+            # With a few calls left out, the difference would give their results away.
+            if len(picks["calls"]) - len(shown) >= 10:
+                spots["picks"]["season"] = {k: picks[k] for k in ("ours", "plain", "tried", "from", "to")}
         doc["depth"] = {
             **depth,
             "stale": stale.follow(kept),
+            # Watch totals follow the counts even when dates and single rounds are hidden.
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
             "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},
             **spots,
         }
     if not rules["singleRounds"]:
+        # What is left beside a large group, or between two circles, could be one round.
+        doc.get("depth", {}).pop("comparisons", None)
+        for check in doc.get("depth", {}).get("checks", {}).values():
+            for key in ("after", "smallLater", "largeLater", "full", "wider", "sameEvent"):
+                check.pop(key, None)
         for h in kept:
             left["boxes"] += len(h["boxes"])
             h["boxes"] = []
@@ -415,7 +443,7 @@ def check_players(half, known):
         )
 
 
-def approved(folder, practice, sample, left):
+def approved(folder, practice, sample, left, keys_by_scene):
     known = read(folder / "known.json", "known.json")
     approvals = read(folder / "approved.json", "approved.json")
     paths = sorted((folder / "candidates").glob("*-*.json"))
@@ -462,6 +490,7 @@ def approved(folder, practice, sample, left):
         start = len(records) + 1
         for i, r in enumerate((a, b)):
             scene = r["scene"] | {"madeUp": sample, "id": f"solo-{start + i}"}
+            keys_by_scene[scene["id"]] = tuple(halves[i]["private"]["round"])
             records.append(
                 r
                 | {
@@ -477,7 +506,48 @@ def approved(folder, practice, sample, left):
     return records
 
 
-def prepare(folder, drawn, rules, data, sample):
+def last_matches(kept, matches, events):
+    return {
+        h["id"]: {"date": row["date"], "agentPlayed": row["agentPlayed"]}
+        for h in kept
+        if (row := matches.get(h["id"])) and row["event"] in events
+    }
+
+
+def after_freeze(folder, tables, records, keys_by_scene, rules):
+    """Pair each approved seat with its agent on the attacking team, even in a reordered second round.
+
+    A round of a team we may not name stays out, like its ten-second clip, unless the settings allow it.
+    """
+    try:
+        inputs = {
+            name: pl.read_parquet(tables / f"{name}.parquet")
+            for name in ("series", "maps", "rounds", "player_round")
+        }
+        rounds, _ = load.team_rounds(inputs)
+        attacks = rounds.filter(pl.col("side") == "attack")
+        lineups = {
+            row[:4]: row[4:] for row in attacks.select(*load.ROUND, "agents", "players", "team").iter_rows()
+        }
+        picks, stood = [], {}
+        for record in records:
+            scene = record["scene"]
+            key = keys_by_scene[scene["id"]]
+            need(key in lineups, "Check the attacking lineup.")
+            agents, players, team = lineups[key]
+            if team not in rules["teams"] and not rules["clipsWithoutName"]:
+                continue
+            by_agent = dict(zip(agents, players, strict=True))
+            need(len(by_agent) == len(players) == 5, "Check the attacking lineup.")
+            seats = {p["seat"]: by_agent[p["agent"]] for p in scene["players"] if p["ours"]}
+            stood[scene["id"]] = {p["seat"]: (p["x"], p["y"]) for p in scene["players"] if p["ours"]}
+            picks.append((scene["id"], key, scene["freezeSecond"], seats))
+        return clips.after(picks, attacks, pl.scan_parquet(folder / "positions_map.parquet"), stood)
+    except pl.exceptions.PolarsError:
+        raise Stop("Check the lineup and position tables.") from None
+
+
+def prepare(folder, drawn, rules, data, sample, after_tables=None):
     left = Counter(
         dict.fromkeys(
             (
@@ -512,7 +582,10 @@ def prepare(folder, drawn, rules, data, sample):
         worlds.sort(key=lambda w: w["name"] not in used)
     first = worlds[0]["name"] if worlds else None
     practice = [h for h in kept if h["map"] == first]
-    records = approved(folder, {h["id"] for h in kept}, sample, left) if rules["roundPairs"] else []
+    keys_by_scene = {}
+    records = (
+        approved(folder, {h["id"] for h in kept}, sample, left, keys_by_scene) if rules["roundPairs"] else []
+    )
     playable = {r["scene"]["map"] for r in records}
     own = rules["ownTeam"]
     totals = {"files": 0, "maps": 0, "habits": 0, "scenes": 0, "leftOut": dict(left)}
@@ -524,6 +597,8 @@ def prepare(folder, drawn, rules, data, sample):
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
+    if rules["dates"] and "lastMatch" in data["tried"]:
+        season["lastMatch"] = last_matches(kept, data["tried"]["lastMatch"], rules["events"])
     season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"])
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
@@ -541,7 +616,7 @@ def prepare(folder, drawn, rules, data, sample):
         depth.pop("stale", None)
         depth.pop("picks", None)
         for check in depth.get("checks", {}).values():
-            for key in ("wider", "sameEvent", "full"):
+            for key in ("wider", "sameEvent", "full", "after", "smallLater", "largeLater"):
                 check.pop(key, None)
         counts = [h[k] for h in kept for k in ("early", "later", "others")]
         counts.extend(w["held"] for w in weapons["weapons"])
@@ -585,8 +660,13 @@ def prepare(folder, drawn, rules, data, sample):
                 clip = film["clips"].get(key, {}).get(match, {}).get(number)
                 if clip:
                     selected.setdefault(key, {}).setdefault(match, {})[number] = clip
-        if selected:
+        after = {}
+        if after_tables and records:
+            after = after_freeze(folder, after_tables, records, keys_by_scene, rules)
+        if selected or after:
             docs["clips"] = {"madeUp": sample, "clips": selected}
+            if after:
+                docs["clips"]["after"] = after
     result = subprocess.run(
         ["node", "--experimental-strip-types", "scripts/season_walks.ts"],
         cwd=ROOT,
@@ -638,7 +718,7 @@ def run(args):
     need(args.settings, "Missing --settings file.")
     data = counts(folder, args.made_up)
     rules = settings(args.settings, data)
-    files, totals = prepare(folder, args.drawn, rules, data, args.made_up)
+    files, totals = prepare(folder, args.drawn, rules, data, args.made_up, args.after_tables)
     if target:
         with TemporaryDirectory(dir=target.parent) as tmp:
             stage = Path(tmp)
@@ -655,6 +735,7 @@ def main(words=None):
     parser.add_argument("--from", dest="source", type=Path, default=os.getenv("DUCK_OUT"))
     parser.add_argument("--drawn", type=Path)
     parser.add_argument("--settings", type=Path)
+    parser.add_argument("--after-tables", type=Path, help="Private lineup tables for approved round clips.")
     parser.add_argument("--made-up", action="store_true")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--to", type=Path)

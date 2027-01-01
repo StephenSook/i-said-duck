@@ -9,6 +9,7 @@ import math
 import random
 import sys
 
+import numpy as np
 import polars as pl
 
 import answers
@@ -40,6 +41,7 @@ PONDSIDE = [
      "elsewhere": [(53, 27), (38, 9), (62, 34)], "others": [2, 16, 0, 1, 0, 9, 2, 0]},
 ]  # fmt: skip
 REST = ["Fixer", "Scout", "Fogger", "Runner"]
+POND_LINEUPS = [[*REST, "Baker" if m in (1, 4) else "Spark"] for m in range(len(DAYS))]
 
 
 def _count(hits: int, rounds: int, series: int, start: str = DAYS[0], end: str = DAYS[-1]) -> dict:
@@ -61,7 +63,7 @@ def _habit(p: dict, rng: random.Random) -> dict:
                 "roundNumber": n + 1 if m % 2 == 0 else n + 13, "stood": at if used else None,
                 "event": "Made-up Cup", "patch": "0.1" if m < 2 else "0.2", "opponent": AGAINST[m],
                 "agent": "Fixer", "weapon": made_up.USUAL[n % 12],
-                "comp": [*REST, "Baker" if m in (1, 4) else "Spark"],
+                "comp": POND_LINEUPS[m],
                 "window": rng.choice(["buy", "buy", "s0to20"]) if used else None,
             })  # fmt: skip
             if used and m < 4:
@@ -175,6 +177,36 @@ def season_answers(found, casts, rounds, groups=None, comparisons=None):
     return answers.find_answers(found, casts, rounds, no_plants, groups=groups, comparisons=comparisons)
 
 
+def made_up_after(records, places):
+    """Script five made-up walks along the same routes each practice map offers."""
+    picks, rounds, steps = [], [], []
+    for n, record in enumerate(records):
+        scene = record["scene"]
+        key = ("made-up", 1, scene["map"], n)
+        start, end = scene["freezeSecond"], record["roundEndsAt"]
+        seats = {i: f"walker-{i}" for i in range(1, 6)}
+        picks.append((scene["id"], key, start, seats))
+        rounds.append((*key, scene["map"], start + end))
+        centre = np.mean([[p["x"], p["y"]] for p in record["spot"]], axis=0)
+        routes = sorted(places[scene["id"]], key=lambda p: math.dist(centre, (p["at"]["x"], p["at"]["y"])))
+        # One goes to the ring. The others head for different landmarks.
+        for seat, destination in enumerate(routes[:2] + routes[2 + n % 3 : 5 + n % 3], 1):
+            route = destination["routeFrom"][str(seat)]
+            xy = np.array([[p["x"], p["y"]] for p in route])
+            length = np.r_[0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+            at = np.arange(end + 1)
+            distance = np.minimum(at / (record["entryAt"] + seat - 1), 1) * length[-1]
+            x, y = (np.interp(distance, length, axis) for axis in xy.T)
+            steps.extend(
+                (*key, seats[seat], start + t, a, b) for t, (a, b) in enumerate(zip(x, y, strict=True))
+            )
+    games = pl.DataFrame(rounds, schema=[*load.ROUND, "map", "live_seconds"], orient="row")
+    positions = pl.DataFrame(
+        steps, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row"
+    )
+    return clips.after(picks, games, positions)
+
+
 def page_files() -> dict[str, str]:
     """What the habit page reads. The season's numbers come out of the same code as the real ones."""
     s, pond = made_up.read_season(), pondside()
@@ -182,7 +214,7 @@ def page_files() -> dict[str, str]:
     found = habits.find_habits(casts, rounds) + habits.find_habits(casts, rounds, "attack")
     counted: list[dict] = []
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
-    fields = ("mainPlayerRounds", "someoneElseRounds", "missingMovement", "change")
+    fields = ("mainPlayerRounds", "someoneElseRounds", "missingMovement", "change", "windows")
     main_player = {
         "/".join((c["team"], c["map"], c["side"], c["weapon"].lower())):
             {k: c[k] for k in fields if k in c}
@@ -205,6 +237,9 @@ def page_files() -> dict[str, str]:
         for side in ("defence", "attack")
     }
     depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
+    lineups = rounds.select(*made_up.LATER_LINEUP).vstack(pl.DataFrame([made_up.LATER_LINEUP]))
+    matches = build_all.last_matches(lineups, (c for cases, _, _ in by_side.values() for c in cases))
+    last = season_page.last_matches(found, matches, ["Made-up Cup"])
     picks = [
         pick
         for side, (cases, _, _) in by_side.items()
@@ -215,13 +250,19 @@ def page_files() -> dict[str, str]:
         starts.setdefault(pick.key, set()).add((int(pick.start), pick.ability))
     film = clips.build(picks, rounds, s.example_walks(casts, starts), made_up=True)
     depth.update(stands.export(standing))
-    for row in depth["common"] + depth["newSpots"] + depth["stands"]:
+    for row in depth["common"] + depth["newSpots"] + depth["stands"] + depth["picks"]["calls"]:
         del row["events"]  # season_page.py reads the names and drops them too
     for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
         depth["next"][h["id"]] = next_spots.pondside(h, plan)
+        last[h["id"]] = {"date": DAYS[-1], "agentPlayed": h["agent"] in POND_LINEUPS[-1]}
     season = made_up.CONTENT / "season"
     scenes = json.loads((season / "scenes.json").read_text())
-    scenes += json.loads((season / "rooftops.json").read_text())["scenes"]
+    roof = json.loads((season / "rooftops.json").read_text())
+    scenes += roof["scenes"]
+    pond_scenes = json.loads((made_up.CONTENT / "scenes.json").read_text())
+    places = json.loads((made_up.CONTENT / "places.json").read_text())
+    places.update(json.loads((season / "places.json").read_text()))
+    film["after"] = made_up_after(pond_scenes + scenes, places | roof["places"])
     played = {scene["habitId"] for scene in scenes}
     second = "swans-pondside-alarm"
     own = [
@@ -234,7 +275,8 @@ def page_files() -> dict[str, str]:
     ]
     return {
         "habits.json": _saved(habits=pond["habits"]),
-        "season/habits.json": _saved(ownTeam="Teapots", secondHabit=second, ownHabits=own, habits=found),
+        "season/habits.json": _saved(ownTeam="Teapots", secondHabit=second, ownHabits=own,
+                                    lastMatch=last, habits=found),
         "season/clips.json": json.dumps(film, separators=(",", ":")) + "\n",
         "season/choices.json": _saved(secondHabit=second, choices=choices),
         # A practice round needs its own habit only, and a slow phone waits for this file.

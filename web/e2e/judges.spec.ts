@@ -31,7 +31,7 @@ test('the footer opens the five judging points by keyboard and only then loads t
   await expect(points.last()).toContainText('No film yet')
   const destinations = [
     ['/judges#built', 'For judges | I Said Duck'], ['/#tour', 'I Said Duck'], ['/coach', 'Coach | I Said Duck'],
-    ['/table', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
+    ['/table?example', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
   ] as const
   for (const [index, [path, title]] of destinations.entries()) {
     const action = points.nth(index).getByRole('link')
@@ -39,6 +39,7 @@ test('the footer opens the five judging points by keyboard and only then loads t
     await enter(action)
     await expect(page).toHaveURL(path)
     await expect(page).toHaveTitle(title)
+    if (index === 0) await expect(page.locator('#built')).toBeInViewport()
     await page.goBack()
     await expect(points).toHaveCount(5)
   }
@@ -62,15 +63,48 @@ for (const [path, title] of [
   })
 }
 
-test('every record and open item stays visible from phone to desktop', async ({ page }) => {
+test('the marked reader note opens its result on How it works', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/judges')
+  const link = page.getByRole('link', { name: 'See the test' })
+  await expect(link).toHaveAttribute('href', '/how#marked-reader')
+  await enter(link)
+  await expect(page).toHaveURL('/how#marked-reader')
+  const result = page.locator('#marked-reader')
+  await expect(result).toBeInViewport()
+  await result.locator('summary').click()
+  await expect(result).toHaveAttribute('open', '')
+})
+
+test('five records stay open and the others open by keyboard from phone to desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/solo/now', route => route.fulfill({ json: { address: null, judge: true } }))
+  await page.goto('/judges')
+  await expect(page.locator('main')).toContainText("the room's rounds and the floor plans for every map in the season")
   const built = page.getByRole('region', { name: 'Built with JetBrains tools' })
   await expect(page.locator('main ol > li').first()).toContainText(`Air or Junie ran ${tools.length} of ${rows.length} tasks`)
   await expect(page.getByText(/Air or Junie/)).toHaveCount(1)
-  const links = built.getByRole('link')
+  const hashes = ['15ccccda2c0b', '4d877b4bffbc', '04347901bac1', '0c00feec90df', '6f12beee']
+  const featured = hashes.map(hash => tools.find(row => row.split('|')[6]!.trim().startsWith(hash))!)
+  expect(featured.every(Boolean)).toBe(true)
+  const ordered = [...featured, ...tools.filter(row => !featured.includes(row))]
+  const links = built.locator('a')
   await expect(links).toHaveCount(tools.length)
-  for (const [i, row] of tools.entries()) {
+  await expect(built.locator('ul.card').first().getByRole('link')).toHaveCount(5)
+  const details = built.locator('details')
+  await expect(details).toHaveCount(1)
+  await expect(details).not.toHaveAttribute('open')
+  const summary = details.locator('summary')
+  expect(await summary.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(48)
+  await summary.focus()
+  await expect(summary).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(details).toHaveAttribute('open', '')
+  await expect(built.getByRole('link')).toHaveCount(tools.length)
+  expect(await links.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(
+    ordered.map(row => `Read the record for ${row.split('|')[2]!.trim()}`),
+  )
+  for (const [i, row] of ordered.entries()) {
     const url = await links.nth(i).getAttribute('href')
     expect(url).toMatch(/^https:\/\/github\.com\/StephenSook\/i-said-duck\/blob\/(?:main|[0-9a-f]{7,40})\/docs\/agent-tasks\/[\w-]+\.md$/)
     expect(read(url!.replace(/^.*?\/blob\/[^/]+\//, ''))).toContain(row.split('|')[6]!.trim().split(' ')[0])
@@ -79,11 +113,12 @@ test('every record and open item stays visible from phone to desktop', async ({ 
   await expect(open).toHaveText(missing)
   for (const width of [320, 390, 768, 1366, 1920]) {
     await page.setViewportSize({ width, height: 768 })
-    expect(await page.locator('main a, main li, main h1, main h2, main p').evaluateAll(nodes =>
+    expect(await page.locator('main a, main li, main h1, main h2, main p, main summary').evaluateAll(nodes =>
       nodes.filter(node => {
         const box = node.getBoundingClientRect()
         return !box.height || box.left < 0 || box.right > innerWidth || (node.matches('a') && box.height < 48)
       }).map(node => node.textContent))).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 })
 

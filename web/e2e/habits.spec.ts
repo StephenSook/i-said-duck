@@ -88,7 +88,11 @@ async function open(page: Page, query = '') {
 }
 /** The season file with something else in it. The other files stay as they are. */
 const season = (page: Page, make: (s: Files['season']) => Files['season']) =>
-  page.route('**/assets/habits-*.json', (r) => r.fulfill({ json: make(files().season) }))
+  page.route('**/assets/habits-*.json', (r) => {
+    const raw = files().season
+    delete raw.lastMatch // The replacement habits have their own ids.
+    return r.fulfill({ json: make(raw) })
+  })
 
 test('there are views to open, and every kind of answer is among them', () => {
   expect(views.length).toBeGreaterThan(2000)

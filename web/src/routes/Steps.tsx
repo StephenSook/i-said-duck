@@ -10,23 +10,19 @@ import { afterLock, matchingRecordings, recordingFor, runLabel } from '../local/
 import type { Side, Step, StepLink, useSteps } from '../local/useSteps.ts'
 import { ExampleAnswers } from '../ui/SourceTag.tsx'
 import { Seats } from '../ui/Seats.tsx'
-import { Shell } from '../ui/Shell.tsx'
+import { StepShell } from '../ui/StepShell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { later } from '../ui/later.tsx'
 import { day, readable } from '../ui/words.ts'
 
 const replay = () => import('../local/replay.ts')
-const DrawingVoice = lazy(() => import('../reveal/CoachVoice.tsx').catch(() => ({ default: () => <></> })))
-async function sharedStep(room: Room, link: StepLink): Promise<Step> {
-  if (link.step === 'draw' && !link.prior) return { room, side: '' }
-  return (await replay()).sharedStep(room, link)
-}
+const nothing = () => ({ default: () => <></> })
+const DrawingVoice = lazy(() => import('../reveal/CoachVoice.tsx').catch(nothing))
 
 export { viewFor, recordingFor }
 
 // Only a fresh result goes into the sentence list. Back and reload must not restore a deleted one.
 const fresh = new WeakSet<Room>()
-const rememberResult = (room: Room) => fresh.add(room)
 export const takeResult = (room: Room) => fresh.delete(room)
 
 // Applying a move is needed only once the drawing pad is here.
@@ -36,20 +32,21 @@ export async function advance(role: Parameters<typeof apply>[1], msg: Parameters
 }) {
   const { step, link, go, entry, setWaiting, setFault, failed } = session
   const { room } = step
+  const from = entry()
+  const seal = msg.type === 'seal'
+  const salt = seal ? secret() : ''
+  const hash = seal ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
   const recording = recordingFor(room)
+  // Validate a visitor's arrow as usual, but only open the recorded answers.
+  const next = recording && msg.type === 'reveal' ? { room } : apply(room, role, msg, { now: Date.now(), salt, hash })
+  if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
   if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
-    // The visitor's arrow never enters this room, but it must be one that the room would take.
-    const tried = msg.type === 'lock' ? apply(room, role, msg, { now: Date.now() }) : null
-    if (tried && 'refused' in tried) {
-      return setFault(`${tried.refused.why} ${tried.refused.fix}`)
-    }
-    const from = entry()
     setWaiting(true)
     try {
       const { recordedRoom } = await replay()
       const result = await recordedRoom(room, recording)
       if (entry() === from) {
-        rememberResult(result)
+        fresh.add(result)
         go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
       }
     } catch {
@@ -59,21 +56,17 @@ export async function advance(role: Parameters<typeof apply>[1], msg: Parameters
     }
     return
   }
-  const from = entry()
-  const salt = msg.type === 'seal' ? secret() : ''
-  const hash = msg.type === 'seal' ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
-  const next = apply(room, role, msg, { now: Date.now(), salt, hash })
-  if (msg.type === 'seal' && link && 'room' in next) {
-    const shared = await sharedStep(next.room, link).catch(() => null)
+  if (seal && link) {
+    const shared: Step | null = link.step === 'draw' && !link.prior ? { room: next.room, side: '' }
+      : await replay().then(m => m.sharedStep(next.room, link)).catch(() => null)
     if (entry() !== from) return
     if (!shared) return setFault(failed)
     go(shared, 'replace')
     return
   }
-  if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
   // Replace the question with the reveal so Back still returns to the last pad.
   const result = msg.type === 'reason' ? afterLock(next.room) : next.room
-  if (result.phase === 'revealed') rememberResult(result)
+  if (result.phase === 'revealed') fresh.add(result)
   const replace = msg.type === 'lock'
     ? result.passing || result.now.answers.length < SEATS.length
     : !room.passing && room.phase === 'drawing' && room.now.answers.length === SEATS.length
@@ -87,17 +80,17 @@ export const rest = After.first
 const figures = () => import('../art/Figures.tsx')
 const Head = lazy(() => figures().then(m => ({ default: m.Head }), () => ({ default: () => <span className="head" /> })))
 const SeatPicker = lazy(() => import('../ui/SeatPicker.tsx').then(m => ({ default: m.SeatPicker }), () => ({ default: Seats })))
-const Five = lazy(() => figures().then(m => ({ default: m.Five }), () => ({ default: () => <></> })))
+const Five = lazy(() => figures().then(m => ({ default: m.Five }), nothing))
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
-type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
+type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2], start?: Step) => unknown
 
 export type StepProps = {
   together?: boolean
   take?: (seat: Seat) => void
   onRead: (room: Room) => void
   chooseRecording: (id: string) => void
-  room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string) => void
+  room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (to?: string) => void
 }
 
 export function Steps(props: StepProps) {
@@ -125,19 +118,18 @@ export function Steps(props: StepProps) {
     const seats = <Seats locked={locked} you={seat} />
     if (alone && !seat) {
       const last = locked.at(-1)!
-      return <Shell context={context} tone="sun" title="Your last arrow">
+      return <StepShell saved={saved} context={context} tone="sun" title="Your last arrow">
         <div className="card grid gap-4 result-options">
           <b>Seat {last}</b>
           <Why round={coach.round} busy={!!waiting} onSay={reason => tell(last, { type: 'reason', roundId, reason })} />
           {fault && <p className="fault m-0" role="alert">{fault}</p>}
           <button type="button" className="toggle justify-self-start" onClick={reveal}>Skip</button>
         </div>
-      </Shell>
+      </StepShell>
     }
     const round = seat ? (viewFor(seat, room) as Of<'drawing'>).round : null
     return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : round ? `Seat ${seat}` : 'Ready'} loops={!round}>
-        {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. If this page closes, your arrows are gone.</p>}
+      <StepShell saved={saved} madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : round ? `Seat ${seat}` : 'Ready'} loops={!round}>
         {round ? (
           <div className={together ? 'grid items-start gap-4 lg:grid-cols-2' : 'contents'}>
             {together && <section className="card grid gap-3" aria-label="Coach screen" data-viewer="coach">
@@ -175,7 +167,7 @@ export function Steps(props: StepProps) {
           </div>
         )}
         {startOver}
-      </Shell>
+      </StepShell>
     )
   }
   return <Suspense fallback={<p className="card" role="status">One moment</p>}>

@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -30,6 +31,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.PlanarYUVLuminanceSource
@@ -89,6 +92,12 @@ internal fun ScanCode(join: (String) -> Unit) {
     }
 }
 
+internal fun watchCamera(activity: ComponentActivity, states: LiveData<CameraState>, failed: () -> Unit): () -> Unit {
+    val observer = Observer<CameraState> { if (it.error != null) failed() }
+    states.observe(activity, observer)
+    return { states.removeObserver(observer) }
+}
+
 @Composable
 private fun Camera(activity: ComponentActivity, result: (String?) -> Unit) {
     var surface by remember { mutableStateOf<SurfaceRequest?>(null) }
@@ -101,6 +110,7 @@ private fun Camera(activity: ComponentActivity, result: (String?) -> Unit) {
         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         val future = ProcessCameraProvider.getInstance(activity)
         var provider: ProcessCameraProvider? = null
+        var stopWatching: (() -> Unit)? = null
         fun finish(code: String?) {
             if (done.compareAndSet(false, true)) deliver(code)
         }
@@ -120,7 +130,7 @@ private fun Camera(activity: ComponentActivity, result: (String?) -> Unit) {
                     val back = CameraSelector.DEFAULT_BACK_CAMERA
                     val selector = if (cameras.hasCamera(back)) back else CameraSelector.DEFAULT_FRONT_CAMERA
                     val bound = cameras.bindToLifecycle(activity, selector, preview, analysis)
-                    if (bound.cameraInfo.cameraState.value?.error != null) finish(null)
+                    stopWatching = watchCamera(activity, bound.cameraInfo.cameraState) { finish(null) }
                 } catch (_: Exception) {
                     finish(null)
                 }
@@ -128,6 +138,7 @@ private fun Camera(activity: ComponentActivity, result: (String?) -> Unit) {
         }, main)
         onDispose {
             done.set(true)
+            stopWatching?.invoke()
             analysis.clearAnalyzer()
             provider?.unbind(preview, analysis)
             worker.shutdown()

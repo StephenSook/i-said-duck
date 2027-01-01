@@ -68,6 +68,8 @@ class FeelTest {
         assertFalse("did not say if" in facts.spoken)
         val end = assertIs<View.Finished>(page("finished")).copy(mine = "Private instruction.")
         val card = assertIs<View.Finished>(SeatState(view = end, finishedRound = shown).display(madeUp))
+        assertTrue(card.shareText.lines()[1].startsWith("Done means: "))
+        assertFalse("Done means" in end.shareText)
         assertContains(card.shareText, line)
         assertFalse("Private instruction." in card.shareText)
         assertFalse(line in end.shareText)

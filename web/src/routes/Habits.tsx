@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router'
 import { HowCounted } from '../habits/HowCounted.tsx'
-import { Page, OwnPage } from '../habits/Page.tsx'
-import { ourHabits } from '../habits/own.ts'
+import { Page, OwnPage, useScore } from '../habits/Page.tsx'
+import { ourChoices } from '../habits/own.ts'
 import { Waiting } from '../habits/Waiting.tsx'
 import { useHabits } from '../habits/useHabits.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -19,13 +19,13 @@ export function Habits() {
   const both = query.get('view') === 'both'
   const own: Record<string, string> = query.has('own') ? { own: query.get('own')! } : {}
   const [load, again] = useHabits()
+  const score = useScore()
   const ready = load.is === 'ready' ? load.data : null
   function compare(show: boolean) {
     const next = us ? new URLSearchParams(own) : new URLSearchParams(query)
     next.delete('sheet')
     if (us && show && ready) {
-      const list = ourHabits(ready, own.own)
-      const h = list.find(item => item.id === query.get('habit')) ?? list[0]
+      const { current: h } = ourChoices(ready, own.own, query.get('habit'))
       if (h) {
         const side = h.side === 'attack' ? 'defence' : 'attack'
         const others = ready.habits.filter(item => item.map === h.map && item.team !== h.team)
@@ -57,7 +57,7 @@ export function Habits() {
       </div>
       {!ready ? <Waiting load={load as Exclude<typeof load, { is: 'ready' }>} again={again} />
         : both ? <Suspense fallback={<p role="status">Getting both teams</p>}><Both data={ready} /></Suspense>
-        : us ? <OwnPage data={ready} /> : <Page data={ready} />}
+        : us ? <OwnPage data={ready} /> : <Page data={ready} kept={score} />}
     </Shell>
   )
 }

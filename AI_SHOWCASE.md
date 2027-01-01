@@ -1,16 +1,18 @@
 # How JetBrains Air connected the live room
 
-**Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
+**Codex in Air connected the live room** for the coach, all five seats and the big screen. A simulated phone kept its seat after a drop.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **40 tasks**, all since Dec 27, 2026.
+`pnpm check` needs `python3`. For browser tests, run `pnpm exec playwright install chromium` before `pnpm build && pnpm e2e:live`.
+
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **52 tasks**, all since Dec 27, 2026.
 
 ## Could a phone reconnect and keep its seat?
 
 [Codex in JetBrains Air](docs/agent-tasks/2026-12-27-live-screens.md) built the screens. Claude Code built the [server](docs/agent-tasks/2026-12-26-live-room.md) outside Air.
 
-In [`15ccccda2c0b`](https://github.com/StephenSook/i-said-duck/commit/15ccccda2c0b), Codex added `web/src/local/liveTicket.ts` to request rooms and check invites, and changed `web/src/local/useSeat.ts` so phones could join.
+In [`15ccccda2c0b`](https://github.com/StephenSook/i-said-duck/commit/15ccccda2c0b), `web/src/local/liveTicket.ts` requests rooms and checks invites. Phones join through `web/src/local/useSeat.ts`.
 
-**Air's sandbox stops local servers.** Codex wrote [the test](web/e2e/live.spec.ts) but could not run it. Claude Code ran it in separate browser sessions on one Mac. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
+**Air's sandbox stops local servers.** Claude Code ran [Codex's test](web/e2e/live.spec.ts) in separate browser sessions on one Mac. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
 
 **What slipped through?** A bad room link stopped saying no room was open. Claude Code [fixed useSeat.ts](https://github.com/StephenSook/i-said-duck/commit/7f81292925d8). A script on a real iPhone found that swiping up to lock could redraw the arrow. [DrawPad.tsx](https://github.com/StephenSook/i-said-duck/commit/5207c4ab9a04) now requires a start near the player's dot.
 
@@ -28,7 +30,7 @@ Giving the most common practice answer every time gets 6 of 30. Picking one at r
 
 ## Did our tests catch a leak?
 
-We planted 30 ways to leak an arrow or a key in copies of the code. Our checks caught **17 of 30**. We fixed the checks, not the product. Then they caught all 30. The same agent chose the leaks and ran them. See [every plant](server/plants/README.md) or run `pnpm leaks:plant`.
+On December 28, 2026, we tested the [first 30 planted privacy faults](server/plants/README.md). Our checks caught **17 of 30**. We fixed the checks, not the product. Then they caught all 30. The same agent chose the leaks and ran them. `pnpm leaks:plant` runs all 131 planted faults.
 
 ## What did JetBrains editors find in our project?
 
@@ -88,6 +90,10 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Tests that no runner reads | Junie [`75ce81c6f5e7`](https://github.com/StephenSook/i-said-duck/commit/75ce81c6f5e7) | `scripts/check_test_routes.ts` | `scripts/check_test_routes.test.ts` |
 | JetBrains Mono in the counting tables | Junie [`e2f8b290ee0b`](https://github.com/StephenSook/i-said-duck/commit/e2f8b290ee0b) | `web/src/habits/habits.css` | `web/e2e/habit-font.spec.ts` |
 | Weak habits never sound sure | Junie [`7b1cfbd9581f`](https://github.com/StephenSook/i-said-duck/commit/7b1cfbd9581f) | `web/src/habits/say.ts` | `web/src/habits/weak-words.test.tsx` |
+| The coach's phone says what was locked | Junie [`6f12beeefb12`](https://github.com/StephenSook/i-said-duck/commit/6f12beeefb12) | `apps/ios/Packages/DuckKit/Sources/DuckKit/OnlineCoach.swift` | `apps/ios/Packages/DuckKit/Tests/DuckKitTests/OnlineCoachTests.swift` |
+| A shorter task list for judges | Junie [`b185cbb50244`](https://github.com/StephenSook/i-said-duck/commit/b185cbb50244) | `web/src/judges/Judges.tsx` | `web/src/judges/Judges.test.tsx` |
+| First Android screens for a screen reader | Junie [`3d388e4e6bb6`](https://github.com/StephenSook/i-said-duck/commit/3d388e4e6bb6) | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/NamedTest.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/NamedTest.kt` |
+| Android live room pages for a screen reader | Junie [`6e7b1a8cec59`](https://github.com/StephenSook/i-said-duck/commit/6e7b1a8cec59) | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/screens/LivePages.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/NamedTest.kt` |
 | Speed checks on a slow phone | Junie [`759191046810`](https://github.com/StephenSook/i-said-duck/commit/759191046810) | `scripts/check_size.ts` | `web/e2e/look-rules.spec.ts` |
 | Private names stop a push | Junie [`138d615bbc25`](https://github.com/StephenSook/i-said-duck/commit/138d615bbc25) | `scripts/check_private_push.ts` | `scripts/private_push_scan.test.ts` |
 | A round from the home screen | Junie [`c6fa91d18c94`](https://github.com/StephenSook/i-said-duck/commit/c6fa91d18c94) | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/LastCardWidget.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/PhoneExtrasTest.kt` |
@@ -95,6 +101,14 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | The big screen from an iPhone | Junie [`7e45faab8d1f`](https://github.com/StephenSook/i-said-duck/commit/7e45faab8d1f) | `apps/ios/Packages/DuckKit/Sources/DuckKit/CoachTicket.swift` | `apps/ios/Packages/DuckKit/Tests/DuckKitTests/OnlineCoachTests.swift` |
 | The big screen from an Android phone | Junie [`7a1386cdd368`](https://github.com/StephenSook/i-said-duck/commit/7a1386cdd368) | `apps/android/room/src/main/kotlin/com/stephensookra/isaidduck/room/live/CoachTicket.kt` | `apps/android/room/src/test/kotlin/com/stephensookra/isaidduck/room/live/OnlineCoachTest.kt` |
 | A save that got no answer | Junie [`453c63da1748`](https://github.com/StephenSook/i-said-duck/commit/453c63da1748) | `apps/ios/Packages/DuckKit/Sources/DuckKit/CoachSession.swift` | `apps/ios/Packages/DuckKit/Tests/DuckKitTests/CoachSessionTests.swift` |
+| Many events in one count | Junie [`9136c912ad1e`](https://github.com/StephenSook/i-said-duck/commit/9136c912ad1e) | `web/src/habits/say.ts` | `web/src/habits/same-count.test.tsx` |
+| No Wi-Fi question on the iPhone | Junie [`deb9e7f6b4e5`](https://github.com/StephenSook/i-said-duck/commit/deb9e7f6b4e5) | `apps/ios/project.yml` | `apps/ios/scripts/wifi-permission.test.mjs` |
+| A habit after a lost round | Junie [`fa21fab951fc`](https://github.com/StephenSook/i-said-duck/commit/fa21fab951fc) | `data-build/questions.py` | `data-build/tests/test_questions.py` |
+| Join a room from a practice | Junie [`d38a45f6798d`](https://github.com/StephenSook/i-said-duck/commit/d38a45f6798d) | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/MainActivity.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/TableScreenTest.kt` |
+| Names and sizes of Android controls | Junie [`e2bc726ff61b`](https://github.com/StephenSook/i-said-duck/commit/e2bc726ff61b) | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/screens/Replay.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/NamedTest.kt` |
+| A lost code, an older room, a dropped player | Junie [`b95667d5b57f`](https://github.com/StephenSook/i-said-duck/commit/b95667d5b57f) | `server/test/new-code.test.ts` | `server/test/new-code.test.ts` |
+| Tour to habit map, a missed goal | Junie [`2a37c8123f14`](https://github.com/StephenSook/i-said-duck/commit/2a37c8123f14) | `web/src/routes/Tour.tsx` | `web/e2e/tour.spec.ts` |
+| Your guesses on this visit, and when to look | Junie [`32170997bf44`](https://github.com/StephenSook/i-said-duck/commit/32170997bf44) | `web/src/habits/Page.tsx` | `web/e2e/habit-next.spec.ts` |
 
 </details>
 
@@ -110,7 +124,7 @@ We are two people, Stephen Sookra and Pravin Ireri. Agents wrote much of the cod
 
 Pravin owns the server, contract and room rules. Stephen owns the site, counting, reader and apps.
 
-Match files stay on Stephen's computer, away from Air and cloud agents. A [scan](scripts/leak_scan.ts) blocks IDs and exact times. Codex Cloud got written tasks with made-up data only, including the 3D table.
+Raw match files stay on Stephen's computer, away from Air and cloud agents. A [scan](scripts/leak_scan.ts) blocks IDs and exact times. Codex Cloud got written tasks with made-up data only, including the 3D table.
 
 We rerun tests. Room tests caught all seven planted faults. On Android the agent planted 22 faults and one got through. It added a test. We replay failures on the room.
 

@@ -69,10 +69,10 @@ private fun progress(text: String): Progress = try {
     Progress(closed = false, shown = true)
 }
 
-internal fun keyReply(envelope: String): Boolean = runCatching {
+internal fun keyReply(envelope: String): JsonObject? = runCatching {
     val msg = Json.parseToJsonElement(envelope).jsonObject.getValue("msg").jsonPrimitive.content
-    Json.parseToJsonElement(msg).jsonObject["type"] == JsonPrimitive("key")
-}.getOrDefault(false)
+    Json.parseToJsonElement(msg).jsonObject.takeIf { it["type"] == JsonPrimitive("key") }
+}.getOrNull()
 
 class PlayerRoom(
     private val loop: RoomLoop,
@@ -235,7 +235,7 @@ class PlayerRoom(
             // Old digits survive a drop. A clock tick can send other messages.
             if (deadline != null && (next.phonesIn != phone?.phonesIn ||
                     next.warnings.any { it.round == null && it !in phone?.warnings.orEmpty() } ||
-                    next.send.any(::keyReply))) coachAnswered()
+                    next.send.any { keyReply(it) != null })) coachAnswered()
             next
         }
     }

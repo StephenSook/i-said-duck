@@ -66,7 +66,6 @@ import com.stephensookra.isaidduck.Toggle
 import com.stephensookra.isaidduck.cardPicture
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.room.ClientMsg
-import com.stephensookra.isaidduck.room.caption
 import com.stephensookra.isaidduck.room.counts
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.RevealDetails
@@ -208,7 +207,7 @@ fun CardPage(game: Game, page: View.Finished) {
         JobCard(page.line.assignedSeat) {
             Title(page.title, 48.sp)
             Text(page.text, style = Type.quote)
-            for (line in page.caption) Text(line)
+            for (line in card.caption) Text(line)
             page.oldPlan?.let { Text(it) }
             CardCounts(card)
             Text(Sentences.PLAYERS, Modifier.semantics { heading() }, style = Type.strong)
@@ -241,6 +240,7 @@ internal fun NearbyCardPage(
                 Text(mine, Modifier.semantics { heading() }, style = Type.quote)
             }
             Text(card.text, style = Type.quote)
+            for (line in card.caption) Text(line)
             CardCounts(card)
             Text(Sentences.CARD_GUIDE, style = Type.small)
             Text(Sentences.MADE_UP, style = Type.small)
@@ -343,18 +343,19 @@ fun About(onClose: () -> Unit) {
     val notice = remember { riotNotice(context.shared("NOTICE.md")).orEmpty() }
     Page("About I Said Duck", Paint.paper, onAbout = null, footer = { MainButton("Close", onClick = onClose) }) {
         Title("I Said Duck")
-        Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
+        Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so the coach can compare the plans.")
         Section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
         Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
-        Section("Home screen", "This phone keeps the last line of your finished coach card for the widget. The next card replaces it.")
+        Section("Home screen", "Only solo and nearby cards update the widget. It shows the last line. A live coach card leaves it unchanged.")
         Section("Room with no internet", "Bluetooth links the phones. This phone keeps the final card with your saved room until you leave it. On older phones, Android asks for location to find the room.")
         Text("With room alerts on, Bluetooth can stay connected while the screen is locked.")
         Text("Scan a code or paste it. The app reads camera frames in memory and does not save them.")
         Text("Your seat and round stay in a private file on this phone. Leave it to erase the file. Closing the app keeps it. The coach keeps the room in memory.")
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
         Text("The room makes your key. This phone sends it back each time you rejoin.")
+        Text("A new code stops the old key from working. The next phone in that seat can see its locked arrow.")
         Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it. The coach's device keeps the link and the delete key until then.")
-        Text("This phone keeps your room key, seats taken, invites shown and unsent words and answers for up to 24 hours. A new room replaces an open one. Finished rooms stay until you save them, throw them away or the 24 hours end. If a save gets no answer, this phone keeps that key for up to 24 hours and retries when you open the app. If the room closes first, you may lose the delete key. Up to four saves can wait. Forget rooms removes them.")
+        Text("This phone keeps your room key, seat codes, seats taken, invites shown and unsent words and answers for up to 24 hours. A new room replaces an open one. Finished rooms stay until you save them, throw them away or the 24 hours end. If a save gets no answer, this phone keeps that key for up to 24 hours and retries when you open the app. If the room closes first, you may lose the delete key. Up to four saves can wait. Forget rooms removes them.")
         Text("This phone keeps links and keys for each seat in up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
         Text("For those maps, this phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
         Section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")

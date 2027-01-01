@@ -53,6 +53,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -160,6 +161,7 @@ fun Modifier.mapIn(column: ColumnScope, ownColumn: Boolean) =
 
 /** The next page has its button in the same place. Waiting a moment stops a double tap from pressing both. */
 private val LocalAwake = staticCompositionLocalOf { { true } }
+internal val LocalPageControls = compositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /**
  * A coloured page: the header, what is on it, and one main button that is always on screen.
@@ -204,10 +206,14 @@ fun Page(
                 Column(Modifier.weight(if (beside == null) 1f else 0.42f).fillMaxHeight()) {
                     // The space at the sides is inside the scrolling part, so a thumb at the edge scrolls too.
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
+                        LocalPageControls.current?.invoke()
                         Header(dark, onAbout)
                         ScreenButton(dark)
                         content()
-                        LocalStartOver.current?.let { QuietButton("Start over", colour = if (dark) Color.White else Paint.ink, onClick = it) }
+                        LocalPracticeAction.current?.let { action ->
+                            QuietButton("Join a room", colour = if (dark) Color.White else Paint.ink) { action(PracticeAction.JoinRoom) }
+                            QuietButton("Start over", colour = if (dark) Color.White else Paint.ink) { action(PracticeAction.StartOver) }
+                        }
                         if (!sticky) footer()
                     }
                     if (sticky) Box(Modifier.fillMaxWidth(), Alignment.BottomCenter) {
@@ -229,8 +235,11 @@ fun Page(
 
 internal val LocalMadeUp = staticCompositionLocalOf { true }
 
-/** The way out of a practice round that is not finished. The first page, the card and every room have their own. */
-internal val LocalStartOver = staticCompositionLocalOf<(() -> Unit)?> { null }
+/** Actions available while a practice round is open. The first page, the card and every room have their own. */
+internal enum class PracticeAction { JoinRoom, StartOver }
+/** False while another page lies over the practice. A replay stops then, so a phone in the hand does not buzz for nothing. */
+internal val LocalSeen = compositionLocalOf { true }
+internal val LocalPracticeAction = staticCompositionLocalOf<((PracticeAction) -> Unit)?> { null }
 
 @Composable
 private fun Header(dark: Boolean, onAbout: (() -> Unit)?) {

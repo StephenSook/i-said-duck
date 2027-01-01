@@ -11,11 +11,18 @@ export type Comparison = Pick<HabitAnswer, 'habitId' | 'agent' | 'ability' | 'wi
 type Spot = { at: Point; hits: number } | null
 export type Next = { early: Spot; later: Spot; compared: number; lower: number; excluded: number }
 export type NewSpot = Pick<Habit, 'team' | 'map' | 'side' | 'ability' | 'early' | 'later'> & { at: Point }
-export type Picks = { ours: number; plain: number; tried: number; short: number; empty: number; from: string; to: string }
+export type Call = NewSpot & { low: number; plain: number }
+export type Score = { ours: number; plain: number; tried: number; from: string; to: string }
+/** With a list of calls, the score is for that list. `season` is every team we counted. */
+export type Picks = Score & { short: number; empty: number; calls?: Call[]; season?: Score }
+export type After = Record<'won' | 'lost', Record<'early' | 'later', Count | null>>
 export type HabitCheck = {
   moreThanChance: boolean; small: string; large: string; earlier: string
+  smallLater?: Count; largeLater?: Count
   teamTries?: number; tries?: number; sameEvent?: boolean; wider?: Count | null
+  watch?: { early: number; later: number }
   full?: Record<'early' | 'later' | 'others', Count | null>
+  after?: After
 }
 export type Stand = NewSpot & Pick<Habit, 'agent' | 'others' | 'state'> &
   Pick<HabitCheck, 'moreThanChance' | 'small' | 'large' | 'earlier'>

@@ -53,10 +53,13 @@ export function otherSpot({ answers, goals, habit, notes }: Shown) {
   if (!best) return null
   const count = countOf(habit.boxes)
   if (!count.from || !count.to) return null
-  const centre = middle(notes.spot)
-  const at = best.at
-  const spot = notes.spot.map(p => ({ x: p.x - centre.x + at.x, y: p.y - centre.y + at.y }))
-  return { count: { ...count, hits: best.hits }, spot, at }
+  return { count: { ...count, hits: best.hits }, spot: movedTo(notes.spot, best.at), at: best.at }
+}
+
+/** The same shape with its middle somewhere else. */
+export function movedTo(spot: Point[], at: Point) {
+  const centre = middle(spot)
+  return spot.map(p => ({ x: p.x - centre.x + at.x, y: p.y - centre.y + at.y }))
 }
 
 export function jobsAt(s: Shown, spot: Point[]) {

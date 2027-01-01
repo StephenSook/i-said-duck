@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { RoomCreated, Seat } from '@duck/contracts'
+import type { ClientMsg, RoomCreated, Seat, ServerMsg, View } from '@duck/contracts'
 import { forgetMatching, keep, kept, keptKeys } from './keep.ts'
 import { roomKind, roomSeason } from './roomKind.ts'
 
@@ -21,7 +21,8 @@ const day = 24 * 60 * 60 * 1000
 type Visit = 'judge' | 'open'
 type Kind = Visit | 'unknown'
 type Saved = { madeAt: number; season: string; visit: Kind }
-type Coach = RoomCreated & Saved & { joined?: Seat[] }
+export type CoachTicket = RoomCreated & { joined?: Seat[]; invites?: Partial<Record<Seat, 'new' | 'missing'>> }
+type Coach = CoachTicket & Saved
 type Player = Saved & { invite: string; token: string }
 let visit: Kind = 'unknown'
 let checking: Promise<void> | undefined
@@ -189,9 +190,36 @@ export function recentCoach(roomId?: string | null) {
   return { ...row, joined: Array.isArray(row.joined) ? seats(row.joined) : [] }
 }
 
-export function rememberJoined(roomId: string, joined: number[]) {
+// Only the requesting line gets the new code. A null lobby code alone cannot restore an invite.
+export function updateTicket(roomId: string,
+  event: number[] | Extract<View, { phase: 'lobby' }> | Extract<ClientMsg | ServerMsg, { type: 'new-code' }>, current?: CoachTicket, unsaved = false) {
   const row = recentCoach(roomId)
-  return !!row && writeCoach({ ...row, joined: seats([...row.joined, ...joined]) })
+  // After a refused save the page knows more than the browser kept.
+  const ticket = unsaved ? current : row ?? current
+  if (!ticket || ticket.roomId !== roomId) return
+  const invites = { ...ticket.invites }
+  let joined = ticket.joined ?? []
+  let seatCodes = ticket.seatCodes
+  if (Array.isArray(event)) joined = seats(event)
+  else if ('phase' in event) {
+    joined = event.seats.filter(s => s.joined).map(s => s.seat)
+    for (const { seat, code } of event.seats) {
+      if (code) delete invites[seat]
+      else if (invites[seat] !== 'new') invites[seat] = 'missing'
+    }
+  } else if ('code' in event) {
+    joined = joined.filter(n => n !== event.seat)
+    seatCodes = seatCodes.with(event.seat - 1, event.code)
+    invites[event.seat] = 'new'
+  } else {
+    // The line may drop after the room has retired this invite.
+    invites[event.seat] = 'missing'
+  }
+  for (const seat of joined) invites[seat] = 'missing'
+  const next = { ...ticket, joined, seatCodes, invites }
+  if (!isTicket(next)) return
+  const saved = !!row && (JSON.stringify(next) === JSON.stringify(row) || writeCoach({ ...row, joined, seatCodes, invites }))
+  return { ticket: next, saved }
 }
 
 export function forgetCoach(roomId: string) {
@@ -218,26 +246,33 @@ export function seatKey(roomId: string, invite?: string) {
 }
 
 export function storeSeat(roomId: string, invite: string, token: string) {
-  if (roomKind(roomId) !== 'live' || !code(invite) || !code(token)) return false
+  return saveSeat(roomId, invite, token).saved
+}
+
+export function saveSeat(roomId: string, invite: string, token: string) {
+  if (roomKind(roomId) !== 'live' || !code(invite) || !code(token)) return { saved: false, shared: false }
   const old = player(roomId, invite)
   const row = { invite, token, season: roomSeason(roomId), madeAt: old?.madeAt ?? Date.now(), visit: old?.visit ?? visit }
+  // The shared copy needs the original invite. Only this tab can reload the clean address.
   const shared = row.visit !== 'unknown' && store(slot(seat(roomId, invite), row.visit), row)
   const name = slot(tabSeat(roomId), row.visit, true)
   const tab = keep(name, row)
   if (!tab) keep(name, null)
   expire()
-  return shared || tab
+  return { saved: tab, shared }
 }
 
-/** Bound the wait for headers and for the body. A static host may serve HTML at this path. */
-export async function requestLiveTicket(cancel: AbortSignal, madeUp = false): Promise<RoomCreated | null> {
+/** Bound the wait for headers and for the body. A static host may serve HTML at this path. `onLimit` runs when the server allows no more new rooms for now. */
+export async function requestLiveTicket(cancel: AbortSignal, madeUp = false, onLimit?: () => void): Promise<RoomCreated | null> {
   const request = new AbortController()
   const stop = () => request.abort()
-  const timer = setTimeout(stop, 3000)
+  // Long enough for a slow line and a slow database. Nobody else can join the practice room that opens after this.
+  const timer = setTimeout(stop, 8000)
   cancel.addEventListener('abort', stop, { once: true })
   if (cancel.aborted) stop()
   try {
     const response = await fetch('/api/rooms' + (madeUp ? '?made-up' : ''), { method: 'POST', signal: request.signal })
+    if (response.status === 429) onLimit?.()
     if (response.status !== 201) return null
     const body: unknown = await response.json()
     return isTicket(body) ? body : null

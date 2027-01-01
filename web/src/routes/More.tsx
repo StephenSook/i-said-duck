@@ -3,6 +3,9 @@ import { range } from './reader-range.json'
 import { seasonTable } from '../../../scripts/test_table.ts'
 import { selected } from '../source/index.ts'
 import { depth } from '../../../content/made-up/tried.json'
+import { habits } from '../../../content/made-up/season/habits.json'
+import { maps } from '../../../content/made-up/maps.json'
+import type { HabitData } from '../habits/join.ts'
 import { SeasonEvidence } from '../habits/Evidence.tsx'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
@@ -12,11 +15,17 @@ import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import '../ui/how.css'
 
+// One file for the small pages, so the first page has fewer names to carry.
+export { Privacy } from './Privacy.tsx'
+
 declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
 
-const season = selected?.data ?? { madeUp: true, depth }
+const season = selected?.data ?? {
+  madeUp: true, depth: depth as HabitData['depth'], habits: habits as HabitData['habits'],
+  worlds: Object.fromEntries(maps.map(w => [w.name, w])),
+}
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'Each player sees only their own arrow until the coach shows them all.' },
@@ -39,7 +48,7 @@ const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: s
 }
 
 function score(text: string) {
-  const count = text.match(/\d+ (?:(?:out )?of \d+|screens)/)?.[0]
+  const count = text.match(/\d+ (?:(?:out )?of \d+(?: made-up \w+ habits)?|screens)/)?.[0]
   const dates = text.match(/(?: on |matches, )([^.]+)/)?.[1]
   const goal = text.match(/We aimed for (\d+) and missed it/)?.[1]
   if (!count) return text
@@ -54,16 +63,16 @@ export function How() {
       <p className="mt-4 mb-0 text-xl font-bold">The coach writes one sentence. Players draw where they would go, then compare paths.</p>
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
-          const result = seat === 1 && selected?.tests?.arrows ? undefined : RESULTS[seat]
+          const result = RESULTS[seat]
           return (
             <section key={ask}>
               <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
               <div>
                 <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2>
                 <p className="m-0">{say}</p>
-                {seat === 5 && <Link to="/peek" className="my-2 toggle">Try to peek</Link>}
+                {seat === 5 && <div className="my-2 flex flex-wrap gap-3"><Link to="/peek" className="toggle">Try to peek</Link><Link to="/cheat" className="toggle">Try to cheat</Link></div>}
                 {result && (
-                  <details className="print:[&::details-content]:[content-visibility:visible]">
+                  <details id={seat === 1 ? 'marked-reader' : undefined} className="print:[&::details-content]:[content-visibility:visible]">
                     <summary className="min-h-12 cursor-pointer py-3 font-bold print:hidden">See the test: {score(result.text)}</summary>
                     <div className="mt-2">
                       <p className="m-0 font-bold">{result.text}</p>
@@ -97,6 +106,14 @@ export function How() {
           </tbody>
         </table>
         {!selected?.tests && <p className="note">Print the table with <code>pnpm -s tests:count</code></p>}
+        <details className="mt-4">
+          <summary className="min-h-12 cursor-pointer py-3 font-bold">What we tried and dropped</summary>
+          <p>Our model beat both guesses for defence when we tested it on later private matches. You cannot rerun that test here.</p>
+          <ul className="m-0 grid gap-2 pl-6">
+            <li>We used just how often it happened in early rounds.</li>
+            <li>We mixed in other teams' results. We kept this mix for attack.</li>
+          </ul>
+        </details>
       </section>
       <SeasonEvidence data={season} />
       <div className="mt-16 pt-6">

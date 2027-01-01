@@ -6,9 +6,10 @@ import { inSpot } from '@duck/reader'
 import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runFacts, SKIPPED, type RunSource } from '../local/recorded.ts'
 import type { CoachReading, LocalShown } from '../local/room.ts'
-import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, weWereSure, type Evidence } from '../local/lines.ts'
+import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, spotName, teamGoal, weWereSure, type Evidence } from '../local/lines.ts'
+import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
-import { dates, goalsUsed, mixedPatches, nice, share } from '../ui/words.ts'
+import { dates, goalsUsed, goalWords, mixedPatches, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
 export const arrowCount = (n: number) => `${n} ${n === 1 ? 'arrow' : 'arrows'}`
@@ -177,15 +178,35 @@ export function jobChange(before: LocalShown, after: LocalShown, control?: Local
 
 const number = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five']
 
+function matchedGoal(shown: Evidence, result: ReturnType<typeof goalResult>) {
+  if (result.status !== 'met') return
+  const clear = clearedSeats(shown).length
+  return shown.goals.find(g => g.how === (result.team ?? 'clear-with-ability') && (g.who === 'any' || clear === 1))
+}
+
+export function doneMeans(shown: Shown, world: World, card?: Card) {
+  const spot = shown.scene.map === world.name && world.places.length && shown.notes.spot.length
+    ? spotName(shown.notes.spot, world.places) : 'the spot'
+  const met = matchedGoal(shown, goalResult(shown))
+  // The coach can give another job than the one the round met. Then only a goal that fits that job may stand beside it.
+  const job = card && !card.leftOpen && card.who && shown.habit.id !== ourTurret ? teamGoal(card) ?? 'clear-with-ability' : null
+  const goals = (met ? [met] : shown.goals).filter(g => !job || g.how === job)
+  if (!goals.length) return ''
+  const words = goals.map(g => goalWords(g).toLowerCase().replace(/\bit\b/, () => spot))
+  const side = shown.habit.id === ourTurret ? ', for the attackers' : ''
+  return `Done means${side}: ${words.join(' or ')}.`
+}
+
 /** Walking into the spot and clearing it with an ability are separate facts. */
 export function requestLine(shown: Evidence, alone: boolean) {
   if (shown.coachReading) return coachTitle(shown.coachReading)
   const { reading: r, goals } = shown
-  const { status, reason, team } = goalResult(shown)
+  const result = goalResult(shown)
+  const { status, reason } = result
   if (reason || status === 'uncertain' || !goals.length) return reason ?? ''
   const asked = alone ? 'You asked for' : 'The coach asked for'
   const clear = clearedSeats(shown).length
-  const goal = status === 'met' ? goals.find(g => g.how === (team ?? 'clear-with-ability') && (g.who === 'any' || clear === 1)) ?? goals[0]! : goals[0]!
+  const goal = matchedGoal(shown, result) ?? goals[0]!
   if (goal.how === 'ignore') return `${asked} no abilities here. ${number[r.usedAbility.length]} used one.`
   if (goal.how === 'go-around') {
     if (status === 'met') return `${asked} a way around. They kept clear.`
@@ -214,7 +235,7 @@ export function goalLine(shown: Evidence, big = false): string {
 }
 
 export function openLine(r: Reading, shown?: Shown) {
-  if (!r.sure || !r.groups.length) return ''
+  if (!weWereSure(shown ?? { reading: r }) || !r.groups.length) return ''
   const open = shown ? openSeconds(shown) : r.uncoveredFor
   const time = open < 1 ? 'less than 1 s' : Math.round(open) + ' s'
   return open > 0 ? `The spot stays open for ${time} after the first attacker goes in.` : 'The spot is covered when the first attacker goes in.'
@@ -223,8 +244,9 @@ export function openLine(r: Reading, shown?: Shown) {
 export const KIND = { first: 'First words', 'new-words': 'New words', 'same-words': 'Same words again' } as const
 
 /** An ability used at a spot the habit has left. It says where it went, never that anybody did something wrong. */
-export function spentLine({ reading: r, habit }: Pick<Shown, 'reading' | 'habit'>): string | null {
-  if (!r.sure || habit.state !== 'dead' || !r.usedAbility.length) return null
+export function spentLine(shown: Pick<Shown, 'reading' | 'habit'> & Partial<Shown>): string | null {
+  const { reading: r, habit } = shown
+  if (!weWereSure(shown) || habit.state !== 'dead' || !r.usedAbility.length) return null
   return `${usedHere(r.usedAbility)} ${r.usedAbility.length === 1 ? 'It was' : 'They were'} spent where this habit has stopped.`
 }
 

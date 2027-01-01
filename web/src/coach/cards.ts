@@ -1,4 +1,5 @@
 import type { Shown } from '@duck/contracts'
+import { useEffect, useState } from 'react'
 import { watchLines } from '../habits/say.ts'
 import { localDate } from '../local/library.ts'
 import { dates, nice, share } from '../ui/words.ts'
@@ -28,19 +29,39 @@ export function chatEnding({ watch = [], retry, madeUp }: ReturnType<typeof card
   }
   return lines.join('\n')
 }
-export type SavedCard = ReturnType<typeof cardFor> & { saved: string; mark?: Mark; marked?: string; job?: typeof jobs[number] }
+export type SavedCard = ReturnType<typeof cardFor> & { saved: string; done?: string; mark?: Mark; marked?: string; job?: typeof jobs[number] }
 
 export function loadCards(): SavedCard[] | null {
   try {
     const rows = JSON.parse(localStorage.getItem(slot) ?? '[]')
     return Array.isArray(rows) && rows.every((r: SavedCard) => r && typeof r.madeUp === 'boolean' &&
       [r.id, r.habit, r.line, r.title, r.count, r.saved].every(x => typeof x === 'string') &&
+      (r.done === undefined || typeof r.done === 'string') &&
       (r.watch === undefined || Array.isArray(r.watch) && r.watch.every(x => typeof x === 'string')) &&
       (r.retry === undefined || r.madeUp && r.retry && typeof r.retry.round === 'string' && typeof r.retry.words === 'string') &&
       (r.job === undefined || jobs.includes(r.job)) &&
       Number.isFinite(Date.parse(r.saved)) && (r.mark === undefined && r.marked === undefined ||
         r.mark && marks.includes(r.mark) && r.marked && Number.isFinite(Date.parse(r.marked)))) ? rows : null
   } catch { return null }
+}
+
+export function cardsForHabit(cards: SavedCard[], { habit, madeUp }: Pick<SavedCard, 'habit' | 'madeUp'>) {
+  return cards.filter(c => c.habit === habit && c.madeUp === madeUp)
+}
+
+export function useCards() {
+  const [cards, setCards] = useState(loadCards)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const refresh = () => setCards(loadCards())
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [])
+  function update(card: SavedCard, remove = false) {
+    setFailed(!saveCard(card, remove))
+    setCards(loadCards())
+  }
+  return { cards: cards ?? [], update, fault: failed || !cards }
 }
 
 export function saveCard(card: SavedCard, remove = false) {

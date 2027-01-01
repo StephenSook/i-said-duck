@@ -93,6 +93,7 @@ struct NearbyCoach: View {
             .onChange(of: display?.finishedLine) { _, line in
                 if let line { LastCardFile.save(line) }
             }
+            .background { if state.page == .codes { SwitcherCover() } }
             .environment(\.nearbyBar, NearbyBar(desk: desk))
             .preference(key: RoomActivity.self, value: refusal == nil ? state.wake : .outside)
             .onChange(of: finishing) { AccessibilityNotification.ScreenChanged().post() }
@@ -249,7 +250,7 @@ struct NearbyCoach: View {
                     PairChoice(map: map, choices: choices, selected: form.opening, pick: choose)
                     MapPicture(world: map.world, scene: form.scene, spot: form.notes.spot, spotWord: form.opening.ability)
                         .accessibilityElement().accessibilityLabel("They set up at \(map.world.nearestPlace(to: form.notes.middle)).")
-                    Text(form.notes.text)
+                    Text(form.notes.text).accessibilityAddTraits(.isHeader)
                     Text(form.notes.early.dates).font(.small)
                     if marked == form.goals { Text(form.opening.why) }
                 }.card()

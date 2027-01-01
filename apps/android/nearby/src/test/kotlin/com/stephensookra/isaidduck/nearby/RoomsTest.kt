@@ -245,6 +245,68 @@ class RoomsTest {
         assertEquals(0, lines.first().avoided)
     }
 
+    @Test fun aBluetoothConnectionAloneCannotStartTheNextRound() {
+        start()
+        play()
+        val previous = assertNotNull(desk.state.roundJson)
+        phones.forEach { it.active(false) }
+        loop.advance()
+        lines.first().stallIncoming = true
+        phones.first().active(true)
+        loop.advance()
+        assertEquals(1, desk.state.lines)
+        desk.nextRound(round.toString(), goals)
+        assertEquals(NO_PHONE, desk.state.fault)
+        assertEquals(DeskPhase.SHOWN, desk.state.phase)
+        assertEquals(previous, desk.state.roundJson)
+    }
+
+    @Test fun twoConnectionsFromOnePhoneCannotStandInForAnother() {
+        start()
+        play()
+        lines[0].losePlayerEnd()
+        phones[1].active(false)
+        loop.advance(1000)
+        assertEquals(5, desk.state.lines)
+        assertEquals(4, desk.state.readyPhones)
+        desk.finish(NearbyCard("Wait.", List(5) { "Stay where you start." }))
+        loop.advance()
+        assertTrue(desk.state.cardsPending)
+        lines[0].releaseOldEnd()
+        loop.advance()
+        assertEquals(4, desk.state.readyPhones)
+    }
+
+    @Test fun aCopiedKeyReplyCannotTakeAPlayersPlace() {
+        var copied: String? = null
+        val watched = object : Line by lines[0] {
+            override fun send(peer: Pipe, text: String) {
+                if (keyReply(text) != null) copied = text
+                lines[0].send(peer, text)
+            }
+        }
+        phones[0] = PlayerRoom(loop, watched, files[0])
+        start()
+        play()
+        val stranger = air.player()
+        stranger.open(serviceId(inviteDetails(readCode(desk.state.codes.first())).first), object : Line.Events {
+            override fun ready() = Unit
+            override fun up(peer: Pipe) = stranger.send(peer, assertNotNull(copied))
+            override fun got(peer: Pipe, text: String) = Unit
+            override fun gone(peer: Pipe) = Unit
+            override fun failed(fault: String) = Unit
+        })
+        loop.advance()
+        assertEquals(6, desk.state.lines)
+        assertEquals(5, desk.state.readyPhones)
+        val card = NearbyCard("Wait.", List(5) { "Stay where you start." })
+        desk.finish(card)
+        loop.advance()
+        assertTrue(phones.all { it.state.card == card })
+        loop.advance(3000)
+        assertFalse(desk.state.cardsPending)
+    }
+
     @Test fun cardReturnsWithThePhone() {
         start()
         play()
@@ -254,8 +316,13 @@ class RoomsTest {
         loop.advance()
         assertNull(phones.first().state.card)
         assertTrue(phones.drop(1).all { it.state.card == card })
-        loop.advance(1000)
+        assertTrue(desk.state.cardsPending)
+        loop.advance(4000)
+        assertFalse(desk.state.cardsPending)
         assertEquals(card, phones.first().state.card)
+        lines.forEach { it.drop() }
+        loop.advance(1000)
+        assertFalse(desk.state.cardsPending) // Every phone has its card, so all of them may hang up.
         phones[0].close()
         phones[0] = PlayerRoom(loop, lines[0], files[0])
         phones[0].comeBack()
@@ -285,6 +352,7 @@ class RoomsTest {
         desk.finish(card)
         loop.advance()
         assertNotNull(before)
+        assertTrue(desk.state.cardsPending)
         assertEquals(before, phones.first().state.room!!.roundJson)
         assertNull(phones.first().state.card)
         assertTrue(phones.drop(1).all { it.state.card == card })

@@ -37,9 +37,9 @@
 
   .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--color-ink); color: #fff; font-weight: 900; cursor: pointer; text-decoration: none; transition: scale var(--press) var(--ease-pop), background-color var(--press); }
   .button:active { scale: 0.97; }
-  .button:disabled { background: #cfd3dc; color: #46506a; cursor: not-allowed; }
+  .button:is(:disabled, [aria-disabled="true"]) { background: #cfd3dc; color: #46506a; cursor: not-allowed; }
   .button.quiet { background: transparent; color: var(--color-deep-sky); padding: 0 12px; text-decoration: underline; text-underline-offset: 4px; }
-  @media (hover: hover) and (pointer: fine) { .button:not(:disabled, :active, .quiet):hover { scale: 1.04; transition-duration: var(--hover); } }
+  @media (hover: hover) and (pointer: fine) { .button:not(:disabled, [aria-disabled="true"], :active, .quiet):hover { scale: 1.04; transition-duration: var(--hover); } }
 
   .pick { appearance: none; min-height: 48px; border: 2px solid var(--color-ink); border-radius: 12px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.500-4.500' fill='none' stroke='%230a1a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px; padding: 0 32px 0 12px; font-weight: 800; max-width: 100%; }
   .choice { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px; border-radius: 12px; background: var(--color-paper); cursor: pointer; font-weight: 700; }
@@ -62,7 +62,7 @@
   .toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 2px solid var(--color-ink); border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 900; text-decoration: none; cursor: pointer; transition: scale var(--press) var(--ease-pop); }
   .toggle:active { scale: 0.97; }
   .toggle[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
-  .toggle:disabled { border-color: #46506a; color: #46506a; cursor: not-allowed; }
+  .toggle:is(:disabled, [aria-disabled="true"]) { border-color: #46506a; color: #46506a; cursor: not-allowed; }
 
   /* Reserve the wrapped wall hint at the current text size. Only the status speaks. */
   .guide { display: grid; font-weight: 800; }
@@ -202,7 +202,7 @@ html[data-keyboard] :is(.drawpad-wide .lock-bar[data-follow], .retry) { position
 /* A button of one line keeps its round ends. With two lines they would cut the first and last letters. */
 @media (max-width: 480px) { .page :is(.toggle, .button):not(.big) { border-radius: 24px; } }
 /* Keep a visible edge without moving the words or changing the hit area. */
-.page :is(button.pill, .button.quiet, .button:disabled, .word, select:disabled, .result-options .toggle),
+.page :is(button.pill, .button.quiet, .button:disabled, .button[aria-disabled="true"], .word, select:disabled, .result-options .toggle),
 .kit .bounce { box-shadow: inset 0 0 0 2px var(--color-ink); }
 .page.on-night .bar-end > button.pill { box-shadow: none; }
 .choice input { outline: 2px solid var(--color-ink); outline-offset: 0; }
@@ -210,33 +210,9 @@ html[data-keyboard] :is(.drawpad-wide .lock-bar[data-follow], .retry) { position
 .slider::-webkit-slider-runnable-track { background: var(--color-deep-sky); height: 8px; border-radius: 999px; }
 .slider::-webkit-slider-thumb { margin-top: -4px; }
 .slider::-moz-range-track { background: var(--color-deep-sky); height: 8px; border-radius: 999px; }
-.practice label { flex-wrap: wrap; min-width: min(12rem, 100%); }
-.practice label span { white-space: normal; }
-.practice form { container-type: inline-size; }
-.destination-labels { display: contents; }
 .seats [data-seat="locked"] { border: 3px solid var(--color-ink); }
 button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underline-offset: 3px; }
 .strip-tick[data-there="true"] { border-radius: 0; }
-@container (width < 54rem) {
-  .practice form > .grid { grid-template-columns: minmax(0, 1fr); }
-}
-@container (width < 28rem) {
-  .practice .destinations { grid-template-columns: auto minmax(0, 1fr); }
-  .practice .destination-labels { display: flex; gap: 8px; flex-wrap: wrap; }
-  .practice .destination-labels b + b::before { content: "/ "; }
-  .practice form .grid > .contents { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: 8px; }
-  .practice .contents > :last-child { grid-column: 2; }
-  .practice .contents > b { grid-row: span 2; }
-}
-@container (width < 13rem) {
-  .practice .destinations { grid-template-columns: minmax(0, 1fr); }
-  .practice .contents > :last-child { grid-column: 1; }
-  .practice .contents > b { grid-row: auto; }
-}
-@media (max-width: 480px) {
-  .practice table { table-layout: fixed; }
-  .practice th button { min-width: min(48px, 100%); }
-}
 @media (max-width: 370px) {
   .controls .grid-cols-2 { grid-template-columns: 1fr; }
   .seat-head .head { width: 48px; height: 48px; }
@@ -253,7 +229,7 @@ button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underlin
   .slider::-moz-range-track { forced-color-adjust: none; background: ButtonText; }
   .map, .qr, .strip, .practice canvas, .practice canvas + svg { forced-color-adjust: none; }
   .strip { color: var(--color-ink); background: white; }
-  .page button:disabled { border-color: GrayText; }
+  .page button:is(:disabled, [aria-disabled="true"]) { border-color: GrayText; }
 }
 /* The solo step owns focus. Its visible name is the seat heading. */
 .solo[role=group]:focus-visible { outline: none !important; }

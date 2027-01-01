@@ -17,11 +17,39 @@ const render = (query: string, data = shipped()) => renderToStaticMarkup(
 )
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
+test.each([
+  [true, 'They played Cypher in the last match we have on Courtyard, Mar 5, 2031.'],
+  [false, 'They did not play Cypher in the last match we have on Courtyard, Mar 5, 2031, so this may not come up.'],
+] as const)('the last match stays off the card until later matches open, agent played %s', (agentPlayed, line) => {
+  const id = 'lanterns-courtyard-defence-trapwire'
+  const data = shipped()
+  data.lastMatch = { [id]: { date: '2031-03-05', agentPlayed } }
+  const query = 'habit=' + id
+  expect(render(query + '&sheet=1', data)).not.toContain('the last match we have on')
+  expect(text(render(query + '&later=1', data).split('</section>')[0]!)).toContain(line)
+  expect(render(geese + '&later=1', data)).not.toContain('the last match we have on')
+  delete data.lastMatch
+  expect(render(query + '&later=1', data)).not.toContain('the last match we have on')
+})
+
 test('the habit map uses secondary buttons for other views and a main button for practice', () => {
   const page = render(geese)
   expect(page).toMatch(/class="toggle"[^>]*>Open the later match/)
   expect(page).toMatch(/class="toggle"[^>]*>Show as a table/)
   expect(page).toMatch(/class="button hb-go"[^>]*>Practise this/)
+})
+
+test('a habit without a practice round leads to one that has a round, before and after its later matches open', () => {
+  const offer = 'Practise another habit'
+  const query = 'habit=lanterns-courtyard-defence-trapwire'
+  const data = shipped()
+  expect(data.ready).not.toContain('lanterns-courtyard-defence-trapwire')
+  for (const later of ['', '&later=1']) {
+    expect(render(query + later, data)).toContain(offer)
+    expect(render(geese + later, data)).not.toContain(offer)
+  }
+  data.ready = []
+  expect(render(query + '&later=1', data)).not.toContain(offer)
 })
 
 test('the notes take the first column when there are no rounds to show', () => {

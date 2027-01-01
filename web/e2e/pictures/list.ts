@@ -30,6 +30,7 @@ export const list: Record<string, string[]> = {
   '/story': ['Story', 'Story 2', 'Story 3', 'Story 4'],
   '/how': ['How it works', 'Test details'],
   '/peek': ['Try to peek'],
+  '/cheat': ['Try to cheat'],
   '/judges': ['Judges'],
   '/privacy': ['Privacy'],
   '/missing': ['Not found'],

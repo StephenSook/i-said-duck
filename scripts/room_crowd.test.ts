@@ -141,6 +141,14 @@ it('takes one address, and asks for agreement before it leaves this computer', (
   expect(options(['--site', 'http://127.0.0.1:4391'])).toEqual({ site: 'http://127.0.0.1:4391' })
   expect(options(['--', '--site', 'https://duck.example', '--stephen-agreed'])).toEqual({ site: 'https://duck.example' })
   expect(options(['--site', 'https://duck.example'])).toBe('agreement')
+  expect(options(['--site', 'https://duck.example', '--one-at-a-time', '--beside', 'https://other.example'])).toBe('agreement')
+  expect(options(['--one-at-a-time', '--site', 'https://duck.example', '--beside', 'https://other.example', '--stephen-agreed'])).toEqual({ site: 'https://duck.example', oneByOne: true, beside: 'https://other.example' })
+  // The other site needs the same agreement, also when the rooms are on this computer.
+  const local = ['--site', 'http://127.0.0.1:4391', '--beside']
+  expect(options([...local, 'https://other.example'])).toBe('agreement')
+  expect(options([...local, 'https://other.example', '--stephen-agreed'])).toEqual({ site: 'http://127.0.0.1:4391', beside: 'https://other.example' })
+  expect(options([...local, 'http://127.0.0.1:4392'])).toEqual({ site: 'http://127.0.0.1:4391', beside: 'http://127.0.0.1:4392' })
+  for (const beside of [[], ['nonsense'], ['https://other.example/x#KEY']]) expect(options(['--site', 'https://duck.example', '--stephen-agreed', '--beside', ...beside])).toBe('address')
   for (const args of [[], ['--site'], ['https://duck.example'], ['--site', 'https://duck.example/room#KEY', '--stephen-agreed']]) expect(options(args)).toBe('address')
   for (const address of ['https://duck.example/room#PRIVATE', 'https://private.example']) {
     const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/room_crowd.ts', '--site', address], { encoding: 'utf8' })

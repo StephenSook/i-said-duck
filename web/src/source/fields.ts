@@ -1,6 +1,7 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
 import type { Count, Habit, HabitAnswer, Place, Point, WeaponView } from '@duck/contracts'
-import type { Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks, Stand } from '../habits/depth.ts'
+import type { Call, Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks, Score, Stand } from '../habits/depth.ts'
+import { cameTrue, combined } from '../habits/picks.ts'
 import { EARLY_MATCHES, EARLY_ROUNDS, GONE, LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
 import type { PracticeRecord } from '../content.ts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
@@ -61,11 +62,12 @@ const plain = fields<World>(world)
 const map: Check = v => plain(v) || floor(v)
 const path = list(point, 1, 512)
 const walks = fields<Place>({ ...place, routeFrom: fields({ 1: path, 2: path, 3: path, 4: path, 5: path }) })
+const maxRoundSeconds = 300
 const round = {
-  schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, 300), roundEndsAt: number(0, 300),
+  schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, maxRoundSeconds), roundEndsAt: number(0, maxRoundSeconds),
   pickedBecause: text, approvedBy: one('us', 'coach', 'agent', 'person'), approvedAt: nullable(day), use: one('solo'),
   scene: fields<PracticeRecord['scene']>({
-    schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, 300), quality, floor: one('footsteps', 'hand'),
+    schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, maxRoundSeconds), quality, floor: one('footsteps', 'hand'),
     players: list(fields({ ...xy, level, seat: nullable(integer(1, 5)), agent: text, ours: flag, ageSeconds: number(0, 2) }), 5, 10),
   }),
 } satisfies Record<keyof Omit<PracticeRecord, 'goal'>, Check>
@@ -127,7 +129,8 @@ const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)
 const scene = withAny(round, { goal: one('clear-with-ability', 'ignore', 'go-around') })
 const change = fields<NonNullable<MainPlayer['change']>>({ changed: nullable(flag), hits: n, rounds: integer(1), from: countDay, to: countDay })
-const main = withAny(holders, { missingMovement: n, change: nullable(change) })
+const windows = fields<NonNullable<MainPlayer['windows']>>({ map: text, minCell: integer(1), s0to20: cells, s20to40: cells })
+const main = withAny(holders, { missingMovement: n, change: nullable(change), windows })
 const optional = (shape: Record<string, Check>): Check => v =>
   object(v) && Object.keys(v).every(k => Object.hasOwn(shape, k) && shape[k]!(v[k]))
 const verdict = one('alive', 'dead', 'unclear', 'not a habit', 'no other team to compare', 'too few rounds')
@@ -143,11 +146,34 @@ const repeat = { moreThanChance: flag, small: verdict, large: verdict, earlier: 
 const stand = fields<Stand>({
   ...team, ...ability, ...repeat, at: metre, early: count, later: count, others: count, state: one('alive', 'dead', 'unclear'),
 })
+const after = fields({
+  won: fields({ early: nullable(count), later: nullable(count) }),
+  lost: fields({ early: nullable(count), later: nullable(count) }),
+})
+const watchSeconds = integer(1, Number.MAX_SAFE_INTEGER)
 const checks = withAny(repeat, {
+  smallLater: count, largeLater: count,
+  watch: fields({ early: watchSeconds, later: watchSeconds }),
   tries: integer(1), teamTries: integer(1), wider: nullable(count), sameEvent: flag,
   full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
+  after,
 })
-const picks = fields<Picks>({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay })
+const call = fields<Call>({ ...team, ability: text, at: metre, low: number(0, 1), early: count, later: count, plain: n })
+const picks = withAny({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay }, {
+  calls: list(v => {
+    if (!call(v)) return false
+    const { early, later, plain } = v as Call
+    return early.hits > 0 && early.rounds >= EARLY_ROUNDS && early.series >= EARLY_MATCHES &&
+      later.rounds >= LATER_ROUNDS && plain <= later.rounds && early.to <= later.from
+  }),
+  season: fields<Score>({ ours: n, plain: n, tried: integer(1), from: day, to: day }),
+})
+const inOrder = (r: Score) => Math.max(r.ours, r.plain) <= r.tried && !!r.from === !!r.to && r.from <= r.to
+/** The list is part of the season, so no number of the season can be smaller.
+ * With fewer than ten calls left out, the difference gives their results away. */
+const holds = (all: Score, r: Score) => all.ours >= r.ours && all.plain >= r.plain && all.tried - r.tried >= 10 &&
+  all.tried - all.ours >= r.tried - r.ours && all.tried - all.plain >= r.tried - r.plain &&
+  (!r.from || (all.from <= r.from && all.to >= r.to))
 const depth = optional({
   standTries: fields({ attack: n, defence: n }),
   stands: list(v => {
@@ -164,7 +190,8 @@ const depth = optional({
   }),
   picks: v => {
     const r = v as Picks
-    return picks(v) && Math.max(r.ours, r.plain) <= r.tried && !!r.from === !!r.to && r.from <= r.to
+    return picks(v) && (r.calls !== undefined || inOrder(r)) &&
+      (!r.season || (r.calls !== undefined && inOrder(r.season) && holds(r.season, r)))
   },
   stale: list(v => {
     const r = v as Follow
@@ -200,17 +227,20 @@ const opening = fields<OpeningData>({
 })
 
 const clipRow = { map: text, date: day, stood: nullable(metre), hit: flag }
-const clipFile = (row: Check) => fields({ madeUp: flag, clips: dictionary(dictionary(dictionary(row))) })
+const clipFile = (row: Check, after: Check) => withAny({ madeUp: flag, clips: dictionary(dictionary(dictionary(row))) }, { after })
 const clipClock = { useAt: nullable(v => typeof v === 'number' && v >= 0 && v <= 2 && Number.isInteger(v * 10)) }
-const clipIndex = clipFile(withAny(clipRow, clipClock))
+const clipIndex = clipFile(withAny(clipRow, clipClock), list(id, 0, 512))
 // Same list as scenes.ROLE_OF. A name from the position table is never an agent.
 const agent = one('iso', 'jett', 'neon', 'phoenix', 'raze', 'reyna', 'waylay', 'yoru', 'breach', 'fade',
   'gekko', 'kay/o', 'skye', 'sova', 'tejo', 'astra', 'brimstone', 'clove', 'harbor', 'omen', 'viper',
   'chamber', 'cypher', 'deadlock', 'killjoy', 'sage', 'veto', 'vyse')
-const sample: Check = v => Array.isArray(v) && v.length === 3 && typeof v[0] === 'number' &&
-  Number.isInteger(v[0] * 10) && v[0] >= 0 && v[0] <= 10 && n(v[1]) && n(v[2])
-const players = list(fields({ agent, side, track: list(sample, 1, 101) }), 6, 10)
-export const clipFields = clipFile(withAny({ ...clipRow, players }, clipClock))
+const sample = (end: number): Check => v => Array.isArray(v) && v.length === 3 && typeof v[0] === 'number' &&
+  Number.isInteger(v[0] * 10) && v[0] >= 0 && v[0] <= end && n(v[1]) && n(v[2])
+const players = list(fields({ agent, side, track: list(sample(10), 1, 101) }), 6, 10)
+const afterRounds = dictionary(fields({
+  map: text, end: number(0.1, 20), players: list(fields({ seat: integer(1, 5), track: list(sample(20), 1, 201) }), 5, 5),
+}))
+export const clipFields = clipFile(withAny({ ...clipRow, players }, clipClock), afterRounds)
 
 export type Documents = Omit<Files, 'pond' | 'maps'> & {
   season: Files['season'] & { clipIndex?: ClipIndex; tests?: Record<string, unknown> }
@@ -224,7 +254,7 @@ const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 0, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
   // examplesFor checks the two optional choices against the playable rounds after joining the files.
-  season: withAny(season, { clipIndex, ownTeam: text, tests, permissions, secondHabit: () => true, ownHabits: () => true }),
+  season: withAny(season, { clipIndex, ownTeam: text, tests, permissions, lastMatch: () => true, secondHabit: () => true, ownHabits: () => true }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: (v: unknown) => fields(search)(v) || fields({ ...search, depth })(v),
@@ -254,21 +284,44 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...habits.flatMap(h => [h.early, h.later, h.others]),
     ...d.tried.tried.map(t => t.used), ...d.answers.answers.map(a => a.count), ...d.weapons.weapons.map(w => w.held),
     ...(evidence?.stands ?? []).flatMap(r => [r.early, r.later, r.others]),
+    ...(evidence?.picks?.calls ?? []).flatMap(r => [r.early, r.later]),
     ...(evidence?.common ?? []).flatMap(r => [r.early, r.others]),
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
-    ...Object.values(evidence?.checks ?? {}).flatMap(r => [r.wider, ...Object.values(r.full ?? {})]),
+    ...Object.values(evidence?.checks ?? {}).flatMap(r => [
+      r.smallLater, r.largeLater, r.wider, ...Object.values(r.full ?? {}), ...Object.values(r.after ?? {}).flatMap(group => Object.values(group)),
+    ]),
     ...Object.values(d.weapons.mainPlayer).map(r => r.change),
   ]
   requireValid(counts.every(c => !c || !!c.from === dates))
-  if (evidence?.picks) requireValid(!!evidence.picks.from === (dates && evidence.picks.tried > 0))
+  const score = evidence?.picks
+  if (score?.calls) {
+    const calls = score.calls
+    const later = combined(calls, 'later')
+    if (calls.length !== score.tried || later.from !== score.from || later.to !== score.to ||
+      calls.filter(c => cameTrue(c)).length !== score.ours || calls.filter(c => cameTrue(c, c.plain)).length !== score.plain) {
+      throw new Error('The first pick totals do not match the calls.')
+    }
+  }
+  if (score) requireValid(!!score.from === (dates && score.tried > 0))
   requireValid(d.scenes.every(r => !!r.approvedAt === dates) && (dates || !evidence?.stale?.length))
   requireValid(allow?.roundPairs === false ? !d.scenes.length : d.scenes.length >= 2)
   requireValid(!d.habits.opening || (dates && allow?.singleRounds !== false && allow?.roundPairs !== false))
   requireValid(allow?.opponents !== false || !d.tried.oldNotes.length)
   // One use at a spot is one round.
-  requireValid(allow?.singleRounds !== false || Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)))
+  requireValid(allow?.singleRounds !== false || (Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)) &&
+    (score?.calls ?? []).every(c => c.early.hits > 1)))
+  // A second count beside the first could leave one round when the two are compared.
+  requireValid(allow?.singleRounds !== false || (Object.values(d.weapons.mainPlayer).every(r => !r.windows && !r.change) && !evidence?.comparisons?.length &&
+    Object.values(evidence?.checks ?? {}).every(c => !c.full && !c.wider)))
   for (const h of habits) {
+    const { watch, after, small, large, smallLater, largeLater } = evidence?.checks?.[h.id] ?? {}
+    for (const c of [smallLater, largeLater]) if (c) requireValid(dates && allow?.singleRounds !== false && c.rounds > 0 && c.from >= h.early.to)
+    // The same rule that names a habit gone: at most 1 in 10 of the later rounds.
+    for (const [state, c] of [[small, smallLater], [large, largeLater]] as const) if (c && (state === 'dead' || state === 'alive')) requireValid((state === 'dead') === (10 * c.hits <= c.rounds))
+    if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
+    // A small group, or what is left beside a large one, could give one round away.
+    if (after) requireValid(allow?.singleRounds !== false && [after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))
     requireValid(h.boxes.every(b => !!b.date === dates && (allow?.opponents !== false || b.opponent === null)))
   }
 }

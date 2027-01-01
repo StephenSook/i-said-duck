@@ -118,7 +118,9 @@ sealed interface View {
     @Serializable @SerialName("lobby")
     data class Lobby(val seats: List<Place>, val habits: JsonElement?) : View {
         init { require(habits == null && seats.size == 5 && seats.distinctBy { it.seat }.size == 5 && seats.all { it.code == null }) }
-        @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?)
+        @Serializable data class Place(val seat: Seat, val joined: Boolean, val code: String?) {
+            override fun toString() = "Seat $seat"
+        }
     }
 
     @Serializable @SerialName("waiting-for-coach")
@@ -143,13 +145,14 @@ sealed interface View {
     @Serializable @SerialName("finished")
     data class Finished(
         val line: String, val card: LastLine, val mine: String?, @Transient val feelLine: String? = null,
+        @Transient val doneMeans: String? = null,
     ) : View {
-        val shareText get() = listOfNotNull(line, feelLine, Sentences.CARD_GUIDE).joinToString("\n")
+        val shareText get() = listOfNotNull(line, doneMeans, feelLine, Sentences.CARD_GUIDE).joinToString("\n")
     }
 }
 
 @Serializable
-data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
+data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0, val habitId: String? = null) {
     init {
         require(text.length <= 2048 && spotLevel in -9..9)
         require(spot.size in 3..512 && spot.all { it.inBounds })
@@ -188,7 +191,10 @@ internal fun wordKeys(wording: String) = wording.split(spaces).flatMap(::pieces)
 fun wordChoices(wording: String) = wordKeys(wording).filter { it.length in 1..140 }.distinct()
 
 @Serializable
-data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
+data class LiveRound(
+    val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double,
+    val sealedAt: String? = null, val sealHash: String? = null,
+) {
     init {
         scene.checkSeats()
         require(roundEndsAt in 0.0..600.0 && id.length <= 256 && wording.length <= 200)

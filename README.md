@@ -1,6 +1,6 @@
 # I Said Duck
 
-**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. The open site plays made-up rounds. Judges get real matches through a private link.
+**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. The map and the rounds you play alone come from real pro matches, without player names. Live rooms and both apps play made-up rounds.
 
 **I Said Duck lets a VALORANT coach test a call before the match.** She writes one sentence. Five players draw their paths in private and tap the word they acted on. She sees their arrows together, rewrites the call and tries a similar round.
 
@@ -14,9 +14,19 @@ All teams, maps and rounds in this repo are made up (`madeUp: true`).
 
 Different paths can make a good team plan when the job gets done. We changed the call and gave Seat 2 a new path and a drone.
 
+## What it finds
+
+The habit map shows where a team's players stand when they set traps, in how many rounds, and if they still did it in later matches. An old habit can fade. Then the map crosses out the old count, gives the new one and says where they went. **Practise this** turns a habit into a round to draw.
+
+## What works online
+
+On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. Scripts also ran the coach's side there from a real iPhone 17 Pro and a real Pixel 10, with five web players.
+
+The iPhone app opens through TestFlight. The Android app is a download under **Releases** on this page. Both links are in `JUDGES.md`.
+
 ## Run it
 
-Use Node 22.22 or newer and pnpm 10.
+Use pnpm 10 with Node 22.x (22.22 or later), 24.x or 26 and up.
 
     pnpm install
     pnpm dev
@@ -38,12 +48,6 @@ Giving the most common practice answer every time gets 6 of 30. Picking one at r
 
     pnpm -s reader:count
 
-## What works online
-
-On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. Scripts also ran the coach's side there from a real iPhone 17 Pro and a real Pixel 10, with five web players.
-
-The Android app is a download under **Releases** on this page. Its rounds are made up. The iPhone app is not public yet.
-
 <details>
 <summary>First screen, project files and checks</summary>
 
@@ -61,15 +65,19 @@ See `/story` for the round in pictures.
 | `spec` | Room rules in TLA+ |
 | `apps` | Phone and tablet apps |
 
-Before a push, the hook checks every added line and every commit message for private names and home folder paths.
+Install `gitleaks` and turn on the push hook once per clone.
+
+    git config core.hooksPath .githooks
+
+Before a push, the hook checks added lines and commit messages for private names and home folder paths.
 Set `duck.privateNames` to a file outside this repo, with one name on each line. The optional `duck.allowedWords` file has one normal word or phrase per line.
-If `duck.privateNames` is not set, the check says it did not run and lets the push continue.
+If `duck.privateNames` is not set, the hook skips both the name and path checks.
 
 The shared run configurations are Site, All checks, Browser tests, Live rooms, Habit count and WebStorm rule.
 
-    pnpm check
+`pnpm check` needs `python3`.
 
-The browser tests run the whole loop at three screen sizes.
+Install Chromium first. The browser tests run the whole loop at three screen sizes.
 
     pnpm exec playwright install chromium
     pnpm build && pnpm e2e

@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { checkedClips, clipStem, type ClipIndex } from '../web/src/source/clips.ts'
+import { checkedClips, clipListing, clipStem, type ClipIndex } from '../web/src/source/clips.ts'
 import { brokenFiles } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
 import { ExampleError } from '../web/src/source/examples.ts'
@@ -34,7 +34,7 @@ function why(input: Record<string, unknown>) {
 // Each field has one colon outside a string. JSON.parse silently drops earlier copies of a key.
 const fieldsIn = (json: string) => json.replace(/"(?:[^"\\]|\\.)*"/g, '').split(':').length - 1
 
-function checkBalance({ total, counts }: ReturnType<typeof practiceBalance>, dry: boolean) {
+function checkBalance({ total, counts, singlePlan }: ReturnType<typeof practiceBalance>, dry: boolean) {
   const labels = { 'clear-with-ability': 'clearing', 'go-around': 'going around', ignore: 'ignoring' }
   const lines: string[] = []
   const faults: string[] = []
@@ -46,15 +46,15 @@ function checkBalance({ total, counts }: ReturnType<typeof practiceBalance>, dry
     if (wins * 3 > total * 2) faults.push(`${plan} wins ${wins} of ${total} rounds.`)
     else if (misses * 3 < total) faults.push(`${plan} could only be scored in ${scored} of ${total} rounds. Check the paths and timing.`)
   }
-  if (total < 3) lines.push('Warning: Fewer than 3 solo rounds. Too few to check the mix.')
+  if (singlePlan) faults.push(singlePlan)
+  if (total < 3 && !singlePlan) lines.push('Warning: Fewer than 3 solo rounds. Too few to check the mix.')
   else if (faults.length) throw new Refusal([...lines, faults.join(' ')].join('\n'))
   return lines
 }
 
 export function indexClips(file: unknown, { data, clipIndex }: Season): ClipIndex {
   try {
-    const clips = checkedClips(file, data, clipIndex)
-    return JSON.parse(JSON.stringify(clips, (key, value) => key === 'players' && Array.isArray(value) ? undefined : value))
+    return clipListing(checkedClips(file, data, clipIndex))
   } catch {
     throw new Refusal('Check the agents, positions and rounds in season/clips.json against this season.')
   }

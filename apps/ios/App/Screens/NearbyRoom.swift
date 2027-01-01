@@ -174,6 +174,9 @@ struct NearbyPlayer: View {
     var body: some View {
         page
             .modifier(RoomExtras(player: state.notice(visibleRound: visibleRound), nearby: player))
+            .background {
+                if state.card == nil && (state.page != .reveal || visibleRound != state.round?.round.id) { SwitcherCover() }
+            }
             .environment(\.nearbyBar, NearbyBar(player: player))
             .preference(key: RoomActivity.self, value: state.wake)
             .onChange(of: state.card) { AccessibilityNotification.ScreenChanged().post() }
@@ -243,10 +246,11 @@ struct NearbyPlayer: View {
         case .reveal:
             let map = game.map(for: current.round.scene)
             if let card = state.card {
-                let mine = card.personal[seat.rawValue - 1]
+                let mine = card.line(for: seat, locked: state.locked)
                 if let record = map.scenes.first(where: { $0.scene.id == current.round.scene.id }),
                    let habit = map.habits.first(where: { $0.id == record.habitId }) {
-                    CardPage(nearby: CardSheet(nearby: card.text, habit: habit, shown: nil), mine: mine)
+                    let done = game.nearbyExample(for: current.round.scene)?.cardGoal(state)
+                    CardPage(nearby: CardSheet(nearby: card.text, habit: habit, shown: nil, doneMeans: done), mine: mine)
                 } else {
                     Page(tone: Look.night) {
                         VStack(alignment: .leading) {

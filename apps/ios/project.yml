@@ -18,8 +18,8 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.7"
-    CURRENT_PROJECT_VERSION: "8"
+    MARKETING_VERSION: "0.1.11"
+    CURRENT_PROJECT_VERSION: "12"
     TARGETED_DEVICE_FAMILY: "1,2"
     # The Rust core is built for Apple chips only.
     "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
@@ -99,6 +99,21 @@ targets:
         DUCK_LINKS_YES: Generated/Group.entitlements
         CODE_SIGN_ENTITLEMENTS: $(DUCK_ENTITLEMENTS)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    postBuildScripts:
+      - name: Remove test-only local network access from Release
+        # Named as an input, so Xcode writes the list first. Without it this step can run too early and change nothing.
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        basedOnDependencyAnalysis: false
+        script: |
+          [ "$CONFIGURATION" = "Release" ] || exit 0
+          plutil -lint -s "$TARGET_BUILD_DIR/$INFOPLIST_PATH" || exit 1
+          # A second build can find a list that is clean already.
+          for key in NSLocalNetworkUsageDescription NSAppTransportSecurity; do
+            if /usr/libexec/PlistBuddy -c "Print :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" > /dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Delete :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" || exit 1
+            fi
+          done
     info:
       path: Generated/Info.plist
       properties:

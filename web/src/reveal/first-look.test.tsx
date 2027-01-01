@@ -5,6 +5,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { readArrows } from '@duck/reader'
 import type { Shown } from '@duck/contracts'
 import { sample } from '../content.ts'
+import { shipped } from '../habits/testing.ts'
+import * as source from '../source/index.ts'
+import { MATCH_ENDS } from '../source/matchEnd.ts'
 import { newRoom, SEATS, viewFor } from '../local/room.ts'
 import { Start } from '../routes/Start.tsx'
 import { practice } from '../table/practice.ts'
@@ -19,6 +22,7 @@ import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
 import { CardView } from './CardView.tsx'
 import { Reveal } from './Reveal.tsx'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { cardText, goalLine, summary } from './say.ts'
 import { drawCard } from './save.ts'
 
@@ -43,6 +47,36 @@ function reveal(s: Shown, big = false) {
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
+it('offers the recording only for a listed solo or practice round, never in a live room', () => {
+  const s = round()
+  const label = 'What happened in this round'
+  vi.stubGlobal('__CLIP_INDEX__', { madeUp: true, clips: {} })
+  expect(reveal(s)).not.toContain(label)
+  vi.stubGlobal('__CLIP_INDEX__', { madeUp: true, clips: {}, after: [s.scene.id] })
+  expect(reveal(s)).toContain(label)
+  expect(render(<MemoryRouter><Reveal shown={s} world={sample.world} group="Example" /></MemoryRouter>)).not.toContain(label)
+  expect(render(<MemoryRouter><Reveal shown={s} world={sample.world} mine={1} /></MemoryRouter>)).not.toContain(label)
+  expect(reveal(s, true)).not.toContain(label)
+  expect(render(<MemoryRouter><InLiveRoom value><Reveal shown={s} world={sample.world} /></InLiveRoom></MemoryRouter>)).not.toContain(label)
+  vi.stubGlobal('__CLIP_INDEX__', { madeUp: true, clips: {}, after: ['another'] })
+  expect(reveal(s)).not.toContain(label)
+})
+
+it('labels a match recording without asking for it on reveal', () => {
+  const s = round()
+  s.scene = { ...s.scene, madeUp: false }
+  const loadClips = vi.fn()
+  const clipIndex = { madeUp: false, clips: {}, after: [s.scene.id] }
+  const selected = vi.spyOn(source, 'selected', 'get').mockReturnValue({ content: sample, examples: [sample], data: shipped(), clipIndex, loadClips })
+  const now = vi.spyOn(Date, 'now').mockReturnValue(MATCH_ENDS - 1)
+  try {
+    expect(reveal(s)).toContain('What they really did')
+    now.mockReturnValue(MATCH_ENDS)
+    expect(reveal(s)).not.toContain('What they really did')
+    expect(loadClips).not.toHaveBeenCalled()
+  } finally { selected.mockRestore(); now.mockRestore() }
+})
+
 it('offers a follow button only for seats with a path', () => {
   const shown = round()
   shown.answers.pop()
@@ -50,6 +84,28 @@ it('offers a follow button only for seats with a path', () => {
   const rows = html.split('<tbody>')[1]!.split('</tbody>')[0]!
   expect(rows.match(/<button class="toggle[^"]*" aria-label="Follow [1-4]" aria-pressed="false">/g)).toHaveLength(4)
   expect(rows).toContain('<th>5</th><td colSpan="3">No answer</td>')
+})
+
+it('the table never sounds certain when a drone is at the very edge of its reach', () => {
+  const table = (x: number, coachReading?: Shown['coachReading']) => {
+    const s = round()
+    s.notes = { ...s.notes, spot: [{ x: 10, y: 0 }, { x: 16, y: 0 }, { x: 16, y: 6 }, { x: 10, y: 6 }] }
+    s.entryAt = 2
+    s.goals = [{ how: 'clear-with-ability', who: 'one', grade: 'best' }]
+    s.answers = s.answers.slice(0, 3).map((a, i) => ({
+      ...a, hold: undefined, leaveAt: 0, endLevel: 0, path: [{ x: (i ? 8.5 : x) - 5, y: 3 }, { x: i ? 8.5 : x, y: 3 }], stamp: { ability: i ? 'Smoke' : 'Drone', at: 1 },
+    }) as typeof a)
+    s.reading = readArrows(s.answers, s.notes.spot, s.goals, s.entryAt)
+    expect(s.reading.sure).toBe(true)
+    return text(render(<TableView world={sample.world} shown={coachReading ? { ...s, coachReading } : s} at={2} onAt={vi.fn()} still />))
+  }
+  const edge = table(7)
+  expect(edge.match(/Too close to call/g)).toHaveLength(2)
+  expect(edge).not.toMatch(/ Covered | Open \d|Time open|The spot (is|stays)/)
+  expect(table(8.5)).toContain('Time open')
+  expect(table(8.5)).not.toContain('Too close to call')
+  expect(table(7, [1])).toContain('Seat 1')
+  expect(table(7, [1])).not.toContain('Too close to call')
 })
 
 it('credits the same agent on the practice start and the table', () => {

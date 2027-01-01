@@ -2,9 +2,13 @@
 
 import json
 
+import polars as pl
+import pytest
+
 import habits
 import made_up
 import questions
+import stats
 import weapons
 from second import compare
 from second.count import Season
@@ -32,6 +36,17 @@ def both(s):
     return result
 
 
+def test_a_renamed_team_keeps_its_first_pick_under_its_newest_name():
+    s = sample()
+    newest = s.rows["series"][-1]["series_id"]
+    for m in s.rows["maps"]:
+        for name in ("team1_name", "team2_name"):
+            if m["series_id"] != newest and m[name] == "Cups":
+                m[name] = "Old Cups"
+    calls = questions.summary(both(s).values())["calls"]
+    assert {c["team"] for c in calls} == {"Cups", "Pots"}
+
+
 def test_later_casts_cannot_move_either_pick():
     s = sample()
     before = both(s)
@@ -44,9 +59,27 @@ def test_later_casts_cannot_move_either_pick():
     after = both(s)
     assert {k: v["pick"] for k, v in before.items()} == {k: v["pick"] for k, v in after.items()}
     assert (after[key]["ours"], after[key]["plain"]) == (0, 8)
-    assert questions.summary(after.values()) == dict(
+    score = questions.summary(reversed(after.values()))
+    calls = score.pop("calls")
+    assert score == dict(
         ours=1, plain=2, tried=2, short=0, empty=0, **{"from": "2031-03-05", "to": "2031-03-05"}
     )
+    frozen = [{k: v for k, v in c.items() if k not in ("later", "plain")} for c in calls]
+    original = questions.summary(before.values())["calls"]
+    assert frozen == [{k: v for k, v in c.items() if k not in ("later", "plain")} for c in original]
+    assert len(calls) == 2
+    cups = next(c for c in calls if c["team"] == "Cups")
+    assert cups == {
+        "team": "Cups",
+        "map": "yard",
+        "side": "defence",
+        "ability": "turret",
+        "at": {"x": 10, "y": 10},
+        "low": stats.shrink_range(32, 48, [0], [48])[0],
+        "early": {"hits": 32, "rounds": 48, "series": 4, "from": "2031-03-01", "to": "2031-03-04"},
+        "later": {"hits": 0, "rounds": 12, "series": 1, "from": "2031-03-05", "to": "2031-03-05"},
+        "plain": 8,
+    }
     # A late change of lineup must not promote the runner-up.
     for p in s.rows["player_round"]:
         if p["series_id"] == s.rows["series"][-1]["series_id"] and p["agent"] == "killjoy":
@@ -54,6 +87,39 @@ def test_later_casts_cannot_move_either_pick():
     short = both(s)
     assert short[key]["pick"] == before[key]["pick"]
     assert questions.summary(short.values())["short"] == 2
+    assert questions.summary(short.values())["calls"] == []
+
+
+def test_watch_counts_misses_but_skips_short_rounds_and_another_map():
+    s = made_up.Season()
+    for day in range(5):
+        s.match(
+            "Cups",
+            "Pots",
+            day,
+            uses={("Cups", "turret"): made_up.first(7, 10, 10, 55)},
+            live_seconds=lambda n, day=day: 30 if n == 11 else (90.25 if day < 4 else 100),
+        )
+    s.match("Cups", "Pots", 5, "rooftops", defence_rounds=1, live_seconds=lambda n: 300)
+    table = habits.Table(*s.loaded(), "defence")
+    cases = habits._cases(table)
+    case = next(c for c in cases if c.habit_id == "cups-yard-defence-turret")
+    assert (case.early.rounds, case.later.rounds) == (44, 11)
+    row = questions.recounts(table, cases)[case.habit_id]
+    assert row["watch"] == {"early": 44 * 90 + 11, "later": 11 * 100}
+    assert not compare.compare(s)[2]
+
+
+@pytest.mark.parametrize("seconds", [None, 0, -1, 300.01, float("nan"), float("inf")])
+def test_one_bad_length_hides_both_watch_totals(seconds):
+    casts, rounds = sample().loaded()
+    last = (pl.col("team_id") == "Cups") & (pl.col("match_start") == pl.col("match_start").max())
+    bad = last & (pl.col("round_number") == 12)
+    rounds = rounds.with_columns(live_seconds=pl.when(bad).then(seconds).otherwise(pl.col("live_seconds")))
+    table = habits.Table(casts, rounds, "defence")
+    rows = questions.recounts(table, habits._cases(table))
+    assert "watch" not in rows["cups-yard-defence-turret"]
+    assert rows["pots-yard-defence-turret"]["watch"] == {"early": 48 * 90, "later": 12 * 90}
 
 
 def test_wider_is_fixed_at_the_original_centre_and_buys_need_both_teams():
@@ -137,6 +203,51 @@ def test_no_gear_records_and_too_few_live_rounds():
     assert not compare.compare(s)[2]
 
 
+def test_every_counted_round_is_split_by_who_won_the_round_before():
+    s = made_up.Season()
+    for day in range(5):
+        s.match(
+            "Cups",
+            "Pots",
+            day,
+            uses={
+                ("Cups", "turret"): made_up.first(7, 10, 10, 55),
+                ("Pots", "turret"): made_up.always(30, 30),
+            },
+        )
+    # Lost: 9 rounds of the first match and 11 of the second. Nobody knows who won one round of the third.
+    first, second, third = [row["series_id"] for row in s.rows["maps"]][:3]
+    for row in s.rows["rounds"]:
+        n = row["round_number"]
+        if row["series_id"] in (first, second) and n < 12:
+            row["winner_id"] = "Pots"
+        if row["series_id"] == first and n == 5:
+            row["side_schedule_ok"] = False
+        if row["series_id"] == third and n == 1:
+            row["winner_id"] = None
+
+    table = habits.Table(*s.loaded(), "defence")
+    cases = habits._cases(table)
+    case = next(c for c in cases if c.habit_id == "cups-yard-defence-turret")
+    checked = questions.recounts(table, cases)
+    row = checked[case.habit_id]
+    assert row["after"] == {
+        "won": {
+            "early": {"hits": 11, "rounds": 21, "series": 2, "from": "2031-03-03", "to": "2031-03-04"},
+            "later": {"hits": 6, "rounds": 11, "series": 1, "from": "2031-03-05", "to": "2031-03-05"},
+        },
+        "lost": {
+            "early": {"hits": 10, "rounds": 20, "series": 2, "from": "2031-03-01", "to": "2031-03-02"},
+            "later": None,
+        },
+    }
+    second_half = checked["pots-yard-defence-turret"]["after"]
+    assert second_half["won"]["early"]["rounds"] == 44
+    assert second_half["won"]["later"]["rounds"] == 11
+    assert second_half["lost"] == {"early": None, "later": None}
+    assert not compare.compare(s)[2]
+
+
 def test_comparison_rejects_changed_counts(monkeypatch):
     from second import holders
     from second import questions as other
@@ -152,3 +263,46 @@ def test_comparison_rejects_changed_counts(monkeypatch):
     total, same, diff = compare.compare(made_up.read_season())
     assert total > same
     assert set(diff) == {"picks", "questions", "holder change"}
+
+
+def split(change):
+    """Both counters read the same broken season. Returns what the first one says about the later match."""
+    s = sample()
+    fifth = s.rows["maps"][4]["series_id"]
+    change(s, fifth)
+    table = habits.Table(*s.loaded(), "defence")
+    row = questions.recounts(table, habits._cases(table))["cups-yard-defence-turret"]
+    assert not compare.compare(s)[2]
+    return row
+
+
+def test_no_lineup_before_means_no_group():
+    def change(s, fifth):
+        s.rows["player_round"] = [
+            r
+            for r in s.rows["player_round"]
+            if (r["series_id"], r["round_number"], r["team_id"]) != (fifth, 9, "Cups")
+        ]
+
+    # Rounds 1, 9 and 10 have no round before that we can use. Nine are left, one too few.
+    assert split(change)["after"]["won"]["later"] is None
+
+
+def test_a_winner_that_did_not_play_is_no_loss():
+    def change(s, fifth):
+        for r in s.rows["rounds"]:
+            if r["series_id"] == fifth and r["round_number"] < 12:
+                r["winner_id"] = "Mugs"
+
+    after = split(change)["after"]
+    assert after["won"]["later"] is None
+    assert after["lost"]["later"] is None
+
+
+def test_a_round_with_no_end_hides_the_watch_time_in_both_counters():
+    def change(s, fifth):
+        for r in s.rows["rounds"]:
+            if r["series_id"] == fifth and r["round_number"] == 12:
+                r["ended_at"] = None
+
+    assert "watch" not in split(change)

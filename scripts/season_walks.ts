@@ -7,6 +7,7 @@ import { limit, names } from '../web/src/source/read.ts'
 import { ExampleError } from '../web/src/source/examples.ts'
 import { clipStem } from '../web/src/source/clips.ts'
 import { indexClips, Refusal } from './pack_season.ts'
+import { practiceBalance } from './practice_balance.ts'
 import { seasonOf } from '../web/src/source/season.ts'
 
 function prepare({ clips, ...d }: Documents & { clips?: unknown }) {
@@ -42,6 +43,10 @@ function prepare({ clips, ...d }: Documents & { clips?: unknown }) {
     d.places.places[scene.id] = walks
   }
   const season = seasonOf(d, true)
+  if (d.scenes.length) {
+    const { singlePlan } = practiceBalance(season.examples)
+    if (singlePlan) return singlePlan
+  }
   const files: Record<string, string> = {}
   if (clips !== undefined) {
     d.season.clipIndex = indexClips(clips, season)

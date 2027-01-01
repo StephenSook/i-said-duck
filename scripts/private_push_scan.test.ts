@@ -7,6 +7,10 @@ import { expect, test } from 'vitest'
 const scanner = join(process.cwd(), 'scripts/check_private_push.ts')
 const zero = '0'.repeat(40)
 
+// On Pravin's Windows laptop a test of 10 seconds passed 30 while the whole check ran beside it. So Windows gets 60, and every other computer keeps its limits.
+const windows = process.platform === 'win32'
+const LIMIT = windows ? 60_000 : 30_000
+
 function makeRepo(names?: string[], allowed?: string[]) {
   const root = mkdtempSync(join(tmpdir(), 'private-push-'))
   const repo = join(root, 'repo')
@@ -143,7 +147,7 @@ test('the private push check reads only its repo settings and checks every pushe
   } finally {
     rmSync(personalPath.root, { recursive: true })
   }
-}, 30_000)
+}, LIMIT)
 
 test('a name added while resolving a merge blocks the push', () => {
   const repo = makeRepo(['Quillfeather'])
@@ -166,7 +170,7 @@ test('a name added while resolving a merge blocks the push', () => {
   } finally {
     rmSync(repo.root, { recursive: true })
   }
-}, 30_000)
+}, LIMIT)
 
 test('a private name in an added file name stops the push without showing the name', () => {
   const repo = makeRepo(['Quillfeather'])
@@ -179,9 +183,10 @@ test('a private name in an added file name stops the push without showing the na
   } finally {
     rmSync(repo.root, { recursive: true })
   }
-})
+}, windows ? 60_000 : undefined)
 
-test('a thousand invented names and fifty commits take under five seconds', () => {
+// Measured on Pravin's Windows laptop: up to 5.7 seconds while the whole check runs beside it. Every other computer keeps 5.
+test(`a thousand invented names and fifty commits take under ${windows ? 15 : 5} seconds`, () => {
   const repo = makeRepo(Array.from({ length: 1_000 }, (_, i) => `InventedName${i.toString().padStart(4, '0')}`))
   try {
     for (let i = 0; i < 50; i++) repo.commit('notes.txt', `ordinary text ${i}`, `made up commit ${i}`)
@@ -189,11 +194,11 @@ test('a thousand invented names and fifty commits take under five seconds', () =
     const result = repo.run()
     const took = performance.now() - start
     expect(result.status, result.stdout + result.stderr).toBe(0)
-    expect(took).toBeLessThan(5_000)
+    expect(took).toBeLessThan(windows ? 15_000 : 5_000)
   } finally {
     rmSync(repo.root, { recursive: true })
   }
-}, 30_000)
+}, LIMIT)
 
 test('a new branch is checked only for what the server does not have yet', () => {
   const repo = makeRepo(['Quillfeather'])
@@ -216,7 +221,7 @@ test('a new branch is checked only for what the server does not have yet', () =>
   } finally {
     rmSync(repo.root, { recursive: true })
   }
-}, 30_000)
+}, LIMIT)
 
 test('a home folder without a person in it is normal text', () => {
   const repo = makeRepo(['Quillfeather'])
@@ -226,7 +231,7 @@ test('a home folder without a person in it is normal text', () => {
   } finally {
     rmSync(repo.root, { recursive: true })
   }
-}, 30_000)
+}, LIMIT)
 
 test('an empty file, a hidden diff, a branch name and a tag cannot carry a name out', () => {
   const stopped = (carry: (repo: ReturnType<typeof makeRepo>) => ReturnType<ReturnType<typeof makeRepo>['run']>) => {
@@ -257,7 +262,7 @@ test('an empty file, a hidden diff, a branch name and a tag cannot carry a name 
     repo.git(['tag', '-a', 'v1', '-m', 'Thanks to Quillfeather'])
     return repo.run(repo.git(['rev-parse', 'v1']), 'refs/tags/v1')
   })).toContain('tag message')
-}, 30_000)
+}, LIMIT)
 
 test('a short name by chance in the bytes of a picture does not stop a push, a long one does', () => {
   const repo = makeRepo(['Zork', 'Quillfeather', 'Seat 1'], ['seat 1'])
@@ -282,4 +287,4 @@ test('a short name by chance in the bytes of a picture does not stop a push, a l
   } finally {
     rmSync(repo.root, { recursive: true })
   }
-}, 30_000)
+}, LIMIT)

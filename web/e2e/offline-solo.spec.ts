@@ -35,6 +35,7 @@ test('one visit, then a new tab and five keyboard routes to the card offline', a
   await page.goto('/')
   await ready(page)
   const first = await stored(page)
+  expect(first.filter(url => /\/clips-.*\.json$/.test(url))).toEqual([])
   await page.close()
   await context.setOffline(true)
   const solo = await context.newPage()

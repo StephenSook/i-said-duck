@@ -1,9 +1,10 @@
-import type { Habit, Point } from '@duck/contracts'
+import { Fragment } from 'react'
+import type { Count, Habit } from '@duck/contracts'
 import type { ReactNode } from 'react'
 import { middle } from './cluster.ts'
 import type { HabitData } from './join.ts'
-import { smallSample } from './own.ts'
-import { EARLY_MATCHES, EARLY_ROUNDS, LATER_ROUNDS, METRES } from './rule.ts'
+import { nextSpot, smallSample } from './count.ts'
+import { EARLY_MATCHES, EARLY_ROUNDS, LATER_ROUNDS } from './rule.ts'
 import { KIND, many, near, nice, plain, rate, span, when } from './say.ts'
 
 type Props = { habit: Habit; data: HabitData }
@@ -24,31 +25,27 @@ export function OtherTeams({ habit, data, children }: Props & { children: ReactN
   </details>
 }
 
-// Older files have one rounded position per round. Count nearby metres once per distinct position.
-function fromBoxes(habit: Habit, part: 'early' | 'later') {
-  const cells = new Map<string, { at: Point; hits: number }>()
-  for (const b of habit.boxes) {
-    if (b.part !== part || b.hit || !b.stood) continue
-    const key = JSON.stringify([b.stood.x, b.stood.y])
-    const cell = cells.get(key)
-    if (cell) cell.hits++
-    else cells.set(key, { at: b.stood, hits: 1 })
-  }
-  let best = null
-  for (const { at } of cells.values()) {
-    let hits = 0
-    for (let x = -METRES; x <= METRES; x++) for (let y = -METRES; y <= METRES; y++) {
-      if (x * x + y * y <= METRES ** 2) hits += cells.get(JSON.stringify([at.x + x, at.y + y]))?.hits ?? 0
-    }
-    if (!best || hits > best.hits) best = { at, hits }
-  }
-  return best
+function afterRound(lost: Count | null, won: Count | null) {
+  if (!lost || !won || !lost.from || !won.from || Math.min(lost.rounds, won.rounds) < LATER_ROUNDS) return null
+  // With at least 10 rounds in each group, warn within two standard errors of a shared rate.
+  // Rounds in one match can be alike, so this is only a rough guide.
+  const p = (lost.hits + won.hits) / (lost.rounds + won.rounds)
+  const error = Math.sqrt(p * (1 - p) * (1 / lost.rounds + 1 / won.rounds))
+  const gap = Math.abs(lost.hits / lost.rounds - won.hits / won.rounds)
+  return <>
+    <span>After a lost round: {rate(lost)}, {when(lost)}.</span>
+    <span>After a won round: {rate(won)}, {when(won)}.</span>
+    {gap <= 2 * error && <span>A gap this small can be chance.</span>}
+  </>
 }
 
 export function Elsewhere(props: Props & { later: boolean }) {
   const { habit, data, later } = props
   const full = data.depth?.checks?.[habit.id]?.full
+  const after = data.depth?.checks?.[habit.id]?.after
   if (data.permissions?.dates === false || !habit.early.from) return null
+  const parts = later ? ['early', 'later'] as const : ['early'] as const
+  const answers = after && parts.map(part => afterRound(after.lost[part], after.won[part]))
   return <>
     <OtherSpot {...props} />
     {full && <details>
@@ -63,6 +60,18 @@ export function Elsewhere(props: Props & { later: boolean }) {
         })}
       </div>
     </details>}
+    {answers && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Do they do it after a lost round too?</summary>
+      <div className="hb-answer">
+        {answers.some(Boolean) ? <>
+          {answers.map((answer, i) => <Fragment key={parts[i]}>
+            <b>{i === 0 ? 'First matches' : 'Later matches'}</b>
+            {answer ?? <span>Too few rounds to say.</span>}
+          </Fragment>)}
+          <span>We leave out the first round of each half.</span>
+        </> : 'Too few rounds to say.'}
+      </div>
+    </details>}
   </>
 }
 
@@ -71,12 +80,14 @@ function OtherSpot({ habit, data, later }: Props & { later: boolean }) {
   if (!row && (data.permissions?.singleRounds === false || !habit.boxes.length)) return null
   function line(part: 'early' | 'later') {
     const count = habit[part]
-    if (part === 'early' ? count.rounds < EARLY_ROUNDS || count.series < EARLY_MATCHES : count.rounds < LATER_ROUNDS)
-      return <p>Too few rounds to say.</p>
-    const spot = row ? row[part] : fromBoxes(habit, part)
+    const spot = nextSpot(habit, data, part)
+    if (spot === undefined) return <p>Too few rounds to say.</p>
+    const boxes = part === 'later' && data.permissions?.singleRounds !== false
+      ? habit.boxes.filter(b => b.part === 'later') : []
     return <div className="hb-answer">
       <b>{part === 'early' ? 'First matches' : 'Later matches. We looked afterwards.'}</b>
       <span>Here, {rate(count)}, {when(count)}.</span>
+      {boxes.length === count.rounds && count.to && <span>Used anywhere on this map: {rate({ ...count, hits: boxes.filter(b => b.hit || b.stood).length })}, {span(count)}.</span>}
       {spot ? <span>Near {near(spot.at, habit.map, data)}, {rate({ ...count, hits: spot.hits })}, {when(count)}.
         {spot.hits === 1 && ' Too few rounds to say they kept going there.'}</span>
         : <span>{data.permissions?.singleRounds === false ? 'We saw no other spot more than once in the rounds they missed here.'

@@ -38,6 +38,9 @@ data class SeatState(
     val canRejoin: Boolean = false,
     val finishedRound: LiveShown? = null,
     val coachPage: CoachPage? = null,
+    val coachSeats: Set<Int>? = null,
+    val pendingCode: Seat? = null,
+    val coachHabits: List<CoachPage.Choice>? = null,
     val sending: Boolean = false,
     val countdown: Int? = null,
 ) {
@@ -50,14 +53,16 @@ data class SeatState(
         var team = view.line
         var personal = view.mine.takeUnless { view.card.newPlan }
         var feelLine = view.feelLine
+        var doneMeans = view.doneMeans
         if (finishedRound != null) {
             val facts = finishedRound.details(content)
             feelLine = facts.feelLine
             val habit = finishedRound.habit
+            doneMeans = facts.doneMeans(content.world, finishedRound.scene.map, habit?.id ?: finishedRound.notes.habitId, view.card)
             val changedSeat = facts.result == GoalResult.Met && finishedRound.reading.arrivals.isNotEmpty() &&
                 view.card.assignedSeat?.let { it !in facts.clears } == true
             // The room already includes any correction the coach made.
-            if (finishedRound.coachReading == null && habit != null && habit.id != "teapots-courtyard-defence-turret" &&
+            if (finishedRound.coachReading == null && habit != null && habit.id != Sentences.OUR_TURRET &&
                 (view.card.newPlan || changedSeat || facts.result == GoalResult.Uncertain || facts.reason != null)
             ) {
                 team = SoloView.Finished(view.card, habit, facts.result, reason = facts.reason).text(facts.clears)
@@ -66,14 +71,13 @@ data class SeatState(
                 personal = view.card.playerLine(seat, finishedRound, content.world, facts)
             }
         }
-        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team }, feelLine = feelLine)
+        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team }, feelLine = feelLine, doneMeans = doneMeans)
     }
 }
 
 private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, facts: RevealDetails): String? {
     if (shown.scene.map != world.name || world.places.isEmpty()) return null
-    fun place(point: Point) = world.nearestPlace(point).replaceFirst(Regex("^The "), "the ")
-    val spot = place(shown.notes.spot.middle)
+    val spot = world.spotName(shown.notes.spot, shown.scene.map)
     val answer = shown.answers.find { it.seat == seat }
     val end = answer?.path?.last()?.let(world::stop)
     return playerLine(seat, spot, end, answer?.hold == true, shown.habit?.state == Habit.State.Dead, facts.calledNotClearing,
@@ -104,6 +108,7 @@ class LiveSeat(
     coachToken: String? = null,
     private val packedMaps: Set<String> = emptySet(),
     match: Boolean = false,
+    private val replaceCode: (Seat, String?) -> Unit = { _, _ -> },
     private val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     private val coaching = coachToken != null
@@ -114,6 +119,7 @@ class LiveSeat(
         }
     private val seenReveals = mutableSetOf<String>()
     private var missed = false
+    private var asked: CoachAction? = null
     private var tries = 0
     private var lockSends = if (initial.pending is ClientMsg.Lock) 1 else 0
     private var current: Attempt? = null
@@ -166,13 +172,18 @@ class LiveSeat(
         val old = current
         current = null
         old?.stop()
+        asked = null
+        if (state.pendingCode != null) state = state.copy(pendingCode = null, sending = false)
     }
 
     fun command(action: CoachAction) {
         if (!coaching || state.status != Status.Online || state.sending || current == null) return
         checkTime()
-        if (!action.fits(state, now())) return
-        state = state.copy(sending = true, fault = null)
+        if (current == null || !action.fits(state, now())) return
+        val seat = (action as? CoachAction.NewCode)?.seat
+        if (seat != null) replaceCode(seat, null)
+        asked = action
+        state = state.copy(sending = true, pendingCode = seat, fault = null)
         current?.say(action.text())
     }
 
@@ -294,7 +305,7 @@ class LiveSeat(
             disconnect()
             when {
                 code == 4004 -> end(Status.Closed)
-                code == 4009 -> end(Status.Elsewhere)
+                code == 4009 && welcomed -> end(Status.Elsewhere)
                 ++tries >= 6 && state.token == null -> end(Status.Failed)
                 else -> {
                     state = state.copy(status = Status.Retrying, fault = null)
@@ -324,6 +335,14 @@ class LiveSeat(
             }
             val response = if (!coaching) serverMsg(text, ::unreadable) else {
                 when (val reply = coachReply(text) ?: return unreadable()) {
+                    CoachReply.Other -> return
+                    is CoachReply.NewCode -> {
+                        if (!welcomed || state.pendingCode != reply.seat) return
+                        answered()
+                        replaceCode(reply.seat, reply.code)
+                        state = state.copy(sending = false, pendingCode = null, coachSeats = state.coachSeats?.minus(reply.seat.number))
+                        return
+                    }
                     is CoachReply.Welcome -> {
                         if (welcomed || reply.token != state.token) return unreadable()
                         answered()
@@ -335,16 +354,18 @@ class LiveSeat(
                     }
                     is CoachReply.Private -> {
                         if (!welcomed) return
-                        if (reply.page.includesMatch(packedMaps)) hasMatch = true
+                        if (reply.page.includesMatch(packedMaps) || reply.habits?.any { it.map !in packedMaps } == true) hasMatch = true
                         checkTime()
                         if (current !== this) return
-                        answered()
+                        val waits = state.pendingCode != null || (state.sending && asked?.answeredBy(reply.page) == false)
+                        if (!waits) answered()
                         missed = false
                         cancelCount()
                         waitingRound = (reply.page as? CoachPage.Waiting)?.round?.id
                         if (reply.page is CoachPage.Waiting) reply.page.openAfter(state.coachPage, now())
                         state = state.copy(status = Status.Online, coachPage = reply.page, view = null, countdown = null,
-                            sending = false, fault = state.fault.takeIf { state.status == Status.Online })
+                            coachSeats = reply.seats, coachHabits = reply.habits,
+                            sending = waits, fault = state.fault.takeIf { state.status == Status.Online })
                         return
                     }
                     is CoachReply.Shared -> reply.message
@@ -367,7 +388,7 @@ class LiveSeat(
                     answered()
                     if (!welcomed) return end(Status.Failed, msg)
                     cancelCount()
-                    val refused = state.copy(fault = msg, pending = null, sending = false, countdown = null)
+                    val refused = state.copy(fault = msg, pending = null, sending = false, pendingCode = null, countdown = null)
                     state = if (msg.field == "scene.madeUp") refused.copy(view = null, guess = null) else refused
                 }
                 is ServerMsg.Page -> {
@@ -377,7 +398,7 @@ class LiveSeat(
                     checkTime()
                     if (current !== this) return
                     missed = false
-                    answered()
+                    if (state.pendingCode == null) answered()
                     val greeting = state.status != Status.Online
                     if (page is View.Finished) {
                         // A finish received on reconnect could belong to another round.
@@ -396,6 +417,8 @@ class LiveSeat(
                         !changedScene && it.fits(page) && (it !is ClientMsg.Lock || (greeting && lockSends < 2))
                     }
                     val fault = when {
+                        action is ClientMsg.Lock && !changedScene && action.fits(page) && pending == null ->
+                            ServerMsg.Refused("lock", "Your arrow did not lock.", "Tap Lock again.")
                         page is View.Drawing && (action is ClientMsg.Lock && action.roundId != page.round.id ||
                             action is ClientMsg.Say && action.roundId != page.round.id) ->
                             ServerMsg.Refused("roundId", "The words changed.", "Read the new words and draw again.")
@@ -414,7 +437,8 @@ class LiveSeat(
                         else -> null
                     }
                     state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess,
-                        coachPage = null, sending = false, countdown = countdown(page, fault))
+                        coachPage = null, coachSeats = null, coachHabits = null,
+                        sending = state.pendingCode != null, countdown = countdown(page, fault))
                     if (greeting && pending != null) send(pending)
                 }
             }

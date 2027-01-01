@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { retryVisit, setVisit, switchVisit, rememberJoined, forgetCoach, recentCoach, requestLiveTicket, seatKey, storeCoach, storeSeat, watchTickets } from './liveTicket.ts'
+import { retryVisit, setVisit, switchVisit, updateTicket, forgetCoach, recentCoach, requestLiveTicket, seatKey, storeCoach, storeSeat, watchTickets } from './liveTicket.ts'
 import { saveDetails } from '../ui/SaveSession.tsx'
 import { roomKind } from './roomKind.ts'
 import { connect, type Heard } from './link.ts'
+import { SEATS } from './setup.ts'
 
 const code = (n: number) => 'Made_up-example-code'.padEnd(21, '_') + n
 const ticket = { roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code), madeUp: true }
@@ -13,7 +14,7 @@ function storage() {
   const data: Record<string, string> = {}
   Object.defineProperties(data, {
     getItem: { value: (key: string) => data[key] ?? null },
-    setItem: { value: (key: string, value: string) => { data[key] = value } },
+    setItem: { value: (key: string, value: string) => { data[key] = value }, configurable: true },
     removeItem: { value: (key: string) => { delete data[key] } },
   })
   return data
@@ -26,6 +27,104 @@ function browser() {
   vi.stubGlobal('sessionStorage', storage())
   return data
 }
+
+function coachLine() {
+  browser()
+  storeCoach(ticket)
+  let events!: Heard
+  let sends = 0
+  let online = true
+  const link = connect({ roomId: ticket.roomId, token: ticket.coachToken, remember: false, dial: (_, heard) => {
+    events = heard
+    return { send(msg) { if (msg.type !== 'hello') sends++; return online }, close() {} }
+  } })
+  const update = (first: string | null = ticket.seatCodes[0]!) => events.message({ type: 'view', view: { phase: 'lobby', habits: [], seats: SEATS.map((seat, i) =>
+    ({ seat, joined: seat === 2, code: seat === 2 ? null : seat === 1 ? first : ticket.seatCodes[i]! })) } })
+  const greet = () => {
+    events.open()
+    events.message({ type: 'welcome', role: 'coach', token: ticket.coachToken })
+    update()
+  }
+  greet()
+  const change = () => link.send({ type: 'new-code', seat: 2 })
+  const answer = (seat: 2 | 3 = 2, value = code(8)) => events.message({ type: 'new-code', seat, code: value })
+  return { link, events, greet, change, answer, update, sends: () => sends, offline: () => { online = false } }
+}
+
+it('only the requested seat can end the wait, even when a view arrives first', () => {
+  const { change, answer, update, link, sends } = coachLine()
+  change()
+  answer(3)
+  update()
+  change()
+  expect(sends()).toBe(1)
+  expect(link.get().waiting).toBe(true)
+  expect(recentCoach()?.seatCodes.includes(code(8))).toBe(false)
+  answer()
+  expect(link.get().waiting).toBe(false)
+  expect(recentCoach()?.seatCodes[1] === code(8)).toBe(true)
+  answer(2, code(9))
+  expect(recentCoach()?.seatCodes[1] === code(8)).toBe(true)
+  link.close()
+})
+
+it('never writes a late reply into the next room', () => {
+  const { change, answer, link } = coachLine()
+  change()
+  storeCoach({ ...ticket, roomId: code(9) })
+  answer()
+  expect(recentCoach()?.roomId === code(9)).toBe(true)
+  expect(recentCoach()?.seatCodes[1] === ticket.seatCodes[1]).toBe(true)
+  link.close()
+})
+
+it('only a fresh press after a drop replaces the saved invite without extending its life', () => {
+  const { change, answer, link, events, greet, sends, offline } = coachLine()
+  const start = recentCoach()!.madeAt
+  change()
+  change()
+  expect(sends()).toBe(1)
+  events.lost('left')
+  change()
+  expect(link.get().held || link.get().waiting).toBe(false)
+  greet()
+  answer()
+  expect(recentCoach()?.seatCodes.includes(code(8))).toBe(false)
+  expect(sends()).toBe(1)
+  vi.advanceTimersByTime(1000)
+  change()
+  answer(2, code(9))
+  expect(sends()).toBe(2)
+  expect(link.get().waiting).toBe(false)
+  vi.stubGlobal('sessionStorage', storage())
+  expect(recentCoach()?.madeAt).toBe(start)
+  expect(recentCoach()?.seatCodes[1] === code(9)).toBe(true)
+  expect(recentCoach()?.joined).toEqual([])
+  offline()
+  change()
+  expect(sends()).toBe(3)
+  expect(link.get().at).toBe('left')
+  expect(link.get().held || link.get().waiting).toBe(false)
+  link.close()
+})
+
+it('uses a fresh invite on the same phone and saves the new welcome for reload', () => {
+  browser()
+  const { roomId } = ticket
+  storeSeat(roomId, ticket.seatCodes[1]!, code(8))
+  expect(seatKey(roomId) === code(8)).toBe(true)
+  let events!: Heard
+  let usedInvite = false
+  const link = connect({ roomId, seatCode: code(9), dial: (_, heard) => {
+    events = heard
+    return { send(msg) { usedInvite = msg.type === 'hello' && 'seatCode' in msg && msg.seatCode === code(9) && !('token' in msg) }, close() {} }
+  } })
+  events.open()
+  expect(usedInvite).toBe(true)
+  events.message({ type: 'welcome', role: 2, token: 't'.repeat(22) })
+  link.close()
+  expect(seatKey(roomId) === 't'.repeat(22)).toBe(true)
+})
 
 it('keeps just the newest live coach and ignores a different season', () => {
   const data = browser()
@@ -122,6 +221,16 @@ it('asks for a made-up room when the page needs one', async () => {
   expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/rooms?made-up', expect.objectContaining({ method: 'POST' }))
 })
 
+it('says when the server has a limit on new rooms, and only then', async () => {
+  const full = vi.fn()
+  for (const status of [503, 404, 429]) {
+    expect(full).not.toHaveBeenCalled()
+    vi.stubGlobal('fetch', async () => new Response(null, { status }))
+    await expect(requestLiveTicket(new AbortController().signal, false, full)).resolves.toBeNull()
+  }
+  expect(full).toHaveBeenCalledOnce()
+})
+
 const ask = () => requestLiveTicket(new AbortController().signal)
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
@@ -157,7 +266,7 @@ it('falls back for a network error without exposing the response', async () => {
   await expect(ask()).resolves.toBeNull()
 })
 
-it.each(['headers', 'body'])('gives up after three seconds waiting for %s', async (where) => {
+it.each(['headers', 'body'])('gives up after eight seconds waiting for %s', async (where) => {
   vi.useFakeTimers()
   vi.stubGlobal('fetch', (_path: string, { signal }: RequestInit) => {
     const pending = () => new Promise<never>((_resolve, reject) => {
@@ -167,7 +276,7 @@ it.each(['headers', 'body'])('gives up after three seconds waiting for %s', asyn
   })
   const done = vi.fn()
   const result = ask().then(done)
-  await vi.advanceTimersByTimeAsync(2999)
+  await vi.advanceTimersByTimeAsync(7999)
   expect(done).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(1)
   await result
@@ -254,7 +363,7 @@ it('returns by room in the same tab after a failed check without sharing or rene
   }
   expect(recentCoach()).toBeNull()
   vi.advanceTimersByTime(86_399_999)
-  rememberJoined(roomId, [1])
+  updateTicket(roomId, [1])
   storeSeat(roomId, screenCode, code(9))
   expect(Object.keys(data)).toHaveLength(0)
   vi.advanceTimersByTime(1)
@@ -315,12 +424,29 @@ it('stores only joined seat numbers without extending the coach ticket', () => {
   setVisit(open)
   storeCoach(ticket)
   vi.advanceTimersByTime(86_399_999)
-  rememberJoined(ticket.roomId, [1, 5, 1, 0, 6, 2.5])
+  updateTicket(ticket.roomId, [1, 5, 1, 0, 6, 2.5])
   expect(recentCoach()?.joined).toEqual([1, 5])
-  rememberJoined(code(9), [3])
+  updateTicket(code(9), [3])
   expect(recentCoach()?.joined).toEqual([1, 5])
   vi.advanceTimersByTime(1)
   expect(recentCoach()).toBeNull()
+})
+
+it('keeps a new code on the open page when the browser refuses to save it', () => {
+  const { link, events, update } = coachLine()
+  const stores = [localStorage, sessionStorage]
+  const set = (use: Storage['setItem'][]) => stores.forEach((store, i) => Object.defineProperty(store, 'setItem', { value: use[i], configurable: true }))
+  const put = stores.map(store => store.setItem)
+  set(stores.map(() => () => { throw Error('full') }))
+  link.send({ type: 'new-code', seat: 1 })
+  events.message({ type: 'new-code', seat: 1, code: code(8) })
+  update(null)
+  expect(link.get().ticket!.seatCodes[0]).toBe(code(8))
+  expect(link.get().saved).toBe(false)
+  set(put)
+  update(null)
+  expect(recentCoach()!.seatCodes[0]).toBe(code(8))
+  expect(link.get().saved).toBe(true)
 })
 
 it('retires the coach ticket only once the delete key can be read back', () => {

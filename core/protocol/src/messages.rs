@@ -305,6 +305,10 @@ pub enum View {
         habit: HabitEarly,
         #[serde(deserialize_with = "or_null")]
         before: Option<Shown>,
+        #[serde(default, deserialize_with = "said", skip_serializing_if = "Option::is_none")]
+        seats: Option<Five<Seat>>,
+        #[serde(default, deserialize_with = "said", skip_serializing_if = "Option::is_none")]
+        habits: Option<Vec<HabitEarly>>,
     },
     Drawing {
         round: Round,

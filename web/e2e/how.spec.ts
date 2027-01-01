@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { pnpm } from '../../scripts/pnpm.ts'
+import { enter, fits } from './help.ts'
+
+test('what we dropped starts closed and opens by keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/how')
+  const summary = page.getByText('What we tried and dropped', { exact: true })
+  const section = page.locator('details').filter({ has: summary })
+  await expect(summary).toBeVisible()
+  await expect(section.locator('ul')).toBeHidden()
+  await enter(summary)
+  await expect(section.getByRole('listitem')).toHaveCount(2)
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+})
 
 test('the shake limit and cutoff match the reader', async ({ page }) => {
   await page.goto('/how')
@@ -18,7 +34,7 @@ for (const { heading, text, command } of [
   },
   {
     heading: 'Is this habit real?',
-    text: '1 of 3 made-up habits still held in later matches, May 10, 2030 to Jun 10, 2030.',
+    text: '1 of 3 made-up Pondside habits still held in later matches, May 10, 2030 to Jun 10, 2030.',
     command: 'pnpm -s habits:count',
   },
   {

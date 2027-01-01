@@ -222,10 +222,16 @@ export async function savedSession(coach: Page, visitorContext: BrowserContext, 
     await expect(coach.getByRole('heading', { name: 'This session is missing or was deleted.' })).toBeVisible()
     await expect(remove).toHaveCount(0)
     await coach.evaluate(hash => { location.hash = hash }, new URL(link).hash)
+    // The coach answers too, so the saved answers are on this page when the session goes.
+    await coach.getByRole('button', { name: /^Seat 3$/ }).click()
+    await press(coach, 'Stay here')
+    await lock(coach).click()
+    await expect(coach.getByRole('region', { name: 'Saved answers', exact: true }).locator('[data-arrow]')).toHaveCount(5)
   }
   await press(coach, 'Delete this session')
   await press(coach, 'Yes, delete it')
   await expect(panel().getByText('This session is gone. The link no longer works.')).toBeVisible()
+  if (reopen) await expect(coach.locator('[data-arrow]')).toHaveCount(0)
   const [gone] = await Promise.all([read(), visitor.reload()])
   expect(gone.status()).toBe(404)
   await expect(visitor.getByRole('heading', { name: 'This session is missing or was deleted.' })).toBeVisible()

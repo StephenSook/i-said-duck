@@ -1,8 +1,8 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { clipListing } from '../src/source/clips.ts'
 import { names } from '../src/source/read.ts'
 import { MATCH_ENDS } from '../src/source/matchEnd.ts'
-import { shipped, soloFiles } from '../src/habits/testing.ts'
+import { pondClips, shipped, soloFiles } from '../src/habits/testing.ts'
 import { enter } from './help.ts'
 import { exampleLine, roundExamples } from '../src/habits/say.ts'
 
@@ -130,8 +130,8 @@ for (const mode of ['no round list', 'missing after opening', 'play', 'hidden op
       const boxes = files.season.habits.find(h => h.id === habit.id)!.boxes
       for (const box of boxes) box.opponent = null
     }
-    const json = readFileSync(new URL('../../content/made-up/season/clips.json', import.meta.url), 'utf8')
-    const clipIndex = JSON.parse(json, (key, value) => key === 'players' ? undefined : value)
+    const film = pondClips()
+    const clipIndex = clipListing(film)
     if (mode !== 'no round list') Object.assign(files.season, { clipIndex })
     const match = (file: unknown) => JSON.stringify(file, (k, v) => k === 'madeUp' ? false : v)
     await page.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/paper/' } }))
@@ -144,7 +144,7 @@ for (const mode of ['no round list', 'missing after opening', 'play', 'hidden op
     let loads = 0
     await page.route('**/solo/paper/season/clips.json', route => {
       loads++
-      return route.fulfill(plays ? { contentType: 'application/json', body: match(JSON.parse(json)), headers } : { status: 404 })
+      return route.fulfill(plays ? { contentType: 'application/json', body: match(film), headers } : { status: 404 })
     })
     await page.goto('/habits?habit=' + habit.id)
     await expect(page.locator('footer')).toContainText('Match data')

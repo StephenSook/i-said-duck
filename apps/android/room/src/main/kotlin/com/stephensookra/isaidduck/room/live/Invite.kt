@@ -2,13 +2,25 @@ package com.stephensookra.isaidduck.room.live
 
 /** An exact origin and the two base64url values from /play#room.code. */
 class Invite internal constructor(val origin: String, val room: String, val code: String, val local: Boolean) {
+    val playerLink get() = "$origin/play#$room.$code"
     val socket get() = origin.replaceFirst("http", "ws") + "/api/rooms/$room/socket"
 }
 
-private val link = Regex("""(https?://([a-zA-Z0-9.-]+)(?::([0-9]{1,5}))?)/play#([a-zA-Z0-9_-]{22})\.([a-zA-Z0-9_-]{22})""")
+private val link = Regex("""(https?://([a-zA-Z0-9.-]+)(?::([0-9]{1,5}))?)/play(?:\?via=nfc)?#([a-zA-Z0-9_-]{22})\.([a-zA-Z0-9_-]{22})""")
+
+private val codes = Regex("""#?([a-zA-Z0-9_-]{22})(?:\.|\s+|\s*-\s*)([a-zA-Z0-9_-]{22})""")
 
 fun invite(text: String, site: String, debug: Boolean): Invite? {
-    val [origin, host, port, room, code] = link.matchEntire(text.trim())?.destructured ?: return null
+    val input = text.trim()
+    val url = codes.matchEntire(input)?.let {
+        val [room, code] = it.destructured
+        "${site.removeSuffix("/")}/play#$room.$code"
+    } ?: input
+    return playerInvite(url, site, debug)
+}
+
+private fun playerInvite(url: String, site: String, debug: Boolean): Invite? {
+    val [origin, host, port, room, code] = link.matchEntire(url)?.destructured ?: return null
     if (port.isNotEmpty() && port.toInt() !in 1..65535) return null
     val local = debug && localHost(host)
     if (!local && !(origin.startsWith("https://") && origin == site.removeSuffix("/"))) return null
@@ -26,4 +38,4 @@ private fun localHost(host: String): Boolean {
 
 // App links never get the debug paste field's local-network exception.
 fun appInvite(text: String, site: String): Invite? =
-    if (text == text.trim()) invite(text, site, debug = false) else null
+    playerInvite(text, site, debug = false)

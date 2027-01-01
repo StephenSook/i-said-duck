@@ -19,16 +19,22 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     public enum Event: Sendable {
         case start, opened, tick, pong, pause, unreadable, rejoin
         case lost(Int), message(ServerMsg), submit(ClientMsg)
-        case command(CoachAction), coachWelcome(String), coachView(CoachPage)
+        case command(CoachAction), coachWelcome(String)
+        case coachView(CoachPage, Set<Seat>?, [CoachPage.Choice]?)
+        case newCode(NewCode)
     }
     public enum Effect: Equatable, Sendable {
         case connect, disconnect, ping, save(String), forget, send(ClientMsg), post(CoachAction)
+        case replaceCode(NewCode)
     }
 
     public private(set) var status = Status.paused
     public private(set) var seat: Seat?
     public private(set) var view: ServerMsg.View?
     public private(set) var coachPage: CoachPage?
+    public private(set) var coachSeats: Set<Seat>?
+    public private(set) var pendingCode: Seat?
+    public private(set) var coachHabits: [CoachPage.Choice]?
     public private(set) var coaching = false
     private var finishedRound: LiveShown?
     public struct Guess: Sendable, Equatable {
@@ -50,6 +56,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     }
     public private(set) var fault: Refusal?
     private var sending = false
+    private var asked: CoachAction?
     private var packedMaps: Set<String> = []
     public var waiting: Bool { (pending != nil || sending) && status == .online }
     public var held: Bool { pending != nil && status != .online }
@@ -62,10 +69,15 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
 
     private mutating func prepareView(_ next: ServerMsg.View, at now: Double) {
         let previous: String?
-        if case .waiting(let round, _, _, _) = coachPage { previous = round.id }
+        if case .waiting(let round, _, _, _, _) = coachPage { previous = round.id }
         else { previous = view?.roundID }
         let sameRound = status == .online && previous == next.roundID
-        if !sameRound { fault = nil }
+        // A new connection shows the same round again. The lock still failed.
+        if !sameRound && (fault != Self.lockFailed || previous != next.roundID) { fault = nil }
+        if fault == Self.lockFailed {
+            if case .drawing(_, nil, _) = next { return }
+            fault = nil
+        }
         if case .revealed(let shown, _, _) = next {
             let first = seenReveals.insert(shown.round.id).inserted
             if sameRound && !first { return } // Keep the original beats through a correction.
@@ -91,6 +103,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     // The view consumes pending before SavedPlay sees the transition.
     private(set) var pendingLockRound: String?
     private var lockSends = 0
+    private static let lockFailed = Refusal(field: "lock", why: "Your arrow did not lock.", fix: "Tap Lock again.")
 
     public init(code: String, token: String? = nil) {
         self.code = code
@@ -143,10 +156,11 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         if let shown = finishedRound {
             let facts = shown.reveal(in: content)
             card.feelLine = facts.feelLine
+            card.doneMeans = facts.doneMeans(in: content.world, habitID: shown.habit?.id ?? shown.round.notes.habitId, plan: plan)
             let changedSeat = facts.result == .met && !shown.reading.arrivals.isEmpty &&
                 plan.assignedSeat.map { !facts.clears.contains($0) } == true
             // The room already includes any correction the coach made.
-            if shown.coachReading == nil, let habit = shown.habit, habit.id != "teapots-courtyard-defence-turret",
+            if shown.coachReading == nil, let habit = shown.habit, habit.id != Sentences.ourTurret,
                plan.newPlan || changedSeat || facts.result == .uncertain || facts.reason != nil {
                 team = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason).text(clears: facts.clears)
             }
@@ -169,7 +183,10 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     public mutating func step(_ event: Event, at now: Double, wall: Date = .now) -> [Effect] {
         if matchEnded { return [] }
         if case .message(.view(let page)) = event, welcomed, page.includesMatch { hasMatch = true }
-        if case .coachView(let page) = event, coaching, welcomed, page.includesMatch(packed: packedMaps) { hasMatch = true }
+        if case .coachView(let page, _, let choices) = event, coaching, welcomed,
+           page.includesMatch(packed: packedMaps) || choices?.contains(where: { !packedMaps.contains($0.map) }) == true {
+            hasMatch = true
+        }
         if !Self.mayShow(madeUp: !hasMatch, at: wall) { return endMatch() }
         defer {
             if pending == nil { reasonDraft = nil }
@@ -190,17 +207,27 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             tries = 0
             deadline = now + 5
             pingAt = now + 15
-        case .coachView(let page):
+        case .newCode(let reply):
+            guard coaching, welcomed, status == .online, pendingCode == reply.seat else { return [] }
+            pendingCode = nil
+            sending = false
+            deadline = nil
+            coachSeats?.remove(reply.seat)
+            return [.replaceCode(reply)]
+        case .coachView(let page, let seats, let choices):
             guard coaching, welcomed else { return [] }
+            coachSeats = seats
+            coachHabits = choices
             if status == .joining { fault = nil }
             missed = false
             status = .online
             view = nil
             coachPage = page.opening(after: coachPage, at: wall)
-            deadline = nil
-            sending = false
+            if pendingCode == nil, !sending || asked?.answered(by: page) != false { deadline = nil; sending = false }
         case .command(let action):
-            guard coaching, status == .online, !sending, action.fits(coachPage, view, at: wall) else { return [] }
+            guard coaching, status == .online, !sending, action.fits(coachPage, view, habits: coachHabits, at: wall) else { return [] }
+            if case .newCode(let seat) = action { pendingCode = seat }
+            asked = action
             sending = true
             fault = nil
             deadline = now + 5
@@ -277,6 +304,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
             case .refused(let reply):
                 missed = false
                 sending = false
+                pendingCode = nil
                 let echoed = !coaching && [reply.field, reply.why, reply.fix].contains { $0.contains(code) }
                 let refusal = echoed ? Refusal(field: "seatCode", why: "This invite did not work.", fix: "Ask for a new link.") : reply
                 if !welcomed { return stop(refusal, forget: refusal.field == "token") }
@@ -289,7 +317,9 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
                 prepareView(next, at: now)
                 coachPage = nil
-                sending = false
+                coachSeats = nil
+                coachHabits = nil
+                sending = pendingCode != nil
                 missed = false
                 let greeting = status == .joining
                 // The finish has no round ID. A reconnect could have missed a new round.
@@ -305,7 +335,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
                 default: guess = nil
                 }
                 view = next
-                deadline = nil
+                if pendingCode == nil { deadline = nil }
                 let action = pending
                 if case .lock(let round, _) = action { pendingLockRound = round }
                 else { pendingLockRound = nil }
@@ -348,6 +378,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         default: return nil
         }
         switch page {
+        case .drawing(let current, nil, _) where id == current.round.id && lockSends >= 2:
+            return Self.lockFailed
         case .drawing(let current, _, _), .guessing(let current, _, _):
             if id == current.round.id { return nil }
             return Refusal(field: "roundId", why: "The words changed.", fix: "Read the new words and draw again.")
@@ -376,6 +408,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         pingAt = nil
         retryAt = nil
         welcomed = false
+        pendingCode = nil
         sending = false
     }
 
@@ -405,6 +438,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         seenReveals.removeAll()
         canRejoin = false
         coachPage = nil
+        coachSeats = nil
+        coachHabits = nil
         view = nil
         guess = nil
         finishedRound = nil
@@ -451,12 +486,9 @@ private extension ServerMsg.View {
 private extension LastLine {
     func playerLine(_ seat: Seat, shown: LiveShown, world: World, facts: RevealFacts) -> String? {
         guard shown.map == world.name, !world.places.isEmpty else { return nil }
-        func place(_ point: Point) -> String {
-            let name = world.nearestPlace(to: point)
-            return name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name
-        }
+        let spot = world.spotName(shown.round.notes.spot, map: shown.map)
         let draft = shown.answers.first { $0.seat == seat }?.draft
-        return playerLine(seat, spot: place(shown.round.notes.middle), end: draft?.path.last.map(world.stop),
+        return playerLine(seat, spot: spot, end: draft?.path.last.map(world.stop),
                           hold: draft?.hold == true, refused: shown.seats.contains { $0.seat == seat && $0.state == "refused" },
                           dead: shown.habit?.state == .dead, called: facts.calledNotClearing,
                           cleared: facts.clears.contains(seat))

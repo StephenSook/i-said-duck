@@ -46,8 +46,11 @@ If the Teapots did it in 0 of 20 later rounds from May 10 to Jun 10, 2030, the h
 
 These checks never change the list of habits.
 
+- **Watch time.** We add up the time from the start of play to the end of each counted round. We leave out buying time, breaks and the search for the right match.
 - **Wider circle.** Keep the original centre and the other teams' eligible rounds. Count uses within 4 metres. If the early matches name events, keep only rounds from those events. With no matching rounds, show no comparison.
 - **Full gear.** Keep the original 3 metre spot. Count early, later and other teams' rounds again. Both teams must have at least 17,500 in gear. Leave out unknown amounts.
+- **After a won or a lost round.** Split the habit's own rounds by who won the round just before, in the same match and on the same side. The first round of each half has no such round, so we leave it out. We also leave out a round when the one before it is missing.
+- **Could the gap be chance?** Compare only groups with at least 10 rounds each and flag gaps up to two standard errors using the combined hit rate. This is a rough guide because rounds in one match can be alike.
 - **Cases tried.** The chance check runs once per side. Count every tested team, map and device on that side, including cases that failed the habit rule.
 - **Another spot.** Keep the same team, map, side and ability. Search only rounds without a hit at the original spot. Use the same 3 metre rule and break ties by the first use. Divide by all eligible rounds in that period. We search early rounds first. For a stopped habit we also search later rounds, and say that we looked afterwards.
 - **Similar habits.** Take every tested habit on the same map and side with the same kind of ability, across all season teams. Include the selected habit. Count only alive habits as still there. Keep unclear habits in the total. Show the later dates and require at least 3 habits.
@@ -62,6 +65,7 @@ These checks never change the list of habits.
 3. For the same device, the plain guess takes the busiest spot across all teams in those early rounds. Count each round once. The first use breaks a tie.
 4. Test both spots in the same later rounds, with the same agent and time limit. Require 10 rounds. Never replace a pick for lack of later rounds. Count short cases separately from teams with enough rounds but no early use.
 5. Give each guess one point if the team used its spot in at least 4 rounds per 10. This tests repeated use. A shared spot can score too. Show the dates of the rounds scored.
+6. The list on the page names approved teams only. If ten or more calls are left out of it, the page also shows the score of every team we counted.
 
 ## Setups that come late in a round
 
@@ -73,7 +77,7 @@ A second program counts everything again. Another model wrote the original count
 
 ## What we leave out
 
-The build counts the rows each filter drops, also when a filter drops nothing. The numbers stay private for now. They appear here when the entry opens.
+The build counts the rows each filter drops, also when a filter drops nothing. The numbers stay out of this repo, because they are counted from match data.
 
 - matches the data marks as not valid
 - rounds where the order of sides is broken
@@ -115,7 +119,7 @@ A model is easy to fool yourself with, so it had to earn its place:
 4. We score three methods on the later matches, once: the plain rate, the simple way and the model. The score is the log score, which punishes a method that is sure and wrong.
 5. The model is used only if it beats both of the others, on all tested cases and on the habits, and by more than chance.
 
-If it does not win, the simple range stays and this page says so. The scores of all three appear here when the entry opens. The model was made for defence. Attack habits always use the simple range.
+Our model beat both simpler methods on later defence habits in private matches. You cannot rerun that test here. The matches and scores stay private. We use the model for defence and the simple range for attack.
 
 **Made-up example.** The early rounds ran from Jan 10 to Apr 10, 2030. The Teapots did it in 30 of 60 early rounds. In one match they did it 12 times out of 12, and in another 0 out of 12. The simple way sees 60 separate rounds. The model sees that whole matches differ, so it trusts those 60 rounds less.
 

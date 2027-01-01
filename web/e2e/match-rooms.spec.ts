@@ -176,6 +176,20 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await judge.page.goto('/judges')
     await expect(judge.page.getByText('These rounds come from real matches.')).toBeVisible()
     await expect(judge.page.getByRole('link', { name: 'Go back to made-up rounds' })).toBeVisible()
+    // The first thing to open is what the counts say to our own team.
+    const finding = judge.page.getByRole('region', { name: /^For .+ about / })
+    await expect(finding).toContainText(/An old note on .+ would be out of date\..* \d+ of \d+ rounds, then in \d+ of \d+\./)
+    await expect(finding.getByRole('link', { name: 'Show it on the map' })).toHaveAttribute('href', /^\/habits\?habit=.+&later=1$/)
+    // The map opens on it too. A filter then narrows that habit, and does not jump to another team.
+    await judge.page.goto('/habits')
+    await expect(judge.page.locator('[data-later]')).toBeVisible()
+    const opponent = judge.page.getByRole('combobox', { name: 'Opponent' })
+    const named = await opponent.inputValue()
+    await judge.page.getByRole('button', { name: 'More filters' }).click()
+    await judge.page.getByRole('combobox', { name: 'Patch (game version)' }).selectOption({ index: 1 })
+    await expect(judge.page).toHaveURL(/patch=/)
+    await expect(opponent).toHaveValue(named)
+    await expect(judge.page.locator('[data-later]')).toBeVisible()
     await judge.page.goto('/coach')
     // No tag here: this map has the name of one that the site ships with, so the page does not guess.
     await expect(judge.page.locator('fieldset')).toContainText('Rooftops')
@@ -271,9 +285,9 @@ test('the judge link opens match rounds on one laptop, and the phones it lets in
     await judge.page.goto('/judges#' + code)
     await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in matches')
     database(set('JUDGE_LINK', createHash('sha256').update('another').digest('hex')), '--local')
-    // Nobody loads the page again. Somebody comes back to it, and it finds out by itself.
+    // Nobody loads the page again. Somebody comes back to it, and it finds out by itself. It asks three times in about 20 seconds first.
     await judge.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds', { timeout: 15_000 })
+    await expect(judge.page.locator('main .source-tag').first()).toHaveText('Counted in made-up rounds', { timeout: 30_000 })
     expect(faults).toEqual([])
   } finally {
     putBack(original, version)

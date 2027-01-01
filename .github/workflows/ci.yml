@@ -231,6 +231,9 @@ jobs:
         working-directory: apps/ios
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
       - run: swift test --package-path Packages/DuckKit
       - run: command -v xcodegen || brew install xcodegen
       - run: xcodegen
@@ -239,7 +242,13 @@ jobs:
         working-directory: core/ffi
       - run: swift test --package-path Packages/NearbyKit -Xswiftc -warnings-as-errors
       # The app and its screen tests must compile. The screen tests themselves run on our own Mac.
-      - run: xcodebuild build-for-testing -quiet -project ISaidDuck.xcodeproj -scheme ISaidDuck -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+      - run: xcodebuild build-for-testing -quiet -project ISaidDuck.xcodeproj -scheme ISaidDuck -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/duck-wifi-dd" CODE_SIGNING_ALLOWED=NO
+      - run: xcodebuild build -quiet -project ISaidDuck.xcodeproj -scheme ISaidDuck -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/duck-wifi-dd" CODE_SIGNING_ALLOWED=NO
+      - name: Check the built iOS permission lists
+        working-directory: .
+        run: node --test apps/ios/scripts/wifi-permission.test.mjs
+        env:
+          DUCK_IOS_DERIVED_DATA: ${{ runner.temp }}/duck-wifi-dd
   spec:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -292,7 +301,22 @@ jobs:
       - run: rustup toolchain install
         working-directory: core
       - name: the Swift and Kotlin files and the Android build are exactly what this code builds
+        id: bridges
         run: env -u ANDROID_NDK_HOME bash core/ffi/build.sh --check
+      # A Mac cannot build these files. When they differ, this keeps the right ones, ready to commit.
+      - name: build the files that this code needs
+        if: failure() && steps.bridges.outcome == 'failure'
+        run: env -u ANDROID_NDK_HOME bash core/ffi/build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure() && steps.bridges.outcome == 'failure'
+        with:
+          name: bridge-files
+          path: |
+            core/ffi/kotlin/src/generated
+            core/ffi/kotlin/jniLibs
+            core/ffi/swift/Sources/DuckCore/Generated
+            core/ffi/swift/Include
+          retention-days: 3
       - name: Kotlin plays a whole round on the real core
         run: apps/android/gradlew -p core/ffi/kotlin test
       - name: Android plays nearby rooms on the same core

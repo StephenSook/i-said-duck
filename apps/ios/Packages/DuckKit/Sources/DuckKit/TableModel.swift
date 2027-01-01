@@ -74,6 +74,7 @@ public struct TableModel: Sendable {
     /// The top of the table.
     public let end: Double
     public let result: GoalResult
+    let reason: String?
     public let ribbons: [Ribbon]
     public let coachWord: String?
     public let feelLine: String?
@@ -110,6 +111,7 @@ public struct TableModel: Sendable {
         self.end = end
         self.covered = covered
         result = reveal.result
+        reason = reveal.reason
         feelLine = reveal.feelLine
         coachWord = reveal.coachReading == nil ? nil : reveal.spotWord
         ribbons = zip(reveal.arrows, visits).map {
@@ -122,11 +124,12 @@ public struct TableModel: Sendable {
         let spot: [Point]
         let start, covered, limit: Double
         let coachWord: String?
+        let timed: Bool
         let paths: [[Moment]]
     }
 
     public var shapes: Shapes {
-        Shapes(spot: spot, start: start, covered: covered, limit: limit, coachWord: coachWord, paths: ribbons.map(\.moments))
+        Shapes(spot: spot, start: start, covered: covered, limit: limit, coachWord: coachWord, timed: timed, paths: ribbons.map(\.moments))
     }
 
     public struct Status: Equatable, Sendable {
@@ -138,12 +141,15 @@ public struct TableModel: Sendable {
         public static let unsure = Status(rawValue: TableWords.unsure)
     }
 
+    /// False after a correction or a close call. Then the table gives no time and draws no wall.
+    public var timed: Bool { coachWord == nil && (result != .uncertain || ribbons.isEmpty) }
+
     public func status(at second: Double) -> Status {
         if let coachWord { return Status(rawValue: coachWord) }
         return second < start ? .before : second >= limit ? .after : second < covered ? .open : .covered
     }
 
-    /// The replay stands on the map, where a close call is never called open or covered.
+    /// A close call is never called open or covered, in the replay or in the table.
     public func replayStatus(at second: Double) -> Status { coachWord == nil && result == .uncertain ? .unsure : status(at: second) }
 
     public func ribbon(of seat: Seat?) -> Ribbon? { ribbons.first { $0.id == seat } }

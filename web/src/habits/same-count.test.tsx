@@ -5,13 +5,36 @@ import { expect, test } from 'vitest'
 import { OwnPage, Page } from './Page.tsx'
 import { find, read } from './count.ts'
 import { boxLine } from './say.ts'
-import { shipped } from './testing.ts'
+import { habit as fakeHabit, shipped } from './testing.ts'
 
 const data = shipped()
 const render = (query: string, source = data) => renderToStaticMarkup(
   <MemoryRouter initialEntries={['/habits?' + query]}><Page data={source} /></MemoryRouter>,
 )
 const geese = 'habit=geese-pondside-alarm'
+const eventSeason = (eventCount: number) => {
+  const h = fakeHabit(Array.from({ length: 8 }, (): [number, number] => [1, 1]), [[1, 1], [1, 1], [1, 1]])
+  const dates = ['2025-01-31', '2025-02-28', '2025-03-31', '2025-04-30', '2025-05-31', '2025-06-30', '2025-07-31', '2025-08-02']
+  h.id = `events-${eventCount}`
+  for (const b of h.boxes) {
+    const match = Number(b.match.slice(1))
+    if (b.part === 'early') {
+      b.date = dates[match - 1]!
+      b.event = `First event ${(match - 1) % eventCount + 1}`
+      b.patch = '0.1'
+    } else {
+      b.date = `2025-09-0${match - 8}`
+      b.event = `Later event ${match - 8}`
+      b.patch = '0.2'
+    }
+  }
+  const source = shipped()
+  source.habits = [h]
+  source.habitMadeUp[h.id] = true
+  return { h, source }
+}
+const countWords = (query: string, source: ReturnType<typeof shipped>) =>
+  render(query, source).split('class="hb-counts"')[1]!.split('class="hb-state"')[0]!
 
 test('the first count under Us names its patches beside its dates', () => {
   const own = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?view=us&own=The+Geese&' + geese]}><OwnPage data={data} /></MemoryRouter>)
@@ -69,6 +92,45 @@ test('each count names the events and distinct patches of its own rounds, includ
   expect(render(geese + '&later=1&on=later&patch=0.1', sample)).toContain('data-ring="14"')
 })
 
+test('three events use a short line, while two keep the old text', () => {
+  const { h, source } = eventSeason(3)
+  const early = countWords(`habit=${h.id}`, source)
+  expect(early).toContain('Jan 31 to Aug 2, 2025, 8 matches. 3 events, 1 patch. Last seen Aug 2, 2025')
+  expect(early.match(/<summary[^>]*>Events and patches<\/summary>/g)).toHaveLength(1)
+  expect(early).toContain('summary class="min-h-12 cursor-pointer py-3 font-bold">Events and patches</summary>')
+  const opened = countWords(`habit=${h.id}&later=1`, source)
+  expect(opened).toContain('Sep 1 to Sep 3, 2025, 3 matches. 3 events, 1 patch. Last seen Sep 3, 2025')
+
+  const two = eventSeason(2)
+  const twoWords = countWords(`habit=${two.h.id}`, two.source)
+  expect(twoWords).toContain(
+    'Jan 31 to Aug 2, 2025, 8 matches. First event 1, First event 2. Patch 0.1. Last seen Aug 2, 2025',
+  )
+  expect(twoWords).not.toContain('Events and patches')
+})
+
+test('later event names wait until the later matches are open', () => {
+  const { h, source } = eventSeason(3)
+  const closed = countWords(`habit=${h.id}`, source)
+  expect(closed).toContain('First matches: Jan 31 to Aug 2, 2025, 8 matches.')
+  expect(closed).not.toContain('Later event 1')
+  const opened = countWords(`habit=${h.id}&later=1`, source)
+  expect(opened).toContain('Later matches: Sep 1 to Sep 3, 2025, 3 matches.')
+  expect(opened).toContain('Later event 1, Later event 2, Later event 3')
+})
+
+test('a filter counts only the rounds it keeps in the short line and names', () => {
+  const { h, source } = eventSeason(5)
+  for (const b of h.boxes) if (b.part === 'early') b.patch = Number(b.match.slice(1)) <= 3 ? '0.1' : '0.2'
+  const filtered = countWords(`habit=${h.id}&patch=0.1`, source)
+  expect(filtered).toContain('data-early="3/3"')
+  expect(filtered).toContain('Jan 31 to Mar 31, 2025, 3 matches. 3 events, 1 patch. Last seen Mar 31, 2025')
+  expect(filtered).toContain('First matches: Jan 31 to Mar 31, 2025, 3 matches. First event 1, First event 2, First event 3.')
+  expect(countWords(`habit=${h.id}`, source)).toContain('8 matches. 5 events, 2 patches. Last seen')
+  expect(filtered).not.toContain('First event 4')
+  expect(filtered).not.toContain('First event 5')
+})
+
 test('the two maps explain their different counts after a patch filter', () => {
   const page = render(geese + '&patch=0.1')
   expect(page).toContain('data-early="14/25"')
@@ -107,13 +169,14 @@ test('switching to the later map still identifies the first-match answer map', (
   expect(page).toContain('All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030, 4 matches.')
 })
 
-test('the guide describes the single map and its two movement counts', () => {
+test('the guide describes both time choices and the combined map', () => {
   const guide = readFileSync('JUDGES.md', 'utf8')
-  const page = render('team=The+Geese&map=Pondside&side=defence&ability=Operator')
+  const page = render('team=Teapots&map=courtyard&side=defence&ability=Operator')
   expect(page.match(/class="hb-map"/g)).toHaveLength(1)
+  expect(page).toMatch(/0 to 20 s<\/button>.*20 to 40 s<\/button>.*Both<\/button>/)
   expect(page).toContain('Moved in seconds 0 to 20')
   expect(page).toContain('Moved in seconds 20 to 40')
-  expect(guide).toContain('One map shows where they stood early. The table counts how many moved, and when.')
+  expect(guide).toContain('early and later positions separately or together')
   expect(guide).toContain('A pickup looks like a buy.')
   expect(guide).toContain('What attackers used nearby')
   expect(readFileSync('AI_SHOWCASE.md', 'utf8')).toContain('What attackers used nearby')

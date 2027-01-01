@@ -6,9 +6,7 @@ import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.madeUp
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.*
 import kotlin.test.*
 
 class OnlineCoachTest {
@@ -35,15 +33,162 @@ class OnlineCoachTest {
         assertEquals(1, sent.size)
     }
 
-    @Test fun pickAgainOnlyBeforeTheFirstSeal() {
+    private val sealed = java.time.LocalDateTime.of(2026, 12, 31, 17, 42, 10).toInstant(java.time.ZoneOffset.UTC)
+    private fun waitingMessage(goals: List<Pair<String, String>>, sealHash: String = "0".repeat(11) + "1" + "0".repeat(52)): String {
+        val message = Json.parseToJsonElement(fixture("view-coach-waiting")).jsonObject
+        val view = message.getValue("view").jsonObject
+        val round = view.getValue("round").jsonObject + mapOf(
+            "sealedAt" to JsonPrimitive(sealed.toString().replace("Z", ".000Z")), "sealHash" to JsonPrimitive(sealHash),
+        )
+        val marks = JsonArray(goals.map { (how, who) ->
+            buildJsonObject { put("how", how); put("who", who); put("grade", "best") }
+        })
+        val waiting = JsonObject(view + mapOf("round" to JsonObject(round), "goals" to marks))
+        return JsonObject(message + ("view" to waiting)).toString()
+    }
+
+    // madeUp: true
+    @Test fun coachReadsThePrivateReplyAndIgnoresExtraMessages() {
+        join()
+        events.message(fixture("view-lobby-coach"))
+        val before = desk.state
+        events.message("""{"type":"future"}""")
+        events.message(fixture("reply", "new-code"))
+        assertTrue(desk.state === before)
+        assertNotNull(coachReply(fixture("reply", "new-code")))
+    }
+
+    @Test fun writingListsNumbersAndOnlyCurrentChoices() {
         join()
         val pick = CoachAction.Pick("made-up-habit-1")
+        events.message(fixture("view-lobby-coach"))
         events.message(fixture("view-writing"))
+        assertFalse(pick.fits(desk.state, wall))
+        assertTrue(desk.state.coachSeats == null && desk.state.coachHabits == null)
+        val writing = fixture("view-writing-seats", "new-code")
+        events.message(writing)
+        assertFalse(pick.fits(desk.state, wall)) // It is open already.
+        events.message(writing.replace("\"habitId\":\"made-up-habit-1\"", "\"habitId\":\"made-up-habit-0\""))
         assertTrue(pick.fits(desk.state, wall))
+        assertFalse(CoachAction.Pick("missing").fits(desk.state, wall))
+        assertEquals(setOf(1, 2, 4), desk.state.coachSeats)
+        events.message(writing.replace("[1,2,4]", "[]"))
+        assertEquals(0, desk.state.coachSeats?.size)
+    }
+
+    @Test fun lobbyMayHaveNoCodeAndLaterPagesDoNotReportJoins() {
+        join()
+        val seats = Seat.all.map { View.Lobby.Place(it, it.number == 1, null) }
+        events.message("""{"type":"view","view":{"phase":"lobby","seats":${Json.encodeToString(seats)},"habits":[]}}""")
+        assertEquals(setOf(1), desk.state.coachSeats)
+        for (name in listOf("view-coach-waiting", "view-revealed")) {
+            events.message(fixture(name))
+            assertTrue(desk.state.coachSeats == null && desk.state.coachHabits == null)
+        }
+    }
+
+    @Test fun aPlayerWhoJoinsDoesNotEndTheCoachsWait() {
+        join()
+        val writing = fixture("view-writing-seats", "new-code")
+        val old = writing.replace("\"habitId\":\"made-up-habit-1\"", "\"habitId\":\"made-up-habit-0\"")
+        assertNotEquals(writing, old)
+        events.message(old)
+        desk.command(CoachAction.Pick("made-up-habit-1"))
+        events.message(old.replace("[1,2,4]", "[1,2,3,4]"))
+        assertTrue(desk.state.sending && desk.state.coachSeats == setOf(1, 2, 3, 4))
+        sent.clear()
+        val seal = CoachAction.Seal("made-up-round-1", "Wait here.", listOf(Goal.OneClears))
+        desk.command(seal)
+        assertTrue(sent.isEmpty())
+        events.message(writing)
+        assertFalse(desk.state.sending)
+        desk.command(seal)
+        assertEquals(1, sent.size)
+        events.message(writing.replace("[1,2,4]", "[1,2,3,4]"))
+        assertTrue(desk.state.sending)
         events.message(fixture("view-coach-waiting"))
-        assertFalse(pick.fits(desk.state, wall))
-        events.message(fixture("view-writing-again"))
-        assertFalse(pick.fits(desk.state, wall))
+        assertFalse(desk.state.sending)
+    }
+
+    @Test fun aLostHabitChangeEndsWithTheNewLine() {
+        join()
+        val old = fixture("view-writing-seats", "new-code").replace("\"habitId\":\"made-up-habit-1\"", "\"habitId\":\"made-up-habit-0\"")
+        val pick = CoachAction.Pick("made-up-habit-1")
+        events.message(old)
+        desk.command(pick)
+        assertTrue(desk.state.sending)
+        events.lost()
+        sent.clear()
+        join()
+        events.message(old)
+        assertFalse(desk.state.sending)
+        desk.command(pick)
+        assertEquals(2, sent.size)
+    }
+
+    @Test fun onlyTheRequestedReplyEndsTheWait() {
+        join()
+        val action = CoachAction.NewCode(Seat(3))
+        val ask = Json.parseToJsonElement(fixture("ask", "new-code"))
+        val reply = fixture("reply", "new-code")
+        for (page in listOf(fixture("view-lobby-coach"), fixture("view-writing-seats", "new-code"),
+                fixture("view-coach-waiting"), fixture("view-revealed"))) {
+            events.message(page)
+            sent.clear()
+            desk.command(action)
+            events.message(page)
+            events.message(reply.replace("\"seat\":3", "\"seat\":2"))
+            events.message(reply.replaceFirst("{", """{"roomId":"other","""))
+            desk.command(action)
+            assertTrue(desk.state.sending && 5000L in timers)
+            assertTrue(sent.size == 1 && Json.parseToJsonElement(sent.single()) == ask)
+            events.message(reply)
+            assertTrue(!desk.state.sending && desk.state.status == Status.Online)
+        }
+    }
+
+    @Test fun lostReplyNeedsAnotherPressOnTheNewLine() {
+        join()
+        val page = fixture("view-coach-waiting")
+        events.message(page)
+        val old = events
+        val action = CoachAction.NewCode(Seat(3))
+        desk.command(action)
+        assertTrue(desk.state.sending)
+        events.lost()
+        sent.clear()
+        join()
+        events.message(page)
+        assertFalse(desk.state.sending)
+        assertEquals(1, sent.size)
+        desk.command(action)
+        old.message(fixture("reply", "new-code"))
+        assertTrue(desk.state.sending)
+        events.message(fixture("reply", "new-code"))
+        assertFalse(desk.state.sending)
+    }
+
+    // madeUp: true
+    @Test fun onlyAnUnusedReplacementSurvivesAnEmptyLobbyCode() {
+        val values = (0..8).map { it.toString().repeat(22) }
+        val seat = Seat(3)
+        val empty = View.Lobby.Place(seat, false, null)
+        val ticket = CoachTicket("https://example.org", values[0], values[1], values.slice(3..7), wall,
+            screenCode = values[2], offered = setOf(3)).withDraft(CoachDraft("made-up", "made-up", "Stay here.", listOf(Goal.Ignore)))
+        val missing = ticket.withSeats(listOf(empty))
+        assertTrue(missing.link(empty) == null && missing.available.none { it.seat == seat })
+        val updated = missing.replacing(seat, values[8]).offering(3)
+        assertTrue(updated.mayBeTaken(seat) && !updated.withTaken(setOf(3)).mayBeTaken(seat))
+        val saved = Json.encodeToString(updated)
+        val back = Json.decodeFromString<CoachTicket>(saved).withSeats(listOf(empty))
+        assertTrue(back.link(empty)?.endsWith("." + values[8]) == true && values[5] !in saved)
+        assertTrue(back.spokenCode(empty)?.replace(" ", "") == values[8])
+        assertTrue(back.unused.any { it.seat == seat } && back.screenLink == ticket.screenLink)
+        assertEquals("Stay here.", back.draft?.words)
+        assertTrue(values[8] !in back.unused.toString() && values[8] !in back.invite.socket)
+        assertTrue(back.replacing(seat, null).withSeats(listOf(empty)).link(empty) == null)
+        val joined = back.withTaken(setOf(3))
+        assertTrue(joined.withSeats(listOf(empty)).link(empty) == null)
     }
 
     @Test fun coachReadingMessages() {
@@ -208,12 +353,10 @@ class OnlineCoachTest {
         assertTrue(finished.screenLink != null)
         finished.forgetWaiting()
         assertTrue(finished.screenLink == null)
-        val edited = ticket.withLobby(emptyList(), setOf(2)).offering(1)
+        val edited = ticket.withTaken(setOf(2)).offering(1)
             .withDraft(CoachDraft("made-up", "made-up", "Stay here.", emptyList()))
-        val listed = ticket.withLobby(listOf(CoachPage.Choice("h", "Secret team", "Map", "attack", "Smoke",
-            com.stephensookra.isaidduck.room.Count(31, 50, "2026-08-01", "2026-08-02"))), emptySet())
-        assertEquals(1, listed.withDraft(null).offering(1).withMatch().choices.size)
-        assertFalse(Json.encodeToString(listed).contains("Secret team"))
+        val fields = Json.parseToJsonElement(Json.encodeToString(edited)).jsonObject
+        assertTrue("choices" !in fields && "habits" !in fields)
         val reopened = Json.decodeFromString<CoachTicket>(Json.encodeToString(edited))
         assertEquals(listOf(3, 4, 5), reopened.unused.map { it.seat.number })
         assertTrue(reopened.draft?.goals.isNullOrEmpty() && reopened.draft?.words == "Stay here.")
@@ -275,6 +418,42 @@ class OnlineCoachTest {
         assertNull(desk.state.token)
         desk.command(CoachAction.Next(page.round.id))
         assertEquals(2, sent.size)
+    }
+
+    @Test fun waitingShowsOneSealedGoal() {
+        join()
+        events.message(waitingMessage(listOf("clear-with-ability" to "one")))
+        val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
+        assertEquals(listOf(Goal.OneClears), page.goals.map { it.goal })
+        val time = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
+            .format(sealed.atZone(java.time.ZoneId.systemDefault()))
+        assertEquals("Locked at $time, before anyone drew: ${Goal.OneClears.say}. Code 2222 2223", page.lockLine)
+    }
+
+    @Test fun waitingShowsTwoSealedGoals() {
+        join()
+        events.message(waitingMessage(listOf("clear-with-ability" to "one", "go-around" to "any")))
+        val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
+        assertEquals(listOf(Goal.OneClears, Goal.GoAround), page.goals.map { it.goal })
+        val time = java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)
+            .format(sealed.atZone(java.time.ZoneId.systemDefault()))
+        assertEquals("Locked at $time, before anyone drew: ${Goal.OneClears.say}. ${Goal.GoAround.say}. Code 2222 2223", page.lockLine)
+    }
+
+    @Test fun waitingWithNoGoalsShowsNoLockLine() {
+        join()
+        events.message(waitingMessage(emptyList()))
+        val page = assertIs<CoachPage.Waiting>(desk.state.coachPage)
+        assertTrue(page.goals.isEmpty())
+        assertNull(page.lockLine)
+    }
+
+    @Test fun waitingOmitsAnInvalidSealCode() {
+        join()
+        events.message(waitingMessage(listOf("clear-with-ability" to "one"), "not-a-hash"))
+        val line = assertNotNull(assertIs<CoachPage.Waiting>(desk.state.coachPage).lockLine)
+        assertTrue(line.contains("before anyone drew: ${Goal.OneClears.say}."))
+        assertFalse(line.contains("Code"))
     }
 
     @Test fun oldWritingHidesConfidence() {

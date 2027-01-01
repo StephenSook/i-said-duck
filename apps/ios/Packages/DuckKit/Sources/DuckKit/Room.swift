@@ -225,8 +225,9 @@ public struct Notes: Decodable, Hashable, Sendable {
     public let early: Count
     public let spot: [Point]
     public let spotLevel: Int
+    let habitId: String?
 
-    private enum CodingKeys: String, CodingKey { case text, early, spot, spotLevel }
+    private enum CodingKeys: String, CodingKey { case text, early, spot, spotLevel, habitId }
 
     public init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
@@ -234,9 +235,11 @@ public struct Notes: Decodable, Hashable, Sendable {
         early = try fields.decode(Count.self, forKey: .early)
         spot = try fields.decode([Point].self, forKey: .spot)
         spotLevel = try fields.decodeIfPresent(Int.self, forKey: .spotLevel) ?? 0
+        habitId = try fields.decodeIfPresent(String.self, forKey: .habitId)
     }
 
     init(habit: Habit, spot: [Point], spotLevel: Int? = nil) {
+        habitId = habit.id
         self.spotLevel = spotLevel ?? habit.spotLevel ?? 0
         text = "\(habit.team) set the \(habit.ability.lowercased()) here in \(habit.early.share)."
         early = habit.early
@@ -351,6 +354,7 @@ public struct Shown: Sendable, Identifiable {
     fileprivate(set) var plans: [Plan] = []
     var used: [Seat] { zip(answers, reading.visits).compactMap { $1.reaches ? $0.seat : nil } }
     let habit: Habit
+    let world: World
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
 
@@ -367,6 +371,7 @@ public struct Shown: Sendable, Identifiable {
         steady = reading.isSteady(record: record, constants: content.constants, answers: answers, goals: goals)
         sure = steady && reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
         habit = content.habit(record.habitId)
+        world = content.world
         arrows = zip(answers, reading.visits).compactMap { answer, visit in
             content.arrow(seat: answer.seat, draft: answer.draft, arrival: visit.arrival, spot: record.spot)
         }

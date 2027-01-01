@@ -1,4 +1,5 @@
 import constants from '@duck/contracts/constants.json'
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- Render without a browser
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
@@ -22,6 +23,12 @@ it('says what we compare and names the shake limit and cutoff', async () => {
     expect(html).toContain(report.range)
     expect(html.match(/<summary[^>]*>([^<]*)<\/summary>/)?.[1]).toContain('24 of 30, Dec 26, 2026. We missed our goal of 26.')
     expect(html).toContain('The first report gave away some answers.')
+    const dropped = html.match(/<details[^>]*><summary[^>]*>What we tried and dropped<\/summary>(.*?)<\/details>/)?.[1]
+    expect(dropped?.match(/<li>/g)).toHaveLength(2)
+    expect(dropped).toMatch(/beat both guesses for defence.*later.*early rounds.*other teams/i)
+    for (const text of [dropped, readFileSync('docs/METHOD.md', 'utf8')]) {
+      expect.soft(text).toMatch(/private matches[^.]*\. [^.]*cannot rerun/i)
+    }
     expect(html.match(/Not tested yet/g)).toHaveLength(4)
   } finally { vi.unstubAllGlobals() }
 })
@@ -66,11 +73,13 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   expect(html).toContain('Bluetooth')
   expect(html).toContain('room file')
   expect(html).toContain('The room file and its key stay until you leave.')
-  expect(html).toContain('or 24 hours after an unanswered save')
+  expect(html).toMatch(/finished.*unsaved.*coach key.*up to 24 hours from opening/i)
+  expect(html).toContain('24 hours after an unanswered save')
   // What other people can see, and what a backup can hold. The apps do all four of these.
-  expect(html).toContain('Anyone who sees your widget can read your last finished line')
+  expect(html).toContain('Anyone can read your widget')
+  expect(html).toContain('Android updates it only for solo and nearby cards')
   expect(html).toContain('They never show your words or arrows')
-  expect(html).toContain('Anyone with that tag can use the link')
+  expect(html).toContain('Anyone can use player links Android writes to NFC tags')
   expect(html).toContain('iPhone and iPad backups may include practice and live drafts')
 })
 

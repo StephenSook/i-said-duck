@@ -1,4 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
+import { soloFiles } from '../src/habits/testing.ts'
+import { names } from '../src/source/read.ts'
 import { enter, finish, fits, lock, openTabs, pick, press, sayIt, whole } from './help.ts'
 import { liveRound, savedSession, words } from './walk.ts'
 
@@ -121,11 +123,21 @@ test.describe('live ways back', () => {
     await coach.close()
     await page.goto('/coach')
     await enter(page.getByRole('button', { name: 'Go back to your room' }))
+    // While she writes, the room says who is in and what she can still pick.
+    await expect(page.getByRole('button', { name: 'Change habit' })).toBeVisible()
     await enter(page.getByText('Seat codes', { exact: true }))
-    await expect(page.getByText('Change habit')).toHaveCount(0)
     await expect(page.getByLabel('Seat 1 joined')).toBeVisible()
-    await expect(page.getByText('May be taken')).toHaveCount(4)
     const seats = page.locator('.doors li:not(:last-child)')
+    await expect(seats.getByRole('link')).toHaveCount(4)
+    // Once the round is on, it does not. The page shows only what it knew before.
+    await page.getByRole('textbox').fill('Wait by the door.')
+    await press(page, /Lock the words/)
+    await expect(page.getByText('0 of 5 locked')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('0 of 5 locked')).toBeVisible()
+    await enter(page.getByText('Seat codes', { exact: true }))
+    await expect(page.getByLabel('Seat 1 joined before')).toBeVisible()
+    await expect(page.getByText('May be taken')).toHaveCount(4)
     await expect(seats.locator('a, svg')).toHaveCount(0)
     for (const width of [320, 390, 768, 1366]) {
       await page.setViewportSize({ width, height: 844 })
@@ -156,7 +168,10 @@ test.describe('live ways back', () => {
     const copy = await secondTab(coach)
     await expect(copy.tab.getByRole('textbox')).not.toHaveValue('')
     await copy.drop()
-    await press(copy.tab, /Lock the words/)
+    const lockWords = copy.tab.getByRole('button', { name: /Lock the words/ })
+    await enter(lockWords)
+    await expect(lockWords).toBeFocused()
+    await expect(lockWords).toBeDisabled()
     await expect(copy.tab.getByRole('textbox')).toBeDisabled()
     await expect(copy.tab.getByRole('checkbox').first()).toBeDisabled()
     await enter(copy.tab.getByRole('button', { name: 'Edit the words' }))
@@ -166,6 +181,40 @@ test.describe('live ways back', () => {
     await press(copy.tab, /Lock the words/)
     await expect(players[0]!.getByText('"Wait here."')).toBeVisible()
     await expect(copy.tab.getByText('Change habit')).toHaveCount(0)
+  })
+
+  test('a waiting habit stays selected until the room answers', async ({ context }) => {
+    const { coach } = await openTabs(context, { seats: 0, big: false })
+    const copy = await secondTab(coach)
+    const choice = copy.tab.getByRole('radio').nth(1)
+    await choice.check()
+    await copy.drop()
+    const write = copy.tab.getByRole('button', { name: 'Write the sentence' })
+    await enter(write)
+    await expect(write).toBeFocused()
+    await expect(choice).toBeChecked()
+    await expect(copy.tab.getByRole('radio').first()).toBeDisabled()
+    copy.back()
+    await expect(copy.tab.getByLabel('One sentence for tomorrow')).toBeEnabled({ timeout: 20_000 })
+  })
+
+  test('a waiting rewrite freezes the whole form and can be taken back', async ({ context }) => {
+    const { coach } = await revealedRoom(context)
+    const copy = await secondTab(coach)
+    await press(copy.tab, 'Change the words')
+    const text = copy.tab.getByLabel('New sentence')
+    await text.fill('Wait at the gate.')
+    await copy.drop()
+    const send = copy.tab.getByRole('button', { name: 'Try it on a similar round' })
+    await enter(send)
+    await expect(send).toBeFocused()
+    await expect(text).toBeDisabled()
+    await expect(copy.tab.getByRole('checkbox').first()).toBeDisabled()
+    await expect(copy.tab.getByRole('button', { name: 'Go back' })).toBeDisabled()
+    await enter(copy.tab.getByRole('button', { name: 'Edit the words' }))
+    await expect(text).toBeEditable()
+    await expect(text).toHaveValue('Wait at the gate.')
+    copy.back()
   })
 
   test('leaving a rewrite keeps the reveal and the card offers other habits', async ({ context }) => {
@@ -236,6 +285,60 @@ test.describe('live ways back', () => {
     await expect(coach.getByText('This session is gone. The link no longer works.')).toBeVisible()
   })
 
+  // With match files on the pages, a closed room leaves the page at once. The server closes the room before its reply, so a new box comes up while the delete is on its way.
+  for (const ends of ['well', 'badly', 'well, and a second one badly']) test('a slow delete that ends ' + ends + " is told right on the closed room's page", async ({ context }) => {
+    await context.clock.install({ time: Date.UTC(2026, 11, 20) }) // the pages take no match files after their last day
+    await context.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/v1/' } }))
+    const files = soloFiles(true)
+    for (const key of Object.keys(names) as (keyof typeof names)[]) {
+      await context.route('**/solo/v1/' + names[key] + '.json', route => route.fulfill({
+        body: JSON.stringify(files[key]).replaceAll('"madeUp":true', '"madeUp":false'), contentType: 'application/json', headers: { 'X-Season-Version': 'v1' },
+      }))
+    }
+    const coach = await finishedRoom(context)
+    await expect(coach.locator('footer')).toContainText('Match data')
+    await press(coach, 'Save for someone new')
+    const box = coach.getByRole('region', { name: 'Save for someone new' })
+    const gone = box.getByText('This session is gone. The link no longer works.')
+    const failed = box.getByText('The link may still work. Try deleting it again.')
+    const remove = async () => { await press(coach, 'Delete this session'); await press(coach, 'Yes, delete it') }
+    await expect(coach.getByRole('button', { name: 'Delete this session' })).toBeVisible()
+    let tries = 0
+    let second = () => {}
+    const secondCame = new Promise<void>(resolve => { second = resolve })
+    await context.route('**/api/sessions/**', async route => {
+      if (++tries === 2 && ends.includes('second')) {
+        second()
+        await expect(gone).toBeVisible()
+        return route.abort()
+      }
+      const response = await route.fetch()
+      if (tries > 1) return route.fulfill({ response })
+      await expect(coach.getByText('This room has closed.')).toBeVisible()
+      await expect(coach.locator('.result-card')).toHaveCount(0)
+      if (ends === 'badly') {
+        await press(coach, 'Copy the link')
+        await expect(box.getByRole('status')).toHaveCount(1)
+        return route.abort()
+      }
+      if (ends.includes('second')) { await remove(); await secondCame }
+      return route.fulfill({ response })
+    })
+    await remove()
+    if (ends === 'badly') {
+      await expect(failed).toBeVisible()
+      await remove()
+    }
+    await expect(gone).toBeVisible()
+    if (ends.includes('second')) {
+      await expect.poll(() => tries).toBe(2)
+      await coach.waitForTimeout(500)
+    }
+    await expect(gone).toBeVisible()
+    await expect(failed).toHaveCount(0)
+    await expect(box.getByRole('link')).toHaveCount(0)
+  })
+
   test('an unfinished drawing gives way to the arrow locked elsewhere', async ({ context }) => {
     const { coach, players } = await openTabs(context, { seats: 1, big: false })
     await sayIt(coach, words)
@@ -286,6 +389,36 @@ test.describe('late phones', () => {
     await phone.goto(url)
     await expect(phone.locator('h1')).toHaveText(line)
     await expect(phone.locator('main')).not.toContainText('with a drone')
+  })
+
+  test('a word still waiting at reveal is not counted and the player is told once', async ({ context }) => {
+    const { coach, players } = await openTabs(context, { big: false })
+    await sayIt(coach, words)
+    await Promise.all(players.map(async phone => {
+      await press(phone, 'Stay here')
+      await lock(phone).click()
+    }))
+    await expect(players[0]!.getByText(/Which word/)).toBeVisible()
+    const copy = await secondTab(players[0]!)
+    const phone = copy.tab
+    await expect(phone.getByText(/Which word/)).toBeVisible()
+    await copy.drop()
+    await phone.locator('button.word').first().click()
+    await press(phone, 'Sure')
+    const send = phone.getByRole('button', { name: 'I chose this' })
+    await enter(send)
+    await expect(send).toBeFocused()
+    await expect(phone.locator('button.word').nth(1)).toBeDisabled()
+    await expect(phone.getByRole('button', { name: 'Guessing' })).toBeDisabled()
+    await expect(phone.getByRole('status').filter({ hasText: 'Your word is kept' })).toHaveCount(1)
+    await press(coach, 'Show all five')
+    await expect(coach.locator('h1')).toHaveText('Nobody moved.')
+    copy.back()
+    const late = phone.getByRole('alert')
+    await expect(late).toHaveText(/word came too late.*not counted/, { timeout: 20_000 })
+    await press(phone, 'Show it on this phone')
+    await expect(late).toHaveCount(1)
+    await expect(phone.getByText(/Your word is kept/)).toHaveCount(0)
   })
 
   test('an old lock in another tab does not mark the second answer late', async ({ context }) => {
@@ -372,6 +505,35 @@ test.describe('late phones', () => {
 
 test.describe('live correction', () => {
   test.use({ reducedMotion: 'reduce' })
+
+  test('a waiting card keeps When and Go back still until the room replies', async ({ context }) => {
+    const { coach } = await revealedRoom(context)
+    await press(coach, 'I read it differently')
+    await coach.getByRole('radio', { name: 'One seat' }).check()
+    await coach.getByRole('radio', { name: 'Seat 2' }).check()
+    await press(coach, 'Use my reading')
+    await expect(coach.getByRole('button', { name: 'Write the last line' })).toBeEnabled()
+    const copy = await secondTab(coach)
+    await press(copy.tab, 'Write the last line')
+    const when = copy.tab.getByLabel('When?', { exact: true })
+    await when.fill('at the gate')
+    await copy.drop()
+    const make = copy.tab.getByRole('button', { name: 'Make the card' })
+    await enter(make)
+    await expect(make).toBeFocused()
+    await expect(copy.tab.getByText(/has not been sent yet/)).toBeVisible()
+    await when.press('End')
+    await copy.tab.keyboard.type(' later')
+    expect(await when.inputValue()).toBe('at the gate')
+    await expect(make).toHaveAttribute('aria-disabled', 'true')
+    await expect(copy.tab.getByRole('button', { name: 'Go back' })).toBeDisabled()
+    for (const width of [320, 390, 768, 1366]) {
+      await copy.tab.setViewportSize({ width, height: 768 })
+      await fits(copy.tab)
+    }
+    copy.back()
+    await expect(coach.locator('.result-card')).toContainText('at the gate', { timeout: 20_000 })
+  })
 
   test('a second coach tab corrects and undoes while the last line is open', async ({ context }) => {
     const { coach: other, big } = await revealedRoom(context)
@@ -532,7 +694,8 @@ test('the page we built, on the real server, loads a season first when it is nam
   expect(await (await request.get('/solo/now')).json()).toHaveProperty('address')
   await page.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/no-such-version/' } }))
   const loader = page.waitForResponse(r => /\/assets\/season-start-[\w-]+\.js$/.test(new URL(r.url()).pathname))
-  const file = page.waitForResponse(r => new URL(r.url()).pathname === '/solo/no-such-version/world.json')
+  // The files load together and the first missing one stops the others, so any of them may be the one that answers.
+  const file = page.waitForResponse(r => /^\/solo\/no-such-version\/[\w/-]+\.json$/.test(new URL(r.url()).pathname))
   await page.goto('/')
   expect((await loader).headers()['content-type']).toContain('javascript')
   expect((await file).status()).toBe(404)

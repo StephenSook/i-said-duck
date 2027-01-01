@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { expect, it } from 'vitest'
-import { address, removeSaved, runParts } from './walk_live.ts'
+import { ENDS } from './ends.ts'
+import { matchesOpen } from './made_up_only.ts'
+import { address, onlyKnown, removeSaved, runParts } from './walk_live.ts'
 
 it('takes one HTTPS origin or the exact local test address', () => {
   expect(address(['https://duck.example/'])).toBe('https://duck.example')
@@ -10,6 +12,17 @@ it('takes one HTTPS origin or the exact local test address', () => {
     'http://127.0.0.1:0', 'http://127.0.0.1:4391@duck.example', 'https://user@duck.example',
     'file:///tmp', 'https://duck.example/saved#secret', 'https://duck.example/?room=secret',
   ].map(url => [url])]) expect(address(args)).toBeNull()
+})
+
+it('plays in a made-up room, also when the pages show match files, and skips only what the site spoke of', () => {
+  const known = new Set(['a', 'b'])
+  for (const madeUp of [true, false]) {
+    expect(onlyKnown([{ id: 'a' }, { id: 'b' }], known, madeUp)).toBe(true)
+    expect(() => onlyKnown([], known, madeUp)).toThrow()
+  }
+  // One strange habit is enough to stay out.
+  expect(onlyKnown([{ id: 'a' }, { id: 'x' }], known, false)).toBe(false)
+  expect(() => onlyKnown([{ id: 'a' }, { id: 'x' }], known, true)).toThrow()
 })
 
 it('stops with one on an empty walk and reports every failed part without the browser error', async () => {
@@ -59,4 +72,18 @@ it('checks the backup delete response and never follows a redirect with the key'
   expect(calls[0]?.redirect).toBe('error')
   expect(calls[0]?.headers.get('Authorization')).toBe('Bearer ' + saved.deleteKey)
   expect(await removeSaved(site, saved, response(503))).toBe(false)
+})
+
+it('says so when everyone should get match files and the site gives made-up ones', async () => {
+  const before = ENDS - 1
+  const site = (now: unknown, version = 'v9', status = 200, file: unknown = { madeUp: false }) => async (url: RequestInfo | URL) => String(url).endsWith('/solo/now')
+    ? Response.json(now) : new Response(JSON.stringify(file), { status, headers: { 'x-season-version': version } })
+  const ask = (now: unknown, version?: string, status?: number) => matchesOpen('https://duck.example', before, site(now, version, status))
+  await expect(ask({ address: '/solo/v9/' })).resolves.toBeUndefined()
+  await expect(ask({ address: null })).rejects.toThrow('made-up')
+  await expect(ask({ address: '/solo/v9/', judge: true })).rejects.toThrow()
+  await expect(ask({ address: '/solo/v9/' }, 'v8')).rejects.toThrow('file')
+  await expect(ask({ address: '/solo/v9/' }, 'v9', 404)).rejects.toThrow('file')
+  for (const file of [{ madeUp: true }, {}, null]) await expect(matchesOpen('https://duck.example', before, site({ address: '/solo/v9/' }, 'v9', 200, file))).rejects.toThrow('made-up')
+  await expect(matchesOpen('https://duck.example', ENDS, site({ address: null }))).resolves.toBeUndefined()
 })

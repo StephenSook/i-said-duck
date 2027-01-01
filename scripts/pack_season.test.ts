@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { names as stems, readSeason } from '../web/src/source/read.ts'
-import { soloFiles } from '../web/src/habits/testing.ts'
+import { pondClips as movie, soloFiles } from '../web/src/habits/testing.ts'
 import type { Documents } from '../web/src/source/fields.ts'
 import type { RoundsFile } from '../contracts/src/parse.ts'
 import * as scan from './leak_scan.ts'
@@ -35,6 +35,18 @@ afterEach(() => {
 function change(name: string, edit: (data: Record<string, unknown>) => unknown) {
   const path = join(from, name)
   writeFileSync(path, JSON.stringify(edit(JSON.parse(readFileSync(path, 'utf8')))))
+}
+
+// The sample has one arrow that wins every round, which match files may not have. Two rounds that trade jobs break it.
+function asMatchFiles() {
+  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  change('scenes.json', data => {
+    for (const round of data as unknown as { scene: { id: string }; goal?: string }[]) {
+      if (round.scene.id === 'pond-1') round.goal = 'go-around'
+      if (round.scene.id === 'pond-3') round.goal = 'clear-with-ability'
+    }
+    return data
+  })
 }
 
 function pack() {
@@ -69,8 +81,13 @@ test('pack and every push mode stop before writing when all four old rounds defa
   }
 })
 
-test.each([0, 2])('with %i solo rounds both commands warn and continue', n => {
-  rounds(Array(n).fill(undefined))
+test('a single winning arrow stops even a pair before packing', () => {
+  rounds([undefined, undefined])
+  expect(() => checkedSeason(from, 'v1')).toThrow(/one arrow.*pond-1, pond-2/i)
+})
+
+test.each([0, 2])('with %i solo rounds and no shared winning arrow both commands warn and continue', n => {
+  rounds(n ? [undefined, 'ignore'] : [])
   const result = pack()
   expect(result.status, result.stderr).toBe(0)
   const warning = 'Warning: Fewer than 3 solo rounds. Too few to check the mix.'
@@ -79,7 +96,7 @@ test.each([0, 2])('with %i solo rounds both commands warn and continue', n => {
   const { db } = fakeDb()
   expect(pushSeason(['--from', to, '--dry-run'], { db, say })).toBe(0)
   expect(say).toHaveBeenCalledWith(warning)
-  expect(say).toHaveBeenCalledWith(`Always clearing misses 0 of ${n} rounds.`)
+  expect(say).toHaveBeenCalledWith(`Always clearing misses ${n / 2} of ${n} rounds.`)
   expect(db).not.toHaveBeenCalled()
 })
 
@@ -156,7 +173,7 @@ test.each([
   ['unknown ownTeam', 'do not agree with each other', () => change('season/habits.json', data => ({ ...data, ownTeam: 'Made-up missing team' }))],
   ['inside repo', 'world.json', () => {
     // Use an internally consistent set of fictional values with its flags switched for this test.
-    for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+    asMatchFiles()
     to = join(process.cwd(), 'v1')
   }],
 ] as const)('refuses %s', (_reason, name, fault) => {
@@ -320,7 +337,7 @@ test('a missing or unclear mode cannot send', () => {
 })
 
 test('match files need the list of names, and never go into the database on this computer', () => {
-  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  asMatchFiles()
   const { db } = fakeDb()
   const say = vi.fn()
   const list = join(root, 'names.txt')
@@ -332,7 +349,7 @@ test('match files need the list of names, and never go into the database on this
 })
 
 test('a match result from the future is refused here, before a judge could meet it', () => {
-  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  asMatchFiles()
   const samePerson = { agreements: 3, pairs: 4, people: 2, rounds: 8, from: '2020-02-01', to: '2020-02-03', countedBy: 'Made-up count' }
   const dated = (to: string) => change('season/habits.json', data => ({ ...data, tests: { madeUp: false, samePerson: { ...samePerson, to } } }))
   dated('2020-02-03')
@@ -492,14 +509,13 @@ test('a point is held against its own map, not the largest one, and a round on a
 })
 
 const clipName = 'season/clips.json'
-const movie = () => JSON.parse(readFileSync('content/made-up/' + clipName, 'utf8')) as import('../web/src/source/clips.ts').Clips
 
 test('packs and uploads a tenth file with an index and no walks in the first download', () => {
   writeFileSync(join(from, clipName), JSON.stringify(movie()))
   const result = pack()
   expect(result.stdout, result.stderr).toBe('Packed 10 files.\n')
   const index = JSON.parse(readFileSync(join(to, 'season/habits.json'), 'utf8')).clipIndex
-  expect(index).toBeDefined()
+  expect(index.after).toEqual(Object.keys(movie().after!))
   expect(JSON.stringify(index)).not.toContain('players')
   const { db, files } = fakeDb()
   expect(pushSeason(['--from', to, '--send'], { db, say: vi.fn() })).toBe(0)

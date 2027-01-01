@@ -1,21 +1,31 @@
 package com.stephensookra.isaidduck
 
+import android.Manifest
 import android.graphics.Bitmap
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.geometry.Offset
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import com.stephensookra.isaidduck.screens.CoachSentence
 import com.stephensookra.isaidduck.screens.TableScreen
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSpeechRecognizer
 
 @RunWith(AndroidJUnit4::class)
 class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
@@ -29,6 +39,13 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         press("Start over")
         press("Keep playing")
         sees("Seat 2 of 5")
+        sees("Show it now, with 1 of 5")
+        sees("Join a room")
+        press("Join a room")
+        sees("Scan code")
+        press("Back")
+        sees("Seat 2 of 5")
+        sees("Show it now, with 1 of 5")
         repeat(4) {
             press("Stay here")
             press("Lock my arrow")
@@ -38,6 +55,76 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         press("Start again")
         sees("Draw what you would do")
         doesNotSee("Start over")
+    }
+
+    @Test fun aLookAtTheJoinPageKeepsAWordThatIsNotSentYet() {
+        page.setContent { Look { App(page.activity.bundled()) } }
+        press("Draw what you would do")
+        press("Stay here")
+        press("Lock with a reason")
+        val word = page.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).onFirst()
+        word.performScrollTo().performClick()
+        word.assertIsOn()
+        press("Join a room")
+        sees("Scan code")
+        doesNotSee("Which word did you act on?")
+        press("Back")
+        sees("Which word did you act on?")
+        page.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).onFirst().assertIsOn()
+        press("I took it this way")
+        sees("Seat 2 of 5")
+    }
+
+    @Test fun aReplayStopsWhileThePlayerLooksAtTheJoinPage() {
+        fun wait() {
+            page.mainClock.advanceTimeBy(300)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        fun touch(words: String) = page.onNode(hasClickAction() and (hasText(words) or hasContentDescription(words))).performSemanticsAction(SemanticsActions.OnClick)
+        page.setContent { Look { App(page.activity.bundled()) } }
+        press("Draw what you would do")
+        repeat(5) {
+            press("Stay here")
+            press("Lock my arrow")
+        }
+        press("Show all five")
+        page.onNodeWithContentDescription("Play it back").performScrollTo()
+        page.waitForIdle()
+        page.mainClock.autoAdvance = false
+        try {
+            page.onNodeWithContentDescription("Play it back").performClick()
+            wait()
+            sees("Pause")
+            touch("Join a room")
+            wait()
+            sees("Scan code")
+            touch("Back")
+            wait()
+            doesNotSee("Pause")
+            // It stopped on its way and did not run to its end behind the other page.
+            doesNotSee("Play it back")
+            sees("Play")
+        } finally {
+            page.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test @Config(sdk = [36]) fun theMicrophoneStopsWhileThePlayerLooksAtTheJoinPage() {
+        shadowOf(page.activity.application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        val seen = mutableStateOf(true)
+        page.setContent { Look { CompositionLocalProvider(LocalSeen provides seen.value) { CoachSentence("Your sentence", "Clear the box") {} } } }
+        page.onNodeWithContentDescription("Say the sentence").performClick()
+        page.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        val recognizer = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+        assertNotNull(recognizer)
+        assertFalse(shadowOf(recognizer).isDestroyed)
+        sees("Cancel dictation")
+        page.runOnIdle { seen.value = false }
+        page.waitForIdle()
+        assertTrue(shadowOf(recognizer).isDestroyed)
+        sees("Say the sentence")
     }
 
     @Test fun onlyRevealedAnswersCanOpenTheTable() {

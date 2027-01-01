@@ -1,11 +1,21 @@
 import type { SessionCreated } from '@duck/contracts'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { remove, save, savedLink, SessionError, sessionId } from '../local/session.ts'
 import { forgetCoach } from '../local/liveTicket.ts'
 import { Qr } from './SeatCodes.tsx'
 
 // The finished view can disappear while the page and its Delete button stay open.
 const unsaved = new Map<string, SessionCreated>()
+// A closing room can put up a new box while the delete is on its way, so every box of a room reads how it ended.
+const deletes = new Map<string, 'gone' | 'failed'>()
+const boxes = new Set<() => void>()
+const watchBoxes = (tell: () => void) => { boxes.add(tell); return () => { boxes.delete(tell) } }
+function deleted(roomId: string, how: 'gone' | 'failed' | null) {
+  if (deletes.get(roomId) === 'gone') return // a second try that fails later cannot bring the session back
+  if (how) deletes.set(roomId, how)
+  else deletes.delete(roomId)
+  for (const tell of boxes) tell()
+}
 const FRONT = 'duck-saved-'
 const slot = (roomId: string) => FRONT + roomId
 /** The room this browser saved the session from, so the link itself leads back to the delete button after the room is gone. */
@@ -51,13 +61,14 @@ export function MissingDelete() {
   return <p className="fault m-0" role="alert">This browser could not read the saved details needed to delete a session.</p>
 }
 
-export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: string; coachKey?: string | undefined; boxed?: boolean }) {
+export function SaveSession({ roomId, coachKey, boxed = false, onGone }: { roomId: string; coachKey?: string | undefined; boxed?: boolean; onGone?: () => void }) {
   const [initial] = useState(() => savedFor(roomId))
   const [made, setMade] = useState(() => unsaved.get(roomId) ?? initial.made)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [stored, setStored] = useState(() => !unsaved.has(roomId))
-  const [gone, setGone] = useState(false)
+  const ending = useSyncExternalStore(watchBoxes, () => deletes.get(roomId), () => undefined)
+  const gone = ending === 'gone'
   const [note, setNote] = useState('')
   const active = useRef(false)
   const linkTarget = useRef<HTMLAnchorElement>(null)
@@ -80,6 +91,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
     setNote('')
     try {
       if (made) {
+        deleted(roomId, null)
         await remove(made.id, made.deleteKey).catch(error => {
           if (!(error instanceof SessionError && error.kind === 'missing')) throw error
         })
@@ -87,7 +99,8 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
         try { localStorage.removeItem(slot(roomId)) } catch { setStored(false) }
         moveFocus.current = true
         setMade(null)
-        setGone(true)
+        deleted(roomId, 'gone')
+        onGone?.()
         setConfirm(false)
       } else {
         const reply = await save(roomId, coachKey!)
@@ -96,17 +109,18 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
         setMade(reply)
       }
     } catch (error) {
-      if (made) moveFocus.current = true
       setConfirm(false)
-      setNote(made ? 'The link may still work. Try deleting it again.' :
-        error instanceof SessionError ? error.message : 'Could not save. Try again.')
+      if (made) {
+        moveFocus.current = true
+        deleted(roomId, 'failed')
+      } else setNote(error instanceof SessionError ? error.message : 'Could not save. Try again.')
     } finally {
       active.current = false
       setBusy(false)
     }
   }
 
-  const link = made && savedLink(made.id)
+  const link = !gone && made && savedLink(made.id)
   async function copy() {
     if (!link) return
     try {
@@ -141,6 +155,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
         <p className="m-0">Anyone with the link can read your words. If they hold a name, do not save.</p>
         <button type="button" className="button justify-self-start" disabled={busy} onClick={() => void change()}>Save for someone new</button>
       </>}
-    {note && <p className="m-0" role="status">{note}</p>}
+    {ending === 'failed' && <p className="m-0" role="status">The link may still work. Try deleting it again.</p>}
+    {note && !gone && <p className="m-0" role="status">{note}</p>}
   </section>
 }

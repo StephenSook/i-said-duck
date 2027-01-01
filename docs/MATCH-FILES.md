@@ -1,6 +1,6 @@
 # Match files: upload, check, switch off, delete
 
-For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), beside the saved sessions. It is on the free plan we already use. The site build and this repo never hold them. **The switch is off until you turn it on, and then only people with the private judge link see match files.**
+For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), beside the saved sessions. It is on the free plan we already use. The site build and this repo never hold them. **The switch is off until you turn it on. `judges` shows match files only to people with the private judge link. `everyone` shows them to all visitors.**
 
 ## Before the first time
 
@@ -31,6 +31,8 @@ pnpm data:switch status
 
 The first command puts the judge link on your clipboard. It never prints it. Paste it in the private testing notes for judges, and nowhere else: not in this repo, an issue, a message or a film. Its code stays in the Keychain of this Mac, and the database holds only a fingerprint of it. Run the command again to copy the same link. With `--new` it makes another one. Every older link stops working at the next request, and so does every match room and saved match session that was made with it. If a step fails, the command says which one and how to run it again. Without `--new` it never changes a link: when the site and this Mac do not hold the same one, it stops.
 
+When the switch goes to `everyone`, set the repository variable `MATCHES` to `everyone` too. Then the robot fails if the site falls back to made-up rounds. Remove it before you switch back.
+
 The check fails when the site is in any other state than the one you name (`judges`, `everyone` or `made-up`). For `judges` it first proves that nobody without the link gets in: every file answers 404 and a new room is made up. Then it opens the files with the link, and reads the maps of a new room the way a phone does. It prints status codes, sizes and whether the shape is right, never what is in a file. It opens two empty rooms, which are gone after a day.
 
 **Where the code goes.** The link is `/judges#` and the code. A browser never sends what is behind the `#`. The first line of the page takes it out of the address, before anything else loads. Then the page sends it in the body of one request, so it is never in an address that a server writes down. After that the code sits in the cookie, which goes to our own site with each request. Do not log cookies. The browser's own history can still hold the link. In a browser without scripts the code stays in the address, and the site does not work there. If that is a problem, make a new one.
@@ -55,7 +57,9 @@ A page that was already open holds its match files. It asks the site again when 
 3. In the same Console run `INSERT OR REPLACE INTO settings (name, value) VALUES ('JUDGE_LINK', 'THE-FINGERPRINT');`. Only the fingerprint goes there. The new link is the address of the site, `/judges#` and the code. Then turn the switch on again: `INSERT OR REPLACE INTO settings (name, value) VALUES ('DATA_MODE', 'judges');`.
 4. Always use `--new` for the next `judge-link` command on the Mac. Without it the command stops, also after step 1 alone, because the Mac still holds the old code.
 
-`pnpm data:switch everyone` takes the lock away. Do not use it unless Cloud9 staff said that the open site may show match files.
+`pnpm data:switch everyone` takes the lock away. Cloud9 staff wrote on December 31, 2026 that our match part does not need a password, and Stephen said yes on January 1, 2027.
+
+Upload the season without `--rooms` before you do this. The pages then show match files, and every live room stays made up. So outside testers draw on made-up rounds, and the robot can still play a live room. With match rounds in the rooms, the robot skips that part, and nobody checks the rooms. `pnpm rooms:crowd` refuses to start while the switch is on `everyone`.
 
 ## 3. Switch off
 

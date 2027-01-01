@@ -13,6 +13,7 @@ export type AbilityInfo = { ability: string; agent: string; kind: Kind; placed: 
 export type Tried = { team: string; map: string; side: Habit['side']; agent: string; ability: string; used: Count; tested: boolean }
 export type MainPlayer = {
   mainPlayerRounds: number; someoneElseRounds: number; missingMovement?: number
+  windows?: { map: string; minCell: number; s0to20: WeaponView['cells']; s20to40: WeaponView['cells'] }
   change?: (Omit<Count, 'series'> & { changed: boolean | null }) | null
 }
 export type OldNote = { keptBy: string; habitId: string }
@@ -20,6 +21,7 @@ type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number 
 type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }
 
 export type HabitData = Picks & {
+  lastMatch?: Record<string, { date: string; agentPlayed: boolean }>
   depth?: Depth
   permissions?: Permissions
   recounts?: { madeUp: boolean; earlier: Record<string, string>; leftOut?: Record<string, Exclusions>; answerGroups?: AnswerGroup[] }
@@ -33,8 +35,8 @@ export type HabitData = Picks & {
 }
 
 export type Files = {
-  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'approvedBy' | 'pickedBecause'>>)[] }
-  season: Picks & { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions }
+  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'scene' | 'approvedBy' | 'pickedBecause'>>)[] }
+  season: Picks & { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions; lastMatch?: HabitData['lastMatch'] }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
   tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]; depth?: Depth }
@@ -48,6 +50,14 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
   const madeUp = pond.world.madeUp
   if (typeof madeUp !== 'boolean' || [season, answers, weapons, tried, maps, ...maps.maps].some(f => f.madeUp !== madeUp)) throw new Error('The season files do not match.')
   const habits = [...pond.habits, ...season.habits]
+  if (season.lastMatch !== undefined) {
+    const good = !!season.lastMatch && !Array.isArray(season.lastMatch) && Object.entries(season.lastMatch).every(([id, match]) => {
+      const habit = habits.find(h => h.id === id)
+      return habit && season.permissions?.dates !== false && Object.keys(match).length === 2 && typeof match.agentPlayed === 'boolean'
+        && match.date >= habit.later.to && Number.isFinite(Date.parse(match.date)) && new Date(match.date).toISOString().slice(0, 10) === match.date
+    })
+    if (!good) throw new Error('The season files do not match.')
+  }
   for (const h of habits) {
     if (season.permissions?.singleRounds === false) {
       if (h.boxes.length) throw new Error('Single rounds are off.')
@@ -62,7 +72,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
   const ready = [...new Set(pond.scenes.map(s => s.habitId))]
   return {
     ...examplesFor(season, habits, ready, false),
-    depth: tried.depth, permissions: season.permissions,
+    depth: tried.depth, permissions: season.permissions, lastMatch: season.lastMatch,
     madeUp, ownTeam: season.ownTeam, recounts: madeUp && recounts?.madeUp ? recounts : undefined,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
     habitMadeUp: Object.fromEntries([pond, season].flatMap((f) => f.habits.map((h) => [h.id, f.madeUp]))),

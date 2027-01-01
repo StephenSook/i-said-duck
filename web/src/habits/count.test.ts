@@ -14,6 +14,22 @@ test('a weapon total never claims an extra filter that cannot change it', () => 
   expect(at('habit=geese-pondside-alarm&weapon=Odin').weapon).toBe('Odin')
 })
 
+test('a link that names only a weapon opens the fullest count of another team', () => {
+  const some = data.weapons.find(w => w.weapon === 'Operator' && w.side === 'defence')!
+  const row = (team: string, hits: number) => ({ ...some, team, held: { ...some.held, hits, rounds: 90 } })
+  const weapons = [row('Few', 4), row('Many', 40), row('Own', 60)]
+  const season = { ...data, ownTeam: 'Own', weapons }
+  expect(read(new URLSearchParams('ability=Operator&side=defence'), season).team).toBe('Many')
+  expect(read(new URLSearchParams('ability=Operator&side=defence&own=Many'), season).team).toBe('Own')
+  expect(read(new URLSearchParams('ability=Operator&side=defence&team=Few'), season).team).toBe('Few')
+  expect(read(new URLSearchParams('ability=Operator&side=defence'), { ...season, weapons: weapons.slice(2) }).team).toBe('Own')
+})
+
+test('a time in the link that does not exist is dropped, and never empties a habit', () => {
+  expect(at('habit=geese-pondside-alarm&when=typo')).toEqual(at('habit=geese-pondside-alarm'))
+  expect(at('habit=geese-pondside-alarm&when=buy').when).toBe('buy')
+})
+
 test('counts come from boxes, one part at a time', () => {
   const h = habit([[3, 4], [2, 4]], [[1, 5]])
   expect(countOf(h.boxes, 'early')).toEqual({ hits: 5, rounds: 8, series: 2, from: '2031-03-01', to: '2031-03-02' })

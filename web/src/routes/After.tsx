@@ -8,6 +8,9 @@ import { dates, GOALS, habitLine, share } from '../ui/words.ts'
 import { takeResult, type StepProps } from './Steps.tsx'
 import { anotherHabit } from '../local/courtyard.ts'
 import { oldSetup } from '../local/opening.ts'
+import { NextRound } from '../local/NextRound.tsx'
+import { selected } from '../source/index.ts'
+import { OtherMaps } from './Solo.tsx'
 import { shareable } from '../local/share.ts'
 import { countLine } from '../local/replay.ts'
 import { Sentences } from '../local/Sentences.tsx'
@@ -17,12 +20,16 @@ import { sample } from '../content.ts'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { before, world } from '../story/example.ts'
 import { Shell } from '../ui/Shell.tsx'
+import { StepShell } from '../ui/StepShell.tsx'
 import { ExampleAnswers, RoundScenes } from '../ui/SourceTag.tsx'
 import { CopyRound } from '../local/CopyRound.tsx'
 import { RecordedResult } from '../local/RecordedResult.tsx'
 import { Reword } from '../local/Reword.tsx'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
+
+// A new round may be on another map. Have its page here before anybody can press the button, also without a connection.
+if (!selected) void OtherMaps.first().catch(() => { /* That page asks again. */ })
 
 export function Example() {
   return <Shell tone="night" title="Made-up example" loops>
@@ -70,12 +77,12 @@ export function After(props: Props) {
   }
 
   if (coach.phase === 'writing' && shown) return (
-    <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Change the words" loops>
+    <StepShell saved={saved} madeUpRound={madeUpRound} context={context} tone="sky" title="Change the words" loops>
       <Reword recorded={room.recordings?.[shown.id] ? rewrites(room).map(({ wording, sceneId }) => ({ wording, sceneId })) : undefined}
         world={world} slot={example ? '' : `duck-words-${room.id}-${shown.sealHash}`}
         old={scored(shown, room.recordings?.[shown.id])} rounds={room.shown.map(s => scored(s, room.recordings?.[s.id]))}
         fault={fault} busy={false} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
-    </Shell>
+    </StepShell>
   )
   if (coach.phase === 'revealed') {
     const { now, before, control } = coach
@@ -88,18 +95,17 @@ export function After(props: Props) {
         ? <button type="button" className="button main-button" onClick={() => show('compare')}>Put both side by side</button>
         : !full && <button type="button" className="button main-button" onClick={next}>Change the words</button>}
     </>
-    if (side === 'last') return <Shell madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={example ? '' : `duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
+    if (side === 'last') return <StepShell saved={saved} madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={example ? '' : `duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></StepShell>
     if (side === 'compare' && before) return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Side by side" loops>
+      <StepShell saved={saved} madeUpRound={madeUpRound} context={context} tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>
           {full && <p className="m-0 self-center">That was the last round.</p>}
           <button type="button" className="button" onClick={() => show('last')}>{last}</button>
           {!full && <button type="button" className="toggle" onClick={next}>Change the words again</button>}
         </Compare>
-      </Shell>
+      </StepShell>
     )
     const more = <>
-      {!saved && <p role="status" className="fault m-0">Not saved. Keep this page open.</p>}
       {before && !source && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
       {oldSetup(now.habit) ? <div className="grid gap-1">
         <p className="m-0">Earlier, {share(now.habit.early)}, {dates(now.habit.early)}.</p>
@@ -110,26 +116,27 @@ export function After(props: Props) {
       {!example && <Sentences habit={now.habit} />}
     </>
     return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="night" title="The arrows" loops>
+      <StepShell saved={saved} madeUpRound={madeUpRound} context={context} tone="night" title="The arrows" loops>
         {source
           ? <RecordedResult together={together} world={world} shown={now} source={source} mine={mine} action={action}>{more}</RecordedResult>
           : <Reveal onRead={revise} key={now.sealHash} world={world} shown={now} alone={alone} sawBefore={room.shown.slice(0, -1).some((s) => s.scene.id === now.scene.id)} action={action}>{more}</Reveal>}
         {startOver}
-      </Shell>
+      </StepShell>
     )
   }
   if (coach.phase === 'finished' && shown) {
     const other = anotherHabit(room.habitId)
     const canShare = !example && !together && shareable(room)
     return (
-      <Shell madeUpRound={madeUpRound} tone="night" title="The answer" loops>
+      <StepShell saved={saved} madeUpRound={madeUpRound} tone="night" title="The answer" loops>
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone} canShare={canShare}
           recording={source && { ...source, wording: shown.wording, comparison: mine && countLine(shown, mine) }}>
           {canShare && <CopyRound room={room} />}
+          {!example && !together && <NextRound room={room} tell={tell} />}
           {together ? <button type="button" className="toggle" onClick={() => restart()}>Start over</button>
-            : other && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
+            : other && <button type="button" className="toggle" onClick={() => restart('/?habit=' + encodeURIComponent(other))}>Another team</button>}
         </CardView>
-      </Shell>
+      </StepShell>
     )
   }
   return null
