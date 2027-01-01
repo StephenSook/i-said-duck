@@ -48,6 +48,7 @@ private data class Session(
     @Serializable
     data class Move(
         val seat: Seat, val path: List<Point>, val leaveAt: Double, val stamp: Stamp?, val endLevel: Int, val hold: Boolean = false,
+        val strokeMs: List<Double>? = null, // the web replay shows these pauses, this one only has to open
     ) {
         fun answer() = Answer(seat, Draft(path, leaveAt, stamp, hold, endLevel))
     }
