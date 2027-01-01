@@ -1,5 +1,5 @@
 // What the habit map needs, and the check that every number matches its own rounds.
-import type { Count, Habit, HabitAnswer, WeaponView } from '@duck/contracts'
+import type { Count, Habit, HabitAnswer, Point, WeaponView } from '@duck/contracts'
 import type { PracticeRecord } from '../content.ts'
 import type { World } from '../map/route.ts'
 import type { Depth, Permissions } from './depth.ts'
@@ -17,10 +17,22 @@ export type MainPlayer = {
   change?: (Omit<Count, 'series'> & { changed: boolean | null }) | null
 }
 export type OldNote = { keptBy: string; habitId: string }
+export type LandingTest = {
+  ability: string; passed: boolean; reason: 'few' | 'coverage' | 'wide' | 'aim' | null
+  ring: number | null; held: number | null; casts: number; from: string; to: string
+}
+export type Landings = {
+  tests: LandingTest[]
+  looks: (Pick<Tried, 'team' | 'map' | 'side' | 'ability'> & {
+    part: 'early' | 'later'; places: { at: Point; count: Count }[]
+  })[]
+  answers: (Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'window'> & { at: Point; hits: number; throws: number })[]
+}
 type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number }> & { lateSecond: number | null; otherLast?: string | null }
 type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }
 
 export type HabitData = Picks & {
+  landings?: Landings
   lastMatch?: Record<string, { date: string; agentPlayed: boolean }>
   depth?: Depth
   permissions?: Permissions
@@ -36,7 +48,7 @@ export type HabitData = Picks & {
 
 export type Files = {
   pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'scene' | 'approvedBy' | 'pickedBecause'>>)[] }
-  season: Picks & { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions; lastMatch?: HabitData['lastMatch'] }
+  season: Picks & { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions; lastMatch?: HabitData['lastMatch']; landings?: Landings }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
   tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]; depth?: Depth }
@@ -72,7 +84,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
   const ready = [...new Set(pond.scenes.map(s => s.habitId))]
   return {
     ...examplesFor(season, habits, ready, false),
-    depth: tried.depth, permissions: season.permissions, lastMatch: season.lastMatch,
+    depth: tried.depth, permissions: season.permissions, lastMatch: season.lastMatch, landings: season.landings,
     madeUp, ownTeam: season.ownTeam, recounts: madeUp && recounts?.madeUp ? recounts : undefined,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
     habitMadeUp: Object.fromEntries([pond, season].flatMap((f) => f.habits.map((h) => [h.id, f.madeUp]))),

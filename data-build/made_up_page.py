@@ -16,6 +16,7 @@ import answers
 import build_all
 import clips
 import habits
+import landing
 import load
 import made_up
 import next_spots
@@ -171,10 +172,12 @@ def _saved(**lists) -> str:
     return '{"madeUp":true,\n' + ",\n".join(parts) + "}\n"
 
 
-def season_answers(found, casts, rounds, groups=None, comparisons=None):
+def season_answers(found, casts, rounds, groups=None, comparisons=None, throws=None):
     keys = {k: made_up.SCHEMA["rounds"][k] for k in load.ROUND}
     no_plants = pl.DataFrame(schema={**keys, "round_seconds": pl.Float64})
-    return answers.find_answers(found, casts, rounds, no_plants, groups=groups, comparisons=comparisons)
+    return answers.find_answers(
+        found, casts, rounds, no_plants, groups=groups, comparisons=comparisons, throws=throws
+    )
 
 
 def made_up_after(records, places):
@@ -211,6 +214,7 @@ def page_files() -> dict[str, str]:
     """What the habit page reads. The season's numbers come out of the same code as the real ones."""
     s, pond = made_up.read_season(), pondside()
     casts, rounds = s.loaded()
+    casts = casts.with_row_index("cast")
     found = habits.find_habits(casts, rounds) + habits.find_habits(casts, rounds, "attack")
     counted: list[dict] = []
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
@@ -222,10 +226,11 @@ def page_files() -> dict[str, str]:
     }  # fmt: skip
     # The page looks these up by name. Two made-up teams never share one.
     assert len(main_player) == len(counted) == len(views)
-    standing = stands.search(casts, rounds, s.positions())
+    bases, throws = {}, {}
+    standing = stands.search(casts, rounds, s.positions(), bases=bases)
     looked, abilities = tried.look(casts, rounds, stands=standing)
     comparisons = []
-    tries = season_answers(found, casts, rounds, comparisons=comparisons)
+    tries = season_answers(found, casts, rounds, comparisons=comparisons, throws=throws)
     _, missing = load.team_rounds(s.tables())
     _, skipped = load.good_casts(s.tables(), rounds, dict.fromkeys(made_up.MAPS, made_up.BOX))
     by_side = {
@@ -248,7 +253,21 @@ def page_files() -> dict[str, str]:
     starts: dict[tuple, set[tuple[int, str]]] = {}
     for pick in picks:
         starts.setdefault(pick.key, set()).add((int(pick.start), pick.ability))
-    film = clips.build(picks, rounds, s.example_walks(casts, starts), made_up=True)
+    walks = s.example_walks(casts, starts)
+    film = clips.build(picks, rounds, walks, made_up=True)
+    landings = landing.build(
+        s.tables(),
+        casts,
+        rounds,
+        dict.fromkeys(made_up.MAPS, made_up.BOX),
+        walks.lazy(),
+        by_side,
+        bases,
+        throws,
+        drawn=made_up.read_maps(),
+    )
+    for row in landings["looks"]:
+        del row["events"]
     depth.update(stands.export(standing))
     for row in depth["common"] + depth["newSpots"] + depth["stands"] + depth["picks"]["calls"]:
         del row["events"]  # season_page.py reads the names and drops them too
@@ -276,7 +295,7 @@ def page_files() -> dict[str, str]:
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", secondHabit=second, ownHabits=own,
-                                    lastMatch=last, habits=found),
+                                    lastMatch=last, landings=landings, habits=found),
         "season/clips.json": json.dumps(film, separators=(",", ":")) + "\n",
         "season/choices.json": _saved(secondHabit=second, choices=choices),
         # A practice round needs its own habit only, and a slow phone waits for this file.

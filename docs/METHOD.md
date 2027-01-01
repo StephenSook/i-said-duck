@@ -30,7 +30,7 @@ A match starts when its series starts. A series can hold more than one map.
 Search recon, smoke, stall and flash abilities separately from devices. Use the four lists in `answers.KINDS`. Take the agent from the recorded use and require the player and agent to match the team line-up. Keep uses before play assigned to that round. Drop uses after it ends.
 
 - A shared start can look like a habit. Take each player's first living position from second 0 through 2. For ties use the first sample. Skip a use within 3 metres of at least three different players on that team at the start of that round. Do this before picking or counting a spot, including for other teams. Keep the round. Missing positions can hide a shared start.
-- Use steps 1 to 7 and the same limits above. A moving player can use two charges from different places. Try each place, but give a spot only one hit per round. Use its first hit for the late rule below. The point tells us where the player stood at that instant. It cannot tell us where an ability took effect, even at a distance.
+- Use steps 1 to 7 and the same limits above. A moving player can use two charges from different places. Try each place, but give a spot only one hit per round. Use its first hit for the late rule below. The point tells us where the player stood at that instant. A separate dashed ring estimates where a throw came down only when aim passes a check against newer hits.
 - Count one case per team, map, side and ability with an early candidate, enough rounds before the late rule and a comparison. Include failed cases. Apply the match chance check below to all four kinds together on each side. Keep device tests separate. For each passing spot repeat the search at 2 and 4 metres and with the cut one match earlier.
 - Show only the rounded centre and totals. The count of rounds with any use includes uses at a shared start. Pondside has only totals for these abilities, so it has no standing search. A standing spot cannot start a practice round.
 
@@ -135,7 +135,7 @@ We look only for defence habits when counting nearby attacker uses. We include a
 
 We count a use when the attacker stood within 25 metres and aimed within 30 degrees of the spot. We also count uses within 6 metres even when facing away.
 
-We need 3 rounds in 2 matches for the same ability and time group. We divide by the setup rounds where the attacking team had that agent. One letter marks one example position. The count cannot tell us what the attacker meant to do or where a throw came down.
+We need 3 rounds in 2 matches for the same ability and time group. We divide by the setup rounds where the attacking team had that agent. One letter marks one example position. The count cannot tell us what the attacker meant to do. Any landing ring is an estimate checked against the first player hurt by each throw.
 
 The side-by-side counts use only the named defending team's eligible rounds. Both groups need the same attacking teams with the agent, on the same map, under the same time and aim rules. We show a comparison only with at least 10 rounds in each group. It says nothing about what worked.
 

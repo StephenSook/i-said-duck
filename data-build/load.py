@@ -134,6 +134,8 @@ def circle(x: float, y: float, radius: float, corners: int = 24) -> list[dict[st
 def tables(folder: Path | None = None) -> dict[str, pl.DataFrame]:
     folder = folder or data_dir()
     names = ("series", "maps", "rounds", "player_round", "ability_casts")
+    if (folder / "damage.parquet").is_file():
+        names += ("damage",)
     return {n: pl.read_parquet(folder / f"{n}.parquet") for n in names}
 
 
@@ -241,6 +243,7 @@ def good_casts(
         "side", "map", "match_start", "x", "y", "z", "in_grid", "low_rate",
         # The aim turns with the map: right on the map is game y, down is minus game x.
         aim_x=pl.col("aim_y"), aim_y=-pl.col("aim_x"),
+        aim_z=pl.col("aim_z") if "aim_z" in out.columns else pl.lit(None, pl.Float64),
     )  # fmt: skip
     return out.sort("occurred_at", "event_id", "player_id", "x", "y"), dropped
 

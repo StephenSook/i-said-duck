@@ -11,6 +11,7 @@
   --color-sky: #00aeef; --color-deep-sky: #0067b8; --color-pale-sky: #d3f1ff;
   --color-coral: #ff5a36; --color-deep-coral: #c2321a;
   --color-night: #2b2a7c; --color-pale-night: #e2e0fa;
+  --color-plum: #8c0068;
   --color-mint: #2fc48d; --color-pale-mint: #d3f5e6; --color-deep-mint: #0b6b4c;
   --font-body: Nunito, "Near Nunito", system-ui, sans-serif; --font-title: Title, Impact, sans-serif;
   --ease-pop: cubic-bezier(0.23, 1, 0.32, 1);

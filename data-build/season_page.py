@@ -18,6 +18,7 @@ import polars as pl
 import answers
 import build_all
 import clips
+import landing
 import load
 import mark_known
 import questions
@@ -597,6 +598,15 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
+    if rules["dates"] and (results := data["tried"].get("landings")):
+        visible = {tuple(t[k] for k in landing.LOOK) for t in tried["tried"]}
+        answers_kept = {tuple(a[k] for k in landing.ANSWER) for a in replies}
+        looks = approved_events(results["looks"], rules, left)
+        season["landings"] = {
+            "tests": results["tests"],
+            "looks": [r for r in looks if tuple(r[k] for k in landing.LOOK) in visible],
+            "answers": [a for a in results["answers"] if tuple(a[k] for k in landing.ANSWER) in answers_kept],
+        }
     if rules["dates"] and "lastMatch" in data["tried"]:
         season["lastMatch"] = last_matches(kept, data["tried"]["lastMatch"], rules["events"])
     season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"])
