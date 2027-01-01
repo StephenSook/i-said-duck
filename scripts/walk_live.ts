@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
 import { healthBuild } from './check_live.ts'
+import { ENDS } from './ends.ts'
 import { madeUpOnly, matchesOpen } from './made_up_only.ts'
 
 export function address(args: string[]) {
@@ -160,6 +161,19 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     }
   }
 
+  // A page gives up on a slow answer sooner than we do, and then shows made-up rounds. So look at what a visitor gets.
+  const matchesSeen = async () => {
+    if (Date.now() >= ENDS) return
+    const context = await fresh()
+    try {
+      const page = await context.newPage()
+      await page.goto('/')
+      await page.getByText('Match data: GRID', { exact: true }).waitFor()
+    } finally {
+      await context.close()
+    }
+  }
+
   let coach: Page | undefined
   const pages = async () => {
     const seen = new Set<string>()
@@ -220,7 +234,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     return runParts([
       ['health', async () => { build = await healthBuild(site) }],
       // The repository variable says that match files are on for everyone. Change it together with the switch.
-      ...(process.env.MATCHES === 'everyone' ? [['match files', () => matchesOpen(site)] satisfies Part] : []),
+      ...(process.env.MATCHES === 'everyone' ? [['match files', async () => { await matchesOpen(site); await matchesSeen() }] satisfies Part] : []),
       ['solo touch', async () => {
         if (!build) throw Error()
         const live = await liveWalk(build);
