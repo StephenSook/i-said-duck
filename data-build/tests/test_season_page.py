@@ -130,6 +130,48 @@ def add_pair(out, season, empty, team):
     save(out / ("candidates/example-1.json" if team == "Teapots" else "candidates/example-2.json"), pairs)
 
 
+def test_changed_circles_keep_their_own_later_counts():
+    # madeUp: true. Later uses are just inside and just outside the usual circle.
+    season = made_up.Season()
+    for day in range(5):
+        use = made_up.first(8, 30, 40) if day < 4 else lambda n: (32.5 if n < 3 else 33.5, 40, -5)
+        season.match("Teapots", "Mugs", day, uses={("Teapots", "turret"): use})
+    casts, rounds = season.loaded()
+    found = habits.find_habits(casts, rounds)
+    cases = habits.count_cases(casts, rounds)
+    seen = build_all.checks(casts, rounds, "defence", found)
+    by_side = {"defence": (cases, seen, habits.passes(habits.luck_units(casts, rounds), "match"))}
+    depth = build_all.evidence(casts, rounds, found, [], {}, by_side)
+    (h,) = found
+    row = depth["checks"][h["id"]]
+    assert (row["small"], h["state"], row["large"]) == ("dead", "unclear", "alive")
+    assert row["smallLater"] == h["later"] | {"hits": 0}
+    assert row["largeLater"] == h["later"] | {"hits": 12}
+
+
+def test_changed_circle_counts_follow_date_permission(copy, capsys):
+    h = next(h for h in read(copy / "counts/habits-defence.json") if h["state"] == "alive")
+    tried = read(copy / "counts/tried.json")
+    small = h["later"] | {"hits": 0}
+    tried["depth"]["checks"][h["id"]].update(small="dead", smallLater=small)
+    recount(copy, "tried", tried)
+    for dates in (True, False):
+        call(copy, capsys, success=True, dates=dates)
+        row = read(copy / "output/tried.json")["depth"]["checks"][h["id"]]
+        assert row["small"] == "dead"
+        assert row.get("smallLater") == (small if dates else None)
+
+
+def test_one_arrow_to_one_place_wins_both_rounds(copy, capsys):
+    path = copy / "drawn/courtyard.json"
+    drawing = read(path)
+    drawing["places"][0]["at"] = {"x": 30, "y": 25}
+    save(path, drawing)
+    _, error = call(copy, capsys)
+    assert "solo-1, solo-2" in error
+    assert "one arrow" in error.lower()
+
+
 def test_bad_example_names_the_habit_before_writing_files(copy, capsys):
     _, error = call(copy, capsys, secondHabit="missing-habit")
     assert "missing-habit" in error
@@ -570,7 +612,7 @@ def test_pair_credit_comes_from_the_approval_file(copy, capsys, by, label):
     assert all("missingMovement" in m for m in main.values())
 
 
-def test_the_goal_of_an_approved_pair_reaches_both_rounds(copy, capsys):
+def test_the_goal_of_an_approved_pair_reaches_both_rounds(copy, sample, capsys):
     path = copy / "counts/approved.json"
     approvals = read(path)
     (line,) = approvals.values()
@@ -578,8 +620,14 @@ def test_the_goal_of_an_approved_pair_reaches_both_rounds(copy, capsys):
     assert all("goal" not in r for r in read(copy / "output/scenes.json"))
     line["goal"] = "go-around"
     save(path, approvals)
+    # Both scenes now accept the same walk to Gate. Stop before writing the files.
+    assert "solo-1, solo-2" in call(copy, capsys)[1]
+    season = made_up.read_season(sample)
+    empty = season.tables()["rounds"].select(load.ROUND).head(0).with_columns(round_seconds=pl.lit(0.0))
+    add_pair(copy / "counts", season, empty, "Kettles")
     call(copy, capsys, success=True)
-    assert [r["goal"] for r in read(copy / "output/scenes.json")] == ["go-around", "go-around"]
+    records = read(copy / "output/scenes.json")
+    assert [r.get("goal") for r in records] == ["go-around", "go-around", None, None]
     line["goal"] = "win"
     save(path, approvals)
     assert "Approve" in call(copy, capsys)[1]

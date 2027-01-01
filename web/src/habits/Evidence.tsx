@@ -1,36 +1,54 @@
-import type { Habit, HabitAnswer } from '@duck/contracts'
-import type { Call, Common, Follow, Score, Stand } from './depth.ts'
+import type { Count, Habit, HabitAnswer } from '@duck/contracts'
+import type { Call, Common, Follow, HabitCheck, Score, Stand } from './depth.ts'
 import { fits } from './count.ts'
 import { distance, middle } from './cluster.ts'
 import { cameTrue, confidence, groups } from './picks.ts'
 import { useMore } from './useMore.ts'
+import { METRES } from './rule.ts'
 import type { HabitData } from './join.ts'
 import { day, many, near, nice, plain, rate, span, when } from './say.ts'
 
 type Props = { data: HabitData; habit: Habit }
 
+const missing = (what: string) => <p className="m-0">This season does not list {what}.</p>
+
 export function Chance({ data, habit }: Props) {
   const check = data.depth?.checks?.[habit.id]
-  if (!check) return null
+  if (!check) return missing('the chance test for this habit')
   return <details>
     <summary className="min-h-12 cursor-pointer py-3 font-bold">{check.moreThanChance ? 'More than chance' : 'Could be chance'}</summary>
     <p>We counted each match once.{check.tries && check.teamTries
       ? ` On ${habit.side}, we checked ${many(check.teamTries, 'case')} for this team and ${check.tries} in all.`
       : ' We allowed for how many teams and devices we checked.'}</p>
-    {data.permissions?.dates !== false && habit.others.from && check.wider !== undefined && <div className="hb-answer">
+    {data.permissions?.dates !== false && habit.others.from && check.wider !== undefined ? <div className="hb-answer">
       <b>Other teams at the same spot</b>
       <span>Within 3 metres, {rate(habit.others)}, {when(habit.others)}.</span>
       <span>Within 4 metres{check.sameEvent && ', at the same events'}, {check.wider
         ? `${rate(check.wider)}, ${when(check.wider)}` : 'no rounds to compare'}.</span>
-    </div>}
+    </div> : missing('a wider count for other teams')}
   </details>
 }
 
+const verdict: Record<string, string> = { alive: 'still there', dead: 'mostly gone', unclear: 'unclear' }
+
 export function SpotSize({ data, habit }: { data: HabitData; habit: Habit | Stand }) {
-  const check = 'id' in habit ? data.depth?.checks?.[habit.id] : habit
-  if (!check) return null
-  const sizes = [check.small !== habit.state && 2, check.large !== habit.state && 4].filter(Boolean)
-  return sizes.length ? <p>The answer changes at {sizes.join(' and ')} metres.</p> : null
+  const check: HabitCheck | undefined = 'id' in habit ? data.depth?.checks?.[habit.id] : habit
+  if (!check) return missing('counts for other circle sizes')
+  const changes = [
+    { size: 2, state: check.small, count: check.smallLater },
+    { size: 4, state: check.large, count: check.largeLater },
+  ].filter(c => c.state !== habit.state)
+  if (!changes.length) return null
+  if (!changes.some(c => c.count)) {
+    return <p>The answer changes at {changes.map(c => c.size).join(' and ')} metres{'id' in habit && ', but this season does not list the new count'}.</p>
+  }
+  const dates = span(habit.later)
+  const describe = (size: number, state: string, count?: Count) => {
+    const total = count ? rate(count) + (span(count) === dates ? '' : ', ' + span(count)) : 'count missing'
+    return `${verdict[state] ?? state} at ${size} metres (${total})`
+  }
+  const alternatives = changes.map(c => describe(c.size, c.state, c.count)).join(' and ')
+  return <p className="m-0">In later matches ({dates}), the habit was {describe(METRES, habit.state, habit.later)} but {alternatives}.</p>
 }
 
 function SharedSpot({ row, data }: { row: Common; data: HabitData }) {
@@ -53,7 +71,7 @@ export function RejectedSpot({ data, look }: { data: HabitData; look: Pick<Commo
 
 export function CommonSetups({ data }: { data: HabitData }) {
   const rows = data.depth?.common
-  if (!rows?.length) return null
+  if (!rows?.length) return missing('spots that teams shared')
   const top = [...rows].sort((a, b) => b.early.hits / b.early.rounds - a.early.hits / a.early.rounds).slice(0, 5)
   return <section className="mt-4 grid gap-3 wrap-anywhere" aria-labelledby="hb-common">
     <h2 className="hb-title" id="hb-common">They do this a lot. So does everyone.</h2>
@@ -69,7 +87,7 @@ export function CommonSetups({ data }: { data: HabitData }) {
 export function Compare({ data, habit, answer }: Props & { answer: HabitAnswer }) {
   const pair = data.depth?.comparisons?.find(c => c.habitId === habit.id && c.ability === answer.ability &&
     c.agent === answer.agent && c.window === answer.window)
-  if (!pair) return null
+  if (!pair) return missing('this comparison')
   if (!pair.with || !pair.without || Math.min(pair.with.rounds, pair.without.rounds) < 10) {
     return <p className="m-0 font-bold">Too few rounds to compare.</p>
   }
@@ -90,7 +108,8 @@ const result = (r: Follow) => `${r.held} of ${r.watched} still held, ${day(r.fro
 
 export function NoteAge({ data, habit }: Props) {
   const row = data.depth?.stale?.find(r => r.device === habit.ability)
-  return row && <p className="m-0">{nice(habit.ability)} notes after {age[row.weeks]} weeks. {result(row)}.</p>
+  return row ? <p className="m-0">{nice(habit.ability)} notes after {age[row.weeks]} weeks. {result(row)}.</p>
+    : missing('how long notes held up for this device')
 }
 
 // One or two cases, or one in ten, is no win for either of them.
@@ -101,7 +120,7 @@ function pickResult({ ours, plain, tried }: Score) {
 }
 
 function PickScore({ score, title }: { score: Score; title?: string }) {
-  if (!score.tried) return null
+  if (!score.tried) return <p className="m-0">No picks to score.</p>
   return <div className="grid gap-1">
     {title && <span>{title}</span>}
     <b>{pickResult(score)}</b>
@@ -153,41 +172,41 @@ function TrackRecord({ calls, data }: { calls: Call[]; data: Evidence }) {
 export function SeasonEvidence({ data }: { data: Evidence }) {
   const { stale, dropped, shuffle, picks } = data.depth ?? {}
   const rows = stale?.filter(r => !r.device)
+  const devices = stale?.filter(r => r.device)
   const reasons = Object.entries(dropped ?? {})
-  if (!rows?.length && !reasons.length && !shuffle && !picks) return null
   const total = (counts: number[]) => counts.reduce((a, b) => a + b, 0)
   return <section className="card mt-12 grid gap-3 wrap-anywhere" aria-labelledby="season-test">
     <h2 id="season-test" className="m-0 text-2xl font-black">{data.madeUp ? 'Made-up season' : 'Season counts'}</h2>
-    {picks && (!picks.tried || picks.from) && <details>
+    {picks && (!picks.tried || picks.from) ? <details>
       <summary className="min-h-12 cursor-pointer py-3 font-bold">Did our first pick come true?</summary>
-      {!!picks.calls?.length && <TrackRecord calls={picks.calls} data={data} />}
+      {picks.calls?.length ? <TrackRecord calls={picks.calls} data={data} /> : picks.tried > 0 && missing('each pick')}
       <p>We picked one spot per team, map and side. The plain guess took the busiest spot for that device across all teams.</p>
       <p>Both picks used only early matches. A spot counted if the team used it in at least 4 in 10 later rounds.</p>
       {picks.season && <PickScore score={picks.season} title="Every team we counted" />}
       <PickScore score={picks} title={picks.season && 'Only the teams in this list'} />
       <p>Too few rounds in {many(picks.short, 'case')}.{picks.empty > 0 && ` No early spot in ${many(picks.empty, 'case')}.`}</p>
-    </details>}
-    {!!rows?.length && <>
+    </details> : missing('first picks')}
+    {rows?.length ? <>
       <h3 className="m-0">How long notes held up</h3>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {rows.map(r => <div key={r.weeks}><b>{age[r.weeks]} weeks</b><p className="m-0">{result(r)}.</p></div>)}
       </div>
-      <details>
-        <summary className="min-h-12 cursor-pointer py-3 font-bold">By device</summary>
-        <p>We checked the same spot from the end of the first matches. Each check needs ten rounds.</p>
-        {stale?.filter(r => r.device).map(r => <p key={r.device + '/' + r.weeks}>
-          {nice(r.device!)}, {age[r.weeks]} weeks. {result(r)}.
-        </p>)}
-      </details>
-    </>}
-    {shuffle && <details>
+    </> : missing('how long notes held up')}
+    {devices?.length ? <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">By device</summary>
+      <p>We checked the same spot from the end of the first matches. Each check needs ten rounds.</p>
+      {devices.map(r => <p key={r.device + '/' + r.weeks}>
+        {nice(r.device!)}, {age[r.weeks]} weeks. {result(r)}.
+      </p>)}
+    </details> : !!rows?.length && missing('results by device')}
+    {shuffle ? <details>
       <summary className="min-h-12 cursor-pointer py-3 font-bold">How many habits showed up by chance?</summary>
       <p>We found {shuffle.observed} before mixing up the teams. We picked the busiest spot again each time.</p>
       <p>Across {shuffle.round.length} searches each, we found {total(shuffle.round)} in all by mixing rounds and {total(shuffle.match)} by mixing whole matches.</p>
-    </details>}
-    {!!reasons.length && <details>
+    </details> : missing('the chance test')}
+    {reasons.length ? <details>
       <summary className="min-h-12 cursor-pointer py-3 font-bold">Rows we left out</summary>
       <ul className="m-0 pl-5">{reasons.map(([reason, count]) => <li key={reason}>{count.toLocaleString('en-US')} {reason}</li>)}</ul>
-    </details>}
+    </details> : missing('the rows we left out')}
   </section>
 }

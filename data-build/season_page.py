@@ -613,7 +613,7 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
         depth.pop("stale", None)
         depth.pop("picks", None)
         for check in depth.get("checks", {}).values():
-            for key in ("wider", "sameEvent", "full", "after"):
+            for key in ("wider", "sameEvent", "full", "after", "smallLater", "largeLater"):
                 check.pop(key, None)
         counts = [h[k] for h in kept for k in ("early", "later", "others")]
         counts.extend(w["held"] for w in weapons["weapons"])

@@ -173,6 +173,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
           {seen.kind === 'habit' && (
             <details className="hb-fold"><summary>How sure is this</summary>
               {seen.narrowed && <p className="m-0">This uses all first{look.later && ' and later'} matches.</p>}
+              {look.later && <SpotSize data={data} habit={seen.habit} />}
               <Elsewhere habit={seen.habit} data={data} later={look.later} />
               {look.later && <LikeThis habit={seen.habit} data={data} />}
               <Chance habit={seen.habit} data={data} />
@@ -442,7 +443,6 @@ function HabitWords({ look, seen, data, go, kept }: {
           ? <p>Clear the extra filters to check the habit.</p>
           : <>
               <p data-state={habit.state}><b>{state.word}</b> {state.more}{firstGuess && <span className="ml-1 font-bold" role="status">You called {score.right} of {score.answered.size} right.</span>}</p>
-              <SpotSize data={data} habit={habit} />
               {changed && <p>{'The answer changes if "Later" starts one match earlier.'}</p>}
             </>)}
       </div>

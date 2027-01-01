@@ -152,6 +152,7 @@ const after = fields({
 })
 const watchSeconds = integer(1, Number.MAX_SAFE_INTEGER)
 const checks = withAny(repeat, {
+  smallLater: count, largeLater: count,
   watch: fields({ early: watchSeconds, later: watchSeconds }),
   tries: integer(1), teamTries: integer(1), wider: nullable(count), sameEvent: flag,
   full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
@@ -288,7 +289,7 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
     ...Object.values(evidence?.checks ?? {}).flatMap(r => [
-      r.wider, ...Object.values(r.full ?? {}), ...Object.values(r.after ?? {}).flatMap(group => Object.values(group)),
+      r.smallLater, r.largeLater, r.wider, ...Object.values(r.full ?? {}), ...Object.values(r.after ?? {}).flatMap(group => Object.values(group)),
     ]),
     ...Object.values(d.weapons.mainPlayer).map(r => r.change),
   ]
@@ -311,7 +312,8 @@ export function checkFields(input: unknown): asserts input is Documents {
   requireValid(allow?.singleRounds !== false || (Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)) &&
     (score?.calls ?? []).every(c => c.early.hits > 1)))
   for (const h of habits) {
-    const { watch, after } = evidence?.checks?.[h.id] ?? {}
+    const { watch, after, smallLater, largeLater } = evidence?.checks?.[h.id] ?? {}
+    for (const c of [smallLater, largeLater]) if (c) requireValid(dates && c.rounds > 0 && c.from >= h.early.to)
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
     // A small group, or what is left beside a large one, could give one round away.
     if (after) requireValid(allow?.singleRounds !== false && [after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))

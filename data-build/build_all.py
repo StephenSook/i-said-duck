@@ -116,6 +116,9 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
                 "large": again["4 m"]["state"],
                 "earlier": again["cut one match earlier"]["state"],
             }
+            for size, field in (("2 m", "smallLater"), ("4 m", "largeLater")):
+                if "laterCount" in again[size]:
+                    flags[key][field] = again[size]["laterCount"]
         result = shuffle.search(casts, rounds, side)
         if result["observed"] != len(seen):
             raise ValueError("The shuffle search disagrees with the original count.")

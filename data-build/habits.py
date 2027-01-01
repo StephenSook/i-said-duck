@@ -430,7 +430,12 @@ def recount(t: Table) -> dict[tuple, dict]:
             nobody = (team, map_name, ability) in alone[name]
             return {"state": "no other team to compare" if nobody else "too few rounds"}
         pairs = {k: [getattr(c, k).hits, getattr(c, k).rounds] for k in ("early", "later", "others")}
-        return {"state": c.state if c.is_habit else "not a habit", **pairs}
+        state = c.state if c.is_habit else "not a habit"
+        # A new radius can change the usual setup time and which later rounds lasted long enough.
+        row = {"state": state, **pairs}
+        if name in ("2 m", "4 m") and state != found["3 m"][key].state and c.later.rounds:
+            row["laterCount"] = c.later.out()
+        return row
 
     keys = [k for k, c in found["3 m"].items() if c.is_habit]
     return {k: {name: line(name, k) for name in tries} for k in keys}

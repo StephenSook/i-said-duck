@@ -1,4 +1,4 @@
-import type { Answer, Goal } from '@duck/contracts'
+import type { Answer, Goal, Place } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { metresToSpot, pathLength, readArrows } from '@duck/reader'
 import type { Content, PracticeRecord } from '../web/src/content.ts'
@@ -8,15 +8,36 @@ import { GOALS } from '../web/src/ui/words.ts'
 
 const uploaded = (round: PracticeRecord) => [(GOALS.find(g => g.goal.how === round.goal) ?? GOALS[0]!).goal]
 
+// Keep only the same seat, destination and ability choice that won every earlier round.
+function winningArrows({ scene, spot, entryAt, spotLevel }: PracticeRecord, places: Place[], goals: Goal[], previous?: Set<string>) {
+  const winners = new Set<string>()
+  for (const place of places) for (const { seat } of scene.players) {
+    if (!seat) continue
+    const path = place.routeFrom[seat]
+    const length = pathLength(path)
+    if (!length || length > constants.runSpeed * entryAt) continue
+    for (const stamp of [null, { ability: 'Drone', at: 1 }]) {
+      const key = JSON.stringify([seat, place.name, place.level, !!stamp])
+      if (previous && !previous.has(key)) continue
+      const arrow = { seat, path, roundId: scene.id, leaveAt: 0, endLevel: place.level, stamp }
+      const read = readArrows([arrow], spot, goals, entryAt, { spotLevel })
+      if (read.sure && read.usedAbility.length === Number(!!stamp) && read.goalsMet.some(Boolean)) winners.add(key)
+    }
+  }
+  return winners
+}
+
 // Each plan makes the same moves whatever goal the round asks for.
 export function practiceBalance(examples: Content[], goalsFor: (round: PracticeRecord) => Goal[] = uploaded) {
   const counts = GOALS.map(({ goal }) => ({ how: goal.how, misses: 0, wins: 0 }))
-  let total = 0
+  const ids: string[] = []
+  let winners: Set<string> | undefined
   for (const { scenes, places, world } of examples) for (const round of scenes) {
     if (round.use !== 'solo') continue
-    total++
     const { scene, spot, spotLevel, entryAt } = round
     const goals = goalsFor(round)
+    ids.push(scene.id)
+    if (!winners || winners.size) winners = winningArrows(round, places[scene.id]!, goals, winners)
     const centre = middle(spot)
     const robots = scene.players.flatMap(({ seat, x, y, level }) => seat
       ? [{ seat, level, start: { x, y }, path: route({ x, y }, centre, world) }] : [])
@@ -45,5 +66,6 @@ export function practiceBalance(examples: Content[], goalsFor: (round: PracticeR
       else count.misses++
     }
   }
-  return { total, counts }
+  const singlePlan = winners?.size ? `One arrow to the same place wins every scene: ${ids.join(', ')}.` : null
+  return { total: ids.length, counts, singlePlan }
 }
