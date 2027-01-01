@@ -19,6 +19,6 @@ export function madeUpHabitResult() {
   checkPublishedResults()
   if (!fixture.madeUp) throw new Error('Expected made-up habits.')
   const { held, total, from, to } = countHeld(fixture.habits)
-  const dates = from && to ? `, ${day(from)} to ${day(to)}` : ''
-  return `${held} of ${total} made-up habits still held in later matches${dates}.`
+  if (!from || !to) throw new Error('Expected dates for the made-up habits.')
+  return `${held} of ${total} made-up Pondside habits still held in later matches, ${day(from)} to ${day(to)}.`
 }

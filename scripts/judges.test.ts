@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { PLANTS } from '../server/plants/list.ts'
 import { judgeGuide, judgeTasks, unfinished } from './judges.ts'
 
 const { address } = JSON.parse(readFileSync('web/site.json', 'utf8'))
@@ -14,6 +15,27 @@ const showcase = [first, second].map(id =>
 const run = (source = log, files: Record<string, string> = records) => judgeTasks(source, files, showcase)
 
 describe('the judge guide', () => {
+  it('distinguishes the privacy table from the full run', () => {
+    const table = readFileSync('server/plants/README.md', 'utf8')
+    const ids = [...table.matchAll(/^([A-Z]+\d+) \| /gm)].map(match => match[1])
+    expect(ids).toHaveLength(30)
+    expect(PLANTS.slice(0, ids.length).map(plant => plant.id)).toEqual(ids)
+    const page = readFileSync('AI_SHOWCASE.md', 'utf8')
+    expect(page).toContain(`first ${ids.length} planted privacy faults`)
+    expect(page).toContain(`\`pnpm leaks:plant\` runs all ${PLANTS.length} planted faults`)
+  })
+
+  it('gives the setup for a new clone', () => {
+    const readme = readFileSync('README.md', 'utf8')
+    expect.soft(readme).toContain('Node 22.x (22.22 or later), 24.x or 26 and up')
+    expect.soft(readme).toMatch(/gitleaks.*git config core\.hooksPath \.githooks/s)
+    for (const file of ['README.md', 'JUDGES.md', 'AI_SHOWCASE.md']) {
+      const text = readFileSync(file, 'utf8')
+      expect.soft(text.includes('`pnpm check` needs `python3`'), file).toBe(true)
+      expect.soft(/pnpm exec playwright install chromium.*pnpm build && pnpm e2e/s.test(text), file).toBe(true)
+    }
+  })
+
   it('links the habit map from all three pages and puts the live site under the title', () => {
     for (const file of ['README.md', 'JUDGES.md', 'AI_SHOWCASE.md']) {
       const text = readFileSync(file, 'utf8')

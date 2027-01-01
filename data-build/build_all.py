@@ -98,7 +98,7 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
     picks = []
     for side, (cases, seen, match_passes) in by_side.items():
         table = habits.Table(casts, rounds, side)
-        picks.extend(questions.picks(table).values())
+        picks.extend(questions.picks(table, include_events=True).values())
         harder = questions.recounts(table, cases)
         spots |= next_spots.follow(table, cases)
         fresh.extend(next_spots.new_spots(table))

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import fixture from '../content/made-up/habits.json' with { type: 'json' }
+import season from '../content/made-up/season/habits.json' with { type: 'json' }
 import { countHeld } from '../web/src/habits/held.ts'
 import { testTable } from './test_table.ts'
 
@@ -55,7 +56,7 @@ const root = resolve(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
 
 export function publicTests() {
-  const example = fixture.madeUp ? countHeld(fixture.habits) : undefined
+  const example = fixture.madeUp && season.madeUp ? countHeld([...fixture.habits, ...season.habits]) : undefined
   return testTable(JSON.parse(read('docs/facts.json')), example)
 }
 

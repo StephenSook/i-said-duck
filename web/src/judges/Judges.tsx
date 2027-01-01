@@ -55,7 +55,7 @@ const points = [
   [1, 'Use of JetBrains tools', `Air or Junie ran ${tasks.length} of ${total} tasks logged from ${date(dates[0]!)} to ${date(dates.at(-1)!)}.`, '/judges#built', 'See the tasks'],
   [2, 'Product experience', 'A whole round plays by itself in about a minute. You can also play it alone.', '/#tour', 'Watch a round'],
   [3, 'Real problem and audience', 'A coach can give five players one sentence to act on.', '/coach', 'Try coaching'],
-  [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table', 'Try the table'],
+  [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table?example', 'Try the table'],
   [5, 'Video demonstration', 'No film yet. The story shows the round in pictures.', '/story', 'See the story'],
 ] as const
 
@@ -111,14 +111,14 @@ export function Judges() {
       <Title lines={['For judges']} size="xl" />
       <p>
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
-        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
+        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try the table", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
       </p>
       {entry === 'asking' && <p className="card" role="status">Opening the private link.</p>}
       {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
       {entry === 'cut' && <p className="card" role="alert">That private link is not whole. Copy all of it and open it again.</p>}
       {entry === 'lost' && <p className="card" role="alert">We could not reach the site. Open the private link again.</p>}
       {link && <div className="card">
-        <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
+        <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins gets the room's rounds and the floor plans for every map in the season.</p>
         <a className="toggle justify-self-start" href={leave} onClick={event => {
           event.preventDefault()
           void leaveLink().then(ok => { if (ok) location.replace('/'); else setFailed(true) })
@@ -156,7 +156,7 @@ export function Judges() {
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>
-        <p>We planted {leakCounts.first.overall.total} ways to leak an arrow or a key in copies of the code. The same agent chose the leaks and ran them. We fixed the checks, not the product. Run <code>pnpm leaks:plant</code>.</p>
+        <p>The table covers the first {leakCounts.first.overall.total} planted privacy faults. The same agent chose the leaks and ran them. We fixed the checks, not the product. <code>pnpm leaks:plant</code> runs all 131 planted faults.</p>
         <table className="how-tests" aria-label="Planted leak checks">
           <thead><tr><th scope="col">Our checks caught</th><th scope="col">Leaks</th><th scope="col">Broken views</th><th scope="col">All</th></tr></thead>
           <tbody>

@@ -4,6 +4,7 @@ import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Place, SceneRecord, Seat } from '@duck/contracts'
 import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
 import places from '../../content/made-up/places.json' with { type: 'json' }
+import { fits, tab } from './help.ts'
 
 if (process.env.TABLE_CHROMIUM) test.use({ launchOptions: { executablePath: process.env.TABLE_CHROMIUM } })
 
@@ -22,6 +23,72 @@ async function choose(page: Page) {
   }
   await page.getByText('Open table').click()
 }
+
+test('the example opens both time sheets by keyboard before anyone chooses a place', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/table?example')
+  const first = page.getByRole('button', { name: 'First try' })
+  const again = page.getByRole('button', { name: 'Said again' })
+  const plan = page.getByRole('button', { name: 'Plan your own' })
+  const open = page.locator('tfoot td')
+  await expect(page.getByText('Example. Made-up answers.')).toBeVisible()
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^Somebody clear/ })).toBeVisible()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-second]')).toHaveCount(5)
+  const seconds = parseFloat(await open.innerText())
+  expect(seconds).toBeGreaterThan(0)
+  await page.evaluate(() => document.fonts.ready)
+  await fits(page)
+  const path = page.locator('[data-seat="2"] path[stroke="transparent"]')
+  const original = await path.getAttribute('d')
+  expect(original).toBeTruthy()
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await expect(page.locator('canvas')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('slider')).toBeInViewport({ ratio: 1 })
+  await tab(page, again)
+  await page.keyboard.press('Space')
+  await expect(again).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: /^Seat 2, clear/ })).toBeVisible()
+  expect(parseFloat(await open.innerText())).toBeLessThan(seconds)
+  await expect(path).toBeVisible()
+  await expect(path).not.toHaveAttribute('d', original!)
+  await expect(page.getByRole('slider')).toBeInViewport({ ratio: 1 })
+  await tab(page, page.getByRole('slider'))
+  await page.keyboard.press('Home')
+  await expect(page.locator('[data-second="0"]')).toHaveCount(5)
+  await tab(page, plan, true)
+  for (const width of [768, 390, 320]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+  await expect(plan).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL('/table')
+  for (let n = 1; n <= 5; n++) await expect(page.getByLabel('Seat ' + n + ' destination')).toHaveValue('')
+  await page.goBack()
+  await expect(again).toHaveAttribute('aria-pressed', 'true')
+  await page.goBack()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await fits(page)
+  await page.goForward()
+  await expect(again).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('visiting the example leaves saved destinations and times alone', async ({ page }) => {
+  await page.goto('/table')
+  const place = page.getByLabel('Seat 1 destination')
+  const time = page.getByLabel('Seat 1 leave at')
+  await place.selectOption('Back yard')
+  await time.selectOption('3')
+  await page.getByRole('link', { name: 'See an example' }).click()
+  await expect(page).toHaveURL('/table?example')
+  await page.getByRole('button', { name: 'Said again' }).click()
+  await page.getByRole('button', { name: 'Plan your own' }).click()
+  await expect(place).toHaveValue('Back yard')
+  await expect(time).toHaveValue('3')
+})
 
 test('the time sheet agrees with flat playback and the reader', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
