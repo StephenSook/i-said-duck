@@ -29,3 +29,9 @@ Let a coach compare where the holder stood in the first and second parts of a ro
 - `pnpm check` stopped when the sandbox blocked the local pipe for `tsx`. The server tests and `join_watch.test.ts` could not open local ports. Approval requests for the full check and browser run failed.
 - Playwright listed 12 cases. None ran because the preview could not listen on port 4391. The four screen widths, button sizes, keyboard, reduced motion and double presses remain unchecked in a browser.
 - I used only made-up data. I did not deploy or commit.
+
+## After the task
+
+Claude Code read every line and ran it in a browser. The judge guide pointed at a made-up team, which the open site does not have, so the links are general again. A security read found that a window taken from the whole could leave one round. Both counts now stay out of a season without single rounds, in the build and in the page's own check.
+
+Commits: f597f4c9c857, 10f93c52e8cb

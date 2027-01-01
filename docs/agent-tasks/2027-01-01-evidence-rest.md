@@ -20,3 +20,9 @@ All examples were made up (`madeUp: true`). I changed no saved season data.
 ## Not checked
 
 The sandbox blocked the tsx pipe in `pnpm check` and the Playwright preview on port 4391. Both approval requests failed. The full suite did not finish. Playwright listed 9 tests in `depth.spec.ts`. None ran. Keyboard use, reduced motion, button size and layout at 320, 390, 768 and 1366 pixels remain unchecked. The practice check covers saved walks, not freehand paths or delayed starts.
+
+## After the task
+
+Claude Code read every line. The short line that an answer changes with the circle had moved into a closed part. It is back beside the verdict, and the counts stay inside. A season without single rounds no longer carries the second counts.
+
+Commits: d74c03150007, 10f93c52e8cb
