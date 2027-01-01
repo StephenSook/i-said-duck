@@ -1,0 +1,44 @@
+# A daily limit on new rooms, counted by our own counter
+
+Tool: Claude Code, outside Air. The session was started from a terminal. Air is not in use in this session.
+
+Asked, from Pravin: keep one person from using up the free daily limits while judges are testing. This replaces the limiter in 2026-12-30-room-limit.md, which let one address open 40 rooms a minute.
+
+**The sum. It is an estimate.** Cloudflare's free limits were read on January 1, 2027. They start again at midnight UTC. All rooms and files in the count are made up (`madeUp: true`).
+
+| Free limit for one day | Limit | A room with two rounds | The longest room, six rounds | Rooms in a day |
+|---|---|---|---|---|
+| Rows the rooms write | 100,000 | 107 | 263 | **934, or 380 of the longest** |
+| Requests to our code | 100,000 | 80 | 80 | 1,250 |
+| Requests to the rooms | 100,000 | 63 | 139 | 1,587, or 719 of the longest |
+| Rows the database writes | 100,000 | 12 | 12 | 8,333 |
+
+- **Rows of rooms run out first.** They were counted in a local test that plays whole rooms with seven screens (`server/test/cost.test.ts`). Each save writes two rows: the room and its alarm.
+- A page load is 10 requests while match files show for everyone: one question and nine files. That was counted in a real browser on a local server. So solo visits meet the limit on requests first, at about **10,000 visits a day** with no rooms at all.
+- The 80 requests of a room are added up, not counted: seven pages of 10, seven lines, open, save and delete. The count in the browser stopped after six of the seven pages.
+- Requests to the rooms count every message as one. Cloudflare bills 20 messages as one, and does not say if the free limit does too.
+- 330 rooms take 26,400 requests. The other pages of the robot take about 2,200, which is a guess. That leaves room for about **7,100 solo visits** on the same day.
+- Not counted: how long a room is awake. An earlier test on this computer showed that an idle room sleeps.
+
+**What changed**
+- `Counter` in `server/src/limit.ts` is one Durable Object for the whole site. It writes one row for each new room.
+- **80 rooms a day from one internet address.** That is a new room every ten minutes for more than 13 hours, so a college team, or a few teams on one address, are fine. Two runs of the 20 rooms take 40. All 72 daily starts of the robot fit, even from one address. One address can take at most a quarter of the rooms of a day.
+- **330 rooms a day on the whole site.** If every one was the longest room, they would write 87% of the free rows. The rest is for rooms that were opened the day before. On the robot's worst day, and with one address that takes all 80, 106 rooms are left.
+- Past either number the answer is 429, with the seconds until midnight UTC. Joining, playing and saving never ask the counter.
+- The counter keeps a hash of the address, made with a secret that is new each day. Both are deleted at midnight UTC. IPv6 addresses are counted by their first half.
+- If the counter breaks, or does not answer in 2 seconds, the room opens.
+- A server on your own computer is not counted.
+
+**Checked**
+- All ten tests failed first, because the counter was not there.
+- 20 planted faults were caught, each by the test for its rule. In the first round one test failed for faults that were not its own. It sent messages faster than a room takes them, and its sentences did not hold the word that players tapped. Fixed, it counted 263 rows and not 213, so the site number went from 400 to 330. Then all 20 were planted again.
+
+**What it does not do**
+- **A person with a program can still use up a free limit.** A refused request is still a request, so 100,000 of them to any address of ours use up the day. One open room can also be made to save again and again. This counter sees neither.
+- It counts rooms. It does not read what Cloudflare has counted, and it does not see solo visits.
+- Cloudflare can restore the storage of a Durable Object for 30 days. So the owner of the account could bring back a day's hashes and their secret in that time.
+- Cloudflare does not roll back past a new kind of Durable Object. So if the first deploy with this fails its live check, `pnpm deploy` cannot go back by itself.
+
+**Not checked:** the live site. The website still says "Wait one minute, then try again." for this answer. That sentence is in Stephen's file. No person has reviewed the code.
+
+Commits: f1dc4de927ed

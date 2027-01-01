@@ -1,5 +1,7 @@
 # A limit on how many rooms one connection can open
 
+Replaced on January 1, 2027, before it was ever live. See 2027-01-01-room-limit.md.
+
 Tool: Claude Code, outside Air. The session was started from a terminal. Air is not in use in this session.
 
 Asked, from Pravin: point 5 of issue 83. It must never stop a normal practice, limits opening only, says when to try again, lets rooms open when it cannot be checked, and stores no address.
