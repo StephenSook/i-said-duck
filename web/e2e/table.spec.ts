@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { pathLength, pointAlong, readArrows } from '@duck/reader'
-import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { pointAlong, readArrows } from '@duck/reader'
+import { shareAt } from '../src/reveal/replay.ts'
 import type { Answer, Place, SceneRecord, Seat } from '@duck/contracts'
 import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
 import places from '../../content/made-up/places.json' with { type: 'json' }
@@ -111,8 +111,8 @@ test('the time sheet agrees with flat playback and the reader', async ({ page })
     await page.getByRole('slider').fill(String(second))
     await expect(page.locator('[data-second]').first()).toHaveAttribute('data-second', String(second))
     for (const a of answers) {
-      const length = pathLength(a.path)
-      const flat = pointAlong(a.path, length ? (second - a.leaveAt) * constants.runSpeed / length : 0)
+      const reached = reading.arrivals.find(r => r.seat === a.seat)?.at ?? null
+      const flat = pointAlong(a.path, shareAt(a, reached, second))
       const marker = page.locator(`[data-seat="${a.seat}"] circle`)
       const { x, y } = await marker.evaluate(el => (el as SVGCircleElement).dataset)
       expect(Math.hypot(Number(x) - flat.x, Number(y) - flat.y)).toBeLessThan(0.001)
