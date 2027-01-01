@@ -1,6 +1,6 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
 import type { Count, Habit, HabitAnswer, Place, Point, WeaponView } from '@duck/contracts'
-import type { Call, Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks, Stand } from '../habits/depth.ts'
+import type { Call, Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks, Score, Stand } from '../habits/depth.ts'
 import { cameTrue, combined } from '../habits/picks.ts'
 import { EARLY_MATCHES, EARLY_ROUNDS, GONE, LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
 import type { PracticeRecord } from '../content.ts'
@@ -164,7 +164,14 @@ const picks = withAny({ ours: n, plain: n, tried: n, short: n, empty: n, from: c
     return early.hits > 0 && early.rounds >= EARLY_ROUNDS && early.series >= EARLY_MATCHES &&
       later.rounds >= LATER_ROUNDS && plain <= later.rounds && early.to <= later.from
   }),
+  season: fields<Score>({ ours: n, plain: n, tried: integer(1), from: day, to: day }),
 })
+const inOrder = (r: Score) => Math.max(r.ours, r.plain) <= r.tried && !!r.from === !!r.to && r.from <= r.to
+/** The list is part of the season, so no number of the season can be smaller.
+ * With fewer than ten calls left out, the difference gives their results away. */
+const holds = (all: Score, r: Score) => all.ours >= r.ours && all.plain >= r.plain && all.tried - r.tried >= 10 &&
+  all.tried - all.ours >= r.tried - r.ours && all.tried - all.plain >= r.tried - r.plain &&
+  (!r.from || (all.from <= r.from && all.to >= r.to))
 const depth = optional({
   standTries: fields({ attack: n, defence: n }),
   stands: list(v => {
@@ -181,7 +188,8 @@ const depth = optional({
   }),
   picks: v => {
     const r = v as Picks
-    return picks(v) && (r.calls !== undefined || (Math.max(r.ours, r.plain) <= r.tried && !!r.from === !!r.to && r.from <= r.to))
+    return picks(v) && (r.calls !== undefined || inOrder(r)) &&
+      (!r.season || (r.calls !== undefined && inOrder(r.season) && holds(r.season, r)))
   },
   stale: list(v => {
     const r = v as Follow

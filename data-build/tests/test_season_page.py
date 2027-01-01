@@ -964,6 +964,25 @@ def test_first_picks_keep_unapproved_events_private(copy, capsys):
     )
 
 
+@pytest.mark.parametrize("extra", [9, 10])
+def test_the_whole_season_score_stays_beside_the_listed_first_picks(copy, capsys, extra):
+    tried = read(copy / "counts/tried.json")
+    picks = tried["depth"]["picks"]
+    listed = len(picks["calls"])
+    picks["calls"] += [picks["calls"][0] | {"team": f"Other {i}"} for i in range(extra)]
+    picks |= page.questions.score(picks["calls"])
+    tried["depth"]["picks"] = picks
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True)
+    score = read(copy / "output/tried.json")["depth"]["picks"]
+    assert score["tried"] == len(score["calls"]) == listed
+    if extra < 10:
+        assert "season" not in score
+    else:
+        assert score["season"] == {k: picks[k] for k in ("ours", "plain", "tried", "from", "to")}
+        assert score["season"]["tried"] == listed + extra
+
+
 @pytest.mark.parametrize("single", [True, False])
 def test_a_first_pick_used_once_follows_the_single_round_permission(copy, capsys, single):
     tried = read(copy / "counts/tried.json")

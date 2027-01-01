@@ -24,6 +24,20 @@ test('made-up calls agree with the score, and older totals still load', () => {
   expect(html).not.toContain('surest')
 })
 
+test('a short list keeps the score of the whole season beside it', () => {
+  const docs = soloFiles(false)
+  const score = docs.tried.depth!.picks!
+  const season = { ours: score.ours + 4, plain: score.plain + 3, tried: score.tried + 10, from: '2030-01-01', to: '2032-01-01' }
+  docs.tried.depth!.picks = { ...score, season }
+  const html = renderToStaticMarkup(<SeasonEvidence data={seasonOf(docs).data} />).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  expect(html).toMatch(new RegExp(`Every team we counted .*Our pick got ${season.ours} of ${season.tried}.*Only the teams in this list .*Our pick got ${score.ours} of ${score.tried}`))
+  for (const change of [{ tried: score.tried + 9 }, { ours: score.ours - 1 }, { plain: season.tried + 1 },
+    { from: '2031-12-31' }, { to: '2030-06-01' }, { team: 'extra' }]) {
+    docs.tried.depth!.picks = { ...score, season: { ...season, ...change } }
+    expect(() => seasonOf(docs), JSON.stringify(change)).toThrow()
+  }
+})
+
 test('the closed list starts with eight misses and links only to the same spot', () => {
   const { data } = seasonOf(soloFiles(false))
   const score = data.depth!.picks!
