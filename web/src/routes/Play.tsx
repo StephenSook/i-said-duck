@@ -11,7 +11,7 @@ import { Head, Standing, type Doing } from '../art/Figures.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import { sealCode } from '../local/seal.ts'
-import { ELSEWHERE, LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Send } from '../local/link.ts'
+import { ELSEWHERE, OTHER_LOCK, playerNotice, type Send } from '../local/link.ts'
 import { useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { playerLine } from '../local/lines.ts'
@@ -65,7 +65,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
   // One laptop goes round: every step starts at the top for the next pair of hands.
   useEffect(() => { if (small && handoff) scrollTo({ top: 0 }) }, [step, small, handoff])
 
-  const late = fault && [ELSEWHERE, LATE_LOCK, OTHER_LOCK, UNSURE_LOCK].includes(fault) && <p className="fault mb-3" role="alert">{fault}</p>
+  const late = playerNotice(fault) && <p className="fault mb-3" role="alert">{fault}</p>
   if (content === 'loading') return <RoomWait />
   if (!content) return <SeasonChange wanted={bundled} />
   const { world } = content
@@ -95,11 +95,12 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
           <DrawPad key={`${round.id}-guess`} ended={ended} guess handoff={handoff} world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene, world, view.aboutSeat) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
-            fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
+            fault={late ? null : fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
+            {late}
             {ended ? <p className="typed m-0">"{round.wording}"</p> : <>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
             <p className="m-0">A guess for fun. It is never scored, and only you see it. The room deletes it when the arrows open.</p>
-            <button type="button" className="toggle justify-self-start" disabled={busy} onClick={() => send({ type: 'skip-guess', roundId: round.id })}>Skip</button>
+            <button type="button" className="toggle justify-self-start" aria-disabled={busy} onClick={() => !busy && send({ type: 'skip-guess', roundId: round.id })}>Skip</button>
             </>}
           </DrawPad>
         </Pad>
@@ -132,7 +133,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
         </div></Poster>
       )
     }
-    default: return ended ? null : <Waiting seat={seat} doing="waits" title={['You are', `seat ${seat}`]} line="Waiting for the coach's words." />
+    default: return ended ? null : <Waiting seat={seat} doing="waits" title={['You are', `seat ${seat}`]} line="Waiting for the coach's words.">{late}</Waiting>
   }
 }
 

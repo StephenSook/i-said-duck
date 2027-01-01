@@ -68,6 +68,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const touched = useRef(false)
   const walk = useRef(0)
   const change = (more: Partial<Pad>) => {
+    if (busy) return
     touched.current = true
     if (more.path || more.hold !== undefined) walk.current++
     if (hint !== BEHIND || more.path || more.hold) setHint('')
@@ -100,12 +101,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const isNear = useRef(near)
   isNear.current = near
   useEffect(() => {
-    if (ended) return
+    if (ended || busy) return
     const map = svg.current!
     const hold = (e: TouchEvent) => { const t = e.touches[0]!; if (e.touches.length === 1 && isNear.current(t.clientX, t.clientY)) e.preventDefault() }
     map.addEventListener('touchstart', hold, { passive: false })
     return () => map.removeEventListener('touchstart', hold)
-  }, [ended])
+  }, [ended, busy])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     if (drawing.current !== null || !e.isPrimary || busy) return
     setHint('')
@@ -131,7 +132,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const drag = drawing.current
-    if (drag?.id !== e.pointerId) return
+    if (busy || drag?.id !== e.pointerId) return
     const { point, scale } = place(e.clientX, e.clientY)
     // A lift can arrive before React paints the last move.
     const next = follow(drag.stroke, point, scale, world, Math.round(e.timeStamp - drag.began))
@@ -160,6 +161,13 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const stampAt = !ability ? null : hold ? start : path.length > 1 ? pointAlong(path, at) : null
   const seconds = !hold && path.length > 1 ? leaveAt + pathLength(path) / constants.runSpeed : null
   const ready = hold || path.length > 1
+  const submit = () => {
+    if (busy || !ready) return
+    // A route still loading or a finger still down cannot change this answer.
+    walk.current++
+    drawing.current = tap.current = null
+    onLock(draft)
+  }
   const example = useContext(ExampleAnswers)
   const hints = useHints(guess || !!example, ready, hold)
   if (ended) return <div className="grid gap-3">
@@ -219,7 +227,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       </div>
 
       <div className="controls grid content-start gap-3 lg:gap-2">
-        <div className={children ? 'grid gap-3 lg:gap-2' : 'grid gap-3 sm:grid-cols-2'}>
+        <fieldset disabled={busy} className={`m-0 grid gap-3 border-0 p-0 ${children ? 'lg:gap-2' : 'sm:grid-cols-2'}`}>
           <label className="grid">
             <span>{hold ? (guess ? 'They stay on their dot.' : 'You stay on your dot.') : <>Leave at <b>{leaveAt} s</b>{seconds !== null && <>, there at <b>{seconds.toFixed(0)} s</b></>}</>}</span>
             <input className="slider" type="range" min={0} max={roundEndsAt} step={1} value={hold ? 0 : leaveAt} disabled={hold} aria-valuetext={`${leaveAt} seconds`}
@@ -275,10 +283,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
               <select className="pick" value={level} onChange={(e) => change({ level: Number(e.target.value) })}>{levels.map((l) => <option key={l}>{l}</option>)}</select>
             </label>
           )}
-        </div>
+        </fieldset>
         {fault && <p className="fault m-0" role="alert">{fault}</p>}
         {!saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your drawing is gone.</p>}
-        <div className="lock-bar" data-follow={!hints.hint && ready}><button type="button" className="button lock w-full" disabled={!ready || busy} onClick={() => onLock(draft)}>{button}</button></div>
+        <div className="lock-bar" data-follow={!hints.hint && ready}>
+          <button type="button" className="button lock w-full" disabled={!ready} aria-disabled={busy || undefined} onClick={submit}>{button}</button>
+        </div>
       </div>
     </div></div>
   )

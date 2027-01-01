@@ -141,6 +141,28 @@ test.describe('double press', () => {
     ['Rooftops', 'kettles-rooftops-defence-alarmbot', 'touch'],
     ['Courtyard', 'teapots-courtyard-defence-turret', 'mouse'],
   ] as const) {
+    test('take back a waiting arrow once by ' + how, async ({ context }) => {
+      const { coach, players } = await openTabs(context, { seats: 1, big: false })
+      const phone = players[0]!
+      await phone.emulateMedia({ reducedMotion: 'reduce' })
+      await sayIt(coach, 'Watch the corner.')
+      await press(phone, 'Stay here')
+      const ability = phone.getByLabel(/Use an ability/)
+      await ability.selectOption('Drone')
+      await coach.goto('about:blank')
+      await expect(phone.getByText(/The coach left/)).toBeVisible()
+      const { twice } = walk()
+      await twice(phone, 'Lock my arrow', how)
+      await twice(phone, 'Edit my arrow', how)
+      await expect(lock(phone)).toBeEnabled()
+      await expect(ability).toBeEnabled()
+      await expect(ability).toHaveValue('Drone')
+      await expect(button(phone, 'Stay here')).toHaveAttribute('aria-pressed', 'true')
+      await coach.goBack()
+      await expect(phone.getByText(/The coach left/)).toHaveCount(0)
+      await expect(coach.getByText('0 of 5 locked')).toBeVisible()
+    })
+
     test('practise the missed goal once from ' + map + ' by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/?habit=' + habit)
