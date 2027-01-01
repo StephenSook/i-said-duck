@@ -6,9 +6,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SEATS, type LocalShown } from '../local/room.ts'
 import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { coverageAt, finish, isClose, openSeconds, position, timeline } from './model.ts'
+import { coverageAt, finish, position, timeline } from './model.ts'
 import type { buildScene, Projection } from './scene.ts'
 import { about } from '../ui/words.ts'
+import './table.css'
 
 type Props = {
   world: World
@@ -20,9 +21,8 @@ type Props = {
 }
 export const seconds = (value: number) => hundredths(value) + ' s'
 
-function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: LocalShown }) {
+function Labels({ picture, mine, open }: { picture: Projection; mine?: Seat; open: number | null }) {
   const { paths, gap, width, size } = picture
-  const open = openSeconds(shown)
   const left = gap.x > width - 148
   const x = left ? gap.x - 144 : gap.x + 28
   const placed: { x: number; y: number; radius: number }[] = []
@@ -77,7 +77,7 @@ function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; sh
         <text textAnchor="middle" y="5" fill="white" fontSize="14" fontWeight="1000">{mine === seat ? 'You' : seat}</text>
       </g>
     })}
-    {!shown.coachReading && !isClose(shown) && open > 0 && <g fill="#c2321a" pointerEvents="none" data-open={open}>
+    {open !== null && open > 0 && <g fill="#c2321a" pointerEvents="none" data-open={open}>
       <path d={`M${gap.x} ${gap.y}l${left ? -40 : 40} -48v28z`} />
       <rect x={x} y={gap.y - 56} width="116" height="40" rx="12" />
       <text x={x + 58} y={gap.y - 30} fontWeight="1000" fontSize="17" fill="white" textAnchor="middle">Open {seconds(open)}</text>
@@ -94,9 +94,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; angle: number; seat?: Seat } | null>(null)
   const [model, setModel] = useState<ReturnType<typeof buildScene>>()
-  const { start, end } = useMemo(() => timeline(shown), [shown])
-  const open = openSeconds(shown)
-  const close = isClose(shown)
+  const { start, end, open, tracks } = useMemo(() => timeline(shown), [shown])
   const follow = (n: Seat) => select(old => old === n ? undefined : n)
   useEffect(() => {
     if (flat) return
@@ -151,12 +149,12 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
-  const dots = flat ? shown.answers.map(a => ({ ...position(a, at), seat: a.seat })) : []
-  const status = shown.coachReading || close ? spotResult(shown).word : coverageAt(shown, at)
+  const dots = flat ? tracks.map(({ answer, reached }) => ({ ...position(answer, at, reached), seat: answer.seat })) : []
+  const status = open === null && shown.answers.length ? spotResult(shown).word : coverageAt(shown, at)
   return <section className="grid gap-4">
-    {mine && !flat && <p className="font-extrabold">Higher means later. Yellow dots show the same second.</p>}
+    {mine && !flat && tracks.length > 0 && <p className="font-extrabold">Higher means later. Yellow dots show the same second.</p>}
     {flat ? <>
-      <p>3D is unavailable. Follow the dots on the flat map.</p>
+      <p>3D is unavailable.{dots.length > 0 && ' Follow the dots on the flat map.'}</p>
       <div aria-hidden="true">
         <MapView world={world} markers={dots} me={mine} label="" showNames={false}>
           <Spot points={shown.notes.spot} word={status} open={status === 'Open'} />
@@ -168,7 +166,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
           </g>)}
         </MapView>
       </div>
-    </> : <div ref={host} aria-hidden="true" className="relative h-[clamp(330px,42vh,420px)] md:h-[clamp(440px,57vh,580px)] touch-none cursor-grab select-none active:cursor-grabbing"
+    </> : <div ref={host} aria-hidden="true" className="table-stage relative touch-none select-none"
       onPointerDown={e => {
         const n = (e.target as Element).closest('[data-seat]')?.getAttribute('data-seat')
         drag.current = { x: e.clientX, angle, seat: shown.answers.find(a => String(a.seat) === n)?.seat }
@@ -183,7 +181,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
       }}
       onPointerCancel={() => { drag.current = null }}
       onPointerUp={() => { if (drag.current?.seat) follow(drag.current.seat); drag.current = null }}>
-      {picture && <Labels picture={picture} shown={shown} mine={mine} />}
+      {picture && <Labels picture={picture} open={open} mine={mine} />}
     </div>}
     <div className="flex flex-wrap items-center gap-2">
       {!flat && <><button className="button" onClick={() => turn(a => a - 0.35)}>Turn left</button>
@@ -193,15 +191,15 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         <input className="slider min-w-0" type="range" aria-valuetext={seconds(at)} min="0" max={end} step="0.01" value={at} onChange={e => onAt(e.target.valueAsNumber)} />
       </label>
       <b aria-live="polite">{status}</b>
-      <span role="status" className="sr-only">{seat ? `Following seat ${seat}.` : 'Showing all paths.'}</span>
+      {shown.answers.length > 0 && <span role="status" className="sr-only">{seat ? `Following seat ${seat}.` : 'Showing all paths.'}</span>}
     </div>
-    {!shown.coachReading && <p className="text-xl font-extrabold">{close ? spotResult(shown).line : open > 0
+    {shown.answers.length > 0 && !shown.coachReading && <p className="text-xl font-extrabold">{open === null ? spotResult(shown).line : open > 0
       ? `The spot stays open for ${seconds(open)} after the first attacker goes in at ${about(shown.scene)}${seconds(start)}.`
       : `The spot is covered when the first attacker goes in at ${about(shown.scene)}${seconds(start)}.`}</p>}
     <FeelLine shown={shown} />
     <Paths shown={shown} world={world} />
     <table className="w-full text-left text-base [&_td]:px-1 [&_th]:px-1 [&_tbody_th]:py-1">
-      <caption className="sr-only">Tap a path or press 1 to 5 to follow a seat.</caption>
+      {shown.answers.length > 0 && <caption className="sr-only">Tap a path or press 1 to 5 to follow a seat.</caption>}
       <thead><tr><th>Seat</th><th>Leaves</th><th>Ends path</th><th>At spot</th></tr></thead>
       <tbody>{SEATS.map(n => {
         const answer = shown.answers.find(a => a.seat === n)
@@ -217,7 +215,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
           </> : <td colSpan={3}>No answer</td>}
         </tr>
       })}</tbody>
-      {!shown.coachReading && !close && <tfoot><tr><th colSpan={3}>Time open after the first attacker goes in</th><td>{seconds(open)}</td></tr></tfoot>}
+      {open !== null && <tfoot><tr><th colSpan={3}>Time open after the first attacker goes in</th><td>{seconds(open)}</td></tr></tfoot>}
     </table>
   </section>
 }

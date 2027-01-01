@@ -1,0 +1,5 @@
+.table-stage { height: clamp(330px, 42vh, 420px); cursor: grab; }
+.table-stage:active { cursor: grabbing; }
+@media (min-width: 48rem) {
+  .table-stage { height: clamp(440px, 57vh, 580px); }
+}
