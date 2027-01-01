@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { expect, it } from 'vitest'
-import { address, removeSaved, runParts } from './walk_live.ts'
+import { address, onlyKnown, removeSaved, runParts } from './walk_live.ts'
 
 it('takes one HTTPS origin or the exact local test address', () => {
   expect(address(['https://duck.example/'])).toBe('https://duck.example')
@@ -10,6 +10,17 @@ it('takes one HTTPS origin or the exact local test address', () => {
     'http://127.0.0.1:0', 'http://127.0.0.1:4391@duck.example', 'https://user@duck.example',
     'file:///tmp', 'https://duck.example/saved#secret', 'https://duck.example/?room=secret',
   ].map(url => [url])]) expect(address(args)).toBeNull()
+})
+
+it('plays in a made-up room, also when the pages show match files, and skips only what the site spoke of', () => {
+  const known = new Set(['a', 'b'])
+  for (const madeUp of [true, false]) {
+    expect(onlyKnown([{ id: 'a' }, { id: 'b' }], known, madeUp)).toBe(true)
+    expect(() => onlyKnown([], known, madeUp)).toThrow()
+  }
+  // One strange habit is enough to stay out.
+  expect(onlyKnown([{ id: 'a' }, { id: 'x' }], known, false)).toBe(false)
+  expect(() => onlyKnown([{ id: 'a' }, { id: 'x' }], known, true)).toThrow()
 })
 
 it('stops with one on an empty walk and reports every failed part without the browser error', async () => {
