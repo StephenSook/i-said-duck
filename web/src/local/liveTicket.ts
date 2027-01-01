@@ -246,16 +246,20 @@ export function seatKey(roomId: string, invite?: string) {
 }
 
 export function storeSeat(roomId: string, invite: string, token: string) {
-  if (roomKind(roomId) !== 'live' || !code(invite) || !code(token)) return false
+  return saveSeat(roomId, invite, token).saved
+}
+
+export function saveSeat(roomId: string, invite: string, token: string) {
+  if (roomKind(roomId) !== 'live' || !code(invite) || !code(token)) return { saved: false, shared: false }
   const old = player(roomId, invite)
   const row = { invite, token, season: roomSeason(roomId), madeAt: old?.madeAt ?? Date.now(), visit: old?.visit ?? visit }
   // The shared copy needs the original invite. Only this tab can reload the clean address.
-  if (row.visit !== 'unknown') store(slot(seat(roomId, invite), row.visit), row)
+  const shared = row.visit !== 'unknown' && store(slot(seat(roomId, invite), row.visit), row)
   const name = slot(tabSeat(roomId), row.visit, true)
   const tab = keep(name, row)
   if (!tab) keep(name, null)
   expire()
-  return tab
+  return { saved: tab, shared }
 }
 
 /** Bound the wait for headers and for the body. A static host may serve HTML at this path. `onLimit` runs when the server allows no more new rooms for now. */

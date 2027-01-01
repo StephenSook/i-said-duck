@@ -75,11 +75,11 @@ function SeatCode({ fault, onJoin }: { fault: string | null; onJoin: (text: stri
   )
 }
 
-type Status = Pick<LinkState, 'at' | 'held' | 'saved' | 'editWords' | 'editLock'> & { waiting?: boolean; view?: View | null; role?: LinkState['role'] }
+type Status = Pick<LinkState, 'at' | 'held' | 'saved' | 'shared' | 'editWords' | 'editLock'> & { waiting?: boolean; view?: View | null; role?: LinkState['role'] }
 
 export const roomEnded = (at: LinkState['at']) => at === 'no-room' || at === 'refused'
 
-export function lineWords({ at, held, saved, waiting, editLock, view, role }: Status, live: boolean) {
+export function lineWords({ at, held, saved, shared, waiting, editLock, view, role }: Status, live: boolean) {
   const what = editLock ? 'arrow' : view?.phase === 'drawing' ? 'word' : view?.phase === 'guessing' ? 'choice' : 'last step'
   if (!live && at === 'left') return held
     ? `The coach left. Your ${what} is kept here and goes in when the coach is back.`
@@ -88,7 +88,9 @@ export function lineWords({ at, held, saved, waiting, editLock, view, role }: St
     : at === 'no-room' ? 'This room has closed.'
       : at === 'refused' ? 'Could not connect.'
         : at === 'joining' ? 'Joining the room.'
-          : !saved && live && role !== 'coach' ? 'This tab could not save your seat. Keep this page open. Keep the link you came with.'
+          : live && typeof role === 'number' && (shared === false || !saved && !shared)
+            ? 'Keep this page open. If you close it, ask the coach for a new code.'
+          : !saved && live && shared ? 'This tab could not save your seat. Keep this page open. Keep the link you came with.'
           : !saved ? 'Not saved. If this page closes, your seat is gone.'
             : live && waiting && !held ? 'Waiting for the room to answer.' : ''
   if (!held) return status

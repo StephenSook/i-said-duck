@@ -24,6 +24,36 @@ function fullTab() {
   }
 }
 
+test('a player with no storage needs a new code after closing the page', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  })
+  await context.route('**/solo/now', route => route.fulfill({ json: { address: null } }))
+  const token = 'p'.repeat(22)
+  let spent = false
+  await context.routeWebSocket('**/api/rooms/*/socket', socket => {
+    socket.onMessage(data => {
+      if (data === 'ping') return socket.send('pong')
+      const msg = JSON.parse(String(data))
+      if (msg.token === token) { spent = true; return }
+      if (spent) return socket.send(JSON.stringify({ type: 'refused', field: 'seatCode', why: 'This seat is taken.', fix: 'Ask the coach for another code.' }))
+      socket.send(JSON.stringify({ type: 'welcome', role: 1, token }))
+      socket.send(JSON.stringify({ type: 'view', view: { phase: 'waiting-for-coach' } }))
+    })
+  })
+  const link = '/play#' + ticket.roomId + '.' + ticket.seatCodes[0]
+  await page.goto(link)
+  await expect(page.getByText(/coach for a new code/i)).toBeVisible()
+  await expect(page.getByText(/keep the link/i)).toHaveCount(0)
+  await sizes(page)
+  expect(spent).toBe(true)
+  const back = await context.newPage()
+  await page.close()
+  await back.goto(link)
+  await expect(back.getByText(/This seat is taken/)).toBeVisible()
+  await sizes(back)
+})
+
 test('a full tab needs the original link after a reload', async ({ page }) => {
   await page.addInitScript(fullTab)
   await page.route('**/solo/now', route => route.fulfill({ json: { address: null } }))
