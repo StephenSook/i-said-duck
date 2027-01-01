@@ -1,15 +1,24 @@
 // pnpm -s rooms:crowd --site <address>   Plays two full rounds in 20 rooms with six screens each, all at once, with made-up rounds only.
 // It never prints the address, a key or what a room said. It ends every room it opened and deletes it.
-// Any address but this computer also needs --stephen-agreed, because it uses the free limits of the live site.
+// Any address but this computer, also after --beside, needs --stephen-agreed, because it uses the free limits of the live site.
+// --one-at-a-time plays the same rooms one after another, each with its six joins close together, as one team would.
+// --beside <address> also fetches the start page of another site once a second, to tell this computer's network from ours.
 import type { ClientMsg, Draft, Goal, PublicScene, RoomCreated, Seat, ServerMsg, SessionCreated, View } from '@duck/contracts'
 import { MADE_UP } from '../server/src/rounds.ts'
 import { REASON, SEATS, audit, freeShare, mark, name, type Heard, type Listener, type Played, type Role, type Sent, type Spent } from './crowd_audit.ts'
+import { Attempt, lookBeside, tellFailed, type Failed } from './join_watch.ts'
 import { madeUpOnly } from './made_up_only.ts'
 import { address } from './walk_live.ts'
 
 const ROOMS = 20
 /** Players draw at different moments. The first round takes longer, so its reveal falls inside the flood. */
 const DRAWING_MS = [7000, 3000]
+/** One room at a time has no crowd to spread out, so its players draw sooner and 20 rooms still end in a few minutes. */
+const ALONE_MS = [1500, 800]
+/** One team: the players scan their codes one after another, this far apart. */
+const SCAN_MS = 50
+/** Our own page hangs up after this long without an answer and tries again. */
+const PAGE_WAITS = 5000
 const FLOOD = { room: 4, seat: 1 as Seat, messages: 200, ms: 10_000 }
 /** Who loses the line, when, and in which round. Each comes back with its own key, as our pages do. */
 const DROPS: { room: number; round: number; who: Role; when: 'before the lock' | 'during the lock' | 'before the reveal' }[] = [
@@ -21,21 +30,28 @@ const PATIENCE = 15_000
 /** The room says this when it has closed for good. */
 const GONE = 4004
 const LONGEST = 180_000
+const LONGEST_ALONE = 420_000
 
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 /** Only these fixed words are printed. */
 class Fault extends Error {}
 class NotMadeUp extends Error {}
 
-export function options(args: string[]): { site: string } | 'address' | 'agreement' {
-  const rest = args.filter((a) => a !== '--' && a !== '--stephen-agreed')
+export type Options = { site: string; oneByOne?: boolean; beside?: string }
+export function options(args: string[]): Options | 'address' | 'agreement' {
+  const rest = args.filter((a) => a !== '--' && a !== '--stephen-agreed' && a !== '--one-at-a-time')
+  const at = rest.indexOf('--beside')
+  const beside = at < 0 ? undefined : address(rest.splice(at, 2).slice(1))
   const site = rest[0] === '--site' ? address(rest.slice(1)) : null
-  if (!site) return 'address'
-  return site.startsWith('http://127.0.0.1:') || args.includes('--stephen-agreed') ? { site } : 'agreement'
+  if (!site || beside === null) return 'address'
+  const here = [site, beside].every((one) => !one || one.startsWith('http://127.0.0.1:'))
+  if (!here && !args.includes('--stephen-agreed')) return 'agreement'
+  return { site, ...(args.includes('--one-at-a-time') && { oneByOne: true }), ...(beside && { beside }) }
 }
 
 const spent: Spent = { http: 0, rooms: 0, upgrades: 0, messages: 0, saves: 0, roomSeconds: 0 }
-const joins = { asked: 0, failed: 0, lost: 0 }
+const joins = { asked: 0, lost: 0, opening: 0, mostAtOnce: 0, took: [] as number[], failed: [] as Failed[] }
+let alone = false
 let stopped = false
 
 class Screen implements Listener {
@@ -49,10 +65,13 @@ class Screen implements Listener {
 
   get open() { return this.ws?.readyState === WebSocket.OPEN }
 
-  private async once(): Promise<boolean> {
+  /** Why this try failed, or null when the screen is in. */
+  private async once(): Promise<ReturnType<Attempt['failure']> | null> {
     joins.asked++
+    joins.mostAtOnce = Math.max(joins.mostAtOnce, ++joins.opening)
     spent.upgrades++
-    const ws = new WebSocket(`${this.room.site.replace(/^http/, 'ws')}/api/rooms/${this.room.made.roomId}/socket`)
+    const line = new Attempt(`${this.room.site.replace(/^http/, 'ws')}/api/rooms/${this.room.made.roomId}/socket`)
+    const { ws } = line
     this.ws = ws
     this.meant = false
     let views = 0
@@ -63,6 +82,7 @@ class Screen implements Listener {
       if (!this.room.removing) this.heard.push({ at, reveals: this.room.reveals, text })
       try {
         const msg = JSON.parse(text) as ServerMsg
+        if (!views) line.heard(msg)
         if (msg.type === 'welcome') { this.token = msg.token; this.room.keys.set(msg.token, [this.role]) }
         if (msg.type === 'view') { this.view = msg.view; views++ }
       } catch { /* the audit reports it */ }
@@ -72,16 +92,26 @@ class Screen implements Listener {
     ws.onclose = (e) => { if (ws === this.ws && !this.meant && views && e.code !== GONE) joins.lost++; this.wake() }
     ws.onerror = () => this.wake()
     const until = performance.now() + 10_000
-    while (!views && performance.now() < until && ws.readyState < WebSocket.CLOSING) await this.news()
-    if (views) return true
-    joins.failed++
+    while (!views && performance.now() < until && !line.over) await this.news()
+    joins.opening--
+    if (views) { joins.took.push(performance.now() - line.start); return null }
+    for (let i = 0; i < 4 && ws.readyState === WebSocket.CLOSING; i++) await this.news() // the code comes with the end of the line
+    const why = line.failure()
     this.hangUp()
-    return false
+    return why
   }
   async join() {
+    const start = performance.now()
+    const tries: Failed[] = []
     for (let i = 0; i < 3; i++) {
       if (i) await pause(1000 * i)
-      if (await this.once()) return
+      const why = await this.once()
+      if (!why) {
+        for (const one of tries) one.inAfter = performance.now() - start
+        return
+      }
+      tries.push({ ...why, who: `${name(this.room.n)}, ${this.role === 'coach' ? 'coach' : `seat ${this.role}`}`, during: this.room.during, attempt: i + 1, inAfter: null })
+      joins.failed.push(tries.at(-1)!)
     }
     throw new Fault('a screen could not join')
   }
@@ -115,6 +145,8 @@ class Screen implements Listener {
 
 class Room implements Played {
   reveals = 0
+  /** What this room is doing, for the list of failed joins. */
+  during = 'the first join'
   readonly keys = new Map<string, Role[]>()
   readonly rounds: Sent[] = []
   readonly screens: Screen[]
@@ -144,6 +176,7 @@ class Room implements Played {
 
   async write(round: number) {
     const roundId = `round-${round}`
+    this.during = `round ${round}`
     if (round === 1) await this.coach.until((v) => v.phase === 'writing', 'the coach could not pick a habit', { type: 'pick', habitId: MADE_UP.habits[0]!.id })
     else await this.coach.until((v) => v.phase === 'writing' && v.roundId === roundId, 'the next round did not open', { type: 'next', roundId: `round-${round - 1}` })
     this.onlyMadeUp()
@@ -166,7 +199,7 @@ class Room implements Played {
       const flooder = this.n === FLOOD.room && seat === FLOOD.seat
       await phone.until((v) => v.phase === 'drawing' && v.round.id === roundId, 'a player did not get the words')
       if (flooder && flooding.over) { await flooding.over; await pause(2000) } // the room lets five messages a second through again
-      else if (!flooder) await pause(DRAWING_MS[round - 1]! * (((this.n * 7 + i * 5) % 16) / 16))
+      else if (!flooder) await pause((alone ? ALONE_MS : DRAWING_MS)[round - 1]! * (((this.n * 7 + i * 5) % 16) / 16))
       if (this.drop(seat, round, 'before the lock')) { phone.hangUp(); await pause(1500) }
       const draft = this.arrow(seat, round)
       this.rounds[round - 1]!.drafts[seat] = draft
@@ -211,6 +244,7 @@ class Room implements Played {
     const away = this.players.filter((p) => this.drop(p.role, round, 'before the reveal'))
     for (const phone of away) phone.hangUp()
     this.reveals++
+    this.during = `the reveal of round ${round}`
     const asked = performance.now()
     const shown = (v: View) => v.phase === 'revealed' && v.now.id === roundId
     await Promise.all(this.screens.map(async (screen) => {
@@ -228,6 +262,7 @@ class Room implements Played {
   /** Plays the coach to the end of whatever is left, then saves the room and deletes it, which is the only way to close one early. */
   async remove(): Promise<boolean> {
     this.removing = true
+    this.during = 'clearing up'
     try {
       const end = performance.now() + 60_000
       const { coach } = this
@@ -289,7 +324,8 @@ async function open(site: string, n: number): Promise<Room> {
   return new Room(site, n, await reply.json() as RoomCreated)
 }
 
-async function main(site: string, say: (line: string) => void): Promise<number> {
+async function main({ site, oneByOne = false, beside }: Options, say: (line: string) => void): Promise<number> {
+  alone = oneByOne
   spent.http++
   const madeUp = await madeUpOnly(site).catch(() => null)
   if (!madeUp) { say(madeUp === null ? 'Refused to start: the site did not say which rounds it gives.' : 'Refused to start: match files are on for everyone.'); return 1 }
@@ -298,8 +334,8 @@ async function main(site: string, say: (line: string) => void): Promise<number> 
   let missing = 0
   let other = false
   // Everybody does each step at once, and a room that fails leaves the others alone.
-  const all = async (work: (room: Room) => Promise<void>) => {
-    await Promise.all(rooms.filter((r) => !r.fault).map(async (room) => {
+  const all = async (work: (room: Room) => Promise<void>, which = rooms) => {
+    await Promise.all(which.filter((r) => !r.fault).map(async (room) => {
       try { await work(room) } catch (e) {
         if (e instanceof NotMadeUp) { other = true; stopped = true }
         room.fault = e instanceof Fault ? e.message : e instanceof NotMadeUp ? 'plays something that is not made up' : 'broke in a way this test does not know'
@@ -309,17 +345,36 @@ async function main(site: string, say: (line: string) => void): Promise<number> 
   const enter = async (room: Room) => {
     await room.coach.join()
     room.onlyMadeUp()
-    await Promise.all(room.players.map((p) => p.join()))
+    await Promise.all(room.players.map(async (p, i) => { if (alone) await pause(i * SCAN_MS); await p.join() }))
   }
-  const cap = setTimeout(() => { stopped = true }, LONGEST)
+  const gone = new Map<Room, boolean>()
+  /** One room from its first join to its delete, before the next one opens. */
+  const wholeRoom = async (n: number) => {
+    const room = await open(site, n).catch(() => null)
+    if (!room) { missing++; return }
+    rooms.push(room)
+    const flooding: { over: Promise<void> | null } = { over: null }
+    await all(async () => {
+      await enter(room)
+      for (const round of [1, 2]) { await room.write(round); await room.draw(round, flooding); await room.reveal(round) }
+      await room.finish()
+    }, [room])
+    await flooding.over
+    if (!other) gone.set(room, await room.remove())
+  }
+  const besides = lookBeside([{ label: 'a plain file of this site', url: `${site}/duck.svg` }, ...(beside ? [{ label: 'the other site', url: `${beside}/` }] : [])])
+  const cap = setTimeout(() => { stopped = true }, alone ? LONGEST_ALONE : LONGEST)
   const interrupt = () => { stopped = true }
   process.on('SIGINT', interrupt)
   let duringFlood = 0
   try {
     // One room first. If it is not made up, no other room is opened.
-    rooms.push(await open(site, 1).catch(() => { throw new Fault('the first room did not open') }))
-    await all(enter)
-    if (!stopped && !rooms[0]!.fault) {
+    if (alone) for (let n = 1; n <= ROOMS && !stopped; n++) await wholeRoom(n)
+    else {
+      rooms.push(await open(site, 1).catch(() => { throw new Fault('the first room did not open') }))
+      await all(enter)
+    }
+    if (!alone && !stopped && !rooms[0]!.fault) {
       const more = await Promise.allSettled(Array.from({ length: ROOMS - 1 }, (_, i) => open(site, i + 2)))
       for (const one of more) if (one.status === 'fulfilled') rooms.push(one.value); else missing++
       await all((room) => (room.n === 1 ? Promise.resolve() : enter(room)))
@@ -338,10 +393,11 @@ async function main(site: string, say: (line: string) => void): Promise<number> 
     stopped = true
   }
   const took = performance.now() - start
+  const network = besides() // asks nothing new from here on, and nobody waits for it until the rooms are gone
   const done = rooms.filter((r) => !r.fault)
-  const gone = other ? [] : await Promise.all(rooms.map((room) => room.remove()))
+  if (!other) await Promise.all(rooms.filter((room) => !gone.has(room)).map(async (room) => { gone.set(room, await room.remove()) }))
   if (other) for (const room of rooms) for (const screen of room.screens) screen.hangUp()
-  const left = rooms.length - gone.filter(Boolean).length
+  const left = rooms.length - [...gone.values()].filter(Boolean).length
   clearTimeout(cap)
   process.off('SIGINT', interrupt)
 
@@ -356,14 +412,20 @@ async function main(site: string, say: (line: string) => void): Promise<number> 
   for (const room of rooms) if (room.fault) say(`${name(room.n)} stopped: ${room.fault}.`)
   for (const fault of faults) say(`${fault}.`)
   say(`Rooms that finished two rounds: ${done.length} of ${ROOMS}, in ${(took / 1000).toFixed(0)} seconds.`)
-  say(`Slowest reveal: ${ms(waits.at(-1))}. Half took ${ms(waits[Math.floor(waits.length / 2)])} or less. ${waits.length} measured, all ${done.length} rooms at the same moment.`)
-  say(`Failed joins: ${joins.failed} of ${joins.asked}, with ${DROPS.length} planned drops. Other lines lost: ${joins.lost}. Rooms that did not open: ${missing}.`)
+  say(`Slowest reveal: ${ms(waits.at(-1))}. Half took ${ms(waits[Math.floor(waits.length / 2)])} or less. ${waits.length} measured, ${alone ? 'one room at a time' : `all ${done.length} rooms at the same moment`}.`)
+  say(`Failed joins: ${joins.failed.length} of ${joins.asked}, with ${DROPS.length} planned drops. Other lines lost: ${joins.lost}. Rooms that did not open: ${missing}.`)
+  for (const line of tellFailed(joins.failed)) say(line)
+  const worked = joins.took.sort((a, b) => a - b)
+  say(`Joins that worked: half took ${ms(worked[Math.floor(worked.length / 2)])} or less, the slowest ${ms(worked.at(-1))}. ${worked.filter((t) => t > PAGE_WAITS).length} took over ${PAGE_WAITS / 1000} s, when our page would hang up and try again. At most ${joins.mostAtOnce} were opening at once.`)
+  const { seen, stalled } = await network
+  for (const one of seen) say(`Meanwhile, ${one.label}, once a second on a new connection: ${one.failed} of ${one.asked} failed${one.why.length ? ` (${one.why.join(', ')})` : ''}, slowest ${ms(one.slowest)}.`)
+  say(`The longest this script itself stood still: ${ms(stalled)}.`)
   say(`Refused messages: ${refused}, of which ${byFlood} to the player who sent too many.`)
-  say(`That player sent ${flood.sent} in ${FLOOD.ms / 1000} seconds: ${flood.answered} were answered, ${flood.warned} were told to wait, and ${flood.sent - flood.answered - flood.warned} got no answer. ${duringFlood} rooms showed round 1 before it ended.`)
+  say(`That player sent ${flood.sent} in ${FLOOD.ms / 1000} seconds: ${flood.answered} were answered, ${flood.warned} were told to wait, and ${flood.sent - flood.answered - flood.warned} got no answer.${alone ? '' : ` ${duringFlood} rooms showed round 1 before it ended.`}`)
   say('Most it can have used of one free day:')
   for (const { label, used, limit, percent } of freeShare(spent)) say(`  ${percent}% of ${label} (${used} of ${limit})`)
   say(left ? `Not cleaned up: ${left} rooms. Each empties itself a day after it opened.` : `Cleaned up: all ${rooms.length} rooms are gone.`)
-  const good = done.length === ROOMS && !faults.length && !joins.failed && !joins.lost && refused === byFlood && !left && flood.sent === FLOOD.messages && flood.warned > 0 && duringFlood === ROOMS
+  const good = done.length === ROOMS && !faults.length && !joins.failed.length && !joins.lost && refused === byFlood && !left && flood.sent === FLOOD.messages && flood.warned > 0 && (alone || duringFlood === ROOMS)
   say(good ? 'room crowd ok' : 'room crowd failed')
   return good ? 0 : 1
 }
@@ -371,10 +433,10 @@ async function main(site: string, say: (line: string) => void): Promise<number> 
 if (import.meta.main) {
   const asked = options(process.argv.slice(2))
   if (typeof asked === 'string') {
-    console.log(asked === 'address' ? 'Refused to start: give one address after --site.' : 'Refused to start: this is not a server on this computer. Ask Stephen first, then add --stephen-agreed.')
+    console.log(asked === 'address' ? 'Refused to start: give one address after --site.' : 'Refused to start: an address is not on this computer. Ask Stephen first, then add --stephen-agreed.')
     process.exitCode = 1
   } else {
-    try { process.exitCode = await main(asked.site, console.log) } catch { console.log('room crowd failed'); process.exitCode = 1 }
+    try { process.exitCode = await main(asked, console.log) } catch { console.log('room crowd failed'); process.exitCode = 1 }
     await pause(300) // Node on Windows can crash when it leaves while lines are closing
     process.exit()
   }

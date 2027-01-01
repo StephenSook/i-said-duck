@@ -141,6 +141,24 @@ it('keeps the last view on all three routes when a live room closes', () => {
   }
 })
 
+it('shows made-up table answers for either wording and gives a habit priority over the example', () => {
+  const table = (query: string) => renderToStaticMarkup(<MemoryRouter initialEntries={['/table?' + query]}><Practice /></MemoryRouter>)
+  const first = table('example')
+  expect(first.includes('Example. Made-up answers.')).toBe(true)
+  expect(first).toContain('Somebody clear the alarm box')
+  expect(first).toContain('The spot stays open for 10 s')
+  expect(first).toContain('Seat 2 leaves at 0 seconds and reaches Top stairs')
+  expect(first).not.toContain('<select')
+  expect(table('example=bad&extra=1')).toContain('Somebody clear the alarm box')
+  const again = table('example=again')
+  expect(again).toContain('Seat 2, clear the alarm box')
+  expect(again).toContain('The spot is covered when the first attacker goes in')
+  expect(again).toContain('Seat 2 leaves at 0 seconds and reaches The corner')
+  const habit = 'habit=' + madeUp.scenes[0]!.habitId
+  expect(table('example&' + habit)).toBe(table(habit))
+  expect(table('habit=missing&example')).toContain('No 3D round for this habit.')
+})
+
 it('restores table choices and flags an unknown destination without filling a seat', () => {
   const slot = 'duck-table-' + madeUp.scenes[0]!.scene.id
   keep(slot, { place1: 'The corner', leave1: '3', place2: 'Stay here', place3: 'Missing', madeUp: true })

@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router'
 import { HowCounted } from '../habits/HowCounted.tsx'
 import { Page, OwnPage, useScore } from '../habits/Page.tsx'
-import { ourHabits } from '../habits/own.ts'
+import { ourChoices } from '../habits/own.ts'
 import { Waiting } from '../habits/Waiting.tsx'
 import { useHabits } from '../habits/useHabits.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -25,8 +25,7 @@ export function Habits() {
     const next = us ? new URLSearchParams(own) : new URLSearchParams(query)
     next.delete('sheet')
     if (us && show && ready) {
-      const list = ourHabits(ready, own.own)
-      const h = list.find(item => item.id === query.get('habit')) ?? list[0]
+      const { current: h } = ourChoices(ready, own.own, query.get('habit'))
       if (h) {
         const side = h.side === 'attack' ? 'defence' : 'attack'
         const others = ready.habits.filter(item => item.map === h.map && item.team !== h.team)

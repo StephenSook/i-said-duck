@@ -20,6 +20,7 @@ import build_all
 import clips
 import load
 import mark_known
+import questions
 import scenes
 import stale
 
@@ -365,6 +366,13 @@ def select(data, rules, left):
         notes = old_notes(kept, own, data["tried"].get("faced", []))
     doc = {"tried": tried, "abilities": info, "oldNotes": notes}
     if depth:
+        picks = depth.get("picks", {})
+        if "calls" in picks:
+            keys = ("team", "map", "side", "ability")
+            visible = {tuple(t[k] for k in keys) for t in tried}
+            calls = approved_events(picks["calls"], rules, left)
+            shown = [c for c in calls if tuple(c[k] for k in keys) in visible]
+            spots["picks"] = picks | questions.score(shown)
         doc["depth"] = {
             **depth,
             "stale": stale.follow(kept),
