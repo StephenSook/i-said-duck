@@ -1,5 +1,5 @@
 import type { Habit, HabitAnswer } from '@duck/contracts'
-import type { Call, Common, Follow, Picks, Stand } from './depth.ts'
+import type { Call, Common, Follow, Score, Stand } from './depth.ts'
 import { fits } from './count.ts'
 import { distance, middle } from './cluster.ts'
 import { cameTrue, confidence, groups } from './picks.ts'
@@ -94,10 +94,20 @@ export function NoteAge({ data, habit }: Props) {
 }
 
 // One or two cases, or one in ten, is no win for either of them.
-function pickResult({ ours, plain, tried }: Picks) {
+function pickResult({ ours, plain, tried }: Score) {
   if (ours === plain) return 'They tied.'
   if (Math.abs(ours - plain) <= Math.max(2, tried / 10)) return 'About even. A gap this small can be chance.'
   return ours < plain ? 'The plain guess did better.' : 'Our pick did better.'
+}
+
+function PickScore({ score, title }: { score: Score; title?: string }) {
+  if (!score.tried) return null
+  return <div className="grid gap-1">
+    {title && <span>{title}</span>}
+    <b>{pickResult(score)}</b>
+    <span>Our pick got {score.ours} of {score.tried}, {span(score)}.</span>
+    <span>The plain guess got {score.plain} of {score.tried}, {span(score)}.</span>
+  </div>
 }
 
 type Evidence = Pick<HabitData, 'madeUp' | 'depth' | 'habits' | 'worlds'>
@@ -153,11 +163,8 @@ export function SeasonEvidence({ data }: { data: Evidence }) {
       {!!picks.calls?.length && <TrackRecord calls={picks.calls} data={data} />}
       <p>We picked one spot per team, map and side. The plain guess took the busiest spot for that device across all teams.</p>
       <p>Both picks used only early matches. A spot counted if the team used it in at least 4 in 10 later rounds.</p>
-      {picks.tried > 0 && <div className="grid gap-1">
-        <b>{pickResult(picks)}</b>
-        <span>Our pick got {picks.ours} of {picks.tried}, {span(picks)}.</span>
-        <span>The plain guess got {picks.plain} of {picks.tried}, {span(picks)}.</span>
-      </div>}
+      {picks.season && <PickScore score={picks.season} title="Every team we counted" />}
+      <PickScore score={picks} title={picks.season && 'Only the teams in this list'} />
       <p>Too few rounds in {many(picks.short, 'case')}.{picks.empty > 0 && ` No early spot in ${many(picks.empty, 'case')}.`}</p>
     </details>}
     {!!rows?.length && <>

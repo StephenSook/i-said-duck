@@ -65,6 +65,7 @@ These checks never change the list of habits.
 3. For the same device, the plain guess takes the busiest spot across all teams in those early rounds. Count each round once. The first use breaks a tie.
 4. Test both spots in the same later rounds, with the same agent and time limit. Require 10 rounds. Never replace a pick for lack of later rounds. Count short cases separately from teams with enough rounds but no early use.
 5. Give each guess one point if the team used its spot in at least 4 rounds per 10. This tests repeated use. A shared spot can score too. Show the dates of the rounds scored.
+6. The list on the page names approved teams only. If ten or more calls are left out of it, the page also shows the score of every team we counted.
 
 ## Setups that come late in a round
 

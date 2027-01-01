@@ -378,6 +378,10 @@ def select(data, rules, left):
                 left["oneUse"] += len(shown) - len(several)
                 shown = several
             spots["picks"] = picks | questions.score(shown)
+            # The list names approved teams only. Its score must not stand in for the whole season.
+            # With a few calls left out, the difference would give their results away.
+            if len(picks["calls"]) - len(shown) >= 10:
+                spots["picks"]["season"] = {k: picks[k] for k in ("ours", "plain", "tried", "from", "to")}
         doc["depth"] = {
             **depth,
             "stale": stale.follow(kept),
