@@ -8,6 +8,7 @@ from scipy.spatial import cKDTree
 
 import habits as rule
 import load
+import next_spots
 import stats
 
 
@@ -124,20 +125,26 @@ def _choose(t, team, before, eligible, ranges):
         others = np.flatnonzero(pool & (t.team != team))
         played = Counter(t.team[others])
         seen = Counter(t.team[rule._hit_rows(t, casts, near, others)])
-        h = len(rule._hit_rows(t, casts, near, early))
+        hits = rule._hit_rows(t, casts, near, early)
+        h = len(hits)
         peers = tuple(sorted((seen[k], n) for k, n in played.items()))
         key = h, len(early), peers
         if key not in ranges:
             ranges[key] = stats.shrink_range(h, len(early), [a for a, _ in peers], [b for _, b in peers])[0]
         strong = bool(others.size and rule.strong(h, len(early), seen.total(), len(others)))
-        choices.append((not strong, -ranges[key], -len(early), device, spot, limit, pool))
+        choices.append((not strong, -ranges[key], -len(early), device, spot, limit, pool, early, hits))
     if not choices:
-        return {"empty": True} if enough and not short else {}
-    _, _, _, device, spot, limit, pool = min(choices)
-    return {"pick": (device, spot, _popular(t.casts[device], pool)), "limit": limit}
+        return ({"empty": True} if enough and not short else {}), None
+    _, negative_low, _, device, spot, limit, pool, early, hits = min(choices)
+    return {
+        "pick": (device, spot, _popular(t.casts[device], pool)),
+        "limit": limit,
+        "low": -negative_low,
+        "early": rule._count(t, hits, early).out(),
+    }, early
 
 
-def picks(t):
+def picks(t, *, include_events=False):
     """One shared cut per team, map and side. Never replace a pick after opening later matches."""
     out, ranges = {}, {}
     for board in set(t.map):
@@ -151,7 +158,7 @@ def picks(t):
         )
         eligible = {a: t.mark(t.with_agent(board, a)) for a in set(load.AGENT_OF.values())}
         for team, cut in cuts.items():
-            row = _choose(t, team, early & (t.start < cut), eligible, ranges)
+            row, mine = _choose(t, team, early & (t.start < cut), eligible, ranges)
             out[team, board] = row
             if "pick" not in row:
                 continue
@@ -165,23 +172,41 @@ def picks(t):
             if len(later) < rule.MIN_LATER_ROUNDS:
                 continue
             casts = t.casts[device]
-            for label, centre in (("ours", spot), ("plain", plain)):
-                near = rule._near(casts, *centre, rule.RADIUS)
-                row[label] = len(rule._hit_rows(t, casts, near, later))
-            dates = [t.day[i] for i in later]
-            row.update({"rounds": len(later), "from": str(min(dates)), "to": str(max(dates))})
+            ours = rule._hit_rows(t, casts, rule._near(casts, *spot, rule.RADIUS), later)
+            count = rule._count(t, ours, later).out()
+            row["plain"] = len(rule._hit_rows(t, casts, rule._near(casts, *plain, rule.RADIUS), later))
+            row["ours"] = len(ours)
+            row.update({k: count[k] for k in ("rounds", "from", "to")})
+            row["call"] = {
+                "team": t.rounds["team_then"][int(mine[t.start[mine].argmax()])],
+                "map": board,
+                "side": t.side,
+                "ability": device,
+                "at": next_spots.point(spot),
+                "low": row["low"],
+                "early": row["early"],
+                "later": count,
+                "plain": row["plain"],
+            }
+            if include_events:
+                row["call"]["events"] = next_spots.events(t, np.concatenate((mine, later)))
     return out
+
+
+def score(calls):
+    return {
+        "calls": calls,
+        "ours": sum(5 * c["later"]["hits"] >= 2 * c["later"]["rounds"] for c in calls),
+        "plain": sum(5 * c["plain"] >= 2 * c["later"]["rounds"] for c in calls),
+        "tried": len(calls),
+        "from": min((c["later"]["from"] for c in calls), default=""),
+        "to": max((c["later"]["to"] for c in calls), default=""),
+    }
 
 
 def summary(rows):
     rows = list(rows)
-    scored = [r for r in rows if "rounds" in r]
+    calls = [r["call"] for r in rows if "call" in r]
+    calls.sort(key=lambda c: (-c["low"], c["team"], c["map"], c["side"]))
     empty = sum("empty" in r for r in rows)
-    return {
-        **{key: sum(5 * r[key] >= 2 * r["rounds"] for r in scored) for key in ("ours", "plain")},
-        "tried": len(scored),
-        "short": len(rows) - len(scored) - empty,
-        "empty": empty,
-        "from": min((r["from"] for r in scored), default=""),
-        "to": max((r["to"] for r in scored), default=""),
-    }
+    return score(calls) | {"short": len(rows) - len(calls) - empty, "empty": empty}

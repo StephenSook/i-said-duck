@@ -108,9 +108,22 @@ function checkHabits(data: HabitData) {
       check(!spot || (inWorld(spot.at, worlds[habit.map]!) && spot.hits <= habit[part].rounds - habit[part].hits))
     }
   }
-  const { common = [], newSpots = [], stands = [], standTries } = data.depth ?? {}
+  const { common = [], newSpots = [], stands = [], standTries, picks } = data.depth ?? {}
+  const calls = picks?.calls ?? []
+  check(distinct(calls.map(c => JSON.stringify([c.team, c.map, c.side]))))
+  if (calls.length) {
+    const devices = new Set(abilities.filter(a => a.kind === 'device' && a.recorded).map(a => a.ability))
+    const key = (c: typeof calls[number] | typeof tried[number]) => JSON.stringify([c.team, c.map, c.side, c.ability])
+    const used = new Map(tried.map(t => [key(t), t.used]))
+    for (const c of calls) {
+      const all = used.get(key(c))
+      check(all && devices.has(c.ability) && c.early.hits + Math.max(c.later.hits, c.plain) <= all.hits &&
+        c.early.rounds + c.later.rounds <= all.rounds && c.early.series + c.later.series <= all.series &&
+        c.early.from >= all.from && c.later.to <= all.to)
+    }
+  }
   const counted = (c: { team: string; map: string; side: string }) => tried.filter(t => t.team === c.team && t.map === c.map && t.side === c.side)
-  for (const c of [...common, ...newSpots, ...stands]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+  for (const c of [...common, ...newSpots, ...stands, ...calls]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
   check(distinct(stands.map(s => JSON.stringify([s.team, s.map, s.side, s.ability]))))
   check((data.depth?.stands === undefined) === (standTries === undefined))
   if (standTries) {

@@ -70,6 +70,12 @@ def busiest(events, rows):
     return spot
 
 
+def _period(s, rows, hits):
+    matches = {i[:2] for i in rows}
+    days = [str(s.starts[m].date()) for m in matches]
+    return {"hits": hits, "rounds": len(rows), "series": len(matches), "from": min(days), "to": max(days)}
+
+
 def picks(s, side, devices):
     cuts = {}
     for key, rows in s.played.items():
@@ -108,16 +114,16 @@ def picks(s, side, devices):
             low = interval(hits, len(mine), histogram(peers, first))[0]
             shared = sum(i in first for i, _ in peers)
             strong = bool(peers and 5 * hits >= 2 * len(mine) and hits * len(peers) >= 2 * shared * len(mine))
-            choices.append((not strong, -low, -len(mine), device, spot, limit, kept))
+            choices.append((not strong, -low, -len(mine), device, spot, limit, kept, mine, hits))
         if not choices:
             if short:
                 result.clear()
             continue
-        _, _, _, device, spot, limit, kept = min(choices)
+        _, neg_low, _, device, spot, limit, kept, mine, hits = min(choices)
         events = s.ordered[board, side, device]
         common = busiest(events, kept)
         result.clear()
-        result.update(pick=(device, spot, common), limit=limit)
+        result.update(pick=(device, spot, common), limit=limit, low=-neg_low, early=_period(s, mine, hits))
         late = {
             i
             for i, t in s.roster[board, side, devices[device]].items()
@@ -130,18 +136,33 @@ def picks(s, side, devices):
                 result[label] = len(
                     {i for i, _, x in events if i in late and dist(x, center) <= 3.0000000001}
                 )
+            latest = max(mine, key=lambda i: s.starts[i[:2]])
+            result["call"] = {
+                "team": s.names[latest[:-1], team].strip(),
+                "map": board,
+                "side": "attack" if side == "attacker" else "defence",
+                "ability": device,
+                "at": {"x": round(spot[0]), "y": round(spot[1])},
+                "low": -neg_low,
+                "early": result["early"],
+                "later": _period(s, late, result["ours"]),
+                "plain": result["plain"],
+            }
     return out
 
 
 def summary(rows):
     result = {"ours": 0, "plain": 0, "short": 0, "tried": 0, "empty": 0}
     days = []
+    calls = []
     for row in rows:
         if "rounds" not in row:
             result["empty" if row.get("empty") else "short"] += 1
             continue
         result["tried"] += 1
+        calls.append(row["call"])
         days.extend([row["from"], row["to"]])
         for label in ("ours", "plain"):
             result[label] += row[label] / row["rounds"] >= 0.4
+    result["calls"] = sorted(calls, key=lambda c: (-c["low"], c["team"], c["map"], c["side"]))
     return result | {"from": min(days, default=""), "to": max(days, default="")}

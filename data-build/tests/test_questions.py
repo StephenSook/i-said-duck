@@ -8,6 +8,7 @@ import pytest
 import habits
 import made_up
 import questions
+import stats
 import weapons
 from second import compare
 from second.count import Season
@@ -47,9 +48,27 @@ def test_later_casts_cannot_move_either_pick():
     after = both(s)
     assert {k: v["pick"] for k, v in before.items()} == {k: v["pick"] for k, v in after.items()}
     assert (after[key]["ours"], after[key]["plain"]) == (0, 8)
-    assert questions.summary(after.values()) == dict(
+    score = questions.summary(reversed(after.values()))
+    calls = score.pop("calls")
+    assert score == dict(
         ours=1, plain=2, tried=2, short=0, empty=0, **{"from": "2031-03-05", "to": "2031-03-05"}
     )
+    frozen = [{k: v for k, v in c.items() if k not in ("later", "plain")} for c in calls]
+    original = questions.summary(before.values())["calls"]
+    assert frozen == [{k: v for k, v in c.items() if k not in ("later", "plain")} for c in original]
+    assert len(calls) == 2
+    cups = next(c for c in calls if c["team"] == "Cups")
+    assert cups == {
+        "team": "Cups",
+        "map": "yard",
+        "side": "defence",
+        "ability": "turret",
+        "at": {"x": 10, "y": 10},
+        "low": stats.shrink_range(32, 48, [0], [48])[0],
+        "early": {"hits": 32, "rounds": 48, "series": 4, "from": "2031-03-01", "to": "2031-03-04"},
+        "later": {"hits": 0, "rounds": 12, "series": 1, "from": "2031-03-05", "to": "2031-03-05"},
+        "plain": 8,
+    }
     # A late change of lineup must not promote the runner-up.
     for p in s.rows["player_round"]:
         if p["series_id"] == s.rows["series"][-1]["series_id"] and p["agent"] == "killjoy":
@@ -57,6 +76,7 @@ def test_later_casts_cannot_move_either_pick():
     short = both(s)
     assert short[key]["pick"] == before[key]["pick"]
     assert questions.summary(short.values())["short"] == 2
+    assert questions.summary(short.values())["calls"] == []
 
 
 def test_watch_counts_misses_but_skips_short_rounds_and_another_map():

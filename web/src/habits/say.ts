@@ -80,7 +80,7 @@ export const KIND: Record<Kind | 'weapon', string> = {
 }
 
 /** The nearest named place, as it reads inside a sentence: "near the corner". */
-export function near(at: { x: number; y: number }, map: string, data: HabitData): string {
+export function near(at: { x: number; y: number }, map: string, data: Pick<HabitData, 'worlds'>): string {
   const places = data.worlds[map]?.places ?? []
   return places.length ? places.reduce((a, b) => (distance(b.at, at) < distance(a.at, at) ? b : a)).name.replace(/^The /, 'the ') : ''
 }
