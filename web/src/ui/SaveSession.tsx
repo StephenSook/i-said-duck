@@ -11,6 +11,7 @@ const deletes = new Map<string, 'gone' | 'failed'>()
 const boxes = new Set<() => void>()
 const watchBoxes = (tell: () => void) => { boxes.add(tell); return () => { boxes.delete(tell) } }
 function deleted(roomId: string, how: 'gone' | 'failed' | null) {
+  if (deletes.get(roomId) === 'gone') return // a second try that fails later cannot bring the session back
   if (how) deletes.set(roomId, how)
   else deletes.delete(roomId)
   for (const tell of boxes) tell()
@@ -154,6 +155,7 @@ export function SaveSession({ roomId, coachKey, boxed = false, onGone }: { roomI
         <p className="m-0">Anyone with the link can read your words. If they hold a name, do not save.</p>
         <button type="button" className="button justify-self-start" disabled={busy} onClick={() => void change()}>Save for someone new</button>
       </>}
-    {(note || ending === 'failed') && <p className="m-0" role="status">{note || 'The link may still work. Try deleting it again.'}</p>}
+    {ending === 'failed' && <p className="m-0" role="status">The link may still work. Try deleting it again.</p>}
+    {note && !gone && <p className="m-0" role="status">{note}</p>}
   </section>
 }
