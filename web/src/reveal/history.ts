@@ -1,7 +1,24 @@
+import { and } from './say.ts'
 import type { Shown } from '@duck/contracts'
 import { kept } from '../local/keep.ts'
 import type { PackedRoom } from '../local/pack.ts'
+import { MAX_ROUNDS } from '../local/room.ts'
 import { seasonId } from '../source/index.ts'
+
+const numberOf = ({ id }: Shown) => Number(/^round-([1-9]\d*)$/.exec(id)?.[1])
+export function roundLabel(shown: Shown) {
+  const number = numberOf(shown)
+  return Number.isSafeInteger(number) ? 'Round ' + number : 'Round'
+}
+
+export function missingRounds(rounds: Shown[]) {
+  const numbers = rounds.map(numberOf)
+  const last = Math.max(...numbers)
+  if (!Number.isSafeInteger(last) || last > MAX_ROUNDS) return ''
+  const missing = Array.from({ length: last }, (_, i) => i + 1).filter(n => !numbers.includes(n))
+  if (!missing.length) return ''
+  return missing.length === 1 ? `Round ${missing[0]} is missing.` : `Rounds ${and(missing)} are missing.`
+}
 
 // A comparison can skip attempts. Use the current practice step or coach history only
 // when the lock matches this exact round. Missing history is not a first visit.

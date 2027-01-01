@@ -17,3 +17,5 @@ Both counters reuse the early choice. The side comes from the team round. Restri
 - All 410 Python tests passed with two warnings. Ruff passed. Vitest passed 2,248 and skipped one. All 64 iOS script tests passed.
 - Types, lint, build, leak scan, size and standalone content checks passed.
 - The sandbox blocked the `pnpm check` pipe, server workers and Playwright preview on port 4391. Approval requests failed. Browser layout at 320, 390, 768 and 1366 px, keyboard and reduced motion remain unchecked. No large season timing test.
+
+Commits: 20ef631f8952

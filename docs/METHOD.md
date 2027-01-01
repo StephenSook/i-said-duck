@@ -118,7 +118,7 @@ A model is easy to fool yourself with, so it had to earn its place:
 4. We score three methods on the later matches, once: the plain rate, the simple way and the model. The score is the log score, which punishes a method that is sure and wrong.
 5. The model is used only if it beats both of the others, on all tested cases and on the habits, and by more than chance.
 
-We scored it once, on December 26, 2026. It beat both of the others, so defence habits use it. The scores stay out of this repo, because they are counted from match data. The model was made for defence. Attack habits always use the simple range.
+Our model beat both simpler methods on later defence habits in private matches. You cannot rerun that test here. The matches and scores stay private. We use the model for defence and the simple range for attack.
 
 **Made-up example.** The early rounds ran from Jan 10 to Apr 10, 2030. The Teapots did it in 30 of 60 early rounds. In one match they did it 12 times out of 12, and in another 0 out of 12. The simple way sees 60 separate rounds. The model sees that whole matches differ, so it trusts those 60 rounds less.
 

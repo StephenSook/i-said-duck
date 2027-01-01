@@ -118,7 +118,7 @@ export function Judges() {
       {entry === 'cut' && <p className="card" role="alert">That private link is not whole. Copy all of it and open it again.</p>}
       {entry === 'lost' && <p className="card" role="alert">We could not reach the site. Open the private link again.</p>}
       {link && <div className="card">
-        <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins your room sees that room's map and rounds, and nothing else.</p>
+        <p className="m-0">You opened the private link. One cookie keeps real matches open in this browser until judging ends. Please do not share the link. A phone that joins gets the room's rounds and the floor plans for every map in the season.</p>
         <a className="toggle justify-self-start" href={leave} onClick={event => {
           event.preventDefault()
           void leaveLink().then(ok => { if (ok) location.replace('/'); else setFailed(true) })
@@ -156,7 +156,7 @@ export function Judges() {
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>
-        <p>We planted {leakCounts.first.overall.total} ways to leak an arrow or a key in copies of the code. The same agent chose the leaks and ran them. We fixed the checks, not the product. Run <code>pnpm leaks:plant</code>.</p>
+        <p>The table covers the first {leakCounts.first.overall.total} planted privacy faults. The same agent chose the leaks and ran them. We fixed the checks, not the product. <code>pnpm leaks:plant</code> runs all 131 planted faults.</p>
         <table className="how-tests" aria-label="Planted leak checks">
           <thead><tr><th scope="col">Our checks caught</th><th scope="col">Leaks</th><th scope="col">Broken views</th><th scope="col">All</th></tr></thead>
           <tbody>

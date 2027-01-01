@@ -1,5 +1,6 @@
 import type { Goal } from '@duck/contracts'
 import { useState, type ComponentProps } from 'react'
+import { DraftWarning } from '../ui/StepShell.tsx'
 import { NewWords } from '../ui/CoachForms.tsx'
 import { PickGoals } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
@@ -21,7 +22,7 @@ export function Reword({ onGo, ...props }: Props) {
   return (
     <NewWords {...props} onGo={words => onGo(words, picked.map(i => GOALS[i]!.goal))}>
       <PickGoals disabled={props.busy} picked={picked} onChange={next => { setPicked(next); if (slot) setSaved(keep(slot, next)) }} />
-      {!saved && <p role="status" className="fault m-0">These choices will be lost if you close this page.</p>}
+      {!saved && <DraftWarning>These choices will be lost if you close this page.</DraftWarning>}
     </NewWords>
   )
 }
