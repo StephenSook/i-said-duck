@@ -19,16 +19,34 @@ for (const content of [...examples, practice(ourTurret)]) {
       expect(content.madeUp).toBe(true)
       const rounds = content.scenes.filter(r => r.use === 'solo')
       expect(rounds.length).toBeGreaterThan(0)
-      const { counts } = practiceBalance([content], ({ scene, habitId }) => {
+      const { counts, singlePlan } = practiceBalance([content], ({ scene, habitId }) => {
         const habit = content.habits.find(h => h.id === habitId)!
         return readLink('#' + new URLSearchParams({ round: scene.id, words: firstWords(habit) }))!.goals
       })
+      expect(singlePlan).toBeNull()
       const { misses, wins } = counts.find(c => c.how === how)!
       expect(misses + wins).toBe(rounds.length)
       expect(misses).toBeGreaterThanOrEqual(Math.ceil(rounds.length / 3))
     })
   }
 }
+
+test('one arrow must work from the same seat to the same place in every scene', () => {
+  const pond = practice(null, 'pond-1')
+  const pair = { ...pond, scenes: pond.scenes.slice(0, 2) }
+  expect(practiceBalance([pair]).singlePlan).toMatch(/one arrow.*pond-1, pond-2/i)
+  const renamed = structuredClone(pair)
+  for (const place of renamed.places['pond-2']!) place.name += ' elsewhere'
+  expect(practiceBalance([renamed]).singlePlan).toBeNull()
+  expect(practiceBalance([pair], r => [GOALS[r.scene.id === 'pond-1' ? 1 : 2]!.goal]).singlePlan)
+    .toMatch(/one arrow.*pond-1, pond-2/i)
+  // Nobody has to use the ability in an ignore round, so an arrow whose ability reaches nothing there still counts.
+  const goal = (how: string) => [GOALS.find(g => g.goal.how === how)!.goal]
+  const mixed = (madeUp: boolean) => practiceBalance([{ ...pond, madeUp }], r => goal(['pond-1', 'pond-2'].includes(r.scene.id) ? 'clear-with-ability' : 'ignore'))
+  expect(mixed(false).singlePlan).toMatch(/one arrow/i)
+  expect(mixed(true).singlePlan).toBeNull() // the known limit of our own sample
+  expect(practiceBalance([]).singlePlan).toBeNull()
+})
 
 test.each([
   ['pond-1', 'clear-with-ability', 'The corner'],

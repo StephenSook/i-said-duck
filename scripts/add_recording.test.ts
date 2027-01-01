@@ -33,6 +33,9 @@ it('indexes tries two and three without the answers, including when adding to an
   expect(() => append(more.index, more.rows, session)).toThrow(/already/)
 })
 
+/** An arrow with the moment of each point, as a page sends it. */
+const drawn = (path: Draft['path']) => ({ path, strokeMs: path.map((_, i) => i * 120) })
+
 async function sample(wording = FIRST_WORDS, more: string[] = [], feel?: 'sure' | 'guessing') {
   let room: Room = newRoom(madeUp, { id })
   let hash = ''
@@ -50,7 +53,7 @@ async function sample(wording = FIRST_WORDS, more: string[] = [], feel?: 'sure' 
     for (const seat of SEATS) {
       const { x, y } = madeUp.scenes.find(s => s.scene.id === sceneId)!.scene.players.find(p => p.seat === seat)!
       const draft: Draft = i && seat === 2
-        ? { path: madeUp.places[sceneId]!.find(p => p.name === 'Back yard')!.routeFrom[seat], endLevel: 0, leaveAt: i, stamp: { ability: 'Drone', at: 1 } }
+        ? { ...drawn(madeUp.places[sceneId]!.find(p => p.name === 'Back yard')!.routeFrom[seat]), endLevel: 0, leaveAt: i, stamp: { ability: 'Drone', at: 1 } }
         : { path: [{ x, y }], hold: true, endLevel: 0, leaveAt: 0, stamp: null }
       send(seat, { type: 'lock', roundId, draft })
     }
@@ -147,6 +150,17 @@ it('keeps only the count, and adds nothing when they did not say', async () => {
   const silent = await convert(await sample(FIRST_WORDS, [retry]), consent, 5, { group, approved: [retry] })
   expect(JSON.stringify(silent)).not.toContain('"feelCount":')
   expect(silent.rounds.every(r => r.reasons.length === 1 && !('feel' in r.reasons[0]!.reason))).toBe(true)
+})
+
+it('keeps the pauses somebody made while drawing, in whole milliseconds', async () => {
+  const reply = await sample(FIRST_WORDS, [FIRST_WORDS])
+  const sent = reply.session.rounds[1]!.answers.find(a => a.seat === 2)!
+  sent.strokeMs = sent.path.map((_, i) => i * 120.4)
+  const { rounds } = await convert(reply, consent, 5, { group })
+  const arrow = rounds[1]!.answers.find(a => a.seat === 2)!
+  expect(arrow.strokeMs).toEqual(arrow.path.map((_, i) => Math.round(i * 120.4)))
+  expect(arrow.path.length).toBeGreaterThan(1)
+  expect(rounds[0]!.answers.some(a => 'strokeMs' in a)).toBe(false)
 })
 
 it('keeps only the known words, five anonymous answers and public context', async () => {

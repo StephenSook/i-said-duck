@@ -48,9 +48,11 @@ export const slice = (h: Habit, look: Pick<Look, Extra>): Box[] => h.boxes
 
 type Known = Record<Pick4, string> & { agent: string }
 export const spots = (data: HabitData) => [...strongest(data.habits), ...(data.depth?.stands ?? [])]
-const views = (data: HabitData): Known[] => [
+const views = (data: HabitData, own = data.ownTeam): Known[] => [
   ...spots(data),
-  ...data.weapons.map((w) => ({ ...w, ability: w.weapon, agent: '' })),
+  // The fullest count says most. Our own team comes last, because this page is about the others.
+  ...[...data.weapons].sort((a, b) => Number(a.team === own) - Number(b.team === own) || b.held.hits - a.held.hits)
+    .map((w) => ({ ...w, ability: w.weapon, agent: '' })),
 ]
 
 export function find(look: Look, data: HabitData): Seen {
@@ -176,7 +178,7 @@ export function read(query: URLSearchParams, data: HabitData): Look {
     if (value && (key !== 'side' || value === 'attack' || value === 'defence')) said[key] = value
   }
   const agent = text('agent')
-  const all = views(data).filter((v) => !agent || said.ability || v.agent === agent)
+  const all = views(data, query.get('own') ?? data.ownTeam).filter((v) => !agent || said.ability || v.agent === agent)
   let base = Object.keys(said).length ? undefined : all.find((v) => data.ready.includes((v as Partial<Habit>).id ?? ''))
   if (text('view') === 'both' && ![...PICKS, ...EXTRAS, 'habit', 'agent', 'later', 'on'].some(k => text(k))) {
     base = firstPair(data, query.get('own') ?? data.ownTeam) ?? base

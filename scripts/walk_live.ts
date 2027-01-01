@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
 import { healthBuild } from './check_live.ts'
-import { madeUpOnly } from './made_up_only.ts'
+import { madeUpOnly, matchesOpen } from './made_up_only.ts'
 
 export function address(args: string[]) {
   const [site] = args
@@ -219,6 +219,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     const skipped = () => (six === false ? '(skipped, match files are on for everyone, also in rooms)' : '')
     return runParts([
       ['health', async () => { build = await healthBuild(site) }],
+      // The repository variable says that match files are on for everyone. Change it together with the switch.
+      ...(process.env.MATCHES === 'everyone' ? [['match files', () => matchesOpen(site)] satisfies Part] : []),
       ['solo touch', async () => {
         if (!build) throw Error()
         const live = await liveWalk(build);

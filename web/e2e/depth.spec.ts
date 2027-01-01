@@ -1,5 +1,34 @@
 import { expect, test } from '@playwright/test'
-import { enter } from './help.ts'
+import { soloFiles } from '../src/habits/testing.ts'
+import { seasonOf } from '../src/source/season.ts'
+import { enter, fits } from './help.ts'
+
+test('a guess or opening the later match reveals the circle counts, never before', async ({ page }) => {
+  const files = soloFiles(false)
+  const id = 'teapots-courtyard-defence-turret'
+  const h = files.season.habits.find(h => h.id === id)!
+  Object.assign(files.tried.depth!.checks![id]!, { small: 'dead', smallLater: { ...h.later, hits: 1 } })
+  delete files.tried.depth!.dropped
+  await page.addInitScript(season => { window.duckSeason = { address: '/solo/paper/', season } }, seasonOf(files))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await page.goto('/habits?habit=' + id)
+    const summary = page.getByText('How sure is this', { exact: true })
+    await enter(summary)
+    const line = page.getByText(/still there at 3 metres .*mostly gone at 2 metres/)
+    await expect(line).toHaveCount(0)
+    if (width === 320 || width === 768) {
+      await enter(page.getByText('Guess', { exact: true }))
+      await enter(page.getByRole('button', { name: 'Gone', exact: true }))
+    } else await enter(page.getByRole('region', { name: 'The habit', exact: true }).getByRole('button', { name: 'Open the later match', exact: true }))
+    await expect(line).toBeVisible()
+    await fits(page)
+    await page.goto('/how')
+    await expect(page.getByText('This season does not list the rows we left out.')).toBeVisible()
+    await fits(page)
+  }
+})
 
 test('habit evidence works with the keyboard and reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -24,6 +53,35 @@ test('habit evidence works with the keyboard and reduced motion', async ({ page 
     await enter(page.getByText('How many habits showed up by chance?', { exact: true }))
     await expect(page.getByText(/We picked the busiest spot again/)).toBeVisible()
     expect(await page.evaluate(() => document.querySelector('main')!.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})
+
+test('weapon windows change the map and its places by keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?team=Anchors&map=courtyard&side=defence&ability=Odin')
+  const choices = page.getByRole('group', { name: 'Holder positions' })
+  const map = page.locator('.hb-side .hb-map svg')
+  const places = page.getByRole('row').filter({ hasText: 'Stood near' })
+  await expect(choices.getByRole('button', { pressed: true })).toHaveText('0 to 20 s')
+  await enter(page.getByText('Did the main Odin holder change?'))
+  await expect(page.getByText(/a different player/)).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    const early = await places.allTextContents()
+    for (const [name, time] of [
+      ['20 to 40 s', '20 to 40 seconds'], ['Both', 'first 40 seconds'], ['0 to 20 s', '0 to 20 seconds'],
+    ] as const) {
+      const button = choices.getByRole('button', { name })
+      await enter(button)
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      await expect(map).toHaveAttribute('aria-label', new RegExp(time))
+      await expect(page.locator('.hb-side .hb-legend')).toContainText(time)
+      await expect(map.locator('[data-count]').first()).toHaveAttribute('data-count', name === '20 to 40 s' ? '3' : '6')
+      if (name === '20 to 40 s') expect(await places.allTextContents()).not.toEqual(early)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+    expect(await places.allTextContents()).toEqual(early)
   }
 })
 

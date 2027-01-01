@@ -15,12 +15,12 @@ import { useMore } from './useMore.ts'
 import { Choose, Filters } from './Filters.tsx'
 import { HabitMap, type Mark } from './HabitMap.tsx'
 import { Copy, Sheet, habitText, ourQuestion, ourText } from './Sheet.tsx'
-import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SpotSize } from './Evidence.tsx'
+import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SizeMatters, SpotSize } from './Evidence.tsx'
 import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, Devices, MatchStrip, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, day, empty, eventsAndPatches, firstNote, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, went, when } from './say.ts'
+import { WINDOW, WINDOW_PICK, answerLine, day, empty, eventsAndPatches, firstNote, held, holds, kept, lastDate, mainKey, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, went, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
@@ -60,6 +60,18 @@ export function scoreGuess(score: typeof noScore, habit: Habit, guess: string) {
   }
 }
 
+const times = { s0to20: '0 to 20 s', s20to40: '20 to 40 s', both: 'Both' }
+function withPositions(seen: Seen, data: HabitData, choice: string | null) {
+  if (seen.kind !== 'weapon') return seen
+  const { view } = seen
+  const windows = data.mainPlayer[mainKey(view)]?.windows
+  const first = windows?.s0to20.length ? 's0to20' : 'both'
+  const on = windows && (choice === 's0to20' || choice === 's20to40' || choice === 'both') ? choice : first
+  const cells = windows && on !== 'both' ? windows[on] : view.cells
+  const time = on === 'both' ? '' : WINDOW_PICK[on]
+  return { ...seen, on, cells, time, minCell: windows?.minCell }
+}
+
 /** The habit page keeps the score, so a look at Us or Both does not lose it. */
 export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof useScore> }) {
   const [query, setQuery] = useSearchParams()
@@ -68,7 +80,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
   const reader = (params: URLSearchParams) =>
     read(first && [...params.keys()].every(key => ['own', 'sheet', 'keep'].includes(key)) ? new URLSearchParams({ habit: first.habit.id, later: '1' }) : params, data)
   const look = reader(query)
-  const seen = find(look, data)
+  const seen = withPositions(find(look, data), data, query.get('positions'))
   const asked = query.get('habit')
   const lost = !!asked && !data.habits.some(h => h.id === asked)
   const [more, setMore] = useState(() => ['agent', 'patch', 'when', 'weapon', 'comp'].some((k) => query.get(k)))
@@ -144,7 +156,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
             {seen.kind === 'weapon' ? <section aria-labelledby="hb-rounds" className="grid gap-4">
               <h2 id="hb-rounds" className="hb-title">The counts</h2>
               <p className="m-0">Only totals are available for this weapon.</p>
-              <WeaponTable view={seen.view} data={data} />
+              <WeaponTable view={seen.view} data={data} cells={seen.cells} time={seen.time} />
             </section> : <EveryRound key={'rounds ' + now} look={look} seen={seen} data={data} go={go} />}
             {seen.kind === 'habit' && <Answers key={now} habit={seen.habit} later={look.later} data={data} />}
           </div>
@@ -161,6 +173,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
           {seen.kind === 'habit' && (
             <details className="hb-fold"><summary>How sure is this</summary>
               {seen.narrowed && <p className="m-0">This uses all first{look.later && ' and later'} matches.</p>}
+              {look.later && <SpotSize data={data} habit={seen.habit} />}
               <Elsewhere habit={seen.habit} data={data} later={look.later} />
               {look.later && <LikeThis habit={seen.habit} data={data} />}
               <Chance habit={seen.habit} data={data} />
@@ -186,7 +199,10 @@ type Of<K extends Seen['kind']> = Extract<Seen, { kind: K }>
 type Visit = (h: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => void
 const spotKey = (h: Habit | Of<'stand'>['stand']) => 'id' in h ? h.id : JSON.stringify([h.team, h.map, h.side, h.ability])
 
-function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: HabitData; go: (next: Look) => void; visit: Visit }) {
+function Floor({ look, seen, data, go, visit }: {
+  look: Look; seen: ReturnType<typeof withPositions>; data: HabitData; go: (next: Look) => void; visit: Visit
+}) {
+  const [query, setQuery] = useSearchParams()
   const world = data.worlds[look.map] ?? Object.values(data.worlds)[0]!
   const known = look.map in data.worlds
   if (seen.kind === 'stand') return (
@@ -195,12 +211,27 @@ function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: 
       <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">This is where they stand. We do not know where it lands.</p></div>
     </div>
   )
-  if (seen.kind === 'weapon') return (
-    <div className="hb-side">
-      <HabitMap world={world} marks={seen.view.cells} merge="max" label={`${seen.view.team}, ${seen.view.weapon}. ${rate(seen.view.held)}, ${totalPeriod(seen.view.held, seen.view.map, data)}.`} />
-      <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">Holder positions in the first 40 seconds. 8+ means 8 or more rounds.</p></div>
-    </div>
-  )
+  if (seen.kind === 'weapon') {
+    const { view, on, cells, time, minCell } = seen
+    const period = time ? `from ${time}` : 'in the first 40 seconds'
+    const choose = (key: string) => {
+      const next = new URLSearchParams(query)
+      next.set('positions', key)
+      setQuery(next, { replace: true })
+    }
+    return (
+      <div className="hb-side">
+        {minCell && <div className="hb-swap mb-2" role="group" aria-label="Holder positions">
+          {Object.entries(times).map(([key, name]) => <button key={key} type="button" aria-pressed={on === key} onClick={() => choose(key)}>{name}</button>)}
+        </div>}
+        <HabitMap world={world} marks={cells} merge="max" label={`${view.team}, ${view.weapon} ${period}. ${rate(view.held)}, ${totalPeriod(view.held, view.map, data)}.`} />
+        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend" aria-live="polite">
+          {time && !cells.length ? `No spot had ${minCell} or more rounds ${period}.`
+            : `Holder positions ${period}. 8+ means 8 or more rounds.`}
+        </p></div>
+      </div>
+    )
+  }
   if (seen.kind === 'empty') {
     const doors = known ? spots(data)
       .filter(h => h.team === look.team && h.map === look.map && !fits(h, look))
@@ -412,7 +443,7 @@ function HabitWords({ look, seen, data, go, kept }: {
           ? <p>Clear the extra filters to check the habit.</p>
           : <>
               <p data-state={habit.state}><b>{state.word}</b> {state.more}{firstGuess && <span className="ml-1 font-bold" role="status">You called {score.right} of {score.answered.size} right.</span>}</p>
-              <SpotSize data={data} habit={habit} />
+              <SizeMatters data={data} habit={habit} />
               {changed && <p>{'The answer changes if "Later" starts one match earlier.'}</p>}
             </>)}
       </div>

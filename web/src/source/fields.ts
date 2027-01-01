@@ -129,7 +129,8 @@ const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)
 const scene = withAny(round, { goal: one('clear-with-ability', 'ignore', 'go-around') })
 const change = fields<NonNullable<MainPlayer['change']>>({ changed: nullable(flag), hits: n, rounds: integer(1), from: countDay, to: countDay })
-const main = withAny(holders, { missingMovement: n, change: nullable(change) })
+const windows = fields<NonNullable<MainPlayer['windows']>>({ map: text, minCell: integer(1), s0to20: cells, s20to40: cells })
+const main = withAny(holders, { missingMovement: n, change: nullable(change), windows })
 const optional = (shape: Record<string, Check>): Check => v =>
   object(v) && Object.keys(v).every(k => Object.hasOwn(shape, k) && shape[k]!(v[k]))
 const verdict = one('alive', 'dead', 'unclear', 'not a habit', 'no other team to compare', 'too few rounds')
@@ -151,6 +152,7 @@ const after = fields({
 })
 const watchSeconds = integer(1, Number.MAX_SAFE_INTEGER)
 const checks = withAny(repeat, {
+  smallLater: count, largeLater: count,
   watch: fields({ early: watchSeconds, later: watchSeconds }),
   tries: integer(1), teamTries: integer(1), wider: nullable(count), sameEvent: flag,
   full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
@@ -287,7 +289,7 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
     ...Object.values(evidence?.checks ?? {}).flatMap(r => [
-      r.wider, ...Object.values(r.full ?? {}), ...Object.values(r.after ?? {}).flatMap(group => Object.values(group)),
+      r.smallLater, r.largeLater, r.wider, ...Object.values(r.full ?? {}), ...Object.values(r.after ?? {}).flatMap(group => Object.values(group)),
     ]),
     ...Object.values(d.weapons.mainPlayer).map(r => r.change),
   ]
@@ -309,8 +311,14 @@ export function checkFields(input: unknown): asserts input is Documents {
   // One use at a spot is one round.
   requireValid(allow?.singleRounds !== false || (Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)) &&
     (score?.calls ?? []).every(c => c.early.hits > 1)))
+  // A second count beside the first could leave one round when the two are compared.
+  requireValid(allow?.singleRounds !== false || (Object.values(d.weapons.mainPlayer).every(r => !r.windows && !r.change) && !evidence?.comparisons?.length &&
+    Object.values(evidence?.checks ?? {}).every(c => !c.full && !c.wider)))
   for (const h of habits) {
-    const { watch, after } = evidence?.checks?.[h.id] ?? {}
+    const { watch, after, small, large, smallLater, largeLater } = evidence?.checks?.[h.id] ?? {}
+    for (const c of [smallLater, largeLater]) if (c) requireValid(dates && allow?.singleRounds !== false && c.rounds > 0 && c.from >= h.early.to)
+    // The same rule that names a habit gone: at most 1 in 10 of the later rounds.
+    for (const [state, c] of [[small, smallLater], [large, largeLater]] as const) if (c && (state === 'dead' || state === 'alive')) requireValid((state === 'dead') === (10 * c.hits <= c.rounds))
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
     // A small group, or what is left beside a large one, could give one round away.
     if (after) requireValid(allow?.singleRounds !== false && [after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))

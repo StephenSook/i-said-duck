@@ -305,7 +305,9 @@ export function RoundTable({ boxes, map, data, misses }: RoundList) {
   )
 }
 
-export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData }) {
+export function WeaponTable({ view, data, cells, time }: {
+  view: WeaponView; data: HabitData; cells: WeaponView['cells']; time: string
+}) {
   const rest = gaps(view, data)
   const change = data.mainPlayer[mainKey(view)]?.change
   const rows: [string, string][] = [
@@ -319,10 +321,10 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
     ['We could not see all of it', many(rest.missing, 'round')],
   )
   const places = new Map<string, number>()
-  for (const c of view.cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }
+  for (const c of cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }
   return <>
-    {view.weapon === 'Operator' && change !== undefined && data.permissions?.dates !== false && <details>
-      <summary className="min-h-12 cursor-pointer py-3 font-bold">Did the main Operator holder change?</summary>
+    {change !== undefined && data.permissions?.dates !== false && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Did the main {view.weapon} holder change?</summary>
       {change?.from ? <div className="hb-answer">
         <b>{change.changed === null ? 'There was a tie later.' : change.changed
           ? 'The main holder changed.' : 'The main holder stayed the same.'}</b>
@@ -331,7 +333,7 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
     </details>}
     <div className="hb-table hb-two" role="region" aria-label="The same as a table" tabIndex={0}>
       <table>
-        <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</caption>
+        <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.{time && ` Places from ${time}.`}</caption>
         <thead><tr><th scope="col">What</th><th scope="col">How often</th></tr></thead>
         <tbody>
           {rows.map(([a, b]) => <tr key={a}><td>{a}</td><td className={/^\d+ \w+$/.test(b) ? 'hb-number' : undefined}>{b}</td></tr>)}

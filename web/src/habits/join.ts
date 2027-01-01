@@ -13,6 +13,7 @@ export type AbilityInfo = { ability: string; agent: string; kind: Kind; placed: 
 export type Tried = { team: string; map: string; side: Habit['side']; agent: string; ability: string; used: Count; tested: boolean }
 export type MainPlayer = {
   mainPlayerRounds: number; someoneElseRounds: number; missingMovement?: number
+  windows?: { map: string; minCell: number; s0to20: WeaponView['cells']; s20to40: WeaponView['cells'] }
   change?: (Omit<Count, 'series'> & { changed: boolean | null }) | null
 }
 export type OldNote = { keptBy: string; habitId: string }

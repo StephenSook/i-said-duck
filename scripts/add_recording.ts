@@ -44,10 +44,11 @@ function clean(round: Shown, earlier: RecordedRound[], extra: Released): Recorde
     && isDeepStrictEqual(s.spot, round.notes.spot) && s.spotLevel === round.notes.spotLevel
     && s.entryAt === round.entryAt && s.roundEndsAt === round.roundEndsAt)
   if (scene < 0 || !round.scene.madeUp) throw new Refusal('The saved scene does not match this round.')
-  const answers = round.answers.map(({ seat, path, leaveAt, stamp, endLevel, hold }) => {
+  const answers = round.answers.map(({ seat, path, leaveAt, stamp, endLevel, hold, strokeMs }) => {
     if (stamp && !ABILITIES.includes(stamp.ability)) throw new Refusal('Use a session with only the listed abilities.')
     return {
       seat, path: path.map(({ x, y }) => ({ x, y })), leaveAt, endLevel, ...(hold !== undefined && { hold }),
+      ...(strokeMs && { strokeMs: strokeMs.map(Math.round) }), // the pauses while drawing, which the replay shows
       stamp: stamp && { ability: stamp.ability, at: stamp.at },
     }
   })

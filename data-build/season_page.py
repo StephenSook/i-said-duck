@@ -345,9 +345,11 @@ def select(data, rules, left):
             key = "/".join([view["team"], view["map"], view["side"], view["weapon"].lower()])
             need(key not in main, "Two weapon rows share one public name.")
             main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
-            if "missingMovement" in extra:
-                main[key]["missingMovement"] = extra["missingMovement"]
-            if rules["dates"] and "change" in extra:
+            # A window taken from the whole 40 seconds could leave the place of one round.
+            for field in ("missingMovement", "windows") if rules["singleRounds"] else ("missingMovement",):
+                if field in extra:
+                    main[key][field] = extra[field]
+            if rules["dates"] and rules["singleRounds"] and "change" in extra:
                 main[key]["change"] = extra["change"]
             views.append(view)
     ids = {h["id"] for h in kept}
@@ -392,9 +394,11 @@ def select(data, rules, left):
             **spots,
         }
     if not rules["singleRounds"]:
-        # What is left beside a large group could be one round.
+        # What is left beside a large group, or between two circles, could be one round.
+        doc.get("depth", {}).pop("comparisons", None)
         for check in doc.get("depth", {}).get("checks", {}).values():
-            check.pop("after", None)
+            for key in ("after", "smallLater", "largeLater", "full", "wider", "sameEvent"):
+                check.pop(key, None)
         for h in kept:
             left["boxes"] += len(h["boxes"])
             h["boxes"] = []
@@ -612,7 +616,7 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
         depth.pop("stale", None)
         depth.pop("picks", None)
         for check in depth.get("checks", {}).values():
-            for key in ("wider", "sameEvent", "full", "after"):
+            for key in ("wider", "sameEvent", "full", "after", "smallLater", "largeLater"):
                 check.pop(key, None)
         counts = [h[k] for h in kept for k in ("early", "later", "others")]
         counts.extend(w["held"] for w in weapons["weapons"])
