@@ -11,7 +11,7 @@ import { Head, Standing, type Doing } from '../art/Figures.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import { sealCode } from '../local/seal.ts'
-import { ELSEWHERE, OTHER_LOCK, playerNotice, type Send } from '../local/link.ts'
+import { ELSEWHERE, OTHER_GUESS, OTHER_LOCK, playerNotice, type Send } from '../local/link.ts'
 import { useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { playerLine } from '../local/lines.ts'
@@ -58,7 +58,8 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
   const locked = view.phase === 'guessing' || (view.phase === 'drawing' && view.mine !== null)
   // Once the room has the arrow, the copy in this tab goes.
   useEffect(() => { if (pad && locked) keep(pad, null) }, [pad, locked])
-  if (view.phase === 'guessing' && view.myGuess && guess?.round !== view.round.id) setGuess({ round: view.round.id, seat: view.aboutSeat, draft: view.myGuess })
+  if (view.phase === 'guessing' && view.myGuess && fault !== OTHER_GUESS && guess?.round !== view.round.id)
+    setGuess({ round: view.round.id, seat: view.aboutSeat, draft: view.myGuess })
 
   const step = `${view.phase}-${locked}-${view.phase === 'drawing' && view.myReason !== null}`
   useRoomFocus(content === 'loading' ? 'loading' : step + (view.phase === 'guessing' && !!view.myGuess), small ? 'phone' : undefined)

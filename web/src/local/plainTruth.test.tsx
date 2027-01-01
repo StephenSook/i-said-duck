@@ -3,6 +3,7 @@ import type { ClientMsg } from '@duck/contracts'
 import { inRouter } from './recorded.testing.ts'
 import { sample } from '../content.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
+import { PlayScreen } from '../routes/Play.tsx'
 import { Results, RoundResult } from '../routes/Saved.tsx'
 import { Round } from '../routes/Solo.tsx'
 import { Steps } from '../routes/Steps.tsx'
@@ -13,7 +14,7 @@ import { InLiveRoom } from './inLiveRoom.ts'
 import { opensAt, pageTime } from './clock.ts'
 import { connect, type Heard } from './link.ts'
 import { seatKey, setVisit } from './liveTicket.ts'
-import { apply, newRoom, viewFor, type Room } from './room.ts'
+import { apply, newRoom, recordOf, viewFor, type Room } from './room.ts'
 import { saveStep, type Side } from './useSteps.ts'
 
 const roomId = 'r'.repeat(22)
@@ -175,4 +176,301 @@ it('waits a full drawing period on a coach clock one minute ahead', () => {
   expect(remaining()).toBe(1)
   elapsed++
   expect(remaining()).toBe(0)
+})
+
+it('only the tab whose next succeeded can lock its rewrite', () => {
+  vi.useFakeTimers()
+  const a = join('coach'), b = join('coach')
+  const words = seal(first, 'Wait here.')
+  const next = { type: 'next', roundId: first.now.id } as const
+  const outgoing = (tab: typeof a) => tab.send.mock.calls.slice(1).map(([msg]) => msg as ClientMsg)
+  for (const tab of [a, b]) {
+    tab.show(first)
+    tab.link.send(tab === a ? words : seal(first, 'Go now.'))
+    expect(outgoing(tab)[0]).toEqual(next)
+  }
+  // Room.act broadcasts A's success to both before it handles B's next.
+  for (const tab of [a, b]) {
+    tab.show(rewrite)
+    expect.soft(outgoing(tab).some(m => m.type === 'seal')).toBe(false)
+  }
+  const refuse = (tab: typeof a, message: ClientMsg) => {
+    const step = apply(rewrite, 'coach', message, { now: 0 })
+    if (!('refused' in step)) throw Error('Expected a refusal')
+    tab.events.message({ type: 'refused', ...step.refused })
+    tab.show(rewrite)
+  }
+  refuse(b, next)
+  for (const tab of [b, a]) {
+    const check = outgoing(tab)[1]!
+    expect(check).toEqual({ type: 'hello', token })
+    refuse(tab, check)
+  }
+  expect(outgoing(b).map(m => m.type)).toEqual(['next', 'hello'])
+  expect(b.link.get()).toMatchObject({ waiting: false, fault: expect.stringMatching(/another tab/i) })
+  expect(outgoing(a).at(-1)).toEqual({ ...words, roundId: rewrite.now.id })
+  expect(a.link.get().waiting).toBe(true)
+  a.show(send(rewrite, seal(rewrite, words.wording)))
+  expect(a.link.get().waiting).toBe(false)
+})
+
+it.each(['drop', 'silence'])('asks again instead of sending words after %s during the advance', how => {
+  vi.useFakeTimers()
+  const tab = join('coach')
+  tab.show(first)
+  tab.link.send(seal(first, 'Wait here.'))
+  tab.show(rewrite)
+  if (how === 'drop') {
+    tab.events.lost('left')
+    tab.events.open()
+    tab.events.message({ type: 'welcome', role: 'coach', token })
+    tab.show(rewrite)
+  }
+  vi.advanceTimersByTime(30_000)
+  expect(tab.send.mock.calls.some(([m]) => m.type === 'seal')).toBe(false)
+  expect(tab.link.get()).toMatchObject({ waiting: false, fault: expect.stringMatching(/words.*again/i) })
+})
+
+it('does not trust a line where the room warned that it can drop messages', () => {
+  vi.useFakeTimers()
+  const tab = join('coach')
+  tab.show(first)
+  tab.events.message({ type: 'refused', field: 'message', why: 'Too many messages at once.', fix: 'Wait a few seconds.' })
+  tab.link.send(seal(first, 'Go now.'))
+  tab.show(rewrite) // Another tab advanced while this next was dropped.
+  if (tab.send.mock.calls.at(-1)![0].type === 'hello') {
+    tab.events.message({ type: 'refused', field: 'type', why: 'You are already in this room.', fix: 'Carry on.' })
+    tab.show(rewrite)
+  }
+  expect(tab.send.mock.calls.some(([m]) => m.type === 'seal')).toBe(false)
+  expect(tab.link.get()).toMatchObject({ waiting: false, fault: expect.stringMatching(/words.*again/i) })
+})
+
+it('does not start another wait when the returning coach missed the whole countdown', () => {
+  vi.stubGlobal('sessionStorage', storage())
+  vi.stubGlobal('performance', { timeOrigin: Date.now(), now: () => 0 })
+  const { link, show, events } = join('coach')
+  show(start)
+  events.lost('left')
+  const locked = apply(start, 'coach', seal(start, 'Wait here.'), { now: pageTime() - 31_000 })
+  if ('refused' in locked) throw Error(locked.refused.why)
+  events.open()
+  events.message({ type: 'welcome', role: 'coach', token })
+  show(locked.room)
+  const view = link.get().view!
+  if (view.phase !== 'coach-waiting') throw Error('Missing wait')
+  expect(opensAt(view.revealFrom, pageTime(), roomId, view.round)).toBeLessThanOrEqual(pageTime())
+})
+
+it.each([true, false])('asks for a new code on close without a shared key, tab saved = %s', tab => {
+  vi.useFakeTimers()
+  vi.stubGlobal('localStorage', { ...storage(), setItem: full })
+  vi.stubGlobal('sessionStorage', tab ? storage() : { ...storage(), setItem: full })
+  setVisit({ address: null })
+  const { link, show } = join(1)
+  show(start)
+  expect(link.get().saved).toBe(tab)
+  expect(seatKey(roomId)).toBe(tab ? token : null)
+  const warning = lineWords(link.get(), true)
+  expect(warning).toMatch(/coach.*(new|another) code/i)
+  expect(warning).not.toMatch(/keep the link/i)
+})
+
+const drawing = send(start, seal(start, 'Wait here.'))
+const roundId = drawing.now.id
+function hold(seat: 1 | 2, room = drawing) {
+  const { x, y, level } = recordOf(room).scene.players.find(p => p.seat === seat)!
+  return { path: [{ x, y }], endLevel: level, hold: true as const, leaveAt: 0, stamp: null }
+}
+const lock = { type: 'lock', roundId, draft: hold(1) } as const
+const reason = { type: 'reason', roundId, reason: { word: 'wait', basis: 'chose-it' } } as const
+const guess = { type: 'guess', roundId, aboutSeat: 2, draft: hold(2) } as const
+function answer(room: Room, msg: ClientMsg) {
+  const step = apply(room, 1, msg, { now: 0 })
+  if ('refused' in step) throw Error(step.refused.why)
+  return step.room
+}
+const locked = answer(drawing, lock)
+const guessing = answer(locked, reason)
+const reveal = (room: Room) => send(room, { type: 'reveal', roundId })
+function player(room: Room) {
+  vi.useFakeTimers()
+  vi.stubGlobal('sessionStorage', storage())
+  vi.stubGlobal('localStorage', storage())
+  const tab = join(1)
+  tab.show(room)
+  const back = (view: Room) => {
+    tab.events.open()
+    tab.events.message({ type: 'welcome', role: 1, token })
+    tab.show(view)
+  }
+  const sent = () => tab.send.mock.calls.map(([m]) => m as ClientMsg).filter(m => m.type !== 'hello')
+  return { ...tab, back, sent }
+}
+
+it('the drawing view after a path refusal cannot release the replacement or spend its retry', () => {
+  const { link, events, show, back, sent } = player(drawing)
+  const far = { ...lock, draft: { ...lock.draft, hold: undefined, path: [...lock.draft.path, { x: 99, y: 99 }] } }
+  const result = apply(drawing, 1, far, { now: 0 })
+  if (!('refused' in result)) throw Error('Expected a refusal')
+  expect(result.refused.fix).toContain('closer')
+  link.send(far)
+  events.message({ type: 'refused', ...result.refused })
+  link.send(lock)
+  show(drawing)
+  expect.soft(link.get().waiting).toBe(true)
+  events.lost('left')
+  back(drawing)
+  expect(sent()).toEqual([far, lock, lock])
+  show(locked)
+  expect(link.get().waiting).toBe(false)
+})
+
+const choices = [
+  { msg: reason, room: locked, warning: /word/ },
+  { msg: guess, room: guessing, warning: /guess/ },
+]
+it.each(choices)('warns when a sent $msg.type disappears before reveal', ({ msg, room, warning }) => {
+  const { link, events, sent, back, show } = player(room)
+  link.send(msg)
+  events.lost('left')
+  back(reveal(room))
+  show(reveal(room))
+  expect(sent()).toEqual([msg])
+  expect(link.get()).toMatchObject({ waiting: false, held: false, fault: expect.stringMatching(warning) })
+  const html = inRouter(<PlayScreen view={link.get().view!} seat={1} slot={roomId} busy={false} fault={link.get().fault} send={link.send} />)
+  expect(html.split(link.get().fault!).length).toBe(2)
+})
+
+it('a second drop keeps the retry locked until the next greeting, with no third send', () => {
+  const { link, events, back, sent } = player(drawing)
+  link.send(lock)
+  events.lost('left')
+  back(drawing)
+  events.lost('left')
+  expect.soft(link.get().waiting).toBe(true)
+  link.send({ ...lock, draft: { ...lock.draft, stamp: { ability: 'Drone', at: 0 } } })
+  back(drawing)
+  expect(sent()).toEqual([lock, lock])
+  expect(link.get()).toMatchObject({ waiting: false, held: false, fault: expect.stringMatching(/arrow/i) })
+})
+
+it('drops an offline lock when the next drawing is the first news', () => {
+  const { link, events, back, sent } = player(drawing)
+  events.lost('left')
+  link.send(lock)
+  back(send(rewrite, seal(rewrite, 'Go now.')))
+  expect.soft(sent()).toEqual([])
+  expect(link.get()).toMatchObject({ waiting: false, held: false, fault: expect.stringMatching(/round/i) })
+  const next = { ...lock, roundId: rewrite.now.id, draft: hold(1, rewrite) }
+  link.send(next)
+  expect(sent()).toEqual([next])
+})
+
+function orders(steps: string[]): string[][] {
+  return steps.length ? steps.flatMap(s => orders(steps.filter(t => t !== s)).map(rest => [s, ...rest])) : [[]]
+}
+const cases = [{ msg: lock, room: drawing, warning: /answer|arrow/ }, ...choices]
+function otherChoice(msg: typeof cases[number]['msg']) {
+  return msg.type === 'reason' ? { ...msg, reason: { ...msg.reason, word: 'here' } }
+    : { ...msg, draft: { ...msg.draft, stamp: { ability: 'Drone', at: 0 } } }
+}
+const sequences = orders(['drop', 'view', 'refuse', 'reveal'])
+const walks = cases.flatMap(c => sequences.flatMap(steps => [false, true].map(other => ({ ...c, steps, other }))))
+it.each(walks)('$msg.type through $steps, other tab answers = $other', ({ msg, room, steps, warning, other }) => {
+  const { link, events, show, back, sent } = player(room)
+  link.send(msg)
+  let current = room
+  let waiting = true, sends = 1
+  for (const step of steps) {
+    const outstanding = waiting
+    if (step === 'drop') {
+      events.lost('left')
+      expect(link.get().waiting).toBe(waiting)
+      back(current)
+      if (waiting && msg.type === 'lock') sends++
+      else waiting = false
+    } else {
+      if (step === 'refuse') {
+        const field = current.phase === 'revealed' ? 'phase' : msg.type === 'reason' ? 'word' : 'path'
+        events.message({ type: 'refused', field, why: 'Try again.', fix: 'Check it.' })
+        waiting = false
+      }
+      if (step === 'view' && other && current.phase !== 'revealed') {
+        current = answer(room, otherChoice(msg))
+        waiting = false
+      }
+      if (step === 'reveal') {
+        current = reveal(current)
+        waiting = false
+      }
+      show(current) // A refusal comes with the current view, even after reveal.
+    }
+    if (waiting || current !== room) link.send(msg)
+    expect(sent()).toEqual(Array(sends).fill(msg))
+    expect(link.get()).toMatchObject({ waiting, held: false, view: viewFor(1, current) })
+    if (outstanding && !waiting && (step === 'drop' || step === 'reveal')) expect(link.get().fault).toMatch(warning)
+    if (waiting) expect(link.get().fault).toBeNull()
+    expect(link.get().fault ?? '').not.toMatch(/locked in|counts for|was counted|kept your/i)
+  }
+  events.lost('left')
+  back(send(rewrite, seal(rewrite, 'Go now.')))
+  link.send(msg)
+  expect(sent()).toHaveLength(sends)
+  expect(link.get()).toMatchObject({ waiting: false, held: false })
+})
+
+it.each(cases)('accepts a confirmed $msg.type without a warning after a drop', ({ msg, room }) => {
+  const { link, events, back, sent, show } = player(room)
+  link.send(msg)
+  events.lost('left')
+  const counted = answer(room, msg)
+  back(counted)
+  expect(link.get()).toMatchObject({ waiting: false, held: false, fault: null })
+  link.send(msg)
+  show(reveal(counted))
+  expect(link.get().fault).toBeNull()
+  expect(sent()).toEqual([msg])
+})
+
+it('asks for a fresh view if only old drawing news arrives after a lock', () => {
+  const { link, show, back, sent } = player(drawing)
+  link.send(lock)
+  for (let i = 0; i < 2; i++) {
+    show(drawing)
+    vi.advanceTimersByTime(30_000)
+    expect(link.get()).toMatchObject({ at: 'left', waiting: true })
+    back(drawing)
+  }
+  expect(sent()).toEqual([lock, lock])
+  expect(link.get()).toMatchObject({ waiting: false, held: false, fault: expect.stringMatching(/arrow/) })
+})
+
+it.each(cases)('does not resend a $msg.type that another tab supplied', ({ msg, room }) => {
+  const { events, link, back, sent } = player(room)
+  link.send(msg)
+  events.lost('left')
+  const counted = answer(room, otherChoice(msg))
+  back(counted)
+  expect(sent()).toEqual([msg])
+  expect(link.get().waiting).toBe(false)
+  if (msg.type !== 'reason') expect(link.get().fault).toMatch(/different/)
+  else {
+    events.lost('left')
+    back(reveal(counted))
+    expect(link.get().fault).toMatch(/word/)
+  }
+})
+
+it.each(['sent', 'offline'])('does not label a different guess as yours after a drop (%s)', how => {
+  const { link, events, back, sent } = player(guessing)
+  if (how === 'sent') link.send(guess)
+  events.lost('left')
+  if (how === 'offline') link.send(guess)
+  back(answer(guessing, otherChoice(guess)))
+  expect(sent()).toEqual(how === 'sent' ? [guess] : [])
+  const { view, fault } = link.get()
+  const html = inRouter(<PlayScreen view={view!} seat={1} slot={roomId} busy={false} fault={fault} send={link.send} />)
+  expect(html).toContain(fault!)
+  expect(html.includes('Your guess is kept')).toBe(false)
 })
