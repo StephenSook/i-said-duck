@@ -37,3 +37,5 @@ All four regression tests now pass. The browser versions could not run here.
 ## Still unchecked
 
 The sandbox blocked the local ports for the server tests and both browser runs. Automatic approval rejected retries of those commands and `pnpm check` without a reason. I could not verify every double press, keyboard focus or screen reader speech in a browser. I did not measure button heights or check reduced motion and layout at 320, 390, 768 and 1366 pixels.
+
+Commits: c6c2cec3d2ec

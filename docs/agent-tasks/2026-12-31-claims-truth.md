@@ -19,3 +19,5 @@ Build, types, lint, art, test routes and diff checks passed. Facts, words, look,
 ## Limits
 
 The sandbox blocked `pnpm check`, server tests and all 63 listed browser tests. Permission requests failed. In `pnpm test`, 2,255 passed and 14 needed a local socket. Layout, keyboard, motion, native apps, clean installs, hook, fault runs and private scores remain unchecked.
+
+Commits: 87bd9f779ab1

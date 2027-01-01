@@ -23,3 +23,5 @@ Show judges the table before they choose five places. Keep saved choices and hab
 The sandbox blocked port 4391, Chromium and server workers. Approval requests failed. No browser or server tests ran. Keyboard use, history, saved choices, reduced motion, season changes and screen widths remain unchecked in a browser.
 
 CSS estimate at 1366 by 768 with one line of text is 35 px for the sentence, 8 px gap and 48 px buttons. The 440 px canvas should end near 607 px. The browser test checks that it and the slider fit without scrolling.
+
+Commits: 6add19db7ea0

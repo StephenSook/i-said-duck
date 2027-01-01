@@ -21,3 +21,5 @@ The sample season has `madeUp: true`.
 ## Limits
 
 The word list can miss unfamiliar wording. Browser checks for Back, reload, keyboard, touch, double presses, reduced motion and button sizes remain open at 320, 390, 768 and 1366 px.
+
+Commits: 54cbae2a48ba

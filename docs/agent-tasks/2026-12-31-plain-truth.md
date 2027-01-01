@@ -20,3 +20,5 @@ Reload uses the tab's saved deadline when available. Otherwise it compares the r
 - All 10 focused tests passed. Type checks, lint, build and size passed.
 - The first full test run had timing failures, a timer list failure and a blocked listener. After updating the timer list, Vitest with two workers excluding `scripts/join_watch.test.ts` passed 2,254 tests with one skipped.
 - The sandbox blocked the `tsx` pipe in `pnpm check` and local ports for server tests and Playwright. Automatic approval failed. Playwright listed four scenarios across three profiles. They did not run. Live timing, keyboard use, reduced motion, button sizes and layout at 320, 390, 768 and 1366 remain unchecked.
+
+Commits: ac60ddcefe88

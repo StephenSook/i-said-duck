@@ -23,3 +23,5 @@ Match empty rounds and drawing speed without changing the reading or growing the
 ## Not checked
 
 The sandbox blocked the `pnpm check` pipe, join watcher, server workers and preview port 4391. Approval requests failed. Playwright listed 18 table cases but ran none. Real WebGL, keyboard use, reduced motion and widths 320, 390, 768 and 1366 remain unchecked in a browser.
+
+Commits: 5f8d12fd7b45
