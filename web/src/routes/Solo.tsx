@@ -198,7 +198,7 @@ export function Round({ step, link, go, start, WayIn, together, tour }: ReturnTy
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
-        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={changeRound} onGo={begin} waiting={waiting}>
+        ? <Start key={room.id} stepSaved={saved} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={changeRound} onGo={begin} waiting={waiting}>
             {WayIn && <WayIn room={room} waiting={waiting} go={go} />}
           </Start>
         : play && <RoundScenes.Provider value={room.content.scenes}>

@@ -8,6 +8,7 @@ import { Link } from 'react-router'
 import { Quiet } from '../art/Quiet.tsx'
 import type { LinkState } from '../local/link.ts'
 import { readInvite } from '../local/ticket.ts'
+import { introduce } from './focus.ts'
 import { Poster } from './Poster.tsx'
 import { Title } from './Title.tsx'
 
@@ -74,31 +75,40 @@ function SeatCode({ fault, onJoin }: { fault: string | null; onJoin: (text: stri
   )
 }
 
-type Status = Pick<LinkState, 'at' | 'held' | 'saved' | 'editWords'> & { waiting?: boolean }
+type Status = Pick<LinkState, 'at' | 'held' | 'saved' | 'shared' | 'editWords' | 'editLock'> & { waiting?: boolean; view?: View | null; role?: LinkState['role'] }
 
 export const roomEnded = (at: LinkState['at']) => at === 'no-room' || at === 'refused'
 
-export function lineWords({ at, held, saved, waiting }: Status, live: boolean) {
+export function lineWords({ at, held, saved, shared, waiting, editLock, view, role }: Status, live: boolean) {
+  const what = editLock ? 'arrow' : view?.phase === 'drawing' ? 'word' : view?.phase === 'guessing' ? 'choice' : 'last step'
   if (!live && at === 'left') return held
-    ? 'The coach left. Your arrow is kept here and goes in when the coach is back.'
+    ? `The coach left. Your ${what} is kept here and goes in when the coach is back.`
     : 'The coach left. What you have here is kept. This page joins again by itself.'
   const status = at === 'left' ? 'Trying to join again.'
     : at === 'no-room' ? 'This room has closed.'
       : at === 'refused' ? 'Could not connect.'
         : at === 'joining' ? 'Joining the room.'
+          : live && typeof role === 'number' && (shared === false || !saved && !shared)
+            ? 'Keep this page open. If you close it, ask the coach for a new code.'
+          : !saved && live && shared ? 'This tab could not save your seat. Keep this page open. Keep the link you came with.'
           : !saved ? 'Not saved. If this page closes, your seat is gone.'
             : live && waiting && !held ? 'Waiting for the room to answer.' : ''
   if (!held) return status
-  return [status, roomEnded(at) ? 'Your last step was not sent.' : 'Your last step has not been sent yet.'].filter(Boolean).join(' ')
+  if (roomEnded(at)) return status + ' Your last step was not sent.'
+  return `Your ${what} is kept here and has not been sent yet. We will send it when the line is back.`
 }
 
 /** A strip at the top of a page that is in a room, when something about the line is worth saying. */
 export function LineNote({ link, live, retry }: { link: Status; live: boolean; retry?: '/play' | '/screen' }) {
   const words = lineWords(link, live)
   if (!words) return null
+  const edit = link.editLock ?? link.editWords
   return <div className="fault mb-3 flex flex-wrap items-center gap-3">
     <p className="m-0" role="status">{words}</p>
-    {!roomEnded(link.at) && link.editWords && <button type="button" className="toggle" onClick={link.editWords}>Edit the words</button>}
+    {!roomEnded(link.at) && edit && <button type="button" className="toggle" onClick={() => {
+      edit()
+      queueMicrotask(() => introduce(document.body, link.editLock ? 'main button.lock' : 'main form textarea'))
+    }}>{link.editLock ? 'Edit my arrow' : 'Edit the words'}</button>}
     {retry && roomEnded(link.at) &&
       <a className="toggle" href={retry} target="_blank" rel="noopener">Try another code in a new tab</a>}
   </div>

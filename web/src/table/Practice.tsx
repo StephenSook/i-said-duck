@@ -1,12 +1,13 @@
 import { describe } from '../map/describe.ts'
 import type { Shown } from '@duck/contracts'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { approval, type Content, type PracticeRecord } from '../content.ts'
 import { practice as practiceContent } from '../local/courtyard.ts'
 import { keep, kept } from '../local/keep.ts'
 import { SEATS } from '../local/room.ts'
 import { MapView, Spot } from '../map/MapView.tsx'
+import { after, before, world } from '../story/example.ts'
 import { introduce } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -14,10 +15,12 @@ import { useStill } from '../ui/motion.ts'
 import { about, nice } from '../ui/words.ts'
 import { practice } from './practice.ts'
 import { TableView } from './TableView.tsx'
+import './practice.css'
 
 export default function Practice() {
   const [query] = useSearchParams()
   const id = query.get('habit')
+  if (id === null && query.has('example')) return <Example again={query.get('example') === 'again'} />
   const content = practiceContent(id)
   const record = content.scenes.find(s => id === null || s.habitId === id)
   if (!record) return <Shell tone="sky" title="Table view">
@@ -25,10 +28,31 @@ export default function Practice() {
     <p>No 3D round for this habit.</p>
     <Link className="inline-flex min-h-12 items-center underline" to="/habits">Back to the habit map</Link>
   </Shell>
-  return <PracticeRound key={record.scene.id} content={content} record={record} />
+  return <PracticeRound key={record.scene.id} content={content} record={record} offerExample={id === null} />
 }
 
-function PracticeRound({ content, record }: { content: Content; record: PracticeRecord }) {
+function Example({ again }: { again: boolean }) {
+  const navigate = useNavigate()
+  const shown = again ? after : before
+  const [at, setAt] = useState(shown.entryAt)
+  const still = useStill()
+  return <Shell tone="sky" title="Table view">
+    <div className="practice mx-auto w-full max-w-5xl" data-made-up={world.madeUp}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="sentence" aria-live="polite">{shown.wording}</h1>
+        <span className="tag">Example. Made-up answers.</span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button className="toggle" aria-pressed={!again} onClick={() => { if (again) void navigate('/table?example') }}>First try</button>
+        <button className="toggle" aria-pressed={again} onClick={() => { if (!again) void navigate('/table?example=again') }}>Said again</button>
+        <button className="button quiet ml-auto" onClick={() => void navigate('/table')}>Plan your own</button>
+      </div>
+      <TableView key={shown.id} world={world} shown={shown} at={at} onAt={setAt} still={still} />
+    </div>
+  </Shell>
+}
+
+function PracticeRound({ content, record, offerExample }: { content: Content; record: PracticeRecord; offerExample: boolean }) {
   const { world } = content
   const habit = content.habits.find(h => h.id === record.habitId)!
   const places = content.places[record.scene.id]!
@@ -80,7 +104,9 @@ function PracticeRound({ content, record }: { content: Content; record: Practice
         introduce(document.querySelector('main')!)
         window.scrollTo(0, 0)
       }}>
-        <p className="mb-4 text-2xl font-black">Cover the spot before we go in at {about(record.scene)}{record.entryAt} s.</p>
+        <p className="mb-4 text-2xl font-black">Cover the spot before we go in at {about(record.scene)}{record.entryAt} s.
+          {offerExample && <> <Link className="inline-flex min-h-12 items-center text-base underline" to="/table?example">See an example</Link></>}
+        </p>
         <div className="grid items-start gap-4 md:grid-cols-[1.4fr_1fr]">
           <MapView world={world} scene={record.scene} label={describe(world, record.scene, record.spot)} clear={record.spot}>
             <Spot points={record.spot} word="The spot" />

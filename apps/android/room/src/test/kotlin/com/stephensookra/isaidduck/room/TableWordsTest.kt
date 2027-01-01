@@ -22,7 +22,7 @@ class TableWordsTest {
         val page = repo.resolve("web/src/table/TableView.tsx").readText()
         val table = Table(madeUp, Room(madeUp).sealed().lock(1).shown().revealed.now)
         for (words in listOf(GUIDE, LEFT, RIGHT, MISSING)) assertContains(page, words)
-        assertContains(page, "{close ? spotResult(shown).line")
+        assertContains(page, "{open === null ? spotResult(shown).line")
         assertContains(repo.resolve("web/src/reveal/say.ts").readText(), "reason ?? '$UNSURE'")
         val rule = repo.resolve("web/src/table/model.ts").readText()
         for (words in listOf(table.status(0.0), table.status(table.limit), "Open", "Covered")) assertContains(rule, "'$words'")

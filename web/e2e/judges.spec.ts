@@ -31,7 +31,7 @@ test('the footer opens the five judging points by keyboard and only then loads t
   await expect(points.last()).toContainText('No film yet')
   const destinations = [
     ['/judges#built', 'For judges | I Said Duck'], ['/#tour', 'I Said Duck'], ['/coach', 'Coach | I Said Duck'],
-    ['/table', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
+    ['/table?example', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
   ] as const
   for (const [index, [path, title]] of destinations.entries()) {
     const action = points.nth(index).getByRole('link')
@@ -78,7 +78,9 @@ test('the marked reader note opens its result on How it works', async ({ page })
 
 test('five records stay open and the others open by keyboard from phone to desktop', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/solo/now', route => route.fulfill({ json: { address: null, judge: true } }))
   await page.goto('/judges')
+  await expect(page.locator('main')).toContainText("the room's rounds and the floor plans for every map in the season")
   const built = page.getByRole('region', { name: 'Built with JetBrains tools' })
   await expect(page.locator('main ol > li').first()).toContainText(`Air or Junie ran ${tools.length} of ${rows.length} tasks`)
   await expect(page.getByText(/Air or Junie/)).toHaveCount(1)

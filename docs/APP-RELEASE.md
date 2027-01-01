@@ -33,7 +33,8 @@ Decided on December 28, 2026. `ITSAppUsesNonExemptEncryption` is `false`.
 
 - The microphone turns words into text on the phone. The app keeps no sound.
 - The camera reads a seat code. On supported iPhones and iPads it can also show arrows on the printed Pondside card. Camera pictures stay on the device. The app does not save them.
-- In a live room, the words, arrows and reasons go to our server and are gone after 24 hours. In a room with no internet they never go to a server.
+- Our server clears the live room's words, arrows and reasons 24 hours after the room opens. If the coach taps "Save for someone new", a copy of the revealed rounds and card stays until deleted. Tap "Delete this session" and confirm.
+- In a room with no internet, the words, arrows and reasons stay on the devices.
 - `PrivacyInfo.xcprivacy` names two system calls: the time since start (`35F9.1`) and the date of a file in our own folder (`C617.1`, called by Rust's standard library). Tracking is off.
 
 ## Before a release goes out

@@ -1,6 +1,7 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
 import type { Count, Habit, HabitAnswer, Place, Point, WeaponView } from '@duck/contracts'
-import type { Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks, Stand } from '../habits/depth.ts'
+import type { Call, Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks, Stand } from '../habits/depth.ts'
+import { cameTrue, combined } from '../habits/picks.ts'
 import { EARLY_MATCHES, EARLY_ROUNDS, GONE, LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
 import type { PracticeRecord } from '../content.ts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
@@ -155,7 +156,15 @@ const checks = withAny(repeat, {
   full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
   after,
 })
-const picks = fields<Picks>({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay })
+const call = fields<Call>({ ...team, ability: text, at: metre, low: number(0, 1), early: count, later: count, plain: n })
+const picks = withAny({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay }, {
+  calls: list(v => {
+    if (!call(v)) return false
+    const { early, later, plain } = v as Call
+    return early.hits > 0 && early.rounds >= EARLY_ROUNDS && early.series >= EARLY_MATCHES &&
+      later.rounds >= LATER_ROUNDS && plain <= later.rounds && early.to <= later.from
+  }),
+})
 const depth = optional({
   standTries: fields({ attack: n, defence: n }),
   stands: list(v => {
@@ -172,7 +181,7 @@ const depth = optional({
   }),
   picks: v => {
     const r = v as Picks
-    return picks(v) && Math.max(r.ours, r.plain) <= r.tried && !!r.from === !!r.to && r.from <= r.to
+    return picks(v) && (r.calls !== undefined || (Math.max(r.ours, r.plain) <= r.tried && !!r.from === !!r.to && r.from <= r.to))
   },
   stale: list(v => {
     const r = v as Follow
@@ -265,6 +274,7 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...habits.flatMap(h => [h.early, h.later, h.others]),
     ...d.tried.tried.map(t => t.used), ...d.answers.answers.map(a => a.count), ...d.weapons.weapons.map(w => w.held),
     ...(evidence?.stands ?? []).flatMap(r => [r.early, r.later, r.others]),
+    ...(evidence?.picks?.calls ?? []).flatMap(r => [r.early, r.later]),
     ...(evidence?.common ?? []).flatMap(r => [r.early, r.others]),
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
@@ -274,13 +284,23 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...Object.values(d.weapons.mainPlayer).map(r => r.change),
   ]
   requireValid(counts.every(c => !c || !!c.from === dates))
-  if (evidence?.picks) requireValid(!!evidence.picks.from === (dates && evidence.picks.tried > 0))
+  const score = evidence?.picks
+  if (score?.calls) {
+    const calls = score.calls
+    const later = combined(calls, 'later')
+    if (calls.length !== score.tried || later.from !== score.from || later.to !== score.to ||
+      calls.filter(c => cameTrue(c)).length !== score.ours || calls.filter(c => cameTrue(c, c.plain)).length !== score.plain) {
+      throw new Error('The first pick totals do not match the calls.')
+    }
+  }
+  if (score) requireValid(!!score.from === (dates && score.tried > 0))
   requireValid(d.scenes.every(r => !!r.approvedAt === dates) && (dates || !evidence?.stale?.length))
   requireValid(allow?.roundPairs === false ? !d.scenes.length : d.scenes.length >= 2)
   requireValid(!d.habits.opening || (dates && allow?.singleRounds !== false && allow?.roundPairs !== false))
   requireValid(allow?.opponents !== false || !d.tried.oldNotes.length)
   // One use at a spot is one round.
-  requireValid(allow?.singleRounds !== false || Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)))
+  requireValid(allow?.singleRounds !== false || (Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)) &&
+    (score?.calls ?? []).every(c => c.early.hits > 1)))
   for (const h of habits) {
     const { watch, after } = evidence?.checks?.[h.id] ?? {}
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)

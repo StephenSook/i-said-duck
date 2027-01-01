@@ -197,6 +197,7 @@ it('keeps the reason that the room has when an older page comes back', () => {
   events.message({ type: 'view', view: { ...drawing(true), myReason: { ...reason, feel: 'sure' } } })
   expect(sent).toEqual([])
   expect(link.get().held).toBe(false)
+  expect(link.get().fault).toContain('already sent a word')
 })
 
 it('only connects a live card to the reveal it followed', () => {
@@ -213,7 +214,7 @@ it('only connects a live card to the reveal it followed', () => {
   expect(link.get().view).not.toHaveProperty('roundId')
 })
 
-it('drops a waiting choice when a reconnect finds the reveal', () => {
+it('says a waiting word missed the reveal without sending it again', () => {
   const { link, events, greet, sent } = line()
   greet()
   events.message({ type: 'view', view: { ...drawing(true), myReason: null } })
@@ -221,9 +222,33 @@ it('drops a waiting choice when a reconnect finds the reveal', () => {
   link.send({ type: 'reason', roundId: drawing().round.id, reason: { word: 'Someone', basis: 'chose-it', feel: 'sure' } })
   expect(link.get().held).toBe(true)
   greet()
-  events.message(fixture('view-revealed-feel'))
+  const reveal = fixture('view-revealed-feel')
+  if (reveal.type !== 'view' || reveal.view.phase !== 'revealed') throw Error('Expected a reveal')
+  reveal.view.now.id = drawing().round.id
+  reveal.view.now.reasons = reveal.view.now.reasons.filter(r => r.seat !== 3)
+  events.message(reveal)
   expect(sent).toEqual([])
   expect(link.get().held).toBe(false)
+  expect(link.get().fault).toMatch(/word came too late.*not counted/)
+  events.lost('left')
+  greet()
+  events.message(reveal)
+  expect(link.get().fault).toMatch(/word came too late/)
+  events.message({ type: 'view', view: { phase: 'waiting-for-coach' } })
+  expect(link.get().fault).toBeNull()
+})
+
+it('does not send a guess after the arrows open', () => {
+  const { link, events, greet, sent } = line('made-up-late-guess')
+  const { round } = drawing()
+  greet()
+  events.message({ type: 'view', view: { phase: 'guessing', round, aboutSeat: 4, myGuess: null } })
+  events.lost('left')
+  link.send({ type: 'guess', roundId: round.id, aboutSeat: 4, draft: locking().draft })
+  greet()
+  events.message(fixture('view-revealed'))
+  expect(sent).toEqual([])
+  expect(link.get().fault).toContain('before your guess was sent')
 })
 
 it('sends a waiting reason when the room has none', () => {
@@ -237,6 +262,20 @@ it('sends a waiting reason when the room has none', () => {
   greet()
   events.message({ type: 'view', view })
   expect(sent).toEqual([{ type: 'reason', roundId: drawing().round.id, reason }])
+})
+
+it('keeps a queued finish still through unrelated news and releases it on refusal', () => {
+  const { link, events, greet, sent, page, change } = coachRoom()
+  const finish = { type: 'finish', roundId: change.roundId, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' } as const
+  events.lost('left')
+  link.send(finish)
+  greet('coach')
+  events.message(page)
+  events.message(page)
+  expect(sent).toEqual([finish])
+  expect(link.get()).toMatchObject({ held: false, waiting: true })
+  events.message({ type: 'refused', field: 'when', why: 'Choose a time.', fix: 'Try again.' })
+  expect(link.get()).toMatchObject({ held: false, waiting: false, fault: 'Choose a time. Try again.' })
 })
 
 it.each(['finish', 'next', 'coach-reading'] as const)('checks the reading before a waiting %s', type => {
@@ -401,6 +440,68 @@ const locking = (change: Partial<Extract<ClientMsg, { type: 'lock' }>['draft']> 
   const { path, leaveAt, stamp, endLevel } = drawing(true).mine!
   return { type: 'lock' as const, roundId: drawing().round.id, draft: { path, leaveAt, stamp, endLevel, ...change } }
 }
+
+it('lets the player take back an unsent lock without a retry or a late warning', () => {
+  const { link, events, sent, greet } = line('made-up-edit')
+  greet()
+  events.message({ type: 'view', view: drawing() })
+  events.lost('left')
+  link.send(locking())
+  expect(link.get().held).toBe(true)
+  link.get().editLock!()
+  expect(link.get()).toMatchObject({ held: false, waiting: false })
+  greet()
+  events.message({ type: 'view', view: drawing() })
+  expect(sent).toEqual([])
+  events.message(fixture('view-finished'))
+  expect(link.get().fault).toBeNull()
+})
+
+it('keeps the first waiting arrow through a drop and lets the player retry a refusal', () => {
+  const { link, events, sent, greet } = line('made-up-refusal')
+  const page = { type: 'view' as const, view: drawing() }
+  greet()
+  events.message(page)
+  events.lost('left')
+  link.send(locking())
+  const changed = locking({ leaveAt: locking().draft.leaveAt + 1 })
+  link.send(changed)
+  greet()
+  events.message(page)
+  expect(sent).toEqual([locking()])
+  expect(link.get().editLock).toBeUndefined()
+  events.lost('left')
+  expect(link.get().waiting).toBe(true)
+  greet()
+  events.message(page)
+  events.message({ type: 'refused', field: 'draft', why: 'Too short.', fix: 'Draw again.' })
+  expect(link.get()).toMatchObject({ held: false, waiting: false, fault: 'Too short. Draw again.' })
+  link.send(changed)
+  expect(sent).toEqual([locking(), locking(), changed])
+})
+
+it('explains an unsent lock during guessing and checks the arrow at reveal', () => {
+  const { link, events, sent, greet } = line('made-up-guess-return')
+  const { round } = drawing()
+  greet()
+  events.message({ type: 'view', view: drawing() })
+  events.lost('left')
+  link.send(locking({ stamp: { ability: 'Drone', at: 0 } }))
+  greet()
+  const guess = { phase: 'guessing', round, aboutSeat: 4, myGuess: null } satisfies View
+  events.message({ type: 'view', view: guess })
+  expect(sent).toEqual([])
+  expect(link.get()).toMatchObject({ held: false, waiting: false })
+  expect.soft(link.get().fault).toMatch(/another tab.*counts/i)
+  const reveal = fixture('view-revealed')
+  if (reveal.type !== 'view' || reveal.view.phase !== 'revealed') throw Error('Expected a reveal')
+  const { now } = reveal.view
+  now.id = round.id
+  const mine = { ...drawing(true).mine!, stamp: null }
+  now.answers = [...now.answers.filter(a => a.seat !== 3), mine]
+  events.message(reveal)
+  expect(link.get().fault).toBe(OTHER_LOCK)
+})
 
 it.each(['drawing', 'reveal'])('says so when another screen locked a different arrow, first seen in the %s', seen => {
   for (const other of [false, true]) {

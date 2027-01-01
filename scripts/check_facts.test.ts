@@ -32,6 +32,11 @@ const run = (change: (f: Record<string, string>, l: Facts) => void = () => {}, f
 }
 
 describe('the list of facts', () => {
+  it('describes the scope of the list', () => {
+    const { about } = JSON.parse(readFileSync('docs/facts.json', 'utf8'))
+    expect(about).toContain('Selected claims')
+  })
+
   it('matches both guesses in the reader count, facts and all four papers', () => {
     const output = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/count_reader.ts'], { encoding: 'utf8' })
     const [score, guesses] = output.trim().split('\n')
@@ -52,7 +57,7 @@ describe('the list of facts', () => {
     for (const file of ['README.md', 'JUDGES.md', 'AI_SHOWCASE.md', 'docs/METHOD.md', 'docs/facts.json']) {
       const source = here.read(file)!
       for (const [from, to] of [
-        [/24 (?:agree out )?of 30/, '25 of 30'], [/\b26(?=, so|\.)/, '23'],
+        [/24 (?:agree out )?of 30/, '25 of 30'], [/(?<=bar was |wanted )26\b/, '23'],
         [/scored on Dec 26, 2026/, 'scored on Dec 25, 2026'], [/6 of 30/, '7 of 30'], [/2\.1 of 30/, '3.1 of 30'],
       ] as const) {
         const changed = source.replace(from, to)

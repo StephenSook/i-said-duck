@@ -45,8 +45,8 @@ it('preserves arrival, open time, walls and every second across 3000 splits', ()
       else expect(other).toBeCloseTo(distance, 8)
     }
     for (let second = 0; second <= 32; second++) {
-      const u = position(p, second)
-      const v = position(q, second)
+      const u = position(p, second, original.arrivals[0]!.at)
+      const v = position(q, second, divided.arrivals[0]!.at)
       if (Math.hypot(u.x - v.x, u.y - v.y) > 1e-8) throw Error(`Split ${i} at ${second}`)
     }
     if (i % 100 === 0) {

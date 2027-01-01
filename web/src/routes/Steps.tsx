@@ -10,7 +10,7 @@ import { afterLock, matchingRecordings, recordingFor, runLabel } from '../local/
 import type { Side, Step, StepLink, useSteps } from '../local/useSteps.ts'
 import { ExampleAnswers } from '../ui/SourceTag.tsx'
 import { Seats } from '../ui/Seats.tsx'
-import { Shell } from '../ui/Shell.tsx'
+import { StepShell } from '../ui/StepShell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { later } from '../ui/later.tsx'
 import { day, readable } from '../ui/words.ts'
@@ -118,19 +118,18 @@ export function Steps(props: StepProps) {
     const seats = <Seats locked={locked} you={seat} />
     if (alone && !seat) {
       const last = locked.at(-1)!
-      return <Shell context={context} tone="sun" title="Your last arrow">
+      return <StepShell saved={saved} context={context} tone="sun" title="Your last arrow">
         <div className="card grid gap-4 result-options">
           <b>Seat {last}</b>
           <Why round={coach.round} busy={!!waiting} onSay={reason => tell(last, { type: 'reason', roundId, reason })} />
           {fault && <p className="fault m-0" role="alert">{fault}</p>}
           <button type="button" className="toggle justify-self-start" onClick={reveal}>Skip</button>
         </div>
-      </Shell>
+      </StepShell>
     }
     const round = seat ? (viewFor(seat, room) as Of<'drawing'>).round : null
     return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : round ? `Seat ${seat}` : 'Ready'} loops={!round}>
-        {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. If this page closes, your arrows are gone.</p>}
+      <StepShell saved={saved} madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : round ? `Seat ${seat}` : 'Ready'} loops={!round}>
         {round ? (
           <div className={together ? 'grid items-start gap-4 lg:grid-cols-2' : 'contents'}>
             {together && <section className="card grid gap-3" aria-label="Coach screen" data-viewer="coach">
@@ -168,7 +167,7 @@ export function Steps(props: StepProps) {
           </div>
         )}
         {startOver}
-      </Shell>
+      </StepShell>
     )
   }
   return <Suspense fallback={<p className="card" role="status">One moment</p>}>

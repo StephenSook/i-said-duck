@@ -77,7 +77,8 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     const answer = held === 0 ? 'None held' : held === total ? 'All held' : 'Some held'
     if (faded === undefined && unclear === undefined) return [answer, `${held} of ${label}`]
     if (!count(faded, total) || !count(unclear, total) || held + faded + unclear !== total) return
-    const first = from ? `${held} of ${label} held` : `${label} tested. ${held} held`
+    const scope = example && !('habits' in tests) ? 'All maps. ' : ''
+    const first = from ? `${scope}${held} of ${label} held` : `${label} tested. ${held} held`
     return [held === 0 && unclear ? 'Not clear yet' : answer, `${first}. ${faded} faded. ${unclear} unclear.`]
   })
   row('Does the simple count beat the other methods?', '', tests.methods, ({ simple, raw, model }, total) => {

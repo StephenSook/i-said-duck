@@ -30,6 +30,7 @@ import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { FeelLine, Paths } from '../reveal/Paths.tsx'
 import { Picture, ResultSummary } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
+import { roundLabel } from '../reveal/history.ts'
 import { doneMeans, groupLine, seatState } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
 import { SessionNotice } from '../local/SessionNotice.tsx'
@@ -95,7 +96,7 @@ export function RoundResult({ room }: { room: Room | null }) {
     {pending && <p className="m-0 font-bold">Your practice is still here. Try this one in a new tab.</p>}
     <div className={room.shown.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'mx-auto grid w-full max-w-2xl'}>
       {room.shown.map((s, i) => <section key={s.id} className="card grid content-start gap-3">
-        <h2 className="m-0 text-xl font-black">{room.shown.length === 2 ? (i ? 'After' : 'Before') : 'Round ' + (i + 1)}</h2>
+        <h2 className="m-0 text-xl font-black">{room.shown.length === 2 ? (i ? 'After' : 'Before') : roundLabel(s)}</h2>
         <p className="typed m-0 text-2xl font-black">"{s.wording}"</p>
         <Group world={world} shown={s} shared />
       </section>)}
@@ -321,7 +322,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
       <h2 className="m-0 text-2xl font-black">Other saved rounds</h2>
       <div className="grid gap-4 md:grid-cols-2">{session.rounds.slice(0, -1).map((shown, i) =>
         <section className="card grid gap-3" key={shown.id}>
-          <h3 className="m-0 text-xl font-black">Round {i + 1}</h3>
+          <h3 className="m-0 text-xl font-black">{roundLabel(shown)}</h3>
           <p className="typed m-0">"{shown.wording}"</p>
           <SourceTag from="counted" madeUp={shown.scene.madeUp} />
           <Group world={worlds[i]!} shown={shown} />

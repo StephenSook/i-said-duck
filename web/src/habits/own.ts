@@ -33,6 +33,17 @@ export function ourHabits(data: HabitData, team = data.ownTeam) {
   return ranked.sort((a, b) => Number(b.state === 'alive') - Number(a.state === 'alive')).slice(0, 4)
 }
 
+export function ourChoices(data: HabitData, team: string | undefined, id: string | null) {
+  const first = ourHabits(data, team)
+  const ours = data.habits.filter(h => h.team === (team ?? data.ownTeam))
+  const current = ours.find(h => h.id === id) ?? first[0]
+  return {
+    current,
+    chosen: first.filter(h => h !== current),
+    rest: ours.filter(h => h !== current && !first.includes(h)),
+  }
+}
+
 /** The answer first, in one short sentence. The dates stand in the line under it. */
 export function ourLine(h: Habit, data: HabitData) {
   const lead = h.state === 'dead' && strongest(data.habits.filter(x => x.team === h.team && !smallSample(x)))[0] === h
