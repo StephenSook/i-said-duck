@@ -7,6 +7,66 @@ import { soloFiles } from '../habits/testing.ts'
 import { checkFields } from './fields.ts'
 import { seasonOf } from './season.ts'
 
+test('only a different verdict puts the two dated counts inside How sure after opening', () => {
+  const docs = soloFiles(false)
+  const id = 'teapots-courtyard-defence-turret'
+  const row = docs.tried.depth!.checks![id]!
+  const h = docs.season.habits.find(h => h.id === id)!
+  const render = (later = true) => renderToStaticMarkup(
+    <MemoryRouter initialEntries={['/habits?habit=' + id + (later ? '&later=1' : '')]}>
+      <Page data={seasonOf(docs).data} />
+    </MemoryRouter>)
+  const sure = () => render().split('How sure is this</summary>')[1]!.split('Check an old note')[0]!
+  expect(sure()).not.toContain('The answer changes')
+  row.small = 'dead'
+  expect(render(false)).not.toContain('The answer changes at 2 metres')
+  expect(sure()).toContain('The answer changes at 2 metres, but this season does not list the new count.')
+  row.smallLater = { ...h.later, hits: 1 }
+  expect(render(false)).not.toContain('mostly gone at 2 metres')
+  expect(sure()).toContain('In later matches (Mar 5, 2031), the habit was still there at 3 metres (8 of 12 rounds) but mostly gone at 2 metres (1 of 12 rounds).')
+  row.large = 'unclear'
+  row.largeLater = { ...h.later, hits: 3, rounds: 11 }
+  expect(sure()).toContain('mostly gone at 2 metres (1 of 12 rounds) and unclear at 4 metres (3 of 11 rounds).')
+  row.small = h.state
+  expect(sure()).toContain('but unclear at 4 metres (3 of 11 rounds).')
+  expect(sure()).not.toContain('at 2 metres')
+  row.large = h.state
+  expect(sure()).not.toMatch(/at [24] metres/)
+  row.smallLater.hits = h.later.rounds + 1
+  expect(() => seasonOf(docs)).toThrow()
+  delete docs.tried.depth!.checks![id]
+  expect(render(false)).not.toContain('counts for other circle sizes')
+  expect(sure()).toContain('This season does not list counts for other circle sizes.')
+})
+
+test('missing season results say what is missing, even without a depth file', () => {
+  const docs = soloFiles(false)
+  const render = () => renderToStaticMarkup(<SeasonEvidence data={seasonOf(docs).data} />)
+  expect(render()).toContain('Rows we left out')
+  const depth = docs.tried.depth!
+  depth.dropped = { rounds: 0 }
+  expect(render()).toContain('0 rounds')
+  depth.dropped = {}
+  expect(render()).toContain('This season does not list the rows we left out.')
+  expect(render()).toContain('Did our first pick come true?')
+  delete depth.picks!.calls
+  expect(render()).toContain('This season does not list each pick.')
+  expect(render()).toContain('Our pick got')
+  depth.picks = { ours: 0, plain: 0, tried: 0, from: '', to: '', short: 1, empty: 0 }
+  expect(render()).toContain('No picks to score.')
+  const note = { weeks: 4 as const, watched: 2, held: 1, from: '2031-04-11', to: '2031-04-12' }
+  depth.stale = [{ ...note, device: null }]
+  expect(render()).toContain('This season does not list results by device.')
+  depth.stale = [{ ...note, device: 'turret' }]
+  expect(render()).toContain('Turret, 4 to 7 weeks. 1 of 2 still held')
+  delete docs.tried.depth
+  const older = render()
+  for (const item of ['the rows we left out', 'first picks', 'how long notes held up', 'the chance test']) {
+    expect(older).toContain(`This season does not list ${item}.`)
+  }
+  expect(older).not.toMatch(/undefined|NaN|<details>/)
+})
+
 test('watch time follows the open rounds and hides for a filter or an older season', () => {
   const docs = soloFiles(false)
   const id = 'lanterns-courtyard-defence-trapwire'
@@ -109,6 +169,9 @@ test('only a season with evidence shows the comparisons', () => {
   expect(render()).toMatch(/More than chance|Could be chance/)
   Reflect.deleteProperty(docs.tried, 'depth')
   expect(render()).not.toMatch(/So does everyone|Same attacking teams|More than chance|Could be chance/)
+  expect(render()).toContain('This season does not list the chance test for this habit.')
+  expect(render()).toContain('This season does not list this comparison.')
+  expect(render()).toContain('This season does not list spots that teams shared.')
 })
 
 test('optional data has exact keys and possible counts', () => {

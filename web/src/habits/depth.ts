@@ -18,6 +18,7 @@ export type Picks = Score & { short: number; empty: number; calls?: Call[]; seas
 export type After = Record<'won' | 'lost', Record<'early' | 'later', Count | null>>
 export type HabitCheck = {
   moreThanChance: boolean; small: string; large: string; earlier: string
+  smallLater?: Count; largeLater?: Count
   teamTries?: number; tries?: number; sameEvent?: boolean; wider?: Count | null
   watch?: { early: number; later: number }
   full?: Record<'early' | 'later' | 'others', Count | null>

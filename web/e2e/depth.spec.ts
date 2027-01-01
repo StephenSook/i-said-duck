@@ -1,5 +1,34 @@
 import { expect, test } from '@playwright/test'
-import { enter } from './help.ts'
+import { soloFiles } from '../src/habits/testing.ts'
+import { seasonOf } from '../src/source/season.ts'
+import { enter, fits } from './help.ts'
+
+test('a guess or opening the later match reveals the circle counts, never before', async ({ page }) => {
+  const files = soloFiles(false)
+  const id = 'teapots-courtyard-defence-turret'
+  const h = files.season.habits.find(h => h.id === id)!
+  Object.assign(files.tried.depth!.checks![id]!, { small: 'dead', smallLater: { ...h.later, hits: 1 } })
+  delete files.tried.depth!.dropped
+  await page.addInitScript(season => { window.duckSeason = { address: '/solo/paper/', season } }, seasonOf(files))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await page.goto('/habits?habit=' + id)
+    const summary = page.getByText('How sure is this', { exact: true })
+    await enter(summary)
+    const line = page.getByText(/still there at 3 metres .*mostly gone at 2 metres/)
+    await expect(line).toHaveCount(0)
+    if (width === 320 || width === 768) {
+      await enter(page.getByText('Guess', { exact: true }))
+      await enter(page.getByRole('button', { name: 'Gone', exact: true }))
+    } else await enter(page.getByRole('button', { name: 'Open the later match', exact: true }))
+    await expect(line).toBeVisible()
+    await fits(page)
+    await page.goto('/how')
+    await expect(page.getByText('This season does not list the rows we left out.')).toBeVisible()
+    await fits(page)
+  }
+})
 
 test('habit evidence works with the keyboard and reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

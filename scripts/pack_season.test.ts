@@ -69,8 +69,13 @@ test('pack and every push mode stop before writing when all four old rounds defa
   }
 })
 
-test.each([0, 2])('with %i solo rounds both commands warn and continue', n => {
-  rounds(Array(n).fill(undefined))
+test('a single winning arrow stops even a pair before packing', () => {
+  rounds([undefined, undefined])
+  expect(() => checkedSeason(from, 'v1')).toThrow(/one arrow.*pond-1, pond-2/i)
+})
+
+test.each([0, 2])('with %i solo rounds and no shared winning arrow both commands warn and continue', n => {
+  rounds(n ? [undefined, 'ignore'] : [])
   const result = pack()
   expect(result.status, result.stderr).toBe(0)
   const warning = 'Warning: Fewer than 3 solo rounds. Too few to check the mix.'
@@ -79,7 +84,7 @@ test.each([0, 2])('with %i solo rounds both commands warn and continue', n => {
   const { db } = fakeDb()
   expect(pushSeason(['--from', to, '--dry-run'], { db, say })).toBe(0)
   expect(say).toHaveBeenCalledWith(warning)
-  expect(say).toHaveBeenCalledWith(`Always clearing misses 0 of ${n} rounds.`)
+  expect(say).toHaveBeenCalledWith(`Always clearing misses ${n / 2} of ${n} rounds.`)
   expect(db).not.toHaveBeenCalled()
 })
 
