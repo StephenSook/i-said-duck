@@ -55,7 +55,7 @@ const points = [
   [1, 'Use of JetBrains tools', `Air or Junie ran ${tasks.length} of ${total} tasks logged from ${date(dates[0]!)} to ${date(dates.at(-1)!)}.`, '/judges#built', 'See the tasks'],
   [2, 'Product experience', 'A whole round plays by itself in about a minute. You can also play it alone.', '/#tour', 'Watch a round'],
   [3, 'Real problem and audience', 'A coach can give five players one sentence to act on.', '/coach', 'Try coaching'],
-  [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table', 'Try the table'],
+  [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table?example', 'Try the table'],
   [5, 'Video demonstration', 'No film yet. The story shows the round in pictures.', '/story', 'See the story'],
 ] as const
 
@@ -111,7 +111,7 @@ export function Judges() {
       <Title lines={['For judges']} size="xl" />
       <p>
         <strong className="block">Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1</strong>
-        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
+        I Said Duck lets a VALORANT coach and their five players test one sentence. {real ? 'These rounds come from real matches. "Finished round", "Try the table", "Try to peek" and "Try to cheat" are made up.' : 'These rounds are made up.'}
       </p>
       {entry === 'asking' && <p className="card" role="status">Opening the private link.</p>}
       {entry === 'closed' && <p className="card" role="alert">That private link does not work any more. {real ? 'You are still in with an earlier one.' : 'Everything here still works with made-up rounds.'}</p>}
