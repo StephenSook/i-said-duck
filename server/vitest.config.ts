@@ -11,6 +11,7 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'], setupFiles: ['test/tables.ts'],
     // As in the other tests: Pravin's Windows laptop needs more time while `pnpm check` runs everything at once. Every other computer keeps the usual 5 seconds.
-    ...(process.platform === 'win32' && { testTimeout: 15_000 }),
+    // Without a cap, that laptop starts up to 13 workers beside the other checks, and a test of 1 second once passed 15. So Windows gets 4, as in the other tests.
+    ...(process.platform === 'win32' && { maxWorkers: 4, testTimeout: 15_000 }),
   },
 })
