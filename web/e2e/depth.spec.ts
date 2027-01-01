@@ -21,7 +21,7 @@ test('a guess or opening the later match reveals the circle counts, never before
     if (width === 320 || width === 768) {
       await enter(page.getByText('Guess', { exact: true }))
       await enter(page.getByRole('button', { name: 'Gone', exact: true }))
-    } else await enter(page.getByRole('button', { name: 'Open the later match', exact: true }))
+    } else await enter(page.getByRole('region', { name: 'The habit', exact: true }).getByRole('button', { name: 'Open the later match', exact: true }))
     await expect(line).toBeVisible()
     await fits(page)
     await page.goto('/how')
