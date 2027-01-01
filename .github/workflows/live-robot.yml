@@ -46,6 +46,8 @@ jobs:
           # A pull request opens no room on the live site.
           WALK: ${{ github.event_name == 'pull_request' && '--solo' || '--robot' }}
           LIVE_URL: ${{ secrets.LIVE_URL }}
+          # `everyone` while the site shows match files to everybody. Then made-up rounds on the site are a fault.
+          MATCHES: ${{ vars.MATCHES }}
   alarm:
     needs: walk
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
