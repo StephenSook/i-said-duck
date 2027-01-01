@@ -126,7 +126,7 @@ it('repeats both files with one and four workers and labels every line', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
-}, bench ? 185000 : 30000)
+}, bench ? 185000 : process.platform === 'win32' ? 60000 : 30000) // it starts other programs, and that is slow on Windows
 
 // Set DOORWAYS_BROWSER to a local Chromium executable to check the actual plain text.
 it.runIf(process.env.DOORWAYS_BROWSER)('keeps the summary readable at phone and laptop widths', async () => {
