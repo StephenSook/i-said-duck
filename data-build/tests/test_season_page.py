@@ -1242,3 +1242,14 @@ def test_clips_from_tables_only_for_permitted_rounds(sample, copy, monkeypatch, 
         assert totals["files"] == 9
         assert "clipIndex" not in read(site / "season/habits.json")
         assert not (site / "season/clips.json").exists()
+
+
+def test_landings_without_one_checked_throw_stay_out(copy, capsys):
+    call(copy, capsys, success=True)
+    assert read(copy / "output/season/habits.json")["landings"]["tests"]
+    tried = read(copy / "counts/tried.json")
+    for row in tried["landings"]["tests"]:
+        row |= {"from": "", "to": ""}
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True)
+    assert "landings" not in read(copy / "output/season/habits.json")

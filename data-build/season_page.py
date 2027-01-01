@@ -618,7 +618,8 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
-    if rules["dates"] and (results := data["tried"].get("landings")):
+    results = data["tried"].get("landings")
+    if rules["dates"] and results and results["tests"][0]["from"]:  # no date: not one throw could be checked
         visible = {tuple(t[k] for k in landing.LOOK) for t in tried["tried"]}
         answers_kept = {tuple(a[k] for k in landing.ANSWER) for a in replies}
         looks = approved_events(results["looks"], rules, left)
