@@ -31,7 +31,7 @@ test('the footer opens the five judging points by keyboard and only then loads t
   await expect(points.last()).toContainText('No film yet')
   const destinations = [
     ['/judges#built', 'For judges | I Said Duck'], ['/#tour', 'I Said Duck'], ['/coach', 'Coach | I Said Duck'],
-    ['/table', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
+    ['/table?example', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
   ] as const
   for (const [index, [path, title]] of destinations.entries()) {
     const action = points.nth(index).getByRole('link')

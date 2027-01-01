@@ -276,7 +276,13 @@ test.describe('double press', () => {
       await expect(button(page, 'Seat 1 taken')).toBeDisabled()
       await expect(button(page, 'Seat 2')).toHaveAttribute('aria-pressed', 'true')
 
-      await page.goto('/table')
+      await page.goto('/table?example')
+      await twice(page, 'Said again', how)
+      await expect(button(page, 'Said again')).toHaveAttribute('aria-pressed', 'true')
+      await twice(page, 'First try', how)
+      await expect(button(page, 'First try')).toHaveAttribute('aria-pressed', 'true')
+      await twice(page, 'Plan your own', how)
+      await expect(page).toHaveURL('/table')
       for (let seat = 1; seat <= 5; seat++) await page.getByLabel('Seat ' + seat + ' destination').selectOption('Stay here')
       await twice(page, 'Open table', how)
       for (let seat = 1; seat <= 5; seat++) {
