@@ -129,7 +129,8 @@ const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)
 const scene = withAny(round, { goal: one('clear-with-ability', 'ignore', 'go-around') })
 const change = fields<NonNullable<MainPlayer['change']>>({ changed: nullable(flag), hits: n, rounds: integer(1), from: countDay, to: countDay })
-const main = withAny(holders, { missingMovement: n, change: nullable(change) })
+const windows = fields<NonNullable<MainPlayer['windows']>>({ map: text, minCell: integer(1), s0to20: cells, s20to40: cells })
+const main = withAny(holders, { missingMovement: n, change: nullable(change), windows })
 const optional = (shape: Record<string, Check>): Check => v =>
   object(v) && Object.keys(v).every(k => Object.hasOwn(shape, k) && shape[k]!(v[k]))
 const verdict = one('alive', 'dead', 'unclear', 'not a habit', 'no other team to compare', 'too few rounds')
