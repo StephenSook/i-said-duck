@@ -182,7 +182,9 @@ export function CoachScreen({ advancedFrom, limit = false, trying = false, noLiv
   const [rewrite, setRewrite] = useState('')
   const rewriting = !ended && view.phase === 'revealed' && rewrite === view.now.id
   const rewriteSlot = `duck-words-${slot}-rewrite`
-  const [picking, setPicking] = useState(false)
+  const [pickFrom, setPickFrom] = useState('')
+  const picking = view.phase === 'writing' && view.habit.id === pickFrom
+  if (pickFrom && !picking) setPickFrom('')
   const form = live && view.phase === 'writing' ? writingKey(view) : rewriting ? rewrite : ''
   const [check, setCheck] = useState({ form, changed: false, pick: '' })
   if (form !== check.form) {
@@ -252,8 +254,8 @@ export function CoachScreen({ advancedFrom, limit = false, trying = false, noLiv
       if (picking && canPick) return <>
         <Title lines={['Change habit']} />
         <PickHabit habits={habits} current={view.habit.id} busy={busy} onPick={habitId => {
-          setPicking(false)
-          if (habitId !== view.habit.id) {
+          if (habitId === view.habit.id) setPickFrom('')
+          else {
             setCheck({ ...check, pick: habitId })
             send({ type: 'pick', habitId })
           }
@@ -269,7 +271,7 @@ export function CoachScreen({ advancedFrom, limit = false, trying = false, noLiv
             <p className="m-0">{readable(note)}{patches && !note.includes(patches) && patches.slice(1)}</p>
           </div>
           <div className="grid gap-4">
-            {canPick && <button type="button" className="toggle justify-self-start" disabled={busy} onClick={() => setPicking(true)}>Change habit</button>}
+            {canPick && <button type="button" className="toggle justify-self-start" disabled={busy} onClick={() => setPickFrom(view.habit.id)}>Change habit</button>}
             <FirstWords runs={runs} key={draft} sceneId={live ? '' : view.scene.id} example={firstWords(view.habit)} filled={small} slot={draft} fault={fault} busy={busy} review={review} onGo={submit} />
           </div>
         </div></Poster>
@@ -352,9 +354,9 @@ function PickHabit({ habits, current = '', busy, onPick, children }: { habits: H
     <Link className="button justify-self-start" to="/together">Start a practice</Link>
   </div>
   return (
-    <form className="card relative grid gap-4" onSubmit={(e) => { e.preventDefault(); onPick(id) }}>
+    <form className="card relative grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!busy) onPick(id) }}>
       <Peek stay="wide" />
-      <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
+      <fieldset disabled={busy} className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
         {!mixed && sources[0] !== null && <SourceTag from="counted" madeUp={sources[0]!} />}
         {habits.map((h, i) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
@@ -363,7 +365,7 @@ function PickHabit({ habits, current = '', busy, onPick, children }: { habits: H
         ))}
       </fieldset>
       {children}
-      <button className="button justify-self-start" disabled={busy}>Write the sentence</button>
+      <button className="button justify-self-start" aria-disabled={busy || undefined}>Write the sentence</button>
     </form>
   )
 }
@@ -396,7 +398,7 @@ function CoachWaiting({ room, view, busy, small, onShow, children }: { room: str
           Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.{code && <> <b className="inline-block">Code {code}</b></>}
         </p></div>
         {children}
-        {(!small || (locked && !busy)) ? <button type="button" className="button justify-self-start" disabled={busy || (!all && left > 0)} onClick={onShow}>{all ? 'Show all five' : left > 0 ? `Show it in ${left} s` : `Show it with ${locked} of 5`}</button> : null}
+        {(!small || (locked && !busy)) ? <button type="button" className="button justify-self-start" disabled={!all && left > 0} aria-disabled={busy || undefined} onClick={() => !busy && onShow()}>{all ? 'Show all five' : left > 0 ? `Show it in ${left} s` : `Show it with ${locked} of 5`}</button> : null}
       </div>
     </Poster>
   )

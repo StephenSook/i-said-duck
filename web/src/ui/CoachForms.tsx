@@ -32,7 +32,7 @@ export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fau
   const example = pair?.words ?? fallback
   const { text, setText, picked, setPicked, saved } = useSentence(slot, filled ? example : '', index)
   return (
-    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
+    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!busy && !review) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
         <textarea id={id} className="field" disabled={busy} rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
@@ -42,7 +42,7 @@ export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fau
       {pair?.why && picked.length === 1 && picked[0] === index && <p className="m-0">{pair.why}</p>}
       <Fault why={fault} /><NotSaved saved={saved} />
       {review}
-      <button className="button justify-self-start" disabled={busy || !!review}>Lock the words and send them</button>
+      <button className="button justify-self-start" disabled={!!review} aria-disabled={busy || undefined}>Lock the words and send them</button>
     </form>
   )
 }
@@ -105,7 +105,7 @@ export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy
   }
   const label = (say: string, words: string) => tried?.includes(words) ? (say + ' They tried this.').trim() : say
   const pieces = diffWords(old.wording, text)
-  const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }
+  const submit = (e: FormEvent) => { e.preventDefault(); if (!busy && !review) onGo(text) }
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="rewrites" title={<Title lines={['Change', 'the words']} />} below={rounds.length > 1 && <RoundsSoFar rounds={rounds} />}>
       <Beside last={<Last world={world} shown={old} />}>
@@ -138,7 +138,7 @@ export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy
         <Fault why={fault} /><NotSaved saved={saved} />
         {onBack && <button type="button" className="toggle justify-self-start" disabled={busy} onClick={onBack}>Go back</button>}
         {review}
-        <div className="retry"><button className="button" disabled={busy || !!review}>{repeat ? 'Try these words' : 'Try it on a similar round'}</button></div>
+        <div className="retry"><button className="button" disabled={!!review} aria-disabled={busy || undefined}>{repeat ? 'Try these words' : 'Try it on a similar round'}</button></div>
       </Beside>
     </Poster></form>
   )
@@ -189,6 +189,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
   const [draft, setDraft] = useState(readDraft)
   const { line, pick } = draft.slot === lineSlot ? draft : readDraft()
   const change = (more: Partial<Line>) => {
+    if (busy) return
     const next = { ...line, ...more }
     setDraft({ slot: lineSlot, line: next, pick })
     if (slot) keep(lineSlot, next)
@@ -197,22 +198,31 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
   const seat = assignedSeat(line.who)
   const chooseSeat = (
     <label key="who" className="grid gap-1"><b>Which seat?</b>
-      <select className="pick" required disabled={line.leftOpen} value={seat ? `Seat ${seat}` : ''} onChange={(e) => change({ who: e.target.value })}>
+      <select className="pick" required disabled={busy || line.leftOpen} value={seat ? `Seat ${seat}` : ''} onChange={(e) => change({ who: e.target.value })}>
         <option value="" disabled>Choose one seat</option>
         {SEATS.map(n => <option key={n}>Seat {n}</option>)}
       </select>
     </label>
   )
-  if (shown.habit.id === ourTurret) return (
-    <form className="contents" onSubmit={e => { e.preventDefault(); onGo(line) }}>
+  const defence = shown.habit.id === ourTurret
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!busy) onGo(defence ? line : { ...line, ...cardJob(team, line, pick) })
+  }
+  const actions = <div className="flex flex-wrap gap-2">
+    <button className="button" aria-disabled={busy || undefined}>Make the card</button>
+    <button type="button" className="toggle" disabled={busy} onClick={onBack}>Go back</button>
+  </div>
+  if (defence) return (
+    <form className="contents" onSubmit={submit}>
       <Poster form coach="listens" title={<Title lines={['Back on', 'defence']} />}>
         <Beside last={<Last world={world} shown={shown} />}>
           <label className="grid gap-2"><b>What will we change on defence?</b>
-            <textarea className="field" rows={3} required maxLength={120} value={line.withWhat}
+            <textarea className="field" rows={3} required maxLength={120} readOnly={busy} value={line.withWhat}
               placeholder="Try a different spot or time for our turret." onChange={e => change({ withWhat: e.target.value })} />
           </label>
           <Fault why={fault} />{warning}
-          <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
+          {actions}
         </Beside>
       </Poster>
     </form>
@@ -220,10 +230,6 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
   const together = team && !pick
   const fields = together ? [['when', 'When?'], ['skipIf', 'Change this if']] as const
     : [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    onGo({ ...line, ...cardJob(team, line, pick) })
-  }
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={canAssign ? ['The last', 'line'] : ['Finish', 'with these', 'words']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
@@ -236,7 +242,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
           : uncertain && <p className="m-0"><b>{reason ?? 'Too close to call.'}</b> Choose who has the job or leave it open.</p>}
         {team && <>
           {together && <b>{teamPlans[team].line}.</b>}
-          <label className="choice"><input type="checkbox" checked={pick} onChange={e => {
+          <label className="choice"><input type="checkbox" disabled={busy} checked={pick} onChange={e => {
             setDraft({ slot: lineSlot, line, pick: e.target.checked })
             if (slot) keep(pickSlot, e.target.checked)
           }} />Give one player the job instead</label>
@@ -244,14 +250,14 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
         {(canAssign || redo) && <div className="grid gap-4 sm:grid-cols-2">
           {fields.map(([key, name]) => key === 'who' && uncertain && canAssign ? chooseSeat : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
-              <input readOnly={!canAssign} id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
+              <input readOnly={busy || !canAssign} id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
             </label>
           ))}
         </div>}
         {canAssign && !together && !uncertain && !line.leftOpen && !seat && chooseSeat}
-        {result !== 'met' && <label className="choice"><input type="checkbox" required={!canAssign} checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />Leave this open on purpose.</label>}
+        {result !== 'met' && <label className="choice"><input type="checkbox" disabled={busy} required={!canAssign} checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />Leave this open on purpose.</label>}
         <Fault why={fault} />{warning}
-        <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
+        {actions}
       </Beside>
     </Poster></form>
   )

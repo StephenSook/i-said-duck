@@ -18,9 +18,14 @@ export type Heard = { mismatch: (season: string) => void; open: () => void; mess
 export type Dial = (roomId: string, heard: Heard) => Wire
 export const LATE_LOCK = 'Your answer came too late. It is not in this round.'
 export const OTHER_LOCK = 'The room kept a different arrow for this seat.'
-export const ELSEWHERE = 'Another tab locked this seat. This is the arrow that counts.'
+export const ELSEWHERE = 'Another tab sent the arrow that counts for this seat.'
+export const LATE_REASON = 'Your word came too late. It was not counted.'
+const OTHER_REASON = 'This seat already sent a word. The room kept that answer.'
+const MISSED_GUESS = 'The room moved on before your guess was sent.'
 export const UNSURE_LOCK = 'We could not confirm your arrow. Ask the coach if it counted.'
 const CHANGED = 'The reading changed. Check it again.'
+const notices = [ELSEWHERE, LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, LATE_REASON, OTHER_REASON, MISSED_GUESS]
+export const playerNotice = (fault: string | null) => fault && notices.includes(fault) ? fault : null
 
 export type LinkState = {
   ticket?: CoachTicket
@@ -35,6 +40,7 @@ export type LinkState = {
   waiting: boolean       // something was sent and the room has not answered yet
   held: boolean          // something is kept here until the room is back
   editWords?: (() => void) | undefined
+  editLock?: (() => void) | undefined
   saved: boolean         // false when this browser would not keep the key
 }
 export type Send = (msg: ClientMsg) => void
@@ -68,7 +74,7 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
   const mine = !live && (!seatCode || kept(codeSlot) === seatCode)
   let key = token ?? (remember && live ? seatKey(roomId, seatCode) : null)
     ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
-  let outbox: ClientMsg[] = []
+  let pending: ClientMsg | null = null
   let rewrite: Extract<ClientMsg, { type: 'seal' }> | null = null
   let lockSlot = ''
   let retry: Extract<ClientMsg, { type: 'lock' }> | null = null
@@ -106,7 +112,7 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
         if (state.role !== null && state.role !== msg.role) {
           retry = null
           reading = null
-          outbox = []
+          pending = null
         }
         lockSlot = typeof msg.role === 'number' ? `duck-late-${roomId}-${seasonId}-${msg.role}` : ''
         key = msg.token
@@ -164,18 +170,22 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
         welcomed = false
         const lock = retry
         retry = null
-        let fault = greeting || moved ? null : state.fault
+        let fault = moved ? null : greeting ? playerNotice(state.fault) : state.fault
         if (lockSlot) {
           // A text is a round this arrow surely missed. Anything else waits until the room shows what became of it.
           const saved = kept<string | { roundId: string; arrow?: string; other?: true }>(lockSlot)
           const roundId = typeof saved === 'string' ? saved : saved?.roundId
-          const same = roundId === (view.phase === 'drawing' ? view.round.id : view.phase === 'revealed' ? view.now.id : null)
+          const same = roundId === (view.phase === 'drawing' || view.phase === 'guessing' ? view.round.id : view.phase === 'revealed' ? view.now.id : null)
           const mine = view.phase === 'drawing' ? view.mine : view.phase === 'revealed' ? view.now.answers.find(a => a.seat === state.role) : null
           if (mine && !same && view.phase === 'drawing' && !(state.view?.phase === 'drawing' && state.view.mine)) {
             const pad = kept<{ hold: boolean; path: unknown[] }>(`duck-draft-${roomId}-${view.round.id}-${state.role}-${seasonId}`)
             if (pad?.hold || pad?.path?.length) fault = ELSEWHERE
           }
-          if (mine || ['guessing', 'revealed', 'finished'].includes(view.phase)) outbox = outbox.filter(m => m.type !== 'lock')
+          // Guessing hides the arrow. Only an unsent lock tells us another tab sent it.
+          if (pending?.type === 'lock' && (mine || ['guessing', 'revealed', 'finished'].includes(view.phase))) {
+            if (view.phase === 'guessing' && same) fault = ELSEWHERE
+            pending = null
+          }
           if (view.phase === 'finished') {
             // The last line does not name its round.
             if (typeof saved === 'object' && saved) fault = saved.other ? OTHER_LOCK : UNSURE_LOCK
@@ -189,11 +199,19 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
             fault = LATE_LOCK
           } else if (saved && !same) keep(lockSlot, null)
         }
-        // Another page of this seat may have said why already. The first answer stays.
-        outbox = outbox.filter(m => m.type !== 'reason' ||
-          (view.phase === 'drawing' && !view.myReason && view.round.id === m.roundId))
-        if (greeting && state.role === 'coach' && outbox.length && basis !== decisionFor(view)) {
-          outbox = []
+        if (pending?.type === 'reason' && !(view.phase === 'drawing' && !view.myReason && view.round.id === pending.roundId)) {
+          const answered = view.phase === 'revealed' ? view.now.id === pending.roundId && view.now.reasons.some(r => r.seat === state.role)
+            : (view.phase === 'guessing' || view.phase === 'drawing') && view.round.id === pending.roundId
+          fault = answered ? OTHER_REASON : LATE_REASON
+          pending = null
+        }
+        if ((pending?.type === 'guess' || pending?.type === 'skip-guess') &&
+          !(view.phase === 'guessing' && !view.myGuess && view.round.id === pending.roundId)) {
+          if (pending.type === 'guess') fault = MISSED_GUESS
+          pending = null
+        }
+        if (greeting && state.role === 'coach' && pending && basis !== decisionFor(view)) {
+          pending = null
           fault = CHANGED
         }
         if (reading) {
@@ -210,20 +228,20 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
         const advancedFrom = until || view.phase === 'writing' && view.before ? state.advancedFrom : undefined
         const list = view.phase === 'lobby' ? view : view.phase === 'writing' ? view.seats : undefined
         const changes = live && state.role === 'coach' && list ? seats(list) : undefined
-        set({ ...changes, view, advancedFrom, waiting: !!(reading || state.pendingCode || until || reveal), fault, ...(greeting ? { at: 'open', editWords: undefined } : {}) })
+        const resend = greeting && lock && view.phase === 'drawing' && !view.mine && view.round.id === lock.roundId
+        set({ ...changes, view, advancedFrom, waiting: !!(reading || state.pendingCode || until || reveal || resend), fault,
+          ...(greeting && { at: 'open' }), held: !!pending, ...(!pending && { editWords: undefined, editLock: undefined }) })
         if (words && !greeting && view.phase === 'writing' && view.before) {
           send({ ...words, roundId: view.roundId })
         }
         if (!greeting) return
         // Only the greeting tells us whether the last send reached the room. Retry once.
-        if (lock && view.phase === 'drawing' && !view.mine && view.round.id === lock.roundId) {
-          if (wire.send(lock) === false) retry = lock
-          else set({ waiting: true })
+        if (resend && wire.send(lock) === false) retry = lock
+        if (pending) {
+          const late = pending
+          pending = null
+          send(late)
         }
-        const late = outbox
-        outbox = []
-        for (const pending of late) send(pending)
-        set({ held: outbox.length > 0 })
       }
     },
     lost(why, clear, matchEnded) {
@@ -231,18 +249,18 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
       welcomed = false
       rewrite = until = null
       if (matchEnded) {
-        outbox = []
+        pending = null
         retry = reading = null
         basis = ''
         return set({ ...JOINING, at: 'no-room', matchEnded: true })
       }
-      set({ at: why, pendingCode: undefined, view: clear ? null : state.view, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null })
+      set({ at: why, pendingCode: undefined, view: clear ? null : state.view, waiting: !!(reading || retry) && why === 'left', fault: playerNotice(state.fault) })
     },
   })
 
-  /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */
+  /** Only one form can wait for the line. A second press must not replace its answer. */
   function send(msg: ClientMsg) {
-    if (state.matchEnded || state.pendingCode || reading || rewrite || (state.role === 'coach' && outbox.length)) return
+    if (state.matchEnded || state.pendingCode || reading || rewrite || pending) return
     // Never replay a seat change after a drop. Someone else may have joined.
     if (msg.type === 'new-code') {
       if (!live || state.role !== 'coach' || state.waiting || state.at !== 'open') return
@@ -275,22 +293,26 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
     // Keep the reveal until submission. Only the room can name the next round.
     const change = msg.type === 'seal' && state.view?.phase === 'revealed' && state.view.now.id === msg.roundId ? msg : null
     if (state.at !== 'open' || wire.send(change ? { type: 'next', roundId: change.roundId } : msg) === false) {
-      outbox = [...outbox.filter((m) => m.type !== msg.type), msg]
-      const editWords = msg.type === 'seal' ? () => {
-        if (!outbox.includes(msg)) return
-        outbox = outbox.filter(m => m !== msg)
-        set({ held: outbox.length > 0, editWords: undefined })
-      } : undefined
-      return set({ held: true, fault: null, editWords })
+      pending = msg
+      const edit = () => {
+        if (pending !== msg) return
+        if (msg.type === 'lock' && lockSlot) keep(lockSlot, null)
+        pending = null
+        set({ held: false, editWords: undefined, editLock: undefined })
+      }
+      return set({ held: true, fault: null, editWords: msg.type === 'seal' ? edit : undefined, editLock: msg.type === 'lock' ? edit : undefined })
     }
     rewrite = change
     if (live && state.role === 'coach' && msg.type === 'reveal') {
       if (!reveal) retryUntil = pageTime() + REVEAL_AFTER
       reveal = msg
     }
-    until = msg.type === 'pick' ? v => 'habit' in v && v.habit.id === msg.habitId : msg.type === 'seal' ? v => v.phase !== (change ? 'revealed' : 'writing') : null
+    until = msg.type === 'pick' ? v => 'habit' in v && v.habit.id === msg.habitId
+      : msg.type === 'seal' ? v => v.phase !== (change ? 'revealed' : 'writing')
+      : msg.type === 'finish' ? v => v.phase !== 'revealed' || v.now.id !== msg.roundId
+      : null
     if (msg.type === 'lock' && lockSlot) retry = msg
-    set({ waiting: true, fault: null, ...(change && { advancedFrom: change.roundId }) })
+    set({ waiting: true, held: false, editLock: undefined, editWords: undefined, fault: null, ...(change && { advancedFrom: change.roundId }) })
   }
   return {
     get: () => state, send,

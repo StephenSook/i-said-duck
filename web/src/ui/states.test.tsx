@@ -8,10 +8,9 @@ import { openTicket } from '../local/ticket.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import Practice from '../table/Practice.tsx'
 import { packRoom } from '../local/pack.ts'
-import { connect, useLink, type Heard } from '../local/link.ts'
+import { connect, ELSEWHERE, LATE_REASON, OTHER_LOCK, useLink, type Heard } from '../local/link.ts'
 import { SEATS, apply, newRoom, recordOf, viewFor } from '../local/room.ts'
 import { seasonId } from '../source/index.ts'
-import { OTHER_LOCK } from '../local/link.ts'
 import { Play, PlayScreen } from '../routes/Play.tsx'
 import { Picture } from '../reveal/Picture.tsx'
 import { CardDetails } from '../reveal/CardView.tsx'
@@ -204,6 +203,44 @@ it('explains a local fallback and restores joined seats only for this room', () 
   expect(after.includes('The live room did not open')).toBe(false)
 })
 
+it('keeps the ability choice still while Stay here waits for the line', () => {
+  const room = newRoom(madeUp, { id: 'pad01' })
+  const view = viewFor(1, { ...room, phase: 'drawing' })
+  const slot = `duck-draft-${room.id}-${room.now.id}-1-${seasonId}`
+  keep(slot, { madeUp: true, path: [], strokes: [], hold: true, place: '', leaveAt: 0, ability: '', at: null, level: 0 })
+  const pad = (busy: boolean) => renderToStaticMarkup(<PlayScreen view={view} seat={1} slot={room.id} busy={busy} fault={null} send={vi.fn()} />)
+  const frozen = /<fieldset disabled=""[^>]*>.*?Use an ability.*?Drone.*?Add point.*?<\/fieldset>/
+  expect(pad(false)).toContain('You stay on your dot.')
+  expect(frozen.test(pad(false))).toBe(false)
+  expect(frozen.test(pad(true))).toBe(true)
+  expect(pad(true).match(/<button [^>]*>Lock my arrow/)?.[0]).toContain('aria-disabled="true"')
+  keep(slot, null)
+})
+
+it('keeps When and Go back still while the card waits for the line', () => {
+  const room = newRoom(madeUp, { revealAfter: 0 })
+  room.phase = 'drawing'
+  room.now.goals = [GOALS[0]!.goal]
+  const { x, y, level } = recordOf(room).scene.players.find(p => p.seat === 2)!
+  room.now.answers.push({ seat: 2, roundId: room.now.id, hold: true, path: [{ x, y }], leaveAt: 0, stamp: null, endLevel: level })
+  const result = apply(room, 'coach', { type: 'reveal', roundId: room.now.id }, { now: room.now.revealFrom })
+  if ('refused' in result) throw Error(result.refused.why)
+  const view = viewFor('coach', result.room)
+  if (view.phase !== 'revealed') throw Error(view.phase)
+  view.now.coachReading = [2]
+  const card = (busy: boolean) => renderToStaticMarkup(<MemoryRouter>
+    <CoachScreen view={view} slot={room.id} initialSide="last" ticket={null} busy={busy} fault={null} send={vi.fn()} onNew={vi.fn()} />
+  </MemoryRouter>)
+  for (const busy of [false, true]) {
+    const html = card(busy)
+    const when = html.match(/When\?<\/b><input [^>]+>/)?.[0]
+    expect(when).toBeDefined()
+    expect.soft(when!.includes('readOnly')).toBe(busy)
+    expect.soft(/<button [^>]*disabled=""[^>]*>Go back/.test(html)).toBe(busy)
+    expect.soft(/<button [^>]*aria-disabled="true"[^>]*>Make the card/.test(html)).toBe(busy)
+  }
+})
+
 it('locks both the sentence and the goals during a send', () => {
   const room = newRoom(madeUp)
   const html = renderToStaticMarkup(<MemoryRouter>
@@ -247,6 +284,10 @@ it('keeps the words and hides answers and counts from the shared screen while wa
   }
   const own = viewFor(1, drawing)
   if (own.phase !== 'drawing' || !own.mine) throw Error('Expected a locked arrow')
+  const guessing = renderToStaticMarkup(<PlayScreen view={{ phase: 'guessing', round: own.round, aboutSeat: 2, myGuess: null }}
+    seat={1} slot={room.id} send={vi.fn()} fault={ELSEWHERE} busy={false} />)
+  expect(guessing.split(ELSEWHERE)).toHaveLength(2)
+  expect(guessing.match(/role="alert"/g)).toHaveLength(1)
   for (const fault of [OTHER_LOCK, null]) {
     const html = renderToStaticMarkup(<PlayScreen view={{ ...own, myReason: { word: 'stay', basis: 'chose-it' } }} seat={1} slot={room.id} send={vi.fn()} fault={fault} busy={false} />)
     expect(html.includes(OTHER_LOCK)).toBe(!!fault)
@@ -256,6 +297,9 @@ it('keeps the words and hides answers and counts from the shared screen while wa
   const view = viewFor(1, result.room)
   if (view.phase !== 'revealed') throw Error(view.phase)
   const shown = view.now
+  const late = renderToStaticMarkup(<PlayScreen view={view} seat={1} slot={room.id} send={vi.fn()} fault={LATE_REASON} busy={false} />)
+  expect(late.split(LATE_REASON)).toHaveLength(2)
+  expect(late.match(/role="alert"/g)).toHaveLength(1)
   const card = { ...shown.habit, who: '', withWhat: '', when: '', skipIf: '', leftOpen: true }
   const details = (id: string) => renderToStaticMarkup(<CardDetails world={madeUp.world} shown={{ ...shown, habit: { ...shown.habit, id } }} card={card} />)
   expect(details(shown.habit.id).includes('See this habit on the map')).toBe(true)

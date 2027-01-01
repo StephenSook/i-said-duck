@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { madeUp } from '../src/content.ts'
-import { draw, fits, lock, openTabs, pick, press, sayIt, sayWhy, type Tabs } from './help.ts'
+import { draw, enter, fits, lock, openTabs, pick, press, sayIt, sayWhy, type Tabs } from './help.ts'
 
 const SENTENCE = 'Somebody clear the alarm box before we go in.'
 const lockedCount = (coach: Page, n: number) => expect(coach.getByRole('heading', { name: 'of 5 locked' }).and(coach.locator('[aria-live="polite"]'))).toHaveText(`${n} of 5 locked`)
@@ -186,6 +186,75 @@ test('the coach can show it with an empty seat after 30 seconds, and that seat s
   await expect(big.locator('[data-arrow]')).toHaveCount(1)
 })
 
+test('a waiting lock keeps Stay here without a drone and keeps focus', async ({ context }) => {
+  const { coach, players } = await openTabs(context, { seats: 1, big: false })
+  const phone = players[0]!
+  await phone.emulateMedia({ reducedMotion: 'reduce' })
+  await sayIt(coach, SENTENCE)
+  await press(phone, 'Stay here')
+  await coach.goto('about:blank')
+  await expect(phone.getByText(/The coach left/)).toBeVisible()
+  await enter(lock(phone))
+  const ability = phone.getByLabel(/Use an ability/)
+  await ability.selectOption('Drone', { force: true })
+  expect(await ability.inputValue()).toBe('')
+  await expect(lock(phone)).toBeFocused()
+  await expect(lock(phone)).toHaveAttribute('aria-disabled', 'true')
+  await expect(phone.getByRole('status').filter({ hasText: 'Your arrow is kept here' })).toHaveCount(1)
+  await expect(phone.getByLabel(/No drawing/)).toBeDisabled()
+  await expect(phone.getByRole('button', { name: 'Stay here' })).toBeDisabled()
+  await phone.getByText('Edit the route').click()
+  await expect(phone.getByLabel('Across', { exact: true })).toBeDisabled()
+  await expect(phone.getByRole('button', { name: 'Add point' })).toBeDisabled()
+  for (const width of [320, 390, 768, 1366]) {
+    await phone.setViewportSize({ width, height: 768 })
+    await fits(phone)
+  }
+  await coach.goBack()
+  await lockedCount(coach, 1)
+  await expect(phone.getByText(/Which word/)).toBeVisible()
+})
+
+test('a second tab locks and says why before the waiting arrow comes back during guessing', async ({ context }) => {
+  const { coach, players } = await openTabs(context, { big: false })
+  const first = players[0]!
+  await sayIt(coach, SENTENCE)
+  await expect(lock(first)).toBeVisible()
+  const popup = first.waitForEvent('popup')
+  await first.evaluate(() => { window.open('about:blank') })
+  const away = await popup
+  // Only this copy misses the bell when the coach reopens the practice room.
+  await away.addInitScript(() => {
+    window.BroadcastChannel = class extends BroadcastChannel {
+      constructor(name: string) {
+        super(name)
+        if (name.endsWith('-bell')) this.addEventListener('message', e => e.stopImmediatePropagation())
+      }
+    }
+  })
+  await away.goto(first.url())
+  await press(away, 'Stay here')
+  await away.getByLabel(/Use an ability/).selectOption('Drone')
+  await coach.goto('about:blank')
+  await expect(away.getByText(/The coach left/)).toBeVisible()
+  await enter(lock(away))
+  await expect(away.getByText(/Your arrow is kept/)).toBeVisible()
+  await coach.goBack()
+  await lockedCount(coach, 0)
+  await Promise.all(players.map(async player => {
+    await press(player, 'Stay here')
+    await lock(player).click()
+  }))
+  await press(first, /^clear$/i)
+  await press(first, 'I chose this')
+  await expect(first.getByText(/Where will seat/)).toBeVisible()
+  await away.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await expect(away.getByText(/Where will seat/)).toBeVisible()
+  await expect(away.getByRole('alert')).toHaveText(/Another tab.*arrow that counts/)
+  await press(coach, 'Show all five')
+  await expect(away.getByRole('alert')).toHaveText(/kept a different arrow/)
+})
+
 test('when the coach closes the tab, everybody is told, and an arrow locked meanwhile goes in when the coach is back', async ({ context }) => {
   const { coach, players: [one], big } = await openTabs(context, { seats: 1 }) as Tabs
   await sayIt(coach, SENTENCE)
@@ -193,8 +262,12 @@ test('when the coach closes the tab, everybody is told, and an arrow locked mean
   await coach.goto('about:blank')
   await expect(one!.getByText('The coach left. What you have here is kept.', { exact: false })).toBeVisible()
   await expect(big.getByText('The coach left.', { exact: false })).toBeVisible()
-  await lock(one!).click()
+  await enter(lock(one!))
   await expect(one!.getByText('Your arrow is kept here and goes in when the coach is back.', { exact: false })).toBeVisible()
+  await expect(one!.getByRole('slider').first()).toBeDisabled()
+  const before = await one!.locator('[data-arrow] path').first().getAttribute('d')
+  await draw(one!, 3, 0)
+  await expect(one!.locator('[data-arrow] path').first()).toHaveAttribute('d', before!)
   await fits(one!)
   await coach.goBack()
   await lockedCount(coach, 1)
