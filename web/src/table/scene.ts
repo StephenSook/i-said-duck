@@ -5,7 +5,7 @@ import { Vector3 } from 'three/src/math/Vector3.js'
 import { Vector2 } from 'three/src/math/Vector2.js'
 import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'
 import type { World } from '../map/route.ts'
-import { isClose, position, timeline } from './model.ts'
+import { position, timeline } from './model.ts'
 import { paper } from './paper.ts'
 
 const ink = '#0a1a33'
@@ -37,7 +37,7 @@ function strip(points: Vector3[], eye: Vector3, width: number) {
 
 export function buildScene(canvas: HTMLCanvasElement, world: World, shown: LocalShown, mine?: Seat) {
   const { w, h } = world.size
-  const { start, covered, limit, end, tracks } = timeline(shown)
+  const { start, open, covered, limit, end, tracks } = timeline(shown)
   const spot = shown.notes.spot
   const centre = {
     x: spot.reduce((sum, p) => sum + p.x, 0) / spot.length,
@@ -92,9 +92,8 @@ export function buildScene(canvas: HTMLCanvasElement, world: World, shown: Local
     }
     // Neutral before entry. Only the reader's window makes a coverage claim.
     band(0, start, '#829cb9')
-    const timed = !shown.coachReading && !isClose(shown)
-    if (timed) band(covered, limit, ink)
-    if (timed && covered > start) {
+    if (open !== null) band(covered, limit, ink)
+    if (open !== null && covered > start) {
       const count = Math.max(2, Math.ceil((covered - start) * height / 3))
       const pitch = (covered - start) / (count - 0.6)
       for (let i = 0; i < count; i++) {
@@ -104,13 +103,13 @@ export function buildScene(canvas: HTMLCanvasElement, world: World, shown: Local
       const posts = spot.filter((_, i) => i % Math.ceil(spot.length / 4) === 0)
       paint(posts.flatMap(p => strip([space(p, start), space(p, covered)], eye, 0.5)), coral)
     }
-    const paths = tracks.map(({ answer, moving, first }) => {
+    const paths = tracks.map(({ answer, reached, moving, first }) => {
       const seat = answer.seat
       const faded = !!selected && seat !== selected
       const color = faded ? '#a7cbe3' : seat === mine ? ink : sky
       const breadth = (seat === mine ? 2 : 1) * Math.max(1, 5 / scale)
       paint(strip(moving.map(vertex), eye, breadth), color)
-      const moment = position(answer, at)
+      const moment = position(answer, at, reached)
       const last = moving.at(-1)!
       return { seat, faded, color, moment, dot: project(moment), base: project(first),
         path: [first, ...moving, at > last.second ? moment : last].map(project) }

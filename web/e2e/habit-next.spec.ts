@@ -39,7 +39,7 @@ test('guess with a key, see the count and lose the guess on reload', async ({ pa
   await enter(fold('Guess'))
   await enter(guess)
   await expect(page.locator('[data-later]')).toBeFocused()
-  await expect(page.locator('[data-later]')).toContainText('Your guess: Still there')
+  await expect(page.locator('[data-later]')).toContainText('Your first guess (Still there) counted.')
   await expect(page.locator('[data-later]')).toContainText('1 of 20')
   await enter(fold('Other teams'))
   await expect(page.locator('.hb-facts')).toContainText('It is higher than in')
@@ -56,7 +56,7 @@ test('guess with a key, see the count and lose the guess on reload', async ({ pa
   }
   await page.reload()
   await expect(page.locator('[data-later]')).toBeVisible()
-  await expect(page.locator('[data-later]')).not.toContainText('Your guess')
+  await expect(page.locator('[data-later]')).not.toContainText(/guess/i)
 })
 
 test('a clear guess scores once, stays on this page and resets on reload', async ({ page }) => {
@@ -69,7 +69,7 @@ test('a clear guess scores once, stays on this page and resets on reload', async
   await enter(page.getByRole('button', { name: 'Gone', exact: true }))
   const answer = await page.locator('[data-state]').getAttribute('data-state')
   expect(['alive', 'dead']).toContain(answer)
-  await expect(page.locator('[data-later]')).toContainText('Your guess: Gone')
+  await expect(page.locator('[data-later]')).toContainText('Your first guess (Gone) counted.')
   const score = `You called ${answer === 'dead' ? 1 : 0} of 1 right.`
   await expect(page.locator('[data-state]')).toContainText(score)
   const withScore = (await card.boundingBox())!.height
@@ -85,12 +85,17 @@ test('a clear guess scores once, stays on this page and resets on reload', async
   const otherGuess = page.getByRole('button', { name: 'Still there', exact: true })
   if (!await otherGuess.isVisible()) await enter(page.locator('summary').filter({ hasText: 'Guess' }))
   await enter(otherGuess)
-  await expect(page.locator('[data-later]')).toContainText('Your guess: Still there')
+  await expect(page.locator('[data-later]')).toContainText('Your first guess (Gone) counted.')
+  await expect(page.locator('[data-later]')).not.toContainText('Still there')
   await expect(page.locator('[data-state]')).toContainText(score)
 
   // A look at our own habits keeps the score, and the same habit still counts once.
   await enter(page.getByRole('button', { name: 'Us', exact: true }))
   await expect(page.locator('h1')).toContainText('habits')
+  await page.goBack()
+  await expect(page.locator('[data-later]')).toContainText('Your first guess (Gone) counted.')
+  await expect(page.locator('[data-state]')).toContainText(score)
+  await enter(page.getByRole('button', { name: 'Us', exact: true }))
   await enter(page.getByRole('button', { name: 'Them', exact: true }))
   await expect(page.locator('main')).not.toContainText('You called')
   if (!await otherGuess.isVisible()) await enter(page.locator('summary').filter({ hasText: 'Guess' }))
@@ -102,7 +107,26 @@ test('a clear guess scores once, stays on this page and resets on reload', async
 
   await page.reload()
   await expect(page.locator('main')).not.toContainText('You called')
-  await expect(page.locator('[data-later]')).not.toContainText('Your guess')
+  await expect(page.locator('[data-later]')).not.toContainText(/guess/i)
+})
+
+test('a guess after the opponent sheet or an opened answer shows no score', async ({ page }) => {
+  await page.goto('/habits?habit=swans-pondside-alarm')
+  const guess = async () => {
+    const gone = page.getByRole('button', { name: 'Gone', exact: true })
+    if (!await gone.isVisible()) await enter(page.locator('summary').filter({ hasText: 'Guess' }))
+    await enter(gone)
+    await expect(page.locator('[data-later]')).toContainText('Your guess: Gone')
+    await expect(page.locator('main')).not.toContainText('You called')
+  }
+  await enter(page.getByRole('button', { name: 'Opponent sheet', exact: true }))
+  await enter(page.getByRole('button', { name: 'Back to map', exact: true }))
+  await guess()
+
+  await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire')
+  await enter(page.locator('.hb-words').getByRole('button', { name: /Open the later/ }))
+  await page.goBack()
+  await guess()
 })
 
 test('no guess and an unclear answer do not show a score', async ({ page }) => {
@@ -112,6 +136,7 @@ test('no guess and an unclear answer do not show a score', async ({ page }) => {
   await enter(page.locator('summary').filter({ hasText: 'Guess' }))
   await enter(page.getByRole('button', { name: 'Still there', exact: true }))
   await expect(page.locator('[data-state]')).toHaveAttribute('data-state', 'unclear')
+  await expect(page.locator('[data-later]')).toContainText('Your guess: Still there')
   await expect(page.locator('main')).not.toContainText('You called')
 })
 
@@ -151,6 +176,42 @@ test('both counts focus Every round and misses only filter the boxes and table',
   await enter(page.locator('.hb-all button').filter({ hasText: 'The Swans' }).first())
   await expect(misses).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('.hb-box')).toHaveCount(50)
+})
+
+test('an opposite note needs an explicit menu choice or a new line', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits')
+  await enter(page.locator('#hb-old'))
+  const form = page.getByRole('form', { name: 'Check an old note' })
+  const text = form.getByRole('textbox')
+  const check = form.getByRole('button', { name: 'Check this note' })
+  const result = form.locator('[data-note]')
+  await text.fill('Teapots courtyard defence no turret')
+  await enter(check)
+  await expect(result).toHaveAttribute('data-note', 'unmatched')
+  await expect(result).toContainText('Take out "no" or use the menus.')
+  await expect(form).not.toContainText('Still true.')
+  await enter(check)
+  await expect(result).toHaveAttribute('data-note', 'unmatched')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+  await form.getByLabel('Near').selectOption('Bakery door')
+  await expect(result).toHaveCount(0)
+  await enter(form.getByRole('button', { name: 'Check menu choices' }))
+  await expect(result).toContainText('Still true.')
+  await text.fill('Teapots courtyard defence DON\u2019T use turret')
+  await enter(check)
+  await expect(result).toHaveAttribute('data-note', 'unmatched')
+  const harmless = 'Teapots courtyard defence turret notebook'
+  await text.fill(harmless)
+  await enter(check)
+  await expect(form).toContainText('Did not match notebook')
+  await expect(result).toContainText('Still true.')
+  await text.fill(harmless + '\nTeapots courtyard defence no turret')
+  await enter(form.getByRole('button', { name: 'Check these notes' }))
+  await expect(result).toHaveText(['Could not match this line.', 'Could not match this line.'])
 })
 
 test('paste season words and correct each pick without sending the note', async ({ page }) => {

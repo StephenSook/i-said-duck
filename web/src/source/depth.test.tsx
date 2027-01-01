@@ -150,6 +150,11 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   spots[0]!.early = { at: { x: 1, y: 1 }, hits: 1 }
   expect(() => seasonOf(docs)).toThrow()
   spots[0]!.early = allowed
+  const call = docs.tried.depth!.picks!.calls![0]!
+  const { hits } = call.early
+  call.early.hits = 1
+  expect(() => seasonOf(docs)).toThrow()
+  call.early.hits = hits
   const { content, data } = seasonOf(docs)
   expect(content.world.name).toBe('Pondside')
   expect(content.madeUp).toBe(true)
@@ -213,7 +218,7 @@ test('weeks with a count show up on both pages and missing weeks stay blank', ()
   }))
   const { data } = seasonOf(docs)
   const how = renderToStaticMarkup(<SeasonEvidence data={data} />)
-  const habit = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?habit=teapots-courtyard-defence-turret']}>
+  const habit = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?later=1&habit=teapots-courtyard-defence-turret']}>
     <Page data={data} />
   </MemoryRouter>)
   for (const page of [how, habit]) {

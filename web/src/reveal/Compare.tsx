@@ -18,7 +18,7 @@ import { Picture } from './Picture.tsx'
 import { CoachVoice } from './CoachVoice.tsx'
 import { ReplayMap, useReplay } from './PlayBack.tsx'
 import { clockEnd } from './replay.ts'
-import { seenEarlier } from './history.ts'
+import { missingRounds, roundLabel, seenEarlier } from './history.ts'
 import { KIND, callLine, countPlans, groupLine, jobChange, openLine, ourLine, seatState, spentLine, summary, worstFirst } from './say.ts'
 
 /** Old words struck out, new words marked. Never by colour alone. */
@@ -154,12 +154,14 @@ export function Compare(props: CompareProps) {
 /** Every round of this session, the widest split first. */
 export function RoundsSoFar({ rounds }: { rounds: Shown[] }) {
   if (rounds.length < 2) return null
+  const missing = missingRounds(rounds)
   return (
     <section className="grid gap-2">
       <h2 className="m-0 text-xl font-black">Rounds so far, widest split first</h2>
+      {missing && <p className="m-0">{missing}</p>}
       <ol className="m-0 grid list-none gap-2 p-0">
         {worstFirst(rounds).map((s) => (
-          <li key={s.id} className="round-row"><b>{summary(s)}</b><span>Round {rounds.indexOf(s) + 1}. "{s.wording}"</span></li>
+          <li key={s.id} className="round-row"><b>{summary(s)}</b><span>{roundLabel(s)}. "{s.wording}"</span></li>
         ))}
       </ol>
     </section>

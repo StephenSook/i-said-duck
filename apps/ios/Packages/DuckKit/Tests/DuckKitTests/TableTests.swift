@@ -271,7 +271,7 @@ import Testing
         let record = content.scenes[0]
         #expect(view.contains("`\(line(try practice(record)))`"))
         #expect(view.contains("`\(line(table(record, [.staying(at: record.spot.middle)])))`"))
-        #expect(view.contains("{close ? spotResult(shown).line"))
+        #expect(view.contains("{open === null ? spotResult(shown).line"))
         #expect(try page("../reveal/say.ts").contains("reason ?? '\(TableWords.unsure)'"))
         #expect(TableWords.window(try practice(content.scenes[1])) == "Too close to call.")
     }

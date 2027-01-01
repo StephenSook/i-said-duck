@@ -1,13 +1,59 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- read both sides of the reveal
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import { OwnPage, Page } from './Page.tsx'
+import { OwnPage, Page, scoreGuess } from './Page.tsx'
 import { Boxes, RoundTable } from './Rounds.tsx'
 import { habitText, ourText } from './Sheet.tsx'
 import { habit, shipped, soloFiles } from './testing.ts'
 import { seasonOf } from '../source/season.ts'
 
 const id = 'swans-pondside-alarm'
+
+test('a revealed habit shows its own first guess from the page score', () => {
+  const data = shipped()
+  const swansHabit = data.habits.find(h => h.id === id)!
+  const lanterns = data.habits.find(h => h.id === 'lanterns-courtyard-defence-trapwire')!
+  const first = scoreGuess({ right: 0, answered: new Map(), shown: new Set() }, swansHabit, 'Still there')
+  const score = scoreGuess(first, lanterns, 'Gone')
+  expect(scoreGuess(score, swansHabit, 'Gone')).toBe(score)
+  expect(scoreGuess(score, data.habits.find(h => h.state === 'unclear')!, 'Gone')).toBe(score)
+  const page = (habit: string) => renderToStaticMarkup(
+    <MemoryRouter initialEntries={['/habits?later=1&habit=' + habit]}><Page data={data} kept={[score, vi.fn()]} /></MemoryRouter>,
+  )
+  const swans = page(id)
+  expect(swans.includes('Your first guess (Still there) counted.')).toBe(true)
+  expect(swans.includes('You called 1 of 2 right.')).toBe(true)
+  expect(page(lanterns.id).includes('Your first guess (Gone) counted.')).toBe(true)
+  expect(page('geese-pondside-alarm').includes('You called')).toBe(false)
+})
+
+test('a guess after its answer was on the screen is not scored', () => {
+  const swans = shipped().habits.find(h => h.id === id)!
+  const told = { right: 0, answered: new Map(), shown: new Set([id]) }
+  expect(scoreGuess(told, swans, 'Gone')).toBe(told)
+})
+
+test('how long a note lasted waits for the later matches', () => {
+  const data = shipped()
+  const h = data.habits.find(item => item.id === id)!
+  data.depth!.stale = [{ device: h.ability, weeks: 4, held: 0, watched: 1, from: '2030-01-01', to: '2030-01-02' }]
+  const page = (later: string) => renderToStaticMarkup(<MemoryRouter initialEntries={[`/habits?habit=${id}${later}`]}><Page data={data} /></MemoryRouter>)
+  expect(page('')).not.toContain('0 of 1 still held')
+  expect(page('&later=1')).toContain('0 of 1 still held')
+})
+
+test('Us keeps the chosen habits first and opens the rest from a link', () => {
+  const data = shipped()
+  expect(data.madeUp).toBe(true)
+  const page = (query = '') => renderToStaticMarkup(
+    <MemoryRouter initialEntries={['/habits?view=us' + query]}><OwnPage data={data} /></MemoryRouter>,
+  )
+  const nav = page().split('More of our habits')[1]!.split('</nav>')[0]
+  expect(nav).toMatch(/Trapwire, Courtyard.*Trapwire, Rooftops.*<summary>All our habits \(2\)<\/summary>.*Cyber cage.*Nanoswarm/)
+  expect(page('&habit=teapots-courtyard-attack-nanoswarm').includes('data-ring="23"')).toBe(true)
+  expect(page('&own=The+Swans').includes('All our habits')).toBe(false)
+})
+
 const render = (query = '', data = shipped()) => renderToStaticMarkup(
   <MemoryRouter initialEntries={['/habits?habit=' + id + query]}><Page data={data} /></MemoryRouter>,
 )

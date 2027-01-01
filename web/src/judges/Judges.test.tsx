@@ -61,7 +61,7 @@ it('sends the code of the private link in the body, never in an address', async 
 it('puts the habit map first and keeps all judging points, records and limits visible', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual([
-    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table', '/story', '/cheat', '/how#marked-reader',
+    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/coach', '/table?example', '/story', '/cheat', '/how#marked-reader',
   ])
   expect(html).toMatch(/href="\/#tour"[^>]*>Watch a round</)
   expect(html.replaceAll('&#x27;', "'")).toContain("Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1")
@@ -116,7 +116,10 @@ it('the category links open the promised views of the made-up season', async () 
 it('shows who ran the made-up leak checks and both dated counts in a small table', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect(html).toContain('The same agent chose the leaks and ran them.')
-  expect(html).toContain('pnpm leaks:plant')
+  expect(html).toContain('first 30 planted privacy faults')
+  const command = html.match(/<code>pnpm leaks:plant<\/code> runs all \d+ planted faults/)?.[0]
+  expect(command).toBeDefined()
+  expect(readFileSync('AI_SHOWCASE.md', 'utf8')).toContain(command!.replace(/<\/?code>/g, '`'))
   expect(html).toContain('We fixed the checks, not the product.')
   expect(html.match(/December 28, 2026/g)).toHaveLength(2)
   for (const count of ['9 of 20', '8 of 10', '17 of 30', '20 of 20', '10 of 10', '30 of 30']) {

@@ -26,7 +26,7 @@ The iPhone app opens through TestFlight. The Android app is a download under **R
 
 ## Run it
 
-Use Node 22.22 or newer and pnpm 10.
+Use pnpm 10 with Node 22.x (22.22 or later), 24.x or 26 and up.
 
     pnpm install
     pnpm dev
@@ -65,15 +65,19 @@ See `/story` for the round in pictures.
 | `spec` | Room rules in TLA+ |
 | `apps` | Phone and tablet apps |
 
-Before a push, the hook checks every added line and every commit message for private names and home folder paths.
+Install `gitleaks` and turn on the push hook once per clone.
+
+    git config core.hooksPath .githooks
+
+Before a push, the hook checks added lines and commit messages for private names and home folder paths.
 Set `duck.privateNames` to a file outside this repo, with one name on each line. The optional `duck.allowedWords` file has one normal word or phrase per line.
-If `duck.privateNames` is not set, the check says it did not run and lets the push continue.
+If `duck.privateNames` is not set, the hook skips both the name and path checks.
 
 The shared run configurations are Site, All checks, Browser tests, Live rooms, Habit count and WebStorm rule.
 
-    pnpm check
+`pnpm check` needs `python3`.
 
-The browser tests run the whole loop at three screen sizes.
+Install Chromium first. The browser tests run the whole loop at three screen sizes.
 
     pnpm exec playwright install chromium
     pnpm build && pnpm e2e

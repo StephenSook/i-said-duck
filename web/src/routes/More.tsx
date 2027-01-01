@@ -3,6 +3,9 @@ import { range } from './reader-range.json'
 import { seasonTable } from '../../../scripts/test_table.ts'
 import { selected } from '../source/index.ts'
 import { depth } from '../../../content/made-up/tried.json'
+import { habits } from '../../../content/made-up/season/habits.json'
+import { maps } from '../../../content/made-up/maps.json'
+import type { HabitData } from '../habits/join.ts'
 import { SeasonEvidence } from '../habits/Evidence.tsx'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
@@ -19,7 +22,10 @@ declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
 
-const season = selected?.data ?? { madeUp: true, depth }
+const season = selected?.data ?? {
+  madeUp: true, depth: depth as HabitData['depth'], habits: habits as HabitData['habits'],
+  worlds: Object.fromEntries(maps.map(w => [w.name, w])),
+}
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'Each player sees only their own arrow until the coach shows them all.' },
@@ -42,7 +48,7 @@ const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: s
 }
 
 function score(text: string) {
-  const count = text.match(/\d+ (?:(?:out )?of \d+|screens)/)?.[0]
+  const count = text.match(/\d+ (?:(?:out )?of \d+(?: made-up \w+ habits)?|screens)/)?.[0]
   const dates = text.match(/(?: on |matches, )([^.]+)/)?.[1]
   const goal = text.match(/We aimed for (\d+) and missed it/)?.[1]
   if (!count) return text
@@ -102,9 +108,10 @@ export function How() {
         {!selected?.tests && <p className="note">Print the table with <code>pnpm -s tests:count</code></p>}
         <details className="mt-4">
           <summary className="min-h-12 cursor-pointer py-3 font-bold">What we tried and dropped</summary>
+          <p>Our model beat both guesses for defence when we tested it on later private matches. You cannot rerun that test here.</p>
           <ul className="m-0 grid gap-2 pl-6">
-            <li>We used just how often it happened in early rounds. Our model scored higher on later defence habits.</li>
-            <li>We mixed in other teams' results. Our model still scored higher on later defence habits. We kept the mix for attack.</li>
+            <li>We used just how often it happened in early rounds.</li>
+            <li>We mixed in other teams' results. We kept this mix for attack.</li>
           </ul>
         </details>
       </section>

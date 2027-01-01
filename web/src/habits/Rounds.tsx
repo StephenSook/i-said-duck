@@ -1,16 +1,18 @@
 import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
-import { useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { MapView } from '../map/MapView.tsx'
 import { WatchClip } from './Clip.tsx'
 import { ourTurret } from '../us.ts'
 import { useMore } from './useMore.ts'
-import { countOf, type Box, type Part } from './count.ts'
+import { countOf, type Box, type Look, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
+import { devicePairs, sameRounds } from './devices.ts'
+import { LATER_ROUNDS } from './rule.ts'
 import { question, turn } from './film.ts'
 import { middle } from './cluster.ts'
 import { watchFirst } from './coach.ts'
-import { WINDOW, action, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, mainKey, rate, roundExamples, span, totalPeriod, when } from './say.ts'
+import { WINDOW, action, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, mainKey, plain, rate, roundExamples, span, totalPeriod, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -53,16 +55,7 @@ export function MatchStrip({ boxes, pick }: { boxes: Box[]; pick: (name: string)
 
 export function Also({ habit, box, data, later }: { habit: Habit; box: RoundBox; data: HabitData; later: boolean }) {
   const [query] = useSearchParams()
-  if (!box.date || !box.opponent || box.roundNumber === null || (box.part === 'later' && !later) ||
-    data.permissions?.dates === false || data.permissions?.opponents === false || data.permissions?.singleRounds === false) return null
-  // Match labels start over for each habit, so a round is known by its date, opponent, number and lineup.
-  // A lineup lasts a whole match. Two matches in one day with the same lineup cannot be told apart.
-  const sameDay = (b: RoundBox) => b.date === box.date && b.opponent === box.opponent
-  if (data.habits.some(h => h.team === habit.team && h.map === habit.map && h.side === habit.side &&
-    new Set(h.boxes.filter(sameDay).map(b => b.match)).size > 1)) return null
-  const others = data.habits.filter(h => h.id !== habit.id && h.team === habit.team && h.map === habit.map && h.side === habit.side &&
-    h.boxes.some(b => (later || b.part === 'early') && b.hit && sameDay(b) && b.roundNumber === box.roundNumber &&
-      b.comp.length > 0 && b.comp.length === box.comp.length && b.comp.every(agent => box.comp.includes(agent))))
+  const others = sameRounds(habit, data, later).filter(row => row.find(box)?.hit).map(row => row.other)
   if (!others.length) return null
   const link = (id: string) => {
     const params = new URLSearchParams({ habit: id })
@@ -78,6 +71,47 @@ export function Also({ habit, box, data, later }: { habit: Habit; box: RoundBox;
         scrollTo({ top: 0 })
       }}>{action(h, data)}</Link>)}
   </div>
+}
+
+export function Devices({ habit, boxes, data, look }: { habit: Habit; boxes: Box[]; data: HabitData; look: Look }) {
+  const { search, hash } = useLocation()
+  const fold = useRef<HTMLDetailsElement>(null)
+  const pairs = devicePairs(habit, boxes, data, look)
+  const id = (other: Habit, part: Part) => 'devices-' + part + '-' + encodeURIComponent(other.id)
+  const linked = pairs.some(({ other, rows }) => rows.some(row => hash === '#' + id(other, row.part)))
+  useLayoutEffect(() => {
+    if (linked && fold.current) fold.current.open = true
+  }, [linked, hash])
+  if (!pairs.length) return null
+  return <details className="hb-fold" ref={fold}>
+    <summary>What else was there?</summary>
+    {look.when && <p className="m-0">The time filter applies to both spots.</p>}
+    {pairs.map(({ other, rows }) => {
+      const place = near(middle(other.spot), other.map, data)
+      return <div className="hb-answer" key={other.id}>
+        <b>{nice(other.ability)}{place && ` near ${place}`}</b>
+        {rows.map(({ part, both, without, shared }) => {
+          const target = id(other, part)
+          const open = hash === '#' + target
+          const few = Math.min(without.rounds, both.rounds - without.rounds) < LATER_ROUNDS
+          const showBoth = both.hits > 0
+          const rounds = showBoth ? shared.filter(b => b.hit) : shared
+          const label = (open ? 'Hide ' : 'See ') + many(rounds.length, 'round') + (showBoth ? ' with both spots' : ' we counted')
+          return <div key={part}>
+            <p className="m-0"><b>{part === 'early' ? 'First' : 'Later'} matches</b>. Both spots in the same round, {rate(both)}, {when(both)}.{' '}
+              {nice(other.ability)} without the {plain(habit.ability)} here, {without.rounds ? `${rate(without)}, ${when(without)}.` : 'no rounds.'}
+              {few && ' Too few rounds to compare.'}</p>
+            <Link className="inline-flex min-h-12 items-center font-bold underline" aria-expanded={open}
+              aria-label={`${label}, ${nice(other.ability)}, ${part} matches`}
+              to={{ search, hash: open ? '' : '#' + target }}>{label}</Link>
+            {open && <ul className="hb-list" id={target}>
+              {rounds.map(b => <li key={JSON.stringify([b.match, b.roundNumber])}>{exampleLine(b, habit.map)}</li>)}
+            </ul>}
+          </div>
+        })}
+      </div>
+    })}
+  </details>
 }
 
 function RoundDetails({ line }: { line: ReturnType<typeof boxLine> | null }) {

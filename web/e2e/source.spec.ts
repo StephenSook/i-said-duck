@@ -162,7 +162,7 @@ test.describe('solo to the last card', () => {
     await page.unroute(steps)
     await enter(retry)
     await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
-    await expect(page.getByText('Not saved. If this page closes, your arrows are gone.')).toBeVisible()
+    await expect(page.getByText('Not saved. Keep this page open.')).toBeVisible()
   })
 
   test('Try again keeps the sentence at the start and all five answers after reload', async ({ page }, info) => {

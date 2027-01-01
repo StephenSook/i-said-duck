@@ -927,6 +927,10 @@ def test_page_depth(copy, capsys):
     call(copy, capsys, success=True)
     doc = read(copy / "output/tried.json")
     depth = doc["depth"]
+    score = depth["picks"]
+    assert len(score["calls"]) == score["tried"] > 0
+    assert {c["side"] for c in score["calls"]} == {"attack", "defence"}
+    assert all("events" not in c for c in score["calls"])
     dropped = read(copy / "counts/totals.json")["dropped"]
     del dropped["positions while dead"]
     assert depth["dropped"] == dropped
@@ -944,6 +948,32 @@ def test_page_depth(copy, capsys):
         assert sum(c["moreThanChance"] for c in checks) == totals[side]["beatLuck"]["match"]
     assert len(depth["common"]) > 0
     assert depth["comparisons"]
+
+
+def test_first_picks_keep_unapproved_events_private(copy, capsys):
+    tried = read(copy / "counts/tried.json")
+    calls = tried["depth"]["picks"]["calls"]
+    calls[0]["events"].append("Other Cup")
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True)
+    score = read(copy / "output/tried.json")["depth"]["picks"]
+    assert score["tried"] == len(calls) - 1 == len(score["calls"])
+    assert all(
+        c["team"] != calls[0]["team"] or c["map"] != calls[0]["map"] or c["side"] != calls[0]["side"]
+        for c in score["calls"]
+    )
+
+
+@pytest.mark.parametrize("single", [True, False])
+def test_a_first_pick_used_once_follows_the_single_round_permission(copy, capsys, single):
+    tried = read(copy / "counts/tried.json")
+    calls = tried["depth"]["picks"]["calls"]
+    calls[0]["early"]["hits"] = 1
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True, singleRounds=single)
+    score = read(copy / "output/tried.json")["depth"]["picks"]
+    assert any(c["early"]["hits"] == 1 for c in score["calls"]) == single
+    assert score["tried"] == len(score["calls"]) == len(calls) - (not single)
 
 
 def test_one_event_that_nobody_approved_hides_a_setup(copy, capsys):

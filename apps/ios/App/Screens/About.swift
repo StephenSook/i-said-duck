@@ -14,7 +14,7 @@ struct About: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Title(text: "I Said Duck")
-                Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
+                Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so the coach can compare the plans.")
                 section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
                 section("Play alone", "You draw for all five seats offline. This device keeps your practice round and drafts until you start again.")
                 section("Home Screen", "Anyone who sees the widget can read the last finished line. A live room's line goes away after 24 hours.")

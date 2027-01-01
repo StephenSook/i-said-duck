@@ -45,7 +45,7 @@ uv run pytest tests/test_season_page.py
    Only listed teams appear. An event outside the list drops the whole habit, and also a common setup or a new one that was counted there. The numbers for the other teams are one total over every counted match, so they can include an event outside the list. They never name it. The strongest habits come first across both sides and all maps.
 
    - `dates` and `opponents` default to false. Without dates, the page shows counts and hides rates and note age. Without opponent names, the page hides old notes and names in round details.
-   - `singleRounds` and `roundPairs` default to true for older settings. Turn off `singleRounds` to omit round boxes, their filters and any other spot that was used only once. The box limit only applies when boxes are on.
+   - `singleRounds` and `roundPairs` default to true for older settings. Turn off `singleRounds` to omit round boxes, their filters, any other spot that was used only once, and any first pick whose spot was used only once. The box limit only applies when boxes are on.
    - Turn off `roundPairs` to keep the habit map and use the labelled made-up practice map. No pair approval is needed then.
    - `clips` defaults to false. Turned on, the page gets `season/clips.json`: ten seconds of a listed round, with the agent, the side and the walked path of the players on both teams. It holds no player name and no team name. It also needs `dates`, `opponents` and `singleRounds`.
    - `clipsWithoutName` defaults to false. A round against a team outside `teams` has no opponent name on the page, and gets no replay either. Turn it on only if that team's walked paths may be shown without the name.

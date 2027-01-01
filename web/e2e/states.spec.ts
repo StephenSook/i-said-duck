@@ -141,6 +141,28 @@ test.describe('double press', () => {
     ['Rooftops', 'kettles-rooftops-defence-alarmbot', 'touch'],
     ['Courtyard', 'teapots-courtyard-defence-turret', 'mouse'],
   ] as const) {
+    test('take back a waiting arrow once by ' + how, async ({ context }) => {
+      const { coach, players } = await openTabs(context, { seats: 1, big: false })
+      const phone = players[0]!
+      await phone.emulateMedia({ reducedMotion: 'reduce' })
+      await sayIt(coach, 'Watch the corner.')
+      await press(phone, 'Stay here')
+      const ability = phone.getByLabel(/Use an ability/)
+      await ability.selectOption('Drone')
+      await coach.goto('about:blank')
+      await expect(phone.getByText(/The coach left/)).toBeVisible()
+      const { twice } = walk()
+      await twice(phone, 'Lock my arrow', how)
+      await twice(phone, 'Edit my arrow', how)
+      await expect(lock(phone)).toBeEnabled()
+      await expect(ability).toBeEnabled()
+      await expect(ability).toHaveValue('Drone')
+      await expect(button(phone, 'Stay here')).toHaveAttribute('aria-pressed', 'true')
+      await coach.goBack()
+      await expect(phone.getByText(/The coach left/)).toHaveCount(0)
+      await expect(coach.getByText('0 of 5 locked')).toBeVisible()
+    })
+
     test('practise the missed goal once from ' + map + ' by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/?habit=' + habit)
@@ -184,7 +206,11 @@ test.describe('double press', () => {
       await press(page, 'Draw what you would do')
       await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
       await page.waitForLoadState('networkidle')
-      if (without === 'a connection') await context.setOffline(true)
+      if (without === 'a connection') {
+        // The other maps load last, a moment after the network first looks idle.
+        await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => /OtherMaps-.*\.js/.test(r.name) && (r as PerformanceResourceTiming).responseEnd > 0))
+        await context.setOffline(true)
+      }
       await press(page, 'Stay here')
       await lock(page).click()
       await press(page, 'Show it with 1 of 5')
@@ -244,9 +270,19 @@ test.describe('double press', () => {
       await expect(page.getByRole('region', { name: 'Both teams' })).toBeVisible()
       for (const name of ['Later', 'First', 'More filters', 'Fewer filters', 'Them']) await twice(page, name, how)
       await expect(button(page, 'Them')).toHaveAttribute('aria-pressed', 'true')
+      await page.locator('#hb-old').click()
+      const note = page.getByRole('form', { name: 'Check an old note' })
+      await note.getByRole('textbox').fill('Teapots courtyard defence no turret')
+      await twice(page, 'Check this note', how)
+      await note.getByLabel('Near').selectOption('Bakery door')
+      await twice(page, 'Check menu choices', how)
+      await expect(note.locator('[data-note]')).toContainText('Still true.')
       await twice(page, 'Us', how)
       await twice(page, 'Copy', how)
       await expect(page.locator('body')).toHaveAttribute('data-copied', '111')
+      await page.getByText('All our habits (2)', { exact: true }).click()
+      await twice(page, 'Cyber cage, Courtyard, attack', how)
+      await twice(page, 'Nanoswarm, Courtyard, attack', how)
     })
 
     test('play modes and seat buttons act once by ' + how, async ({ page }) => {
@@ -266,7 +302,13 @@ test.describe('double press', () => {
       await expect(button(page, 'Seat 1 taken')).toBeDisabled()
       await expect(button(page, 'Seat 2')).toHaveAttribute('aria-pressed', 'true')
 
-      await page.goto('/table')
+      await page.goto('/table?example')
+      await twice(page, 'Said again', how)
+      await expect(button(page, 'Said again')).toHaveAttribute('aria-pressed', 'true')
+      await twice(page, 'First try', how)
+      await expect(button(page, 'First try')).toHaveAttribute('aria-pressed', 'true')
+      await twice(page, 'Plan your own', how)
+      await expect(page).toHaveURL('/table')
       for (let seat = 1; seat <= 5; seat++) await page.getByLabel('Seat ' + seat + ' destination').selectOption('Stay here')
       await twice(page, 'Open table', how)
       for (let seat = 1; seat <= 5; seat++) {

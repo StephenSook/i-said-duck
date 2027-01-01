@@ -250,7 +250,7 @@ def page_files() -> dict[str, str]:
         starts.setdefault(pick.key, set()).add((int(pick.start), pick.ability))
     film = clips.build(picks, rounds, s.example_walks(casts, starts), made_up=True)
     depth.update(stands.export(standing))
-    for row in depth["common"] + depth["newSpots"] + depth["stands"]:
+    for row in depth["common"] + depth["newSpots"] + depth["stands"] + depth["picks"]["calls"]:
         del row["events"]  # season_page.py reads the names and drops them too
     for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
         depth["next"][h["id"]] = next_spots.pondside(h, plan)

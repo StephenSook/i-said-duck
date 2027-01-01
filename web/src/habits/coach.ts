@@ -3,7 +3,24 @@ import { distance } from './cluster.ts'
 import { menu, type Box, type Note } from './count.ts'
 import type { HabitData } from './join.ts'
 
-const words = (text: string) => text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+const words = (text: string) => text.replace(/[\u2018\u2019]/g, "'").match(/[\p{L}\p{M}\p{N}]+(?:'t\b)?/giu) ?? []
+
+const negative = new Set([
+  'no', 'not', 'never', 'none', 'neither', 'nor', 'nothing', 'without', 'zero',
+  'rarely', 'seldom', 'hardly', 'barely', 'gone', 'absent', 'removed',
+  'stop', 'stops', 'stopped', 'stopping', 'quit', 'ceased', 'avoid', 'avoids', 'avoided', 'skip', 'skips', 'skipped',
+  'cannot', 'dont', 'doesnt', 'didnt', 'isnt', 'cant', 'wont',
+])
+
+export function blockingWord(match: ReturnType<typeof matchNote>, mode: 'single' | 'sheet') {
+  const { left, picks } = match
+  if (mode === 'sheet') return left.find(word => !picks.place || !/^(at|near)$/i.test(word))
+  // Only a single note has menus to show what we filled in.
+  const i = left.findIndex(word => negative.has(word.toLowerCase()) || /n't$/i.test(word))
+  if (i < 0) return
+  if (left[i]!.toLowerCase() === 'no' && left[i + 1]?.toLowerCase() === 'longer') return left.slice(i, i + 2).join(' ')
+  return left[i]
+}
 
 export function matchNote(text: string, data: HabitData, map: string) {
   const input = words(text)
@@ -50,10 +67,9 @@ export function matchNote(text: string, data: HabitData, map: string) {
 
 /** A pasted line cannot borrow missing fields from the map or the previous line. */
 export function sheetNote(text: string, data: HabitData): Note | null {
-  const { picks, left } = matchNote(text, data, '')
-  const { team, map, side, ability, place = '' } = picks
-  if (!team || !map || !side || !ability) return null
-  if (left.some(word => !place || !/^(at|near)$/i.test(word))) return null
+  const match = matchNote(text, data, '')
+  const { team, map, side, ability, place = '' } = match.picks
+  if (!team || !map || !side || !ability || blockingWord(match, 'sheet')) return null
   return { team, map, side, ability, place }
 }
 
