@@ -27,3 +27,9 @@ I found no code that needs a second habit to start. With a distinct match map, b
 - `pnpm check` stopped at a sandbox denial for the local `tsx` pipe. `pnpm test` hit a blocked local socket in `scripts/join_watch.test.ts` and four other files timed out. With three workers and only that socket file excluded, Vitest passed 2,476 tests with one skipped. The 67 iOS script tests passed separately.
 - Type checks, lint, build, art and test routes passed. The words, facts, look, scenes, leak and size checks passed with Node's `--import tsx`. The season reader caught a missed map name in the fixture's lookup keys. After the fix it accepted the renamed test season, including the split file parts.
 - Playwright listed all three laptop cases. The sandbox blocked the local server before any ran. Requests for permission to run Playwright and the full check failed. I did not verify the four widths, keyboard, reduced motion, seat changes or a full round in a browser. I did not run the live robot, server suite or phone apps. No deployment or commit.
+
+## After the task
+
+- Claude Code read the whole change and ran the three live room tests in a browser. The first run failed one of three in a local switch command, and its reason was not printed. A full second run passed all three.
+
+Commits: cad9a7bc86ea
