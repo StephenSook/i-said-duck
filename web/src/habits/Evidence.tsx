@@ -115,6 +115,8 @@ const result = (r: Follow) => `${r.held} of ${r.watched} still held, ${day(r.fro
 
 export function NoteAge({ data, habit }: Props) {
   const row = data.depth?.stale?.find(r => r.device === habit.ability)
+  // A season that lists other devices had too few notes for this one. That needs no line.
+  if (!row && data.depth?.stale?.some(r => r.device)) return null
   return row ? <p className="m-0">{nice(habit.ability)} notes after {age[row.weeks]} weeks. {result(row)}.</p>
     : missing('how long notes held up for this device')
 }

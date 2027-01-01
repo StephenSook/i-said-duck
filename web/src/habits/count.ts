@@ -50,7 +50,9 @@ type Known = Record<Pick4, string> & { agent: string }
 export const spots = (data: HabitData) => [...strongest(data.habits), ...(data.depth?.stands ?? [])]
 const views = (data: HabitData): Known[] => [
   ...spots(data),
-  ...data.weapons.map((w) => ({ ...w, ability: w.weapon, agent: '' })),
+  // The team that held it most says most. Our own team comes last, because this page is about the others.
+  ...[...data.weapons].sort((a, b) => Number(a.team === data.ownTeam) - Number(b.team === data.ownTeam) || b.held.hits - a.held.hits)
+    .map((w) => ({ ...w, ability: w.weapon, agent: '' })),
 ]
 
 export function find(look: Look, data: HabitData): Seen {
