@@ -42,6 +42,14 @@ export async function removeSaved(site: string, saved: { id: string, deleteKey: 
   return reply.status === 204 || reply.status === 404
 }
 
+/** Whether the robot may play in this room: true for made-up rounds only. False means that it holds match rounds and the site says that everyone gets them.
+ *  Anything else is a fault: an empty room, or match rounds that the site did not speak of. */
+export function onlyKnown(habits: { id: string }[], known: Set<string>, madeUp: boolean) {
+  if (habits.length && habits.every(h => known.has(h.id))) return true
+  if (!habits.length || madeUp) throw Error('this room holds other rounds than the site says')
+  return false
+}
+
 type Walk = typeof import('../web/e2e/walk.ts')
 
 /**
@@ -205,10 +213,10 @@ async function walk(browser: Browser, site: string, mode: Mode) {
   const left = () => (opened && !removed ? '(one room was left open. It empties itself after a day)' : '')
   let build = ''
   if (mode !== 'all') {
-    // The robot plays made-up rounds only, and gets them as long as match files are not on for everyone.
-    // It skips the room only when the site says that they are. No clear answer fails the room.
+    // The robot plays made-up rounds only. The pages may show match files to everyone while live rooms stay made up, so the room itself must say what it holds.
+    // It skips the room only when match files are on for everyone and this room has them too. No clear answer fails the room.
     let six: boolean | null = null
-    const skipped = () => (six === false ? '(skipped, the site says that match files are on for everyone)' : '')
+    const skipped = () => (six === false ? '(skipped, match files are on for everyone, also in rooms)' : '')
     return runParts([
       ['health', async () => { build = await healthBuild(site) }],
       ['solo touch', async () => {
@@ -219,8 +227,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       }],
       ...(mode === '--robot' ? [
         ['room', async () => {
-          six = await madeUpOnly(site)
-          if (!six) return
+          const madeUp = await madeUpOnly(site)
           const { MADE_UP } = await import('../server/src/rounds.ts')
           const known = new Set(MADE_UP.habits.map(h => h.id))
           let habits: { id: string }[] = []
@@ -230,14 +237,15 @@ async function walk(browser: Browser, site: string, mode: Mode) {
           }))
           await coach.goto('/coach')
           await coach.locator('.doors a').first().waitFor() // the page has opened its room by now
-          // The switch can move after we asked it, so the room itself must hold only made-up rounds before anybody joins.
-          if (!habits.length || !habits.every(h => known.has(h.id))) throw Error()
+          // The switch can move after we asked it, so the room must hold only made-up rounds before anybody joins.
+          six = onlyKnown(habits, known, madeUp)
+          if (!six) return
           await room()
         }, skipped],
         // Saving the room and deleting it again is what removes the room.
         ['session', async () => { if (six !== false) await session() }, () => skipped() || [cleanup, left()].filter(Boolean).join(' ')],
       ] satisfies Part[] : []),
-      ['requests', async () => { if (unexpected || rooms !== Number(six) || sessions !== Number(six)) throw Error() }],
+      ['requests', async () => { if (unexpected || rooms !== Number(mode === '--robot') || sessions !== Number(six)) throw Error() }],
     ])
   }
   return runParts([

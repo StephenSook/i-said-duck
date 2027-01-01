@@ -109,6 +109,8 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
   }, [told, setScore])
   const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
   // A note tells both numbers, so it waits while its own later matches are still shut.
+  // A person picks which habits get a round, so many have none. Nobody should be left without a next step there. It says nothing about the later matches.
+  const other = seen.kind === 'habit' && !data.ready.includes(now) && strongest(data.habits).find(h => data.ready.includes(h.id))
   const notes = oldNotes(data).filter((n) => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later)
 
   return (
@@ -129,7 +131,8 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
         </div>
         <div className="hb-actions flex flex-wrap items-center gap-2">
           {look.later && seen.kind === 'habit' && <LastMatch habit={seen.habit} data={data} />}
-          <button type="button" className="button" ref={trigger} onClick={() => sheet(true)}>Opponent sheet</button>
+          {other && <button type="button" className="button" onClick={() => visit(to(other))}>Practise another habit</button>}
+          <button type="button" className={other ? 'button quiet' : 'button'} ref={trigger} onClick={() => sheet(true)}>Opponent sheet</button>
           {seen.kind === 'habit' && <Copy key={now} label={seen.narrowed ? 'Copy full habit' : 'Copy habit'} text={() => habitText(seen.habit, data, look.later)} />}
         </div>
       </section>

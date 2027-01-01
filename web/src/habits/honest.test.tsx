@@ -39,6 +39,19 @@ test('the habit map uses secondary buttons for other views and a main button for
   expect(page).toMatch(/class="button hb-go"[^>]*>Practise this/)
 })
 
+test('a habit without a practice round leads to one that has a round, before and after its later matches open', () => {
+  const offer = 'Practise another habit'
+  const query = 'habit=lanterns-courtyard-defence-trapwire'
+  const data = shipped()
+  expect(data.ready).not.toContain('lanterns-courtyard-defence-trapwire')
+  for (const later of ['', '&later=1']) {
+    expect(render(query + later, data)).toContain(offer)
+    expect(render(geese + later, data)).not.toContain(offer)
+  }
+  data.ready = []
+  expect(render(query + '&later=1', data)).not.toContain(offer)
+})
+
 test('the notes take the first column when there are no rounds to show', () => {
   const page = render('team=Acorns&map=courtyard&side=defence&ability=trademark')
   expect(page).toContain('data-seen="never"')

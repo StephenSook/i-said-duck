@@ -1,6 +1,6 @@
 # I Said Duck
 
-**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. The open site plays made-up rounds. Judges get real matches through a private link.
+**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. The map and the rounds you play alone come from real pro matches, without player names. Live rooms and both apps play made-up rounds.
 
 **I Said Duck lets a VALORANT coach test a call before the match.** She writes one sentence. Five players draw their paths in private and tap the word they acted on. She sees their arrows together, rewrites the call and tries a similar round.
 
@@ -22,7 +22,7 @@ The habit map shows where a team's players stand when they set traps, in how man
 
 On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. Scripts also ran the coach's side there from a real iPhone 17 Pro and a real Pixel 10, with five web players.
 
-The iPhone app opens through TestFlight. The Android app is a download under **Releases** on this page. Both links are in `JUDGES.md`, and their rounds are made up.
+The iPhone app opens through TestFlight. The Android app is a download under **Releases** on this page. Both links are in `JUDGES.md`.
 
 ## Run it
 

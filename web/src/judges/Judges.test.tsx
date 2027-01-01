@@ -101,7 +101,8 @@ it('the category links open the promised views of the made-up season', async () 
     return renderToStaticMarkup(<MemoryRouter initialEntries={[url.pathname + url.search]}><View data={data} /></MemoryRouter>)
   }
   expect(screen('Filter spots')).toContain('data-seen="habit"')
-  expect(screen('where recon starts')).toContain('Stands here to use it')
+  // The made-up season has one standing spot, and it is for a recon bolt. So for a smoke its page offers that one.
+  expect(screen('where a smoke starts')).toContain('Show a standing spot')
   for (const weapon of ['Operator', 'Odin']) expect(screen(weapon)).toContain('held the ' + weapon)
   expect(screen('Early positions')).toContain('Holder positions')
   expect(screen('main holder and agents')).toContain('one Operator holder')

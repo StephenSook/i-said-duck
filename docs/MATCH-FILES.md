@@ -1,6 +1,6 @@
 # Match files: upload, check, switch off, delete
 
-For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), beside the saved sessions. It is on the free plan we already use. The site build and this repo never hold them. **The switch is off until you turn it on, and then only people with the private judge link see match files.**
+For Stephen, on his Mac. Match files live in our own Cloudflare database (D1), beside the saved sessions. It is on the free plan we already use. The site build and this repo never hold them. **The switch is off until you turn it on. `judges` shows match files only to people with the private judge link. `everyone` shows them to all visitors.**
 
 ## Before the first time
 
@@ -55,7 +55,9 @@ A page that was already open holds its match files. It asks the site again when 
 3. In the same Console run `INSERT OR REPLACE INTO settings (name, value) VALUES ('JUDGE_LINK', 'THE-FINGERPRINT');`. Only the fingerprint goes there. The new link is the address of the site, `/judges#` and the code. Then turn the switch on again: `INSERT OR REPLACE INTO settings (name, value) VALUES ('DATA_MODE', 'judges');`.
 4. Always use `--new` for the next `judge-link` command on the Mac. Without it the command stops, also after step 1 alone, because the Mac still holds the old code.
 
-`pnpm data:switch everyone` takes the lock away. Do not use it unless Cloud9 staff said that the open site may show match files.
+`pnpm data:switch everyone` takes the lock away. Cloud9 staff wrote on December 31, 2026 that our match part does not need a password, and Stephen said yes on January 1, 2027.
+
+Upload the season without `--rooms` before you do this. The pages then show match files, and every live room stays made up. So outside testers draw on made-up rounds, and the robot can still play a live room. With match rounds in the rooms, the robot skips that part, and nobody checks the rooms. `pnpm rooms:crowd` refuses to start while the switch is on `everyone`.
 
 ## 3. Switch off
 
