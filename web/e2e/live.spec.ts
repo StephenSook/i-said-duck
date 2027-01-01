@@ -1,4 +1,6 @@
 import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
+import { soloFiles } from '../src/habits/testing.ts'
+import { names } from '../src/source/read.ts'
 import { enter, finish, fits, lock, openTabs, pick, press, sayIt, whole } from './help.ts'
 import { liveRound, savedSession, words } from './walk.ts'
 
@@ -281,6 +283,60 @@ test.describe('live ways back', () => {
     await press(coach, 'Delete this session')
     await press(coach, 'Yes, delete it')
     await expect(coach.getByText('This session is gone. The link no longer works.')).toBeVisible()
+  })
+
+  // With match files on the pages, a closed room leaves the page at once. The server closes the room before its reply, so a new box comes up while the delete is on its way.
+  for (const ends of ['well', 'badly', 'well, and a second one badly']) test('a slow delete that ends ' + ends + " is told right on the closed room's page", async ({ context }) => {
+    await context.clock.install({ time: Date.UTC(2026, 11, 20) }) // the pages take no match files after their last day
+    await context.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/v1/' } }))
+    const files = soloFiles(true)
+    for (const key of Object.keys(names) as (keyof typeof names)[]) {
+      await context.route('**/solo/v1/' + names[key] + '.json', route => route.fulfill({
+        body: JSON.stringify(files[key]).replaceAll('"madeUp":true', '"madeUp":false'), contentType: 'application/json', headers: { 'X-Season-Version': 'v1' },
+      }))
+    }
+    const coach = await finishedRoom(context)
+    await expect(coach.locator('footer')).toContainText('Match data')
+    await press(coach, 'Save for someone new')
+    const box = coach.getByRole('region', { name: 'Save for someone new' })
+    const gone = box.getByText('This session is gone. The link no longer works.')
+    const failed = box.getByText('The link may still work. Try deleting it again.')
+    const remove = async () => { await press(coach, 'Delete this session'); await press(coach, 'Yes, delete it') }
+    await expect(coach.getByRole('button', { name: 'Delete this session' })).toBeVisible()
+    let tries = 0
+    let second = () => {}
+    const secondCame = new Promise<void>(resolve => { second = resolve })
+    await context.route('**/api/sessions/**', async route => {
+      if (++tries === 2 && ends.includes('second')) {
+        second()
+        await expect(gone).toBeVisible()
+        return route.abort()
+      }
+      const response = await route.fetch()
+      if (tries > 1) return route.fulfill({ response })
+      await expect(coach.getByText('This room has closed.')).toBeVisible()
+      await expect(coach.locator('.result-card')).toHaveCount(0)
+      if (ends === 'badly') {
+        await press(coach, 'Copy the link')
+        await expect(box.getByRole('status')).toHaveCount(1)
+        return route.abort()
+      }
+      if (ends.includes('second')) { await remove(); await secondCame }
+      return route.fulfill({ response })
+    })
+    await remove()
+    if (ends === 'badly') {
+      await expect(failed).toBeVisible()
+      await remove()
+    }
+    await expect(gone).toBeVisible()
+    if (ends.includes('second')) {
+      await expect.poll(() => tries).toBe(2)
+      await coach.waitForTimeout(500)
+    }
+    await expect(gone).toBeVisible()
+    await expect(failed).toHaveCount(0)
+    await expect(box.getByRole('link')).toHaveCount(0)
   })
 
   test('an unfinished drawing gives way to the arrow locked elsewhere', async ({ context }) => {
