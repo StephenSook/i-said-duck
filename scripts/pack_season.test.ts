@@ -37,6 +37,18 @@ function change(name: string, edit: (data: Record<string, unknown>) => unknown) 
   writeFileSync(path, JSON.stringify(edit(JSON.parse(readFileSync(path, 'utf8')))))
 }
 
+// The sample has one arrow that wins every round, which match files may not have. Two rounds that trade jobs break it.
+function asMatchFiles() {
+  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  change('scenes.json', data => {
+    for (const round of data as unknown as { scene: { id: string }; goal?: string }[]) {
+      if (round.scene.id === 'pond-1') round.goal = 'go-around'
+      if (round.scene.id === 'pond-3') round.goal = 'clear-with-ability'
+    }
+    return data
+  })
+}
+
 function pack() {
   return spawnSync(process.execPath, ['--import', 'tsx', 'scripts/pack_season.ts', '--from', from, '--to', to],
     { encoding: 'utf8' })
@@ -161,7 +173,7 @@ test.each([
   ['unknown ownTeam', 'do not agree with each other', () => change('season/habits.json', data => ({ ...data, ownTeam: 'Made-up missing team' }))],
   ['inside repo', 'world.json', () => {
     // Use an internally consistent set of fictional values with its flags switched for this test.
-    for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+    asMatchFiles()
     to = join(process.cwd(), 'v1')
   }],
 ] as const)('refuses %s', (_reason, name, fault) => {
@@ -325,7 +337,7 @@ test('a missing or unclear mode cannot send', () => {
 })
 
 test('match files need the list of names, and never go into the database on this computer', () => {
-  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  asMatchFiles()
   const { db } = fakeDb()
   const say = vi.fn()
   const list = join(root, 'names.txt')
@@ -337,7 +349,7 @@ test('match files need the list of names, and never go into the database on this
 })
 
 test('a match result from the future is refused here, before a judge could meet it', () => {
-  for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))
+  asMatchFiles()
   const samePerson = { agreements: 3, pairs: 4, people: 2, rounds: 8, from: '2020-02-01', to: '2020-02-03', countedBy: 'Made-up count' }
   const dated = (to: string) => change('season/habits.json', data => ({ ...data, tests: { madeUp: false, samePerson: { ...samePerson, to } } }))
   dated('2020-02-03')

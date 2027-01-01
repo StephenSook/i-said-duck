@@ -9,7 +9,7 @@ import { GOALS } from '../web/src/ui/words.ts'
 const uploaded = (round: PracticeRecord) => [(GOALS.find(g => g.goal.how === round.goal) ?? GOALS[0]!).goal]
 
 // Keep only the same seat, destination and ability choice that won every earlier round.
-function winningArrows({ scene, spot, entryAt, spotLevel }: PracticeRecord, places: Place[], goals: Goal[], previous?: Set<string>) {
+function winningArrows({ scene, spot, entryAt, spotLevel }: PracticeRecord, places: Place[], goals: Goal[], madeUp: boolean, previous?: Set<string>) {
   const winners = new Set<string>()
   for (const place of places) for (const { seat } of scene.players) {
     if (!seat) continue
@@ -21,7 +21,10 @@ function winningArrows({ scene, spot, entryAt, spotLevel }: PracticeRecord, plac
       if (previous && !previous.has(key)) continue
       const arrow = { seat, path, roundId: scene.id, leaveAt: 0, endLevel: place.level, stamp }
       const read = readArrows([arrow], spot, goals, entryAt, { spotLevel })
-      if (read.sure && read.usedAbility.length === Number(!!stamp) && read.goalsMet.some(Boolean)) winners.add(key)
+      // An ability that reaches nothing still leaves the same arrow. Our own sample has one such plan, to The corner with a Drone,
+      // and both apps carry that sample. So only match files are held to this.
+      const counted = !madeUp || read.usedAbility.length === Number(!!stamp)
+      if (read.sure && counted && read.goalsMet.some(Boolean)) winners.add(key)
     }
   }
   return winners
@@ -32,12 +35,12 @@ export function practiceBalance(examples: Content[], goalsFor: (round: PracticeR
   const counts = GOALS.map(({ goal }) => ({ how: goal.how, misses: 0, wins: 0 }))
   const ids: string[] = []
   let winners: Set<string> | undefined
-  for (const { scenes, places, world } of examples) for (const round of scenes) {
+  for (const { scenes, places, world, madeUp } of examples) for (const round of scenes) {
     if (round.use !== 'solo') continue
     const { scene, spot, spotLevel, entryAt } = round
     const goals = goalsFor(round)
     ids.push(scene.id)
-    if (!winners || winners.size) winners = winningArrows(round, places[scene.id]!, goals, winners)
+    if (!winners || winners.size) winners = winningArrows(round, places[scene.id]!, goals, madeUp, winners)
     const centre = middle(spot)
     const robots = scene.players.flatMap(({ seat, x, y, level }) => seat
       ? [{ seat, level, start: { x, y }, path: route({ x, y }, centre, world) }] : [])

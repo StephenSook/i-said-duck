@@ -40,6 +40,11 @@ test('one arrow must work from the same seat to the same place in every scene', 
   expect(practiceBalance([renamed]).singlePlan).toBeNull()
   expect(practiceBalance([pair], r => [GOALS[r.scene.id === 'pond-1' ? 1 : 2]!.goal]).singlePlan)
     .toMatch(/one arrow.*pond-1, pond-2/i)
+  // Nobody has to use the ability in an ignore round, so an arrow whose ability reaches nothing there still counts.
+  const goal = (how: string) => [GOALS.find(g => g.goal.how === how)!.goal]
+  const mixed = (madeUp: boolean) => practiceBalance([{ ...pond, madeUp }], r => goal(['pond-1', 'pond-2'].includes(r.scene.id) ? 'clear-with-ability' : 'ignore'))
+  expect(mixed(false).singlePlan).toMatch(/one arrow/i)
+  expect(mixed(true).singlePlan).toBeNull() // the known limit of our own sample
   expect(practiceBalance([]).singlePlan).toBeNull()
 })
 

@@ -315,8 +315,10 @@ export function checkFields(input: unknown): asserts input is Documents {
   requireValid(allow?.singleRounds !== false || (Object.values(d.weapons.mainPlayer).every(r => !r.windows && !r.change) && !evidence?.comparisons?.length &&
     Object.values(evidence?.checks ?? {}).every(c => !c.full && !c.wider)))
   for (const h of habits) {
-    const { watch, after, smallLater, largeLater } = evidence?.checks?.[h.id] ?? {}
+    const { watch, after, small, large, smallLater, largeLater } = evidence?.checks?.[h.id] ?? {}
     for (const c of [smallLater, largeLater]) if (c) requireValid(dates && allow?.singleRounds !== false && c.rounds > 0 && c.from >= h.early.to)
+    // The same rule that names a habit gone: at most 1 in 10 of the later rounds.
+    for (const [state, c] of [[small, smallLater], [large, largeLater]] as const) if (c && (state === 'dead' || state === 'alive')) requireValid((state === 'dead') === (10 * c.hits <= c.rounds))
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
     // A small group, or what is left beside a large one, could give one round away.
     if (after) requireValid(allow?.singleRounds !== false && [after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))

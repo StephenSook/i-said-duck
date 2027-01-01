@@ -164,6 +164,9 @@ function checkHabits(data: HabitData) {
         check(distinct(cells.map(key)) && cells.every(cell =>
           cell.count >= windows.minCell && cell.count <= (totals.get(key(cell)) ?? 0)))
       }
+      // A window leaves out counts under the limit, so each missing one can hide at most that many rounds.
+      const most = (cells: typeof w.cells, k: string) => cells.find(cell => key(cell) === k)?.count ?? windows.minCell - 1
+      check([...totals].every(([k, count]) => count <= most(windows.s0to20, k) + most(windows.s20to40, k)))
     }
     if (c) check(c.hits <= c.rounds && c.rounds < held &&
       c.from >= w.held.from && c.from <= c.to && c.to <= w.held.to)

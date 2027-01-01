@@ -28,6 +28,7 @@ test('only a different verdict puts the two dated counts inside How sure after o
   row.largeLater = { ...h.later, hits: 3, rounds: 11 }
   expect(sure()).toContain('mostly gone at 2 metres (1 of 12 rounds) and unclear at 4 metres (3 of 11 rounds).')
   row.small = h.state
+  row.smallLater = { ...h.later }
   expect(sure()).toContain('but unclear at 4 metres (3 of 11 rounds).')
   expect(sure()).not.toContain('at 2 metres')
   row.large = h.state
@@ -227,9 +228,13 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   delete size.smallLater
   for (const key of ['full', 'wider'] as const) {
     const row = Object.values(soloFiles(false).tried.depth!.checks!).find(c => c[key])!
-    Object.assign(size, { [key]: row[key] })
+    Object.assign(size, { [key]: row[key] }, key === 'wider' && { sameEvent: row.sameEvent })
     expect(() => checkFields(docs)).toThrow()
+    docs.season.permissions!.singleRounds = true
+    expect(() => checkFields(docs)).not.toThrow()
+    docs.season.permissions!.singleRounds = false
     delete size[key]
+    delete size.sameEvent
   }
   expect(() => checkFields(docs)).not.toThrow()
   const { comparisons } = soloFiles(false).tried.depth!
@@ -251,6 +256,39 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   const html = renderToStaticMarkup(<MemoryRouter><Page data={data} /></MemoryRouter>)
   expect(html).toContain('data-seen="habit"')
   expect(html).not.toMatch(/Every round|Not seen in first matches|of 0 rounds/)
+})
+
+test('a smaller or larger circle cannot be called gone while its count is high', () => {
+  const docs = soloFiles(false)
+  const id = 'teapots-courtyard-defence-turret'
+  const { later } = docs.season.habits.find(h => h.id === id)!
+  const row = docs.tried.depth!.checks![id]!
+  Object.assign(row, { small: 'dead', smallLater: { ...later, hits: 1 } })
+  expect(() => checkFields(docs)).not.toThrow()
+  for (const wrong of [{ small: 'dead', hits: later.rounds }, { small: 'alive', hits: 0 }]) {
+    Object.assign(row, { small: wrong.small, smallLater: { ...later, hits: wrong.hits } })
+    expect(() => checkFields(docs)).toThrow()
+  }
+})
+
+test('two time windows cannot add up to less than the whole', () => {
+  const docs = soloFiles(false)
+  for (const view of docs.weapons.weapons) {
+    const windows = docs.weapons.mainPlayer[[view.team, view.map, view.side, view.weapon.toLowerCase()].join('/')]?.windows
+    const whole = view.cells.find(c => windows && c.count >= 2 * windows.minCell)
+    if (!windows || !whole) continue
+    // One window may leave out a count under the limit, but no more than that.
+    windows.s20to40 = []
+    windows.s0to20 = [{ ...whole, count: whole.count - windows.minCell + 1 }]
+    const others = view.cells
+    view.cells = [whole]
+    expect(() => seasonOf(docs)).not.toThrow()
+    windows.s0to20[0]!.count--
+    expect(() => seasonOf(docs)).toThrow()
+    view.cells = others
+    return
+  }
+  throw Error('the sample needs a place with enough rounds')
 })
 
 test('recounts wait for later matches and a short side never gives a comparison', () => {
@@ -367,7 +405,9 @@ test('weapon places follow the time choice and older files show only the combine
 test('weapon windows need two lists of anonymous spots within the combined counts', () => {
   const docs = soloFiles(false)
   const main = docs.weapons.mainPlayer['Teapots/courtyard/defence/operator']!
-  const spot = docs.weapons.weapons.find(w => w.team === 'Teapots')!.cells[0]!
+  const view = docs.weapons.weapons.find(w => w.team === 'Teapots')!
+  const spot = view.cells[0]!
+  view.cells = [spot]
   const windows = { map: 'courtyard', minCell: 2, s0to20: [], s20to40: [spot] }
   main.windows = windows
   expect(() => seasonOf(docs)).not.toThrow()
