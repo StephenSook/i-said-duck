@@ -111,11 +111,13 @@ def fit(rows):
     return Model(cuts, lengths)
 
 
-def check(hits, series):
-    order = series.group_by("series_id").agg(pl.col("started_at").min()).sort("started_at", "series_id")
+def check(hits, casts):
+    """Split only series with a usable throw, or the newest part would start too early."""
+    first = pl.col("occurred_at").min()
+    order = eligible(casts).group_by("series_id").agg(first).sort("occurred_at", "series_id")
     n = len(order)
     ranked = hits.join(order.with_row_index("rank"), on="series_id", maintain_order="left")
-    days = order["started_at"][4 * n // 5 :].dt.date()
+    days = order["occurred_at"][4 * n // 5 :].dt.date()
     tests, models = [], {}
     for ability in ABILITIES:
         rows = ranked.filter(pl.col("ability") == ability)
@@ -284,7 +286,7 @@ def nearby(predicted, throws, radii):
 
 
 def build(raw, casts, rounds, bounds, walks, by_side, bases, throws, drawn=None):
-    tests, models = check(link(casts, raw["damage"], bounds), raw["series"])
+    tests, models = check(link(casts, raw["damage"], bounds), casts)
     radii = {t["ability"]: t["ring"] for t in tests if t["passed"]}
     predicted = estimates(casts, models, bounds, walks, drawn)
     return {

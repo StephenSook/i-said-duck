@@ -20,7 +20,7 @@ def test_planted_distances_and_random_aims():
     casts, _ = sample.loaded()
     bounds = dict.fromkeys(made_up.MAPS, made_up.BOX)
     hits = landing.link(casts, tables["damage"], bounds)
-    tests, models = landing.check(hits, tables["series"])
+    tests, models = landing.check(hits, casts)
     assert len(tests) == 11
     assert list(models) == ["nanoswarm"]
     nano = next(t for t in tests if t["ability"] == "nanoswarm")
@@ -33,7 +33,7 @@ def test_planted_distances_and_random_aims():
     assert models["nanoswarm"].distance(np.arctan([-0.5, 0.5])) == pytest.approx([10, 22])
     angle = np.random.default_rng(1).uniform(-np.pi, np.pi, len(hits))
     random = hits.with_columns(aim_x=pl.Series(np.cos(angle)), aim_y=pl.Series(np.sin(angle)))
-    failed, models = landing.check(random, tables["series"])
+    failed, models = landing.check(random, casts)
     assert not models
     assert all(t["reason"] for t in failed)
 
@@ -158,3 +158,17 @@ def test_nearby_ring_needs_three_rounds_in_two_matches():
     # A tight pile in one match must not hide the ring that two matches share.
     (kept,) = found([("a", r, 0) for r in range(1, 6)] + [("a", 9, 40), ("b", 1, 41), ("b", 2, 42)])
     assert kept["at"]["x"] in (40, 41, 42)
+
+
+def test_a_series_without_a_usable_throw_does_not_move_the_newest_part():
+    sample = made_up.read_season()
+    casts, _ = sample.loaded()
+    hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
+    tests, _ = landing.check(hits, casts)
+    last = casts["occurred_at"].max()
+    empty = casts.head(40).with_columns(
+        series_id=pl.Series([f"empty {i}" for i in range(40)]),
+        ability=pl.lit("trapwire"),
+        occurred_at=pl.lit(last + timedelta(days=9)),
+    )
+    assert landing.check(hits, pl.concat([casts, empty.cast(casts.schema)]))[0] == tests
