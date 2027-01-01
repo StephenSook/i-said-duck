@@ -5,12 +5,12 @@ import { check, read } from './count.ts'
 import { OldNote } from './OldNote.tsx'
 import { shipped } from './testing.ts'
 
-it('checks the first 40 nonblank lines in order and never guesses an unmatched line', () => {
-  const data = shipped()
-  const look = read(new URLSearchParams(), data)
-  const lines = ['Teapots courtyard defence turret', 'quackword', 'Lanterns courtyard defence trapwire',
-    'Kettles rooftops defence alarmbot', 'Geese or Swans Pondside defence Alarm box', 'Acorns courtyard defence trapwire']
-  function Submitted({ text }: { text: string }) {
+const data = shipped()
+const look = read(new URLSearchParams(), data)
+const verdicts = (html: string) => [...html.matchAll(/data-note="([^"]+)"/g)].map(m => m[1])
+
+function render(text: string) {
+  function Submitted() {
     const [submitted, setSubmitted] = useState(false)
     const form = OldNote({ look, data, onShow: vi.fn() })
     if (!submitted) {
@@ -22,8 +22,25 @@ it('checks the first 40 nonblank lines in order and never guesses an unmatched l
     }
     return form
   }
-  const render = (text: string) => renderToStaticMarkup(<Submitted text={text} />)
-  const verdicts = (html: string) => [...html.matchAll(/data-note="([^"]+)"/g)].map(m => m[1])
+  return renderToStaticMarkup(<Submitted />)
+}
+
+it('refuses words that reverse a note but keeps harmless extras on a single line', () => {
+  expect(data.madeUp).toBe(true)
+  const line = 'Teapots courtyard defence turret'
+  for (const word of ['no', 'NOT', 'Never', 'without', 'stopped', 'rarely', "don't", "doesn't", 'DON\u2019T',
+    'doesn\u2019t', 'no longer', "isn't", 'can\u2019t', 'hardly', 'seldom', 'cannot', 'gone', 'ceased', 'skipped']) {
+    expect(verdicts(render('Teapots courtyard defence ' + word + ' turret')), word).toEqual(['unmatched'])
+  }
+  expect(render(line + ' no longer')).toContain('Take out &quot;no longer&quot; or use the menus.')
+  const extra = line + ' notebook'
+  expect(verdicts(render(extra))).toEqual(['true'])
+  expect(verdicts(render([line, extra, line + ' no longer'].join('\n')))).toEqual(['true', 'unmatched', 'unmatched'])
+})
+
+it('checks the first 40 nonblank lines in order and never guesses an unmatched line', () => {
+  const lines = ['Teapots courtyard defence turret', 'quackword', 'Lanterns courtyard defence trapwire',
+    'Kettles rooftops defence alarmbot', 'Geese or Swans Pondside defence Alarm box', 'Acorns courtyard defence trapwire']
   const mixed = render(lines.join('\r\n\r\n'))
   expect(verdicts(mixed)).toEqual(['true', 'unmatched', 'gone', 'unclear', 'unmatched', 'no-count'])
   expect(mixed).toContain('Your notes on Lanterns are out of date.')
@@ -36,7 +53,6 @@ it('checks the first 40 nonblank lines in order and never guesses an unmatched l
 })
 
 it('checking the Geese note cannot open the Swans result', () => {
-  const data = shipped()
   expect(data.madeUp).toBe(true)
   const swans = data.habits.find(h => h.team === 'The Swans')!
   // Re-render with the same form state after submitting the default note.
