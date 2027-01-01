@@ -75,13 +75,21 @@ pnpm data:switch made-up
 - **If the command fails:** in the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings;`. A missing setting means off.
 - It goes off by itself on **February 3, 2027 at 6:00 PM ET**. After that no setting turns it on.
 
-**Rolling back.** Builds from before the judge link do not know the word `judges`, so for them the switch is off and the link opens nothing. That is safe, but judges then see made-up rounds. Builds that know `judges` but not `0006_session_key.sql` open old match rooms and sessions again after a new link. Before you go back to one, run `made-up`. With `everyone`, the oldest safe build is the first one that contains commit `6d9480ec837d`. Builds from `7c29402c` (the merge of pull request 81) until that one know the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link. `/api/health` gives the build of the live site. Check a build before you go back to it:
+**Rolling back. After the deploy that adds the daily room limit, the site cannot go back to a build from before it.** Cloudflare does not roll back past a new kind of Durable Object, and that build adds one, `Counter`. The new oldest safe build is the first one that contains commit `f1dc4de927ed`. If that first deploy fails its live check, `pnpm deploy` cannot go back by itself, so fix the fault and deploy again.
+
+`/api/health` gives the build of the live site. Check a build before you go back to it:
+
+```sh
+git merge-base --is-ancestor f1dc4de927ed BUILD && echo safe || echo NOT SAFE
+```
+
+**Before that deploy** the older rules hold. Builds from before the judge link do not know the word `judges`, so for them the switch is off and the link opens nothing. That is safe, but judges then see made-up rounds. Builds that know `judges` but not `0006_session_key.sql` open old match rooms and sessions again after a new link. Before you go back to one, run `made-up`. With `everyone`, the oldest safe build is the first one that contains commit `6d9480ec837d`. Builds from `7c29402c` (the merge of pull request 81) until that one know the switch, but there a deleted room can open again, and one database problem ends a live room. Builds older than that do not know the switch at all: they would open saved match sessions and match rooms to anybody with the link.
 
 ```sh
 git merge-base --is-ancestor 6d9480ec837d BUILD && echo safe || echo NOT SAFE
 ```
 
-If you must go back further, run `delete-everything` first, wait one day for the rooms to empty, and keep the switch off.
+If you must go back further than that, run `delete-everything` first, wait one day for the rooms to empty, and keep the switch off.
 
 ## 4. Delete everything
 

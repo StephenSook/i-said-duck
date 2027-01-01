@@ -34,7 +34,7 @@ Asked, from Pravin: keep one person from using up the free daily limits while ju
 - 20 planted faults were caught, each by the test for its rule. In the first round one test failed for faults that were not its own. It sent messages faster than a room takes them, and its sentences did not hold the word that players tapped. Fixed, it counted 263 rows and not 213, so the site number went from 400 to 330. Then all 20 were planted again.
 
 **What it does not do**
-- **A person with a program can still use up a free limit.** A refused request is still a request, so 100,000 of them to any address of ours use up the day. One open room can also be made to save again and again. This counter sees neither.
+- **A person with a program can still use up a free limit.** A refused request is still a request, so 100,000 of them to any address of ours use up the day. This counter does not see them.
 - It counts rooms. It does not read what Cloudflare has counted, and it does not see solo visits.
 - Cloudflare can restore the storage of a Durable Object for 30 days. So the owner of the account could bring back a day's hashes and their secret in that time.
 - Cloudflare does not roll back past a new kind of Durable Object. So if the first deploy with this fails its live check, `pnpm deploy` cannot go back by itself.
@@ -42,3 +42,29 @@ Asked, from Pravin: keep one person from using up the free daily limits while ju
 **Not checked:** the live site. The website still says "Wait one minute, then try again." for this answer. That sentence is in Stephen's file. No person has reviewed the code.
 
 Commits: f1dc4de927ed
+
+## Added the same day: a cap on saves in one room
+
+Asked, from Pravin: one open room must not be able to save for ever.
+
+- The longest honest room in `server/test/cap.test.ts` saved **414 times**: every habit picked, six rounds, in each round a new code for every seat with one lost line each, six taps a player, a guess each and three corrections by the coach.
+- **The cap is 1,500 saves**, 3.6 times that. At the cap the room refuses a second pick, a changed word, a correction, a new seat code and a second key for a taken seat. It says "This room has made all the changes it can. Open a new room."
+- A first lock, word and guess, the reveal, the next round, finishing, saving the session and deleting still work. A word sent twice is now written once.
+- The tests failed first. 18 planted faults were caught. In the first round one got through: the delete check looked at something that is always empty for a made-up room. The test was fixed and the fault planted again. The push hook then stopped two older tests: the count was part of the room's record, and they compare that record. The count is now kept beside it, and a test checks that it stays after the room sleeps.
+
+**The sum again. It is an estimate.** A save writes two rows. After the cap only first changes are left, about 130 at most. So one room can write about 3,260 rows.
+
+| 330 rooms | Rows in a day | Share of the 100,000 free rows |
+|---|---|---|
+| Honest rooms, the longest without changed seats | 86,800 | 87% |
+| Honest rooms, each like the 414 saves above | about 274,000 | 2.7 times |
+| Every room driven to the cap by a program | about 1,080,000 | 11 times |
+
+**The worst case is past the free writes. The numbers stay until Pravin chooses.** About 31 rooms at the cap use up a day, and one address may open 80. Without the cap one room was enough. No cap of at least three times the honest room lets 330 rooms fit: that would take 135 saves a room.
+
+Not capped: a match room also writes a row when a screen connects and every 30 seconds while one is connected. Only a browser with the judge link can open one.
+
+**Solo when the requests are used up.** A test in `web/e2e/outage.spec.ts` answers every `/api` and `/solo` address with 429. Solo, the example, the page for judges and a practice room in one browser still finish. A planted fault in the first page made it fail. This is a local test. Cloudflare's pages say that plain files are still sent, and it was not tried on the live site.
+
+
+Commits for this part: 1d8323fa97dc, 06e3ea2cef2b
