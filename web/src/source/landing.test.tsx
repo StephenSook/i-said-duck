@@ -44,7 +44,7 @@ test('only a checked throw after the guess gets an estimate', () => {
   expect(page(path + '&later=1&patch=0.1')).not.toMatch(/data-landing|Where it lands/)
   expect(page(path + '&later=1&on=later')).not.toMatch(/data-landing|Where it lands/)
   const [top, ...rest] = docs.season.landings!.looks.find(l => l.team === 'Anchors' && l.ability === 'nanoswarm' && l.side === 'defence' && l.part === 'early')!.places
-  const line = shown.split('Throws probably landed near ')[1]!.split('</p>')[0]!
+  const line = shown.split('Throws probably came down near ')[1]!.split('</p>')[0]!
   expect(line).toContain(` in ${rate(top!.count)}`)
   for (const p of rest) expect(line).toContain(` in ${p.count.hits}`)
   expect(line).toContain(when(top!.count))
