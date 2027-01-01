@@ -113,7 +113,7 @@ function TrackRecord({ calls, data }: { calls: Call[]; data: Evidence }) {
           <b>When we were {label}</b>
           {rates ? <>
             <strong>{won} of {n} came true, {span(later)}.</strong>
-            <span>We expected {Math.round(100 * rates.average)}% on average per call. Early on, {rate(early)}, {span(early)}.</span>
+            <span>Early on, {Math.round(100 * rates.average)}% on average per call, {rate(early)}, {span(early)}.</span>
             <span>Later we saw {Math.round(100 * rates.actual)}%, {rate(later)}, {span(later)}.</span>
           </> : <>
             <span>{many(n, 'call')}.{n > 0 && ` ${won} came true, ${span(later)}.`}</span>
