@@ -2,7 +2,7 @@
 
 Tool: Claude Code, outside Air. The session was started from a terminal. Air is not in use on this computer.
 
-Commits: bd4d1e33 ac2aa567 2d7897fc b38d3a44 ba5e606a e298923d 22c27561
+Commits: bd4d1e33 ac2aa567 2d7897fc b38d3a44 ba5e606a e298923d 22c27561 65926e34 8f1d400b
 
 Asked, from Pravin: a run of the 20 rooms on the live site finished every room, but 23 of 149 joins failed on the first try and the script did not say why. Record the reason, the step and the times of every failed join. Add an option that plays the same 20 rooms one after another. Test both on a local server first. All rounds are made up (`madeUp: true`).
 
@@ -39,6 +39,7 @@ The script waits 10 seconds for an answer and the page waits 5, so the times in 
 - Local runs on both Node versions, with spoiled joins and a site that never stops sending, finished all 20 rooms. One of these four runs said that 2 rooms were not cleaned up. The server's own log shows 20 deletes and 20 checks that found nothing. The last look at those 2 rooms took longer than its 5 seconds on a busy laptop.
 - The push check was refused three times on this laptop, because tests that this work did not touch passed their 15 seconds while everything ran at once. Not always the same ones. With Pravin's yes, `vitest.config.ts` now gives a test and its setup 30 seconds on Windows only. No test checks less, and the limits of CI and of other computers did not change.
 - After that, one server test passed its own 15 seconds in the same check. Alone it takes 0.9 seconds. The server tests had no cap, so this laptop could start 13 workers beside the other checks. With 4, set by hand, the push went through. With Pravin's yes, `server/vitest.config.ts` now sets 4 on Windows only, like the main tests. Its 15 seconds stay, and CI did not change. Stephen had merged pull request 158 by then, so this has its own.
+- The push with that cap was refused too. All server tests passed, but one test in `scripts/private_push_scan.test.ts` passed 30 seconds. Alone it takes 10. With Pravin's yes, the seven tests there that do not measure speed now get 60 seconds on Windows only. One test each in `scripts/check_words.test.ts`, `scripts/rails.test.ts` and `scripts/doorways.test.ts` takes 11 to 14 seconds with little else running, so they got the same before they could stop a push. The speed test keeps its 15 seconds on Windows and 5 elsewhere. Every limit in CI is as before.
 
 **Not done, and what this does not say**
 - The 23 failed joins of the earlier run were not recorded, so we can only suppose that they had the same cause.
