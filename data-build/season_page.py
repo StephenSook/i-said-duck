@@ -372,6 +372,11 @@ def select(data, rules, left):
             visible = {tuple(t[k] for k in keys) for t in tried}
             calls = approved_events(picks["calls"], rules, left)
             shown = [c for c in calls if tuple(c[k] for k in keys) in visible]
+            if not rules["singleRounds"]:
+                # A spot used once is the place of one round.
+                several = [c for c in shown if c["early"]["hits"] > 1]
+                left["oneUse"] += len(shown) - len(several)
+                shown = several
             spots["picks"] = picks | questions.score(shown)
         doc["depth"] = {
             **depth,

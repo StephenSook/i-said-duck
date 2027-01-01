@@ -299,7 +299,8 @@ export function checkFields(input: unknown): asserts input is Documents {
   requireValid(!d.habits.opening || (dates && allow?.singleRounds !== false && allow?.roundPairs !== false))
   requireValid(allow?.opponents !== false || !d.tried.oldNotes.length)
   // One use at a spot is one round.
-  requireValid(allow?.singleRounds !== false || Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)))
+  requireValid(allow?.singleRounds !== false || (Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)) &&
+    (score?.calls ?? []).every(c => c.early.hits > 1)))
   for (const h of habits) {
     const { watch, after } = evidence?.checks?.[h.id] ?? {}
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)

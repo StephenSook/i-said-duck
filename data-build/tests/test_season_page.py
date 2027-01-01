@@ -964,6 +964,18 @@ def test_first_picks_keep_unapproved_events_private(copy, capsys):
     )
 
 
+@pytest.mark.parametrize("single", [True, False])
+def test_a_first_pick_used_once_follows_the_single_round_permission(copy, capsys, single):
+    tried = read(copy / "counts/tried.json")
+    calls = tried["depth"]["picks"]["calls"]
+    calls[0]["early"]["hits"] = 1
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True, singleRounds=single)
+    score = read(copy / "output/tried.json")["depth"]["picks"]
+    assert any(c["early"]["hits"] == 1 for c in score["calls"]) == single
+    assert score["tried"] == len(score["calls"]) == len(calls) - (not single)
+
+
 def test_one_event_that_nobody_approved_hides_a_setup(copy, capsys):
     # madeUp: true. The habits stay, so only the event of these two rows can hide them.
     call(copy, capsys, success=True)
