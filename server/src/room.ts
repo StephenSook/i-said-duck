@@ -10,7 +10,7 @@ import { logFailure } from './log.ts'
 import { behindWall, type Floor } from './floors.ts'
 import { MATCH_ENDS, askFor, askSwitch, matchFloors, matchRounds, type Lent } from './match.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
-import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
+import { SEATS, again, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
 import { viewFor } from './view.ts'
 
@@ -18,6 +18,8 @@ import { viewFor } from './view.ts'
 type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean; code?: string }> }
 /** `session` is set once this room has been saved, so saving again gives the same link and the same key. `match` is the version of the match files it plays, and `key` the fingerprint of the judge link it was opened with. The first build with match files wrote `true` there, which is no version, so its rooms stay closed. */
 type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated; match?: string; key?: string | null }
+/** What is on disk: the room, and how many times it has been saved. Rooms from before the cap have no count. */
+type Kept = Saved & { saves?: number }
 /** `out` means another phone has this seat now. The line is closing, and nothing it still says counts. */
 type Badge = { role: Role | null; since: number; out?: true }
 
@@ -39,9 +41,15 @@ export const ASK_AGAIN = 5000
 export const GIVE_UP = 120_000
 /** Every page and phone takes this code as a lost line: it says that it is reconnecting and dials again by itself. 4004 means closed for good. */
 const PAUSED = 4010
+/** Each save writes rows, and the free plan has only so many in a day. Past this many saves a room refuses what can be done again and again.
+ *  It is more than three times what the longest honest room in server/test/cap.test.ts saves. */
+export const MAX_SAVES = 1500
+const FULL: Fault = { field: 'room', why: 'This room has made all the changes it can.', fix: 'Open a new room.' }
 
 export class Room extends DurableObject<Env> {
-  private saved: Saved | null
+  private saved: Saved | null = null
+  /** Kept beside the room in the same row, so that counting it costs nothing. It is no part of what the room is. */
+  private saves = 0
   private rounds: Rounds = MADE_UP
   private readonly pace = new Map<WebSocket, { left: number; at: number; over: number }>()
   /** Tests plant a leak here to prove they would catch one. */
@@ -51,7 +59,12 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
-    this.saved = ctx.storage.kv.get<Saved>('room') ?? null
+    const kept = ctx.storage.kv.get<Kept>('room')
+    if (kept) {
+      const { saves = 0, ...room } = kept
+      this.saved = room
+      this.saves = saves
+    }
     // A match room keeps its own copy, so an upload in the middle of a session changes nothing.
     if (this.saved?.match) this.rounds = ctx.storage.kv.get<Rounds>('rounds') ?? { habits: [], scenes: [] }
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
@@ -59,10 +72,12 @@ export class Room extends DurableObject<Env> {
 
   /** Everything that must agree is one value, so it is saved in one step or not at all. */
   private save(next: Saved) {
-    this.ctx.storage.kv.put('room', next)
+    this.ctx.storage.kv.put('room', { ...next, saves: this.saves + 1 } satisfies Kept)
+    this.saves++
     this.saved = next
     this.setNextAlarm()
   }
+  private spent() { return this.saves >= MAX_SAVES }
   private setNextAlarm() {
     const { state, expires, match } = this.saved!
     const times = [expires]
@@ -132,6 +147,7 @@ export class Room extends DurableObject<Env> {
   private async empty() {
     await this.ctx.storage.deleteAll() // first, so a failure here leaves the room as it was and it can be done again
     this.saved = null
+    this.saves = 0
     this.rounds = MADE_UP
     this.sendAway()
   }
@@ -242,6 +258,10 @@ export class Room extends DurableObject<Env> {
       this.refuse(ws, step.refused)
       return this.show([role], ws)
     }
+    if (step.state !== this.saved.state && this.spent() && again(this.saved.state, role, msg)) {
+      this.refuse(ws, FULL)
+      return this.show([role], ws)
+    }
     if (msg.type === 'new-code') return this.newCode(ws, msg.seat, step.state)
     if (step.state !== this.saved.state) this.save({ ...this.saved, state: step.state })
     // Other players learn nothing when somebody locks, not even that it happened.
@@ -309,6 +329,8 @@ export class Room extends DurableObject<Env> {
     if (keys.seats[seat].token && (keys.seats[seat].proven || alive)) {
       return this.refuse(ws, { field: 'seatCode', why: 'This seat is taken.', fix: 'Ask the coach for another code.' })
     }
+    // A seat that never used its key can be taken again with the same code, and that is a change that can be made for ever.
+    if (keys.seats[seat].token && this.spent()) return this.refuse(ws, FULL)
     this.sendOut(seat)
     const token = secret()
     this.save({
