@@ -110,10 +110,16 @@ const within = (v: unknown, total: unknown) => object(v) && Object.values(v).eve
 const breakdown = fields({ ...span, from: countDay, to: countDay, held: n, faded: n, unclear: n })
 const short = fields({ ...span, simple: score, raw: score, model: score })
 const whole = fields({ ...span, simple: score, raw: score, model: score, inside, habits: fields({ total: integer(1), inside }) })
+/** Habits are some of the cases, so they can hold no more of them, and no more hits or misses. */
+const partOf = (some: unknown, all: Record<string, unknown>) => object(some) && within(some.inside, some.total) && object(some.inside) && object(all.inside)
+  && Object.entries(some.inside).every(([k, hits]) => {
+    const inside = Number((all.inside as Record<string, unknown>)[k])
+    return Number(hits) <= inside && Number(some.total) - Number(hits) <= Number(all.total) - inside
+  })
 const results: Record<string, Check> = {
   habits: v => heldOnly(v) || (object(v) && breakdown(v) && !!v.from === !!v.to
     && Number(v.held) + Number(v.faded) + Number(v.unclear) === v.total),
-  methods: v => short(v) || (object(v) && whole(v) && within(v.inside, v.total) && object(v.habits) && within(v.habits.inside, v.habits.total)),
+  methods: v => short(v) || (object(v) && whole(v) && within(v.inside, v.total) && partOf(v.habits, v)),
   luck: fields({ ...span, round: n, team: n, match: n }),
   doorway: fields({ ...span, advice: n, metres: one(1, 2, 4) }),
   arrows: fields({ ...span, agreed: n, target: integer(1) }),

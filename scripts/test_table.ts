@@ -89,8 +89,8 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     if (inside !== undefined && positive(some.total) && [all, few].every((k, i) =>
       [k.simple, k.raw, k.model].every(v => count(v, i ? some.total as number : total)))) {
       const names = { simple: 'The simple count', raw: 'The plain rate', model: 'Our model' }
-      const first = (['model', 'simple', 'raw'] as const).find(k => ({ simple, raw, model })[k] === Math.max(simple, best))!
-      return [first === 'simple' ? 'Yes, it scored highest' : `No. ${names[first]} scored highest`,
+      const [first, tied] = (['model', 'simple', 'raw'] as const).filter(k => ({ simple, raw, model })[k] === Math.max(simple, best))
+      return [tied ? 'No, the best score was a tie' : first === 'simple' ? 'Yes, it scored highest' : `No. ${names[first!]} scored highest`,
         `Each method gave a range for the later rounds. Of ${total} defence cases, the real count fell inside ${all.model} times for our model, ${all.simple} for the simple count and ${all.raw} for the plain rate. We aimed for 9 in 10. On the ${some.total} habits alone: ${few.model}, ${few.simple} and ${few.raw}.`]
     }
     return [simple > best ? 'Yes, it scored highest' : simple === best ? 'It tied for first' : 'No, it lost',

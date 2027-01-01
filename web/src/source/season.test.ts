@@ -126,6 +126,9 @@ test('the method scores need counts that fit, and both groups or none', () => {
   expect(good({ inside: held })).toBe(false)
   expect(good({ inside: { ...held, raw: 21 }, habits: { total: 17, inside: held } })).toBe(false)
   expect(good({ inside: held, habits: { total: 16, inside: held } })).toBe(false)
+  // The habits are some of the 20 cases: not 21, and not with more misses than there are.
+  expect(good({ inside: held, habits: { total: 21, inside: held } })).toBe(false)
+  expect(good({ inside: held, habits: { total: 10, inside: { simple: 7, raw: 5, model: 6 } } })).toBe(false)
 })
 
 test('repeated-answer and coach-time results need complete, dated measurements', () => {
