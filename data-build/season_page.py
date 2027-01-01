@@ -349,7 +349,7 @@ def select(data, rules, left):
             for field in ("missingMovement", "windows") if rules["singleRounds"] else ("missingMovement",):
                 if field in extra:
                     main[key][field] = extra[field]
-            if rules["dates"] and "change" in extra:
+            if rules["dates"] and rules["singleRounds"] and "change" in extra:
                 main[key]["change"] = extra["change"]
             views.append(view)
     ids = {h["id"] for h in kept}
@@ -395,6 +395,7 @@ def select(data, rules, left):
         }
     if not rules["singleRounds"]:
         # What is left beside a large group, or between two circles, could be one round.
+        doc.get("depth", {}).pop("comparisons", None)
         for check in doc.get("depth", {}).get("checks", {}).values():
             for key in ("after", "smallLater", "largeLater", "full", "wider", "sameEvent"):
                 check.pop(key, None)

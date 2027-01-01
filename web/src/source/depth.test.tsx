@@ -207,6 +207,7 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   // One use at another spot is one round, so it may not come along either.
   expect(() => checkFields(docs)).toThrow()
   for (const row of Object.values(docs.tried.depth!.checks!)) { delete row.after; delete row.full; delete row.wider; delete row.sameEvent }
+  delete docs.tried.depth!.comparisons
   const spots = Object.values(docs.tried.depth!.next!)
   for (const row of spots) for (const part of ['early', 'later'] as const) if (row[part]?.hits === 1) row[part] = null
   const allowed = spots[0]!.early
@@ -231,10 +232,16 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
     delete size[key]
   }
   expect(() => checkFields(docs)).not.toThrow()
+  const { comparisons } = soloFiles(false).tried.depth!
+  docs.tried.depth!.comparisons = comparisons
+  expect(() => checkFields(docs)).toThrow()
+  delete docs.tried.depth!.comparisons
   const [name, main] = Object.entries(soloFiles(false).weapons.mainPlayer).find(([, m]) => m.windows)!
   docs.weapons.mainPlayer = { [name]: { ...main } }
   expect(() => checkFields(docs)).toThrow()
   delete docs.weapons.mainPlayer[name]!.windows
+  expect(() => checkFields(docs)).toThrow() // the later holders, and through them the holders before
+  delete docs.weapons.mainPlayer[name]!.change
   expect(() => checkFields(docs)).not.toThrow()
   docs.weapons.mainPlayer = {}
   const { content, data } = seasonOf(docs)

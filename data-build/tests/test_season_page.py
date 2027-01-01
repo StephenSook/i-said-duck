@@ -1100,6 +1100,8 @@ def test_two_counts_never_leave_one_round_behind(copy, capsys, single):
     assert rows
     assert all(("windows" in row) == single for row in rows)
     checks = read(copy / "output/tried.json")["depth"]["checks"]
+    assert any("change" in row for row in rows) == single
+    assert ("comparisons" in read(copy / "output/tried.json")["depth"]) == single
     for names in (("smallLater", "largeLater"), ("full",), ("wider",), ("sameEvent",)):
         assert any(n in c for c in checks.values() for n in names) == single, names
 
