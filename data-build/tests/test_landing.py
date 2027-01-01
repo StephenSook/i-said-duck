@@ -1,0 +1,141 @@
+"""madeUp: true. Only planted throws and hits."""
+
+import json
+from datetime import timedelta
+
+import numpy as np
+import polars as pl
+import pytest
+from test_build_all import write_tables
+
+import build_all
+import landing
+import load
+import made_up
+
+
+def test_planted_distances_and_random_aims():
+    sample = made_up.read_season()
+    tables = sample.tables()
+    casts, _ = sample.loaded()
+    bounds = dict.fromkeys(made_up.MAPS, made_up.BOX)
+    hits = landing.link(casts, tables["damage"], bounds)
+    tests, models = landing.check(hits, tables["series"])
+    assert len(tests) == 11
+    assert list(models) == ["nanoswarm"]
+    nano = next(t for t in tests if t["ability"] == "nanoswarm")
+    assert nano["passed"]
+    assert nano["casts"] >= 100
+    assert nano["from"] == "2031-03-14"
+    assert nano["to"] == "2031-03-15"
+    assert nano["held"] >= 0.75 * nano["casts"]
+    assert nano["ring"] <= 15
+    assert models["nanoswarm"].distance(np.arctan([-0.5, 0.5])) == pytest.approx([10, 22])
+    angle = np.random.default_rng(1).uniform(-np.pi, np.pi, len(hits))
+    random = hits.with_columns(aim_x=pl.Series(np.cos(angle)), aim_y=pl.Series(np.sin(angle)))
+    failed, models = landing.check(random, tables["series"])
+    assert not models
+    assert all(t["reason"] for t in failed)
+
+
+def test_first_hit_of_newest_strictly_earlier_throw():
+    s = made_up.Season()
+    s.match(
+        "Cups",
+        "Spoons",
+        0,
+        defence_rounds=1,
+        uses={
+            ("Cups", "nanoswarm"): made_up.always(20, 30, 0),
+            ("Cups", "shock-bolt"): made_up.always(20, 30, 0),
+        },
+    )
+    first, bolt = s.rows["ability_casts"]
+    start = first["occurred_at"]
+    s.rows["ability_casts"].append(
+        {**first, "event_id": "second", "occurred_at": start + timedelta(seconds=2)}
+    )
+    casts, _ = s.loaded()
+
+    def damage(row, seconds):
+        return {
+            "series_id": row["series_id"],
+            "attacker": row["player_id"],
+            "source": row["ability"],
+            "kind": "damaged",
+            "at": (start + timedelta(seconds=seconds)).isoformat(),
+            "vx": made_up.BOX.max_x,
+            "vy": made_up.BOX.min_y + seconds * 100,
+        }
+
+    events = [damage(first, t) for t in (63, 62, 2, 0)] + [damage(bolt, t) for t in (10, 9, 9.5)]
+    events += [damage(bolt, 4) | {"kind": "other"}, damage(first, 3) | {"attacker": "elsewhere"}]
+    hits = landing.link(casts, pl.DataFrame(events), {"yard": made_up.BOX})
+    assert dict(hits.select("event_id", "vx").rows()) == {
+        first["event_id"]: 2,
+        "second": 62,
+        bolt["event_id"]: 9,
+    }
+    assert len(hits) == 3
+
+
+def test_no_table_no_change(tmp_path, monkeypatch):
+    sample = made_up.read_season()
+    out = write_tables(sample, tmp_path, monkeypatch)
+    assert "damage" in load.tables()
+    assert build_all.main() == 0
+    path = out / "tried.json"
+    with_hits = json.loads(path.read_text())
+    assert with_hits.pop("landings")["tests"]
+    (load.data_dir() / "damage.parquet").unlink()
+    assert "damage" not in load.tables()
+    assert build_all.main() == 0
+    assert json.loads(path.read_text()) == with_hits
+    assert json.loads((out / "page-inputs.json").read_text())["madeUp"]
+
+
+def test_ring_centre_counts_each_round_once():
+    import habits
+
+    sample = made_up.Season()
+    for day in range(2):
+        sample.match("Cups", "Spoons", day, defence_rounds=2)
+    casts, rounds = sample.loaded()
+    table = habits.Table(casts, rounds, "defence")
+    base = np.flatnonzero(table.team == "Cups")
+    c = {"x": np.array([5, 10, 15, 15, 40, 40, 40]), "y": np.zeros(7), "row": base[[0, 1, 2, 2, 1, 2, 3]]}
+    found = landing.places(table, c, base, 5)
+    assert len(found) == 1
+    assert found[0]["at"] == {"x": 10, "y": 0}
+    assert found[0]["count"]["hits"] == 3
+    assert found[0]["count"]["rounds"] == 4
+
+
+def test_sparse_angle_bins_take_the_overall_median():
+    x = np.arange(60, dtype=float)
+    rows = pl.DataFrame(
+        {
+            "x": x,
+            "y": x,
+            "vx": x * 2,
+            "vy": x,
+            "aim_x": 1.0,
+            "aim_y": 0.0,
+            "aim_z": x,
+        }
+    )
+    model = landing.fit(rows)
+    assert len(model.cuts) == 11
+    assert np.all(model.lengths == np.median(x))
+
+
+def test_off_floor_goes_to_the_nearest_walk():
+    steps = pl.DataFrame(
+        {
+            "player_id": ["a", "b", "c"] * 2,
+            "x": [1.9] * 3 + [10.8] * 3,
+            "y": [2.8] * 6,
+        }
+    )
+    cells = landing.on_floor(np.array([[-2, 3], [40, 8]]), steps, made_up.BOX)
+    assert cells.tolist() == [[2, 3], [11, 3]]

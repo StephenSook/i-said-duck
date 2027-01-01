@@ -318,6 +318,7 @@ test.each(['dates', 'opponents'] as const)('hiding %s keeps examples and the oth
   expect(() => seasonOf(docs)).toThrow()
   if (key === 'dates') {
     delete docs.season.lastMatch
+    delete docs.season.landings
     for (const scene of docs.scenes) Object.assign(scene, { approvedAt: null })
     for (const h of [...docs.season.habits, ...docs.habits.habits]) for (const b of h.boxes) b.date = null
   } else {

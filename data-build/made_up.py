@@ -51,6 +51,11 @@ SCHEMA = {
         "player_id": pl.String, "team_id": pl.String, "agent": pl.String, "ability": pl.String,
         "side": pl.String, "in_grid": pl.Boolean, "quality": pl.String, "low_rate": pl.Boolean,
         "x": pl.Float64, "y": pl.Float64, "z": pl.Float64, "aim_x": pl.Float64, "aim_y": pl.Float64,
+        "aim_z": pl.Float64,
+    },
+    "damage": {
+        "series_id": pl.String, "attacker": pl.String, "source": pl.String, "kind": pl.String,
+        "at": pl.String, "vx": pl.Float64, "vy": pl.Float64,
     },
 }  # fmt: skip
 
@@ -128,7 +133,7 @@ class Season:
             "occurred_at": live + timedelta(seconds=second), "round_seconds": float(second),
             "player_id": self.five(team)[lineup.index(agent)], "team_id": team, "agent": agent,
             "ability": ability, "side": side, "in_grid": True, "quality": "ok", "low_rate": low_rate,
-            "x": gx, "y": gy, "z": 0.0, "aim_x": 1.0, "aim_y": 0.0,
+            "x": gx, "y": gy, "z": 0.0, "aim_x": 1.0, "aim_y": 0.0, "aim_z": 0.0,
         }  # fmt: skip
         self.rows["ability_casts"].append({**row, **more})
 
@@ -491,6 +496,34 @@ def plan_season(seed: int = 5) -> dict:
             "liveSeconds": {"usual": 90, "lastDefenceRound": 48}, "matches": matches}  # fmt: skip
 
 
+def plant_damage(s: Season) -> None:
+    """Two throws go 10 and 22 metres. The hurt player stands off to one side."""
+    rng = random.Random(72)
+    boards = {m["game_id"]: m["map"] for m in s.rows["maps"]}
+    for c in s.rows["ability_casts"]:
+        if c["ability"] != "nanoswarm":
+            continue
+        x, y = load.to_map(c["x"], c["y"], BOX)
+        angle = rng.uniform(-math.pi, math.pi)
+        high = rng.choice([True, False])
+        if math.dist((x, y), (62, 66)) < 1:
+            angle, high = 0, True
+        elif c["side"] == "attacker" and boards[c["game_id"]] == "courtyard":
+            angle = math.atan2(30 - y, 88 - x)
+            high = math.dist((x, y), (88, 30)) > 16
+        dx, dy = math.cos(angle), math.sin(angle)
+        c.update(aim_x=-dy, aim_y=dx, aim_z=0.5 if high else -0.5)
+        along = 22 if high else 10
+        off = rng.uniform(-7, 7)
+        vx, vy = to_game(x + along * dx - off * dy, y + along * dy + off * dx)
+        if BOX.min_x <= vx <= BOX.max_x and BOX.min_y <= vy <= BOX.max_y:
+            s.rows["damage"].append({
+                "series_id": c["series_id"], "attacker": c["player_id"], "source": c["ability"],
+                "kind": "damaged", "at": (c["occurred_at"] + timedelta(seconds=2)).isoformat(),
+                "vx": vx, "vy": vy,
+            })  # fmt: skip
+
+
 def from_plan(plan: dict) -> Season:
     s = Season()
     short = plan["defenceRounds"] - 1
@@ -525,6 +558,7 @@ def from_plan(plan: dict) -> Season:
             start = starts[m["map"]]["attack" if side == "defender" else "defence"]
             s.walks += [(*(key[k] for k in load.ROUND), p, 0, m["map"], float(start["x"]), float(start["y"]))
                         for p in s.five(them)]  # fmt: skip
+    plant_damage(s)
     return s
 
 

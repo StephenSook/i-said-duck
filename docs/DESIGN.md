@@ -30,6 +30,7 @@ The story page is the one exception. It goes through sun, coral, paper and mint 
 | Pale night | `#e2e0fa` | Pairs with night |
 | Mint | `#2fc48d` | Shapes and drawings |
 | Deep mint | `#0b6b4c` | Titles on pale mint |
+| Plum | `#8c0068` | Dashed rings for estimated landings |
 
 - One pair of colours per area. One loud thing per screen.
 - Small text has a contrast of at least 4.5. Large text and shapes that carry meaning have at least 3.

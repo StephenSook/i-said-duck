@@ -4,7 +4,7 @@ import type { Call, Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next
 import { cameTrue, combined } from '../habits/picks.ts'
 import { EARLY_MATCHES, EARLY_ROUNDS, GONE, LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
 import type { PracticeRecord } from '../content.ts'
-import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
+import type { AbilityInfo, Files, Landings, LandingTest, MainPlayer, OldNote, Tried } from '../habits/join.ts'
 import { MAX_OPENING_ROUNDS, type OpeningData } from '../local/peek-opening.ts'
 import type { ClipIndex } from './clips.ts'
 import type { World } from '../map/route.ts'
@@ -147,6 +147,17 @@ const next = fields<Next>({ early: other, later: other, compared: n, lower: n, e
 const newSpot = fields<NewSpot>({ ...team, ability: text, early: count, later: count, at: point })
 const draw = fields({ observed: n, round: list(n, 1), match: list(n, 1) })
 const metre = fields<Point>({ x: n, y: n })
+const throws = ['snake-bite', 'incendiary', 'hot-hands', 'nanoswarm', 'paint-shells', 'shock-bolt',
+  'frag-ment', 'mosh-pit', 'special-delivery', 'razorvine', 'aftershock']
+const landingTest = fields<LandingTest>({
+  ability: one(...throws), passed: flag, reason: one('few', 'coverage', 'wide', 'aim', null),
+  ring: nullable(n), held: nullable(n), casts: n, from: day, to: day,
+})
+const landings = fields<Landings>({
+  tests: list(landingTest, throws.length, throws.length),
+  looks: list(fields({ ...team, ability: text, part: one('early', 'later'), places: list(fields({ at: metre, count }), 1, 3) })),
+  answers: list(fields({ habitId: id, ...ability, window: one('buy', 's0to20', 's20to40', 'after'), at: metre, hits: integer(1), throws: integer(3) })),
+})
 const repeat = { moreThanChance: flag, small: verdict, large: verdict, earlier: verdict }
 const stand = fields<Stand>({
   ...team, ...ability, ...repeat, at: metre, early: count, later: count, others: count, state: one('alive', 'dead', 'unclear'),
@@ -259,7 +270,7 @@ const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 0, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
   // examplesFor checks the two optional choices against the playable rounds after joining the files.
-  season: withAny(season, { clipIndex, ownTeam: text, tests, permissions, lastMatch: () => true, secondHabit: () => true, ownHabits: () => true }),
+  season: withAny(season, { clipIndex, ownTeam: text, tests, landings, permissions, lastMatch: () => true, secondHabit: () => true, ownHabits: () => true }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: (v: unknown) => fields(search)(v) || fields({ ...search, depth })(v),
@@ -281,6 +292,7 @@ export function checkFields(input: unknown): asserts input is Documents {
   const d = input as Documents
   const allow = d.season.permissions
   const dates = allow?.dates !== false
+  requireValid(dates || !d.season.landings)
   const summary = d.season.tests?.habits
   if (object(summary) && 'faded' in summary) requireValid(!!summary.from === dates)
   const evidence = d.tried.depth
