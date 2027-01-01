@@ -223,6 +223,10 @@ def season_tests(kept, tried, sample, dates, scored=None):
             "team": sum(p["team"] for p in proof),
             "match": sum(checks[h["id"]]["moreThanChance"] for h in kept),
         }
+    need(
+        sample or not dates or scored or not tried.get("scored", {}).get("print"),
+        "The count used a score that is gone. Put model/score.json back, or count again.",
+    )
     if dates and scored:
         # The score covers every tested defence case, so its dates are theirs, not the listed teams'.
         cases = tried["scored"]

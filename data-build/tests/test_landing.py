@@ -193,4 +193,6 @@ def test_the_ring_is_checked_where_the_page_draws_it():
     # A map without a walked floor has no ring, and its throws are not counted.
     some = {k: v for k, v in FLAT.items() if k != hits.sort("occurred_at")["map"][-1]}
     fewer = landing.check(hits, casts, some)[0]
+    here = pl.col("map").is_in(list(some))
+    assert fewer == landing.check(hits.filter(here), casts.filter(here), some)[0]
     assert sum(t["casts"] for t in fewer) < sum(t["casts"] for t in landing.check(hits, casts, FLAT)[0])

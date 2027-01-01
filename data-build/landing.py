@@ -110,6 +110,7 @@ def fit(rows):
 def check(hits, casts, floors):
     """Split only series with a usable throw, or the newest part would start too early."""
     first = pl.col("occurred_at").min()
+    casts = casts.filter(pl.col("map").is_in(list(floors)))
     order = eligible(casts).group_by("series_id").agg(first).sort("occurred_at", "series_id")
     n = len(order)
     hits = hits.filter(pl.col("map").is_in(list(floors)))
