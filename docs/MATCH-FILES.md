@@ -59,7 +59,9 @@ A page that was already open holds its match files. It asks the site again when 
 
 `pnpm data:switch everyone` takes the lock away. Cloud9 staff wrote on December 31, 2026 that our match part does not need a password, and Stephen said yes on January 1, 2027.
 
-Upload the season without `--rooms` before you do this. The pages then show match files, and every live room stays made up. So outside testers draw on made-up rounds, and the robot can still play a live room. With match rounds in the rooms, the robot skips that part, and nobody checks the rooms. `pnpm rooms:crowd` refuses to start while the switch is on `everyone`.
+With `everyone` and an upload with `--rooms`, anyone can open a live room with real rounds. Before a seat joins, the web coach can choose "Use made-up rounds" and switch back with "Use real rounds". Each switch opens a new room with new seat codes.
+
+The robot opens `/coach?made-up`, plays a live round and checks the saved session. It stops before anyone joins if the list is empty or contains an unknown habit. Older pages ignore `?made-up` and work while the upload has no room rounds. `pnpm rooms:crowd` still refuses to start with `everyone`.
 
 ## 3. Switch off
 

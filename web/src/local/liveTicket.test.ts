@@ -4,6 +4,7 @@ import { saveDetails } from '../ui/SaveSession.tsx'
 import { roomKind } from './roomKind.ts'
 import { connect, type Heard } from './link.ts'
 import { SEATS } from './setup.ts'
+import { openCoachRoom, roundChoice } from './coachRoom.ts'
 
 const code = (n: number) => 'Made_up-example-code'.padEnd(21, '_') + n
 const ticket = { roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code), madeUp: true }
@@ -212,6 +213,49 @@ it('works without browser storage', () => {
   expect(recentCoach()).toBeNull()
   expect(storeSeat(ticket.roomId, ticket.screenCode, code(9))).toBe(false)
   expect(seatKey(ticket.roomId, ticket.screenCode)).toBeNull()
+})
+
+it('offers made-up rounds only for a known match lobby and a way back only in the tab that switched', async () => {
+  browser()
+  const id = ticket.roomId
+  expect(roundChoice(id, [false, false])).toBe('made-up')
+  for (const sources of [[], [false, true], [false, null], [null], [true]]) expect(roundChoice(id, sources)).toBeNull()
+  const next = { ...ticket, roomId: code(8) }
+  const send = vi.fn(async () => Response.json(next, { status: 201 }))
+  vi.stubGlobal('fetch', send)
+  await openCoachRoom(new AbortController().signal, { madeUp: true, stay: true }, vi.fn())
+  expect(send).toHaveBeenCalledWith('/api/rooms?made-up', expect.anything())
+  expect(roundChoice(next.roomId, [true])).toBe('real')
+  expect(roundChoice(id, [true])).toBeNull()
+  const own = sessionStorage
+  vi.stubGlobal('sessionStorage', storage())
+  expect(roundChoice(next.roomId, [true])).toBeNull()
+  vi.stubGlobal('sessionStorage', own)
+  // The normal request now gives made-up rounds. Do not keep offering the same switch.
+  await openCoachRoom(new AbortController().signal, { madeUp: false, stay: true }, vi.fn())
+  expect(send).toHaveBeenLastCalledWith('/api/rooms', expect.anything())
+  expect(roundChoice(next.roomId, [true])).toBeNull()
+})
+
+it('keeps the old ticket while a switch waits, fails, or is cancelled by a seat joining', async () => {
+  browser()
+  storeCoach(ticket)
+  const old = recentCoach()
+  expect(old?.roomId).toBe(ticket.roomId)
+  const limit = vi.fn()
+  for (const status of [0, 429, 201]) {
+    const cancel = new AbortController()
+    vi.stubGlobal('fetch', async () => {
+      if (!status) throw Error('offline')
+      if (status === 201) cancel.abort()
+      return Response.json({ ...ticket, roomId: code(8) }, { status })
+    })
+    const attempt = openCoachRoom(cancel.signal, { madeUp: status !== 429, stay: true }, limit)
+    expect(recentCoach()).toEqual(old)
+    await expect(attempt).resolves.toBeNull()
+    expect(recentCoach()).toEqual(old)
+  }
+  expect(limit).toHaveBeenCalledOnce()
 })
 
 it('asks for a made-up room when the page needs one', async () => {
