@@ -20,3 +20,5 @@ On `/habits`, show which device spots a team used in the same round and its newe
 - Measured gzip bytes before the first button fell from 139,552 to 139,550. Including fonts, 186,508 fell to 186,506.
 - `pnpm check` stopped at a blocked tsx pipe. The full test run caught a link label flagged by the count rule. I fixed it. With `scripts/join_watch.test.ts` excluded, Vitest passed 2,262 tests and skipped one. All 64 iOS script tests passed.
 - The sandbox blocked local listeners for the join watcher, server tests and Playwright on port 4391. The browser test did not run. Keyboard focus, reduced motion and overflow at 320, 390, 768 and 1366 px remain unchecked.
+
+Commits: 8124a17b6ea9
