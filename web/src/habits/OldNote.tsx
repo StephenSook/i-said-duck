@@ -4,7 +4,7 @@ import type { HabitData } from './join.ts'
 import { AbilityOptions, Choose } from './Filters.tsx'
 import { near, nice, period, plain, rate } from './say.ts'
 import { middle } from './cluster.ts'
-import { matchNote, sheetNote } from './coach.ts'
+import { blockingWord, matchNote, sheetNote } from './coach.ts'
 
 const WORD = { true: 'Still true.', unclear: 'Not clear.', gone: 'Mostly gone.', 'no-count': 'No count.' } as const
 const LIMIT = 40
@@ -27,10 +27,13 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
   const lines = text.split(/\r\n?|\n/).filter(line => line.trim())
   const sheet = lines.length > 1
   const match = !sheet && lines.length ? matchNote(text, data, look.map) : null
-  // The menus show the rest of the choice, so one known word is enough. No known word is no note.
-  const named = picked || !match || Object.keys(match.picks).length > 0
+  const blocked = match && blockingWord(match, 'single')
+  const named = picked || !match || (!blocked && Object.keys(match.picks).length > 0)
   const note: Note = picked ?? { team: look.team, map: look.map, side: look.side, ability: look.ability, place: '', ...match?.picks }
-  const set = (key: keyof Note) => (value: string) => setPicked({ ...note, ...(key === 'map' && { place: '' }), [key]: value })
+  const set = (key: keyof Note) => (value: string) => {
+    setPicked({ ...note, ...(key === 'map' && { place: '' }), [key]: value })
+    if (blocked) setAsked(false)
+  }
   const list = menu({ map: note.map, agent: '' }, data)
   return (
     <form className="grid gap-3" aria-label="Check an old note" onSubmit={(e) => { e.preventDefault(); setAsked(true) }}>
@@ -53,21 +56,24 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
         </Choose>
         <Choose name="Near" value={note.place} onPick={set('place')}><option value="">Any place</option>{data.worlds[note.map]?.places.map((p) => <option key={p.name}>{p.name}</option>)}</Choose>
       </div>}
-      <button type="submit" className="button justify-self-start">{sheet ? 'Check these notes' : 'Check this note'}</button>
+      <button type="submit" className="button justify-self-start">{sheet ? 'Check these notes' : blocked && picked ? 'Check menu choices' : 'Check this note'}</button>
       <div aria-live="polite">
         {asked && (sheet ? <ol className="m-0 list-decimal pl-5">
           {lines.slice(0, LIMIT).map((line, i) => <li key={i}>
             {line}
             <Verdict note={sheetNote(line, data)} data={data} onShow={onShow} />
           </li>)}
-        </ol> : <Verdict note={named ? note : null} data={data} onShow={onShow} />)}
+        </ol> : <Verdict note={named ? note : null} blocked={blocked} data={data} onShow={onShow} />)}
       </div>
     </form>
   )
 }
 
-export function Verdict({ note, data, onShow }: { note: Note | null; data: HabitData; onShow: Show }) {
-  if (!note) return <div className="hb-open" data-note="unmatched"><b>Could not match this line.</b></div>
+export function Verdict({ note, blocked, data, onShow }: { note: Note | null; blocked?: string | null; data: HabitData; onShow: Show }) {
+  if (!note) return <div className="hb-open" data-note="unmatched">
+    <b>Could not match this line.</b>
+    {blocked && <span>Take out "{blocked}" or use the menus.</span>}
+  </div>
   const { word, habit, elsewhere } = check(note, data)
   const label = word === 'no-count' ? WORD[word] : !habit!.later.rounds ? 'Not tested yet.' : smallSample(habit!) ? 'Too few rounds.' : WORD[word]
   return <div className="hb-open" data-note={word}>
