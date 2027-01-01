@@ -101,6 +101,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
   const now = 'habit' in seen ? seen.habit?.id ?? '' : ''
   // A guess counts only before its later matches were on the screen, here or on the opponent sheet.
+  // The sheet names every faded habit, so a habit that it leaves out is given away too.
   const told = showSheet ? data.habits.filter(h => h.team === look.team && h.map === look.map).map(h => h.id).join()
     : look.later ? now : ''
   useEffect(() => {
