@@ -104,9 +104,12 @@ it('the category links open the promised views of the made-up season', async () 
   // The made-up season has one standing spot, and it is for a recon bolt. So for a smoke its page offers that one.
   expect(screen('where a smoke starts')).toContain('Show a standing spot')
   for (const weapon of ['Operator', 'Odin']) expect(screen(weapon)).toContain('held the ' + weapon)
-  expect(screen('map')).toContain('Holder positions from 0 to 20 seconds.')
-  expect(screen('main Operator holder')).toContain('Did the main Operator holder change?')
-  expect(screen('Odin holder')).toContain('Did the main Odin holder change?')
+  expect(screen('map')).toContain('Holder positions ')
+  for (const [team, weapon] of [['Teapots', 'Operator'], ['Anchors', 'Odin']] as const) {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={[`/habits?team=${team}&map=courtyard&side=defence&ability=${weapon}`]}><Page data={data} /></MemoryRouter>)
+    expect(html).toContain(`Did the main ${weapon} holder change?`)
+    expect(html).toContain('Holder positions from 0 to 20 seconds.')
+  }
   expect(screen('More filters')).toContain('Fewer filters')
   expect(screen('Darker spots')).toContain('Darker is more often.')
   expect(screen('Every round')).toContain('Every round, newest first')

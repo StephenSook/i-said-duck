@@ -218,6 +218,18 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   call.early.hits = 1
   expect(() => seasonOf(docs)).toThrow()
   call.early.hits = hits
+  expect(() => checkFields(docs)).not.toThrow()
+  // A second count beside the first could leave one round when the two are compared.
+  const [id, size] = Object.entries(docs.tried.depth!.checks!)[0]!
+  size.smallLater = { ...docs.season.habits.find(h => h.id === id)!.later }
+  expect(() => checkFields(docs)).toThrow()
+  delete size.smallLater
+  const [name, main] = Object.entries(soloFiles(false).weapons.mainPlayer).find(([, m]) => m.windows)!
+  docs.weapons.mainPlayer = { [name]: { ...main } }
+  expect(() => checkFields(docs)).toThrow()
+  delete docs.weapons.mainPlayer[name]!.windows
+  expect(() => checkFields(docs)).not.toThrow()
+  docs.weapons.mainPlayer = {}
   const { content, data } = seasonOf(docs)
   expect(content.world.name).toBe('Pondside')
   expect(content.madeUp).toBe(true)

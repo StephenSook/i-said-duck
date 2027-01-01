@@ -311,9 +311,11 @@ export function checkFields(input: unknown): asserts input is Documents {
   // One use at a spot is one round.
   requireValid(allow?.singleRounds !== false || (Object.values(evidence?.next ?? {}).every(r => [r.early, r.later].every(s => !s || s.hits > 1)) &&
     (score?.calls ?? []).every(c => c.early.hits > 1)))
+  // A second count beside the first could leave one round when the two are compared.
+  requireValid(allow?.singleRounds !== false || Object.values(d.weapons.mainPlayer).every(r => !r.windows))
   for (const h of habits) {
     const { watch, after, smallLater, largeLater } = evidence?.checks?.[h.id] ?? {}
-    for (const c of [smallLater, largeLater]) if (c) requireValid(dates && c.rounds > 0 && c.from >= h.early.to)
+    for (const c of [smallLater, largeLater]) if (c) requireValid(dates && allow?.singleRounds !== false && c.rounds > 0 && c.from >= h.early.to)
     if (watch) requireValid(watch.early <= h.early.rounds * maxRoundSeconds && watch.later <= h.later.rounds * maxRoundSeconds)
     // A small group, or what is left beside a large one, could give one round away.
     if (after) requireValid(allow?.singleRounds !== false && [after.won, after.lost].every(g => (['early', 'later'] as const).every(part => !g[part] || g[part].rounds >= LATER_ROUNDS)))

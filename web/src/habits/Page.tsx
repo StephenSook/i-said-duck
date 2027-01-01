@@ -15,7 +15,7 @@ import { useMore } from './useMore.ts'
 import { Choose, Filters } from './Filters.tsx'
 import { HabitMap, type Mark } from './HabitMap.tsx'
 import { Copy, Sheet, habitText, ourQuestion, ourText } from './Sheet.tsx'
-import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SpotSize } from './Evidence.tsx'
+import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SizeMatters, SpotSize } from './Evidence.tsx'
 import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, Devices, MatchStrip, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
@@ -443,6 +443,7 @@ function HabitWords({ look, seen, data, go, kept }: {
           ? <p>Clear the extra filters to check the habit.</p>
           : <>
               <p data-state={habit.state}><b>{state.word}</b> {state.more}{firstGuess && <span className="ml-1 font-bold" role="status">You called {score.right} of {score.answered.size} right.</span>}</p>
+              <SizeMatters data={data} habit={habit} />
               {changed && <p>{'The answer changes if "Later" starts one match earlier.'}</p>}
             </>)}
       </div>

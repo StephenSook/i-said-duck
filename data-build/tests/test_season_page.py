@@ -1086,6 +1086,23 @@ def test_without_single_rounds_no_spot_stands_for_one_round(copy, capsys):
     assert all(row[part] is None or row[part]["hits"] > 1 for row in rows for part in ("early", "later"))
 
 
+@pytest.mark.parametrize("single", [True, False])
+def test_two_counts_never_leave_one_round_behind(copy, capsys, single):
+    """madeUp: true. A spot with 8 rounds in 40 seconds and 7 in the first 20 shows the one that is left."""
+    tried = read(copy / "counts/tried.json")
+    key, check = next(iter(tried["depth"]["checks"].items()))
+    found = [h for side in ("defence", "attack") for h in read(copy / f"counts/habits-{side}.json")]
+    later = next(h["later"] for h in found if h["id"] == key)
+    check["smallLater"] = later | {"hits": max(later["hits"] - 1, 0)}
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True, singleRounds=single)
+    rows = read(copy / "output/weapons.json")["mainPlayer"].values()
+    assert rows
+    assert all(("windows" in row) == single for row in rows)
+    checks = read(copy / "output/tried.json")["depth"]["checks"]
+    assert any("smallLater" in c or "largeLater" in c for c in checks.values()) == single
+
+
 def test_notes_use_all_opponents_even_on_another_map(sample):
     data = page.counts(sample / "counts", True)
     rules = page.settings(sample / "settings.json", data)

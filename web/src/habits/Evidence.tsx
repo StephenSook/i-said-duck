@@ -31,6 +31,13 @@ export function Chance({ data, habit }: Props) {
 
 const verdict: Record<string, string> = { alive: 'still there', dead: 'mostly gone', unclear: 'unclear' }
 
+/** One short line beside the verdict. The counts behind it are under "How sure is this". */
+export function SizeMatters({ data, habit }: Props) {
+  const check = data.depth?.checks?.[habit.id]
+  const sizes = check ? [check.small !== habit.state && 2, check.large !== habit.state && 4].filter(Boolean) : []
+  return sizes.length ? <p>The answer changes at {sizes.join(' and ')} metres.</p> : null
+}
+
 export function SpotSize({ data, habit }: { data: HabitData; habit: Habit | Stand }) {
   const check: HabitCheck | undefined = 'id' in habit ? data.depth?.checks?.[habit.id] : habit
   if (!check) return missing('counts for other circle sizes')

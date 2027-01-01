@@ -345,7 +345,8 @@ def select(data, rules, left):
             key = "/".join([view["team"], view["map"], view["side"], view["weapon"].lower()])
             need(key not in main, "Two weapon rows share one public name.")
             main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
-            for field in ("missingMovement", "windows"):
+            # A window taken from the whole 40 seconds could leave the place of one round.
+            for field in ("missingMovement", "windows") if rules["singleRounds"] else ("missingMovement",):
                 if field in extra:
                     main[key][field] = extra[field]
             if rules["dates"] and "change" in extra:
@@ -393,9 +394,10 @@ def select(data, rules, left):
             **spots,
         }
     if not rules["singleRounds"]:
-        # What is left beside a large group could be one round.
+        # What is left beside a large group, or between two circles, could be one round.
         for check in doc.get("depth", {}).get("checks", {}).values():
-            check.pop("after", None)
+            for key in ("after", "smallLater", "largeLater"):
+                check.pop(key, None)
         for h in kept:
             left["boxes"] += len(h["boxes"])
             h["boxes"] = []
