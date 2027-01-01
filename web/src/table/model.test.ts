@@ -100,6 +100,19 @@ it('uses the recorded crossing for the dot, saved position and track even betwee
   expect(timeline(shown).tracks[0]!.moving.find(p => p.second === reached)?.x).toBeCloseTo(36, 8)
 })
 
+it('keeps the arrival on the track when several points share its second', () => {
+  for (const ms of [[0, 1000, 1000, 1000], [0, 1000, 1000, 2000], [0, 0, 1000, 1000]]) {
+    const a = walk([0, 18, 50, 54].map(x => ({ x, y: 4 })), ms, 0)
+    const shown = round(a)
+    const reached = shown.reading.arrivals[0]!.at!
+    const { moving } = timeline(shown).tracks[0]!
+    const dot = position(a, reached, reached)
+    expect(moving.some(p => Math.abs(p.second - reached) < 1e-9 && Math.abs(p.x - dot.x) < 1e-9)).toBe(true)
+    expect(moving.map(p => p.x)).toEqual(moving.map(p => p.x).toSorted((x, y) => x - y))
+    expect(moving.map(p => p.second)).toEqual(moving.map(p => p.second).toSorted((x, y) => x - y))
+  }
+})
+
 it('keeps constant speed for missing, mismatched or identical times', () => {
   for (const ms of [undefined, [0, 150], [0, 0, 0]]) {
     const a = walk([0, 9, 54].map(x => ({ x, y: 12 })), ms)
@@ -118,7 +131,7 @@ it(`needs at most ${constants.maxPoints + 1} moving points even on the longest d
 
 it('puts the dot and the line through the same share as playback throughout generated walks', () => {
   const step = fc.record({ x: fc.integer({ min: 0, max: 60 }), y: fc.integer({ min: 0, max: 12 }),
-    ms: fc.integer({ min: 1, max: 3000 }), pause: fc.boolean() })
+    ms: fc.integer({ min: 0, max: 3000 }), pause: fc.boolean() })
   return fc.assert(fc.property(fc.array(step, { minLength: 2, maxLength: 20 }), fc.integer({ min: 0, max: 8 }), (steps, leave) => {
     const path = [{ x: 0, y: 4 }]
     const times = [0]
@@ -134,6 +147,10 @@ it('puts the dot and the line through the same share as playback throughout gene
     expect(moving.length).toBeLessThanOrEqual(path.length + 1)
     expect(moving[0]!.second).toBe(leave)
     expect(moving.at(-1)!.second).toBeCloseTo(stopsAt(a), 9)
+    if (reached !== null) {
+      const dot = position(a, reached, reached)
+      expect(moving.some(p => Math.abs(p.second - reached) < 1e-7 && Math.hypot(p.x - dot.x, p.y - dot.y) < 1e-6)).toBe(true)
+    }
     for (let i = 0; i <= 40; i++) {
       const t = leave + runTime(a) * i / 40
       const want = pointAlong(path, shareAt(a, reached, t))
@@ -142,7 +159,11 @@ it('puts the dot and the line through the same share as playback throughout gene
       const left = moving[j - 1]!
       const right = moving[j]!
       const line = j <= 0 ? (j === 0 ? moving[0]! : moving.at(-1)!) : between(left, right, (t - left.second) / (right.second - left.second))
-      for (const p of [dot, line]) expect(Math.hypot(p.x - want.x, p.y - want.y)).toBeLessThan(1e-7)
+      // Points that share this second are one jump. The dot may be at any of them.
+      const jump = moving.filter(p => Math.abs(p.second - t) < 1e-9)
+      const gap = (p: Point) => Math.hypot(p.x - want.x, p.y - want.y)
+      expect(gap(dot)).toBeLessThan(1e-7)
+      expect(Math.min(...(jump.length > 1 ? jump : [line]).map(gap))).toBeLessThan(1e-7)
     }
   }), { seed: constants.seed })
 })

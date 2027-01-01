@@ -14,7 +14,7 @@ export const clockEnd = (shown: Pick<Shown, 'entryAt' | 'roundEndsAt' | 'answers
   Math.max(shown.roundEndsAt, shown.entryAt + constants.openWindow, ...shown.answers.map(stopsAt))
 
 /** How far along the path the finger was at each point, 0 to 1. */
-function shares(a: Draft): number[] {
+export function shares(a: Draft): number[] {
   const all = pathLength(a.path)
   let gone = 0
   return a.path.map((p, i) => {

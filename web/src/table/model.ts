@@ -2,7 +2,7 @@ import type { Answer, Shown } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json'
 import { clearedSeats, goalResult } from '@duck/contracts/lines'
 import { pointAlong, timing } from '@duck/reader'
-import { pointSeconds, shareAt, stopsAt } from '../reveal/replay.ts'
+import { pointSeconds, shareAt, shares, stopsAt } from '../reveal/replay.ts'
 
 export const finish: (answer: Answer) => number = stopsAt
 
@@ -46,8 +46,11 @@ export function timeline(shown: Shown) {
     const moving = answer.path.map((point, i) => ({ ...point, second: seconds[i]! }))
     // One point per sample, plus at most one change of speed at the spot.
     if (reached !== null) {
-      const i = seconds.findIndex(t => t >= reached)
-      if (i > 0 && seconds[i] !== reached) moving.splice(i, 0, position(answer, reached, reached))
+      // Several points can share the arrival's second, so the place on the path decides.
+      const share = shareAt(answer, reached, reached)
+      const parts = shares(answer)
+      const i = parts.findIndex(part => part >= share - 1e-9)
+      if (i > 0 && (parts[i]! > share + 1e-9 || seconds[i] !== reached)) moving.splice(i, 0, position(answer, reached, reached))
     }
     return { answer, reached, first, moving }
   })
