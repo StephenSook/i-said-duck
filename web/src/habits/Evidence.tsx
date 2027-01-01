@@ -1,5 +1,9 @@
 import type { Habit, HabitAnswer } from '@duck/contracts'
-import type { Common, Depth, Follow, Picks, Stand } from './depth.ts'
+import type { Call, Common, Follow, Picks, Stand } from './depth.ts'
+import { fits } from './count.ts'
+import { distance, middle } from './cluster.ts'
+import { cameTrue, confidence, groups } from './picks.ts'
+import { useMore } from './useMore.ts'
 import type { HabitData } from './join.ts'
 import { day, many, near, nice, plain, rate, span, when } from './say.ts'
 
@@ -96,7 +100,47 @@ function pickResult({ ours, plain, tried }: Picks) {
   return ours < plain ? 'The plain guess did better.' : 'Our pick did better.'
 }
 
-export function SeasonEvidence({ data }: { data: { madeUp: boolean; depth?: Pick<Depth, 'stale' | 'shuffle' | 'dropped' | 'picks'> } }) {
+type Evidence = Pick<HabitData, 'madeUp' | 'depth' | 'habits' | 'worlds'>
+const FIRST = 8
+
+function TrackRecord({ calls, data }: { calls: Call[]; data: Evidence }) {
+  const { all, expand, close, list } = useMore(`li:nth-child(${FIRST + 1})`)
+  const ordered = calls.toSorted((a, b) => Number(cameTrue(a)) - Number(cameTrue(b)))
+  return <div className="grid gap-4" ref={list} onKeyDown={close}>
+    <div className="grid gap-3 lg:grid-cols-3">
+      {groups(calls).map(({ label, n, won, early, later, rates }) =>
+        <div key={label} className="grid content-start gap-1 rounded-xl bg-paper p-3">
+          <b>When we were {label}</b>
+          {rates ? <>
+            <strong>{won} of {n} came true, {span(later)}.</strong>
+            <span>We expected {Math.round(100 * rates.average)}% on average per call. Early on, {rate(early)}, {span(early)}.</span>
+            <span>Later we saw {Math.round(100 * rates.actual)}%, {rate(later)}, {span(later)}.</span>
+          </> : <>
+            <span>{many(n, 'call')}.{n > 0 && ` ${won} came true, ${span(later)}.`}</span>
+            <span>Too few calls.</span>
+          </>}
+        </div>)}
+    </div>
+    <ol aria-label="First picks" className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
+      {(all ? ordered : ordered.slice(0, FIRST)).map((c, i) => {
+        // The map can split matches at a different point. A different spot is a different call.
+        const habit = data.habits.find(h => fits(h, c) && distance(middle(h.spot), c.at) < 1)
+        return <li key={i} tabIndex={i === FIRST ? -1 : undefined} className="grid content-start gap-1 border-t-4 border-paper pt-3">
+          <strong>{c.team}, {nice(c.map)}, {c.side}</strong>
+          <b>{nice(c.ability)} near {near(c.at, c.map, data)}</b>
+          <span>We were {confidence(c)}. It {cameTrue(c) ? 'came true' : 'did not'}.</span>
+          <span>Early on, {rate(c.early)}, {span(c.early)}.</span>
+          <span>Later, {rate(c.later)}, {span(c.later)}.</span>
+          {habit && <a className="inline-flex min-h-12 items-center justify-self-start font-bold underline"
+            href={`/habits?habit=${encodeURIComponent(habit.id)}&later=1`}>See this habit on the map</a>}
+        </li>
+      })}
+    </ol>
+    {!all && calls.length > FIRST && <button type="button" className="toggle justify-self-start" data-more onClick={expand}>Show all {calls.length}</button>}
+  </div>
+}
+
+export function SeasonEvidence({ data }: { data: Evidence }) {
   const { stale, dropped, shuffle, picks } = data.depth ?? {}
   const rows = stale?.filter(r => !r.device)
   const reasons = Object.entries(dropped ?? {})
@@ -106,6 +150,7 @@ export function SeasonEvidence({ data }: { data: { madeUp: boolean; depth?: Pick
     <h2 id="season-test" className="m-0 text-2xl font-black">{data.madeUp ? 'Made-up season' : 'Season counts'}</h2>
     {picks && (!picks.tried || picks.from) && <details>
       <summary className="min-h-12 cursor-pointer py-3 font-bold">Did our first pick come true?</summary>
+      {!!picks.calls?.length && <TrackRecord calls={picks.calls} data={data} />}
       <p>We picked one spot per team, map and side. The plain guess took the busiest spot for that device across all teams.</p>
       <p>Both picks used only early matches. A spot counted if the team used it in at least 4 in 10 later rounds.</p>
       {picks.tried > 0 && <div className="grid gap-1">

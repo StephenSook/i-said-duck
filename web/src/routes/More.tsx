@@ -3,6 +3,9 @@ import { range } from './reader-range.json'
 import { seasonTable } from '../../../scripts/test_table.ts'
 import { selected } from '../source/index.ts'
 import { depth } from '../../../content/made-up/tried.json'
+import { habits } from '../../../content/made-up/season/habits.json'
+import { maps } from '../../../content/made-up/maps.json'
+import type { HabitData } from '../habits/join.ts'
 import { SeasonEvidence } from '../habits/Evidence.tsx'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
@@ -19,7 +22,10 @@ declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
 
-const season = selected?.data ?? { madeUp: true, depth }
+const season = selected?.data ?? {
+  madeUp: true, depth: depth as HabitData['depth'], habits: habits as HabitData['habits'],
+  worlds: Object.fromEntries(maps.map(w => [w.name, w])),
+}
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'Each player sees only their own arrow until the coach shows them all.' },
