@@ -3,6 +3,7 @@ import { ourTurret } from '../us.ts'
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
+import { DraftWarning } from '../ui/StepShell.tsx'
 import { ExampleAnswers } from '../ui/SourceTag.tsx'
 import { useContext, useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { landmark } from '../local/lines.ts'
@@ -277,7 +278,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           )}
         </div>
         {fault && <p className="fault m-0" role="alert">{fault}</p>}
-        {!saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your drawing is gone.</p>}
+        {!saved && <DraftWarning>Not saved. If this page closes, your drawing is gone.</DraftWarning>}
         <div className="lock-bar" data-follow={!hints.hint && ready}><button type="button" className="button lock w-full" disabled={!ready || busy} onClick={() => onLock(draft)}>{button}</button></div>
       </div>
     </div></div>

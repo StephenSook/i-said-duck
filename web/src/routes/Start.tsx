@@ -12,7 +12,7 @@ import { selected } from '../source/index.ts'
 import { Poster } from '../ui/Poster.tsx'
 import { firstWords, PickGoals, useSentence } from '../ui/Sentence.tsx'
 import { ExampleAnswers, SourceTag } from '../ui/SourceTag.tsx'
-import { Shell } from '../ui/Shell.tsx'
+import { StepShell } from '../ui/StepShell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { GOALS, nice, readable } from '../ui/words.ts'
@@ -67,7 +67,7 @@ export function RoundFilters({ content, habit, onHabit, waiting }: {
 }
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ children, content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { children?: React.ReactNode; content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
+export function Start({ children, stepSaved = true, content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { children?: React.ReactNode; stepSaved?: boolean; content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
   const tour = useContext(ExampleAnswers)
   const { world } = content
   const id = useId()
@@ -134,7 +134,7 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
     return () => { for (const event of events) removeEventListener(event, end, true) }
   }, [opens, tour])
   return (
-    <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<>
+    <StepShell saved={stepSaved} tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<>
       <Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>
       {!tour && !passing && <Link to="/#tour" className="inline-flex min-h-12 items-center text-lg font-black">Watch the whole round (1 minute)</Link>}
     </>}>
@@ -174,7 +174,7 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
                 <p className="m-0" role="alert">{fault}</p>
                 {retry && <button type="submit" className="button mt-2" aria-disabled={waiting}>{waiting ? 'One moment' : 'Try again'}</button>}
               </div>}
-              {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
+              {stepSaved && !saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               {!afterMap && draw}
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
@@ -192,6 +192,6 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
         </Poster>
         {!passing && !edit && headers.length > 0 && <Suspense fallback={null}><RecordingLinks /></Suspense>}
       </div>
-    </Shell>
+    </StepShell>
   )
 }

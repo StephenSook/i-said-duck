@@ -14,6 +14,7 @@ import { Picture } from '../reveal/Picture.tsx'
 import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
 import { summary } from '../reveal/say.ts'
+import { DraftWarning } from './StepShell.tsx'
 import { Poster } from './Poster.tsx'
 import { firstWords, PickGoals, useKept, useSentence } from './Sentence.tsx'
 import { PickedBecause } from './SourceTag.tsx'
@@ -23,7 +24,7 @@ import { CARD_USE, GOALS, goalsUsed } from './words.ts'
 export const HINT = 'Say who. Say when. Say what to do if it changes.'
 const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-0" role="alert">{why}</p>
 
-const NotSaved = ({ saved, what = 'sentence' }: { saved: boolean; what?: string }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your {what} is gone.</p>
+const NotSaved = ({ saved, what = 'sentence' }: { saved: boolean; what?: string }) => !saved && <DraftWarning>Not saved. If this page closes, your {what} is gone.</DraftWarning>
 
 export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fault, busy, review, onGo }: { review?: ReactNode; runs?: Content['recorded']; slot: string; sceneId: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()

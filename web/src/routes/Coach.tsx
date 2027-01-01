@@ -277,7 +277,7 @@ export function CoachScreen({ advancedFrom, limit = false, trying = false, noLiv
     }
     case 'coach-waiting': return ended
       ? <p className="card typed m-0 text-2xl font-black">"{view.round.wording}"</p>
-      : <CoachWaiting key={view.round.id} view={view} busy={busy} small={small} onShow={() => send({ type: 'reveal', roundId: view.round.id })}>{why}{codes}</CoachWaiting>
+      : <CoachWaiting key={view.round.id} room={slot} view={view} busy={busy} small={small} onShow={() => send({ type: 'reveal', roundId: view.round.id })}>{why}{codes}</CoachWaiting>
     case 'revealed': {
       const { now, before, control } = view
       const open = (to: typeof page) => { setSide({ round: now.id, page: to }); onSide?.(to); scrollTo({ top: 0 }) }
@@ -369,9 +369,9 @@ function PickHabit({ habits, current = '', busy, onPick, children }: { habits: H
 }
 
 /** Seconds left until a moment, counted on this device. */
-function useLeft(iso: string) {
+function useLeft(room: string, view: Extract<View, { phase: 'coach-waiting' }>) {
   const [now, setNow] = useState(pageTime)
-  const [until] = useState(() => opensAt(iso, now))
+  const [until] = useState(() => opensAt(view.revealFrom, now, room, view.round))
   const left = Math.max(0, Math.ceil((until - now) / 1000))
   useEffect(() => {
     if (!left) return
@@ -381,16 +381,16 @@ function useLeft(iso: string) {
   return left
 }
 
-function CoachWaiting({ view, busy, small, onShow, children }: { view: Extract<View, { phase: 'coach-waiting' }>; busy: boolean; small: boolean; onShow: () => void; children: React.ReactNode }) {
+function CoachWaiting({ room, view, busy, small, onShow, children }: { room: string; view: Extract<View, { phase: 'coach-waiting' }>; busy: boolean; small: boolean; onShow: () => void; children: React.ReactNode }) {
   const { lockedCount: locked, reasonCount: said, round, goals } = view
   const code = sealCode(round.sealHash)
-  const left = useLeft(view.revealFrom)
+  const left = useLeft(room, view)
   const all = locked === 5
   return (
     <Poster coach="listens" title={<Title lines={[`${locked} of 5`, 'locked']} size={small ? 'lg' : 'xl'} live />}>
       <div className="grid gap-4">
         <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
-        {!small && <p className="m-0 font-black" role="status">{!locked && !left ? 'Nobody answered.' : 'Getting the five answers'}</p>}
+        {!small && <p className="m-0 font-black" role="status">{!locked && !left ? 'No answers yet.' : 'Getting the five answers'}</p>}
         {!small && <p className="m-0">{locked > 0 && `${said} of ${locked} said why. `}{all && said < 5 && 'Nobody can add a reason after the arrows open. '}{!all && left > 0 && 'You can show it when all five lock, or after 30 seconds.'}</p>}
         <div className="sealed"><Lock /><p className="m-0">
           Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.{code && <> <b className="inline-block">Code {code}</b></>}

@@ -223,7 +223,7 @@ export function useSteps(
       : next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
     // Keep the existing router key and scroll position. Going to the same address
     // again just to remember the draft makes the phone draw the opening twice.
-    if (how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
+    if (saved && how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
       history.replaceState({ ...history.state, usr: { step: name } }, '')
     } else {
       void navigate({ pathname: location.pathname, search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })

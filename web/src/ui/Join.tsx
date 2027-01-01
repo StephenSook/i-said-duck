@@ -74,11 +74,11 @@ function SeatCode({ fault, onJoin }: { fault: string | null; onJoin: (text: stri
   )
 }
 
-type Status = Pick<LinkState, 'at' | 'held' | 'saved' | 'editWords'> & { waiting?: boolean }
+type Status = Pick<LinkState, 'at' | 'held' | 'saved' | 'editWords'> & { waiting?: boolean; role?: LinkState['role'] }
 
 export const roomEnded = (at: LinkState['at']) => at === 'no-room' || at === 'refused'
 
-export function lineWords({ at, held, saved, waiting }: Status, live: boolean) {
+export function lineWords({ at, held, saved, waiting, role }: Status, live: boolean) {
   if (!live && at === 'left') return held
     ? 'The coach left. Your arrow is kept here and goes in when the coach is back.'
     : 'The coach left. What you have here is kept. This page joins again by itself.'
@@ -86,6 +86,7 @@ export function lineWords({ at, held, saved, waiting }: Status, live: boolean) {
     : at === 'no-room' ? 'This room has closed.'
       : at === 'refused' ? 'Could not connect.'
         : at === 'joining' ? 'Joining the room.'
+          : !saved && live && role !== 'coach' ? 'This tab could not save your seat. Keep this page open. Keep the link you came with.'
           : !saved ? 'Not saved. If this page closes, your seat is gone.'
             : live && waiting && !held ? 'Waiting for the room to answer.' : ''
   if (!held) return status
