@@ -170,6 +170,13 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     }
   }
 
+  let habits: { id: string }[] = []
+  /** Older pages ignore the query, so what the room really holds is read from its lobby. */
+  const madeUpCoach = '/coach?made-up'
+  const readLobby = (page: Page) => page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+    if (typeof payload === 'string' && payload.includes('"phase":"lobby"')) habits = JSON.parse(payload).view.habits
+  }))
+
   let coach: Page | undefined
   const pages = async () => {
     const seen = new Set<string>()
@@ -178,7 +185,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       const page = await context.newPage()
       const errors = monitor(page, true)
       try {
-        await open(page, path)
+        if (path === '/coach') readLobby(page)
+        await open(page, path === '/coach' ? madeUpCoach : path)
         if (path === '/coach') coach = page
         if (!errors.length && new URL(page.url()).pathname === path) seen.add(path)
       } catch {
@@ -193,6 +201,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
   let finished = false
   const room = async () => {
     if (!coach || rooms !== 1) throw Error()
+    const { MADE_UP } = await import('../server/src/rounds.ts')
+    onlyKnown(habits, new Set(MADE_UP.habits.map(h => h.id)))
     await liveRound(coach, fresh)
     finished = true
   }
@@ -236,17 +246,10 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       }],
       ...(mode === '--robot' ? [
         ['room', async () => {
-          const { MADE_UP } = await import('../server/src/rounds.ts')
-          const known = new Set(MADE_UP.habits.map(h => h.id))
-          let habits: { id: string }[] = []
           coach = await (await fresh()).newPage()
-          coach.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
-            if (typeof payload === 'string' && payload.includes('"phase":"lobby"')) habits = JSON.parse(payload).view.habits
-          }))
-          await coach.goto('/coach?made-up')
+          readLobby(coach)
+          await coach.goto(madeUpCoach)
           await coach.locator('.doors a').first().waitFor() // the page has opened its room by now
-          // Older pages ignore the query. Check the actual lobby before joining on every build.
-          onlyKnown(habits, known)
           await room()
         }],
         // Saving the room and deleting it again is what removes the room.
