@@ -95,8 +95,8 @@ android {
         applicationId = "com.stephensookra.isaidduck"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.1.10"
+        versionCode = 12
+        versionName = "0.1.11"
         buildConfigField("String", "ROOM_SITE", JsonOutput.toJson(roomSite))
         manifestPlaceholders["roomHost"] = roomHost ?: "unused.invalid"
         // The core is built for these three.
