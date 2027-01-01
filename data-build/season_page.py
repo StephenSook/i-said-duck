@@ -345,8 +345,9 @@ def select(data, rules, left):
             key = "/".join([view["team"], view["map"], view["side"], view["weapon"].lower()])
             need(key not in main, "Two weapon rows share one public name.")
             main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
-            if "missingMovement" in extra:
-                main[key]["missingMovement"] = extra["missingMovement"]
+            for field in ("missingMovement", "windows"):
+                if field in extra:
+                    main[key][field] = extra[field]
             if rules["dates"] and "change" in extra:
                 main[key]["change"] = extra["change"]
             views.append(view)

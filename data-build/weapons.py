@@ -105,12 +105,27 @@ def _far(a: str, b: str) -> pl.Expr:
     return ((pl.col(f"x{a}") - pl.col(f"x{b}")) ** 2 + (pl.col(f"y{a}") - pl.col(f"y{b}")) ** 2).sqrt()
 
 
+def _cells(visits: pl.DataFrame, map_name: str, ground: levels.Ground | None) -> list[dict]:
+    counts = (
+        visits.select(*load.ROUND, pl.col("x").round().cast(pl.Int32), pl.col("y").round().cast(pl.Int32))
+        .unique()
+        .group_by("x", "y")
+        .agg(pl.len().alias("count"))
+        .filter(pl.col("count") >= MIN_CELL)
+        .sort("x", "y")
+    )
+    return [
+        {"x": x, "y": y, "level": ground.at(map_name, x, y)[0] if ground else 0, "count": n}
+        for x, y, n in counts.rows()
+    ]
+
+
 def find_views(
     player_round: pl.DataFrame, rounds: pl.DataFrame, positions: pl.DataFrame,
     ground: levels.Ground | None = None, extras: list | None = None,
 ) -> list[dict]:  # fmt: skip
-    """Every view, in the shape of `WeaponView`. `extras` collects the main-player
-    counts, one line for each view in the same order. Two teams can share a name, so a name is no key."""
+    """One extra row of holder counts and time windows per WeaponView, in the same order.
+    Two teams can share a name, so a name is no key."""
     held = _holders(player_round, rounds)
     who = [*load.ROUND, "player_id"]
     # build_all matched positions to players. Both left joins below keep holders even without a start.
@@ -153,14 +168,6 @@ def find_views(
             (pl.col("team_id") == team_id) & (pl.col("map") == map_name) & (pl.col("side") == side)
             & (pl.col("weapon") == weapon)
         )  # fmt: skip
-        cells = (
-            here.select(*load.ROUND, pl.col("x").round().cast(pl.Int32), pl.col("y").round().cast(pl.Int32))
-            .unique()
-            .group_by("x", "y")
-            .agg(pl.len().alias("count"))
-            .filter(pl.col("count") >= MIN_CELL)
-            .sort("x", "y")
-        )
         days = base["match_start"].dt.date()
         agents = g.group_by("agent").len().sort(["len", "agent"], descending=[True, False])
         total = {c: int(g[c].sum()) for c in ("kept", "moved", "forward", "back", "early", "late")}
@@ -171,13 +178,17 @@ def find_views(
                      "from": str(days.min()), "to": str(days.max())},
             "bought": g.height - total["kept"], **total,
             "agents": [{"agent": a, "rounds": n} for a, n in agents.rows()],
-            "cells": [{"x": x, "y": y, "level": ground.at(map_name, x, y)[0] if ground else 0, "count": n}
-                      for x, y, n in cells.rows()],
+            "cells": _cells(here, map_name, ground),
         })  # fmt: skip
         if extras is not None:
             label = {k: out[-1][k] for k in ("team", "map", "side", "weapon")}
             label["missingMovement"] = int(g["missing"].sum())
-            if weapon == "operator":
-                label["change"] = change(g, base)
+            label["change"] = change(g, base)
+            label["windows"] = {
+                "map": map_name,  # The upload checks points against their enclosing map.
+                "minCell": MIN_CELL,
+                "s0to20": _cells(here.filter(pl.col("second").is_between(0, 20)), map_name, ground),
+                "s20to40": _cells(here.filter(pl.col("second") > 20), map_name, ground),
+            }
             extras.append(label | main_player(g["player_id"].to_list()))
     return out

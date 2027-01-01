@@ -27,6 +27,35 @@ test('habit evidence works with the keyboard and reduced motion', async ({ page 
   }
 })
 
+test('weapon windows change the map and its places by keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?team=Anchors&map=courtyard&side=defence&ability=Odin')
+  const choices = page.getByRole('group', { name: 'Holder positions' })
+  const map = page.locator('.hb-side .hb-map svg')
+  const places = page.getByRole('row').filter({ hasText: 'Stood near' })
+  await expect(choices.getByRole('button', { pressed: true })).toHaveText('0 to 20 s')
+  await enter(page.getByText('Did the main Odin holder change?'))
+  await expect(page.getByText(/a different player/)).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    const early = await places.allTextContents()
+    for (const [name, time] of [
+      ['20 to 40 s', '20 to 40 seconds'], ['Both', 'first 40 seconds'], ['0 to 20 s', '0 to 20 seconds'],
+    ] as const) {
+      const button = choices.getByRole('button', { name })
+      await enter(button)
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      await expect(map).toHaveAttribute('aria-label', new RegExp(time))
+      await expect(page.locator('.hb-side .hb-legend')).toContainText(time)
+      await expect(map.locator('[data-count]').first()).toHaveAttribute('data-count', name === '20 to 40 s' ? '3' : '6')
+      if (name === '20 to 40 s') expect(await places.allTextContents()).not.toEqual(early)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+    expect(await places.allTextContents()).toEqual(early)
+  }
+})
+
 test('open the harder questions by keyboard', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const width of [320, 390, 768, 1366]) {

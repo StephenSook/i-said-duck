@@ -241,6 +241,56 @@ test('a season keeps its other spots, and one that does not fit its habit is ref
     expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth: { ...docs.tried.depth, ...wrong } } }), JSON.stringify(wrong)).toThrow()
 })
 
+test('weapon places follow the time choice and older files show only the combined map', () => {
+  const docs = soloFiles(false)
+  const main = docs.weapons.mainPlayer['Anchors/courtyard/defence/odin']!
+  const view = docs.weapons.weapons.find(w => w.team === 'Anchors')!
+  const render = (choice = '') => renderToStaticMarkup(
+    <MemoryRouter initialEntries={['/habits?team=Anchors&map=courtyard&side=defence&ability=Odin' + choice]}>
+      <Page data={seasonOf(docs).data} />
+    </MemoryRouter>)
+  delete main.windows
+  delete main.change
+  const old = render()
+  expect(old).toContain('Holder positions in the first 40 seconds.')
+  expect(old).not.toContain('0 to 20 s</button>')
+  expect(old).not.toContain('Did the main Odin holder change?')
+  const spot = view.cells[0]!
+  main.windows = { map: view.map, minCell: spot.count, s0to20: [spot], s20to40: [] }
+  main.change = { changed: true, hits: 2, rounds: 2, from: view.held.to, to: view.held.to }
+  const first = render()
+  expect(first).toContain('Did the main Odin holder change?')
+  expect(first).toContain('The main holder changed.')
+  expect(first).toContain('aria-pressed="true">0 to 20 s</button>')
+  expect(first).toContain('Holder positions from 0 to 20 seconds.')
+  expect(first).toContain('Places from 0 to 20 seconds.')
+  expect(first.match(/Stood near /g)).toHaveLength(1)
+  const late = render('&positions=s20to40')
+  expect(late).toContain(`No spot had ${spot.count} or more rounds`)
+  expect(late).not.toContain('Stood near ')
+  const combined = render('&positions=both')
+  expect(combined).toContain('Holder positions in the first 40 seconds.')
+  expect(combined.match(/Stood near /g)).toEqual(old.match(/Stood near /g))
+  main.windows.s0to20 = []
+  expect(render()).toContain('aria-pressed="true">Both</button>')
+})
+
+test('weapon windows need two lists of anonymous spots within the combined counts', () => {
+  const docs = soloFiles(false)
+  const main = docs.weapons.mainPlayer['Teapots/courtyard/defence/operator']!
+  const spot = docs.weapons.weapons.find(w => w.team === 'Teapots')!.cells[0]!
+  const windows = { map: 'courtyard', minCell: 2, s0to20: [], s20to40: [spot] }
+  main.windows = windows
+  expect(() => seasonOf(docs)).not.toThrow()
+  for (const bad of [null, { map: 'courtyard', s0to20: [], minCell: 2 }, { ...windows, map: 'rooftops' },
+    { ...windows, minCell: 0 }, { ...windows, s0to20: {} }, { ...windows, s20to40: [spot, spot] },
+    ...[{ player: 'private' }, { x: 999 }, { level: -1 }, { count: 1 }, { count: spot.count + 1 }]
+      .map(change => ({ ...windows, s20to40: [{ ...spot, ...change }] }))]) {
+    Object.assign(main, { windows: bad })
+    expect(() => seasonOf(docs)).toThrow()
+  }
+})
+
 test('first picks, wider spots, full buys and anonymous Operator changes use dated counts', () => {
   const docs = soloFiles(false)
   const { data } = seasonOf(docs)

@@ -93,8 +93,7 @@ function walk() {
       nodes.filter(n => !n.closest('[inert]')).map(n => n.getAttribute('aria-label') || n.textContent!.trim()))
     for (const name of labels) found.add(name)
   }
-  const twice = async (p: Page, name: string, how: string) => {
-    const target = button(p, name)
+  const twice = async (p: Page, name: string, how: string, target = button(p, name)) => {
     await expect(target).toBeVisible()
     await expect(target).toBeEnabled()
     // Separate pairs, never the two presses in a pair. Each target scrolls to the same spot.
@@ -283,6 +282,14 @@ test.describe('double press', () => {
       await page.getByText('All our habits (2)', { exact: true }).click()
       await twice(page, 'Cyber cage, Courtyard, attack', how)
       await twice(page, 'Nanoswarm, Courtyard, attack', how)
+    })
+
+    test('weapon windows act once by ' + how, async ({ page }) => {
+      await page.goto('/habits?team=Teapots&map=courtyard&side=defence&ability=Operator')
+      const { twice } = walk()
+      await twice(page, '20 to 40 s', how)
+      await twice(page, 'Both', how, page.getByRole('group', { name: 'Holder positions' }).getByRole('button', { name: 'Both' }))
+      await twice(page, '0 to 20 s', how)
     })
 
     test('play modes and seat buttons act once by ' + how, async ({ page }) => {

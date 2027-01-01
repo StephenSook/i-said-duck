@@ -323,10 +323,14 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
             for a in answers
             if a["habitId"] == h["id"]
         } == c["answers"]
-    views = read(packed / "weapons.json")["weapons"]
+    weapons = read(packed / "weapons.json")
+    views = weapons["weapons"]
     assert views == read(sample / "counts/weapons.json")
     assert sum(v["held"]["hits"] for v in views) == sum(g["held"] for g in other.weapons.values())
     for v in views:
+        main = weapons["mainPlayer"]["/".join((v["team"], v["map"], v["side"], v["weapon"].lower()))]
+        assert main["windows"]["map"] == v["map"]
+        assert "change" in main
         group = other.weapons[v["team"], v["map"], sides[v["side"]], v["weapon"].lower()]
         assert v["held"]["hits"] == group["held"]
         for key in ("bought", "kept", "early", "late", "moved"):
@@ -501,6 +505,9 @@ def test_renamed_team_loses_both_device_and_standing_comparisons(sample, copy, m
 
 def test_without_dates_publish_totals_only(copy, capsys):
     call(copy, capsys, success=True, dates=False)
+    main = read(copy / "output/weapons.json")["mainPlayer"]
+    assert main
+    assert all("windows" in row and "change" not in row for row in main.values())
     tests = read(copy / "output/season/habits.json")["tests"]
     assert tests["habits"]["from"] == tests["habits"]["to"] == ""
     assert tests["habits"]["total"] == 11
