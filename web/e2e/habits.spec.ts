@@ -48,6 +48,8 @@ function expected(view: string) {
   const note = data.oldNotes.find(n => n.habitId === source?.id)
   return {
     view, kind, note: note && note.keptBy + ' about ' + source!.team, laterOpen: later,
+    // The card itself gives an open habit's numbers, so the note beside it comes only with a filter.
+    noteShown: later && !(show && ![patch, weapon, comp, when].some(Boolean)),
     early: stand ? `${stand.early.hits}/${stand.early.rounds}` : show ? first.text : null,
     later: stand && later ? `${stand.later.hits}/${stand.later.rounds}` : show && later ? last.text : null,
     ring: show ? count(mapped).hits : null,
@@ -129,7 +131,7 @@ for (const team of new Set(views.map((v) => look(v).team))) {
           if (at()?.dataset.view !== want.view) { say('did not open'); continue }
           opened++
           const main = document.querySelector('main')!
-          if (want.note && !!main.querySelector(`section[aria-label="For ${want.note}"]`) !== want.laterOpen) say('old note shown at the wrong time')
+          if (want.note && !!main.querySelector(`section[aria-label="For ${want.note}"]`) !== want.noteShown) say('old note shown at the wrong time')
           if (new RegExp(junk).test(main.textContent)) say('shows junk')
           if (at()!.dataset.seen !== want.kind) say(`shows ${at()!.dataset.seen}, not ${want.kind}`)
           if (!document.querySelector('.hb-who')?.textContent.trim()) say('says nothing')

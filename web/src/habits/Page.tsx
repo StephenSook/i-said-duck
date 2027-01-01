@@ -121,10 +121,10 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
     if (told) setScore(score => ({ ...score, shown: new Set([...score.shown, ...told.split(',')]) }))
   }, [told, setScore])
   const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
-  // A note tells both numbers, so it waits while its own later matches are still shut.
+  // A note tells both numbers, so a habit with a round to guess keeps its note shut. The card above already gives an open habit's numbers, unless a filter leaves rounds out.
   // A person picks which habits get a round, so many have none. Nobody should be left without a next step there. It says nothing about the later matches.
   const other = seen.kind === 'habit' && !data.ready.includes(now) && strongest(data.habits).find(h => data.ready.includes(h.id))
-  const notes = oldNotes(data).filter((n) => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later)
+  const notes = oldNotes(data).filter(n => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later && !(seen.kind === 'habit' && !seen.narrowed))
 
   return (
     <>

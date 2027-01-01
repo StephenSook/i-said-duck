@@ -255,7 +255,7 @@ export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, ha
     counted: smallSample(h) ? '' : !counts ? `They ${action(h, data)}.`
       : `They ${action(h, data)} in ${rate(h.early)}, then in ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.`,
     say: `An old note on ${h.team} ${tail}${counts}.`,
-    more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
+    more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${shortPeriod(h, 'early') || period(h, 'early')}. Then ${shortPeriod(h, 'later') || period(h, 'later')}. ${often(h.quality)}`,
   }]
 })
 

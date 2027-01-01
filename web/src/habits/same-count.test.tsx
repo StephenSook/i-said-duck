@@ -182,3 +182,21 @@ test('the guide describes both time choices and the combined map', () => {
   expect(readFileSync('AI_SHOWCASE.md', 'utf8')).toContain('What attackers used nearby')
   expect(guide).toContain('for how often we used the same spot.')
 })
+
+test('a team note is not said twice, stays when a filter leaves rounds out, and counts three events', () => {
+  const { h, source } = eventSeason(3)
+  const other = { ...h, id: 'other', ability: 'alarmbot', boxes: h.boxes.map(b => ({ ...b })) }
+  source.habits = [h, other]
+  source.habitMadeUp[other.id] = true
+  source.ready = []
+  source.oldNotes = [{ keptBy: 'Pans', habitId: h.id }]
+  const note = (query: string) => render(query, source).split(`aria-label="For Pans about ${h.team}"`)[1]?.split('</section>')[0]
+  expect(note(`habit=${h.id}&later=1`)).toBeUndefined()
+  expect(note(`habit=${h.id}&patch=missing`)).toBeUndefined()
+  expect(note(`habit=${h.id}&patch=missing&later=1`)).toContain('An old note on')
+  expect(note(`habit=${h.id}&patch=0.1&later=1`)).toContain('An old note on')
+  const beside = note(`habit=${other.id}&later=1`)
+  expect(beside).toContain('8 matches. 3 events, 1 patch.')
+  expect(beside).not.toContain('First event 1')
+  expect(beside).toContain('Show it on the map')
+})
