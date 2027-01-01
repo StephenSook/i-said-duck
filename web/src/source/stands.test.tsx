@@ -60,10 +60,10 @@ test('a standing spot has its own mark and no later count until opened', () => {
   expect(first).toContain('3 of 48 rounds, Mar 1 to Mar 4, 2031')
   expect(first).toContain('data-early="24/48"')
   expect(first).not.toMatch(/data-ring|data-later|Practise this|Clear the box/)
-  expect(first).not.toContain('The answer changes at 2 metres.')
+  expect(first).not.toContain('At 2 metres it does not pass our habit test.')
   const later = render('&later=1')
   expect(later).toContain('data-later="1/12"')
-  expect(later).toContain('The answer changes at 2 metres.')
+  expect(later).toContain('At 2 metres it does not pass our habit test.')
 })
 
 test('both teams links to the standing spot instead of denying it', () => {
