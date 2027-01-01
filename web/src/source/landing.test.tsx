@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { Page } from '../habits/Page.tsx'
 import { LandingChecks } from '../habits/LandingChecks.tsx'
 import { soloFiles } from '../habits/testing.ts'
-import { span } from '../habits/say.ts'
+import { rate, span, when } from '../habits/say.ts'
 import { brokenFiles } from './fields.ts'
 import { seasonOf } from './season.ts'
 
@@ -43,6 +43,11 @@ test('only a checked throw after the guess gets an estimate', () => {
   expect(shown).toContain(`r="${t.ring}"`)
   expect(page(path + '&later=1&patch=0.1')).not.toMatch(/data-landing|Where it lands/)
   expect(page(path + '&later=1&on=later')).not.toMatch(/data-landing|Where it lands/)
+  const [top, ...rest] = docs.season.landings!.looks.find(l => l.team === 'Anchors' && l.ability === 'nanoswarm' && l.side === 'defence' && l.part === 'early')!.places
+  const line = shown.split('Throws probably landed near ')[1]!.split('</p>')[0]!
+  expect(line).toContain(` in ${rate(top!.count)}`)
+  for (const p of rest) expect(line).toContain(` in ${p.count.hits}`)
+  expect(line).toContain(when(top!.count))
   expect(shown).toContain(`Our estimate. The ring held ${t.held} of ${t.casts} newer throws that hurt somebody, ${span(t)}.`)
   expect(shown).not.toContain('will land')
   expect(page('/habits?team=Lanterns&map=courtyard&side=attack&ability=shock-bolt&landing=1&later=1')).not.toMatch(/data-landing|Where it lands/)

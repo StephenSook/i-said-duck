@@ -41,7 +41,7 @@ export function HabitMap({ world, marks = [], ring, stand, letters = [], doors =
   const dots = apart(letters, { size: 32 * px, ...around })
   const most = Math.max(ring?.count ?? 0, ...cells.map((c) => c.count))
   const taken: Box2[] = [
-    ...estimates.map(e => ({ ...e, w: 2 * e.radius + 4 * px, h: 2 * e.radius + 4 * px })),
+    ...estimates.map(e => ({ ...e, w: 40 * px, h: 28 * px })), // The number. Place names show through the rest of the ring.
     ...(stand ? [{ ...stand, w: 40 * px, h: 40 * px }] : []),
     ...cells, ...(word ? [word] : []), ...(at ? [{ ...at, w: 2 * r, h: 2 * r }] : []),
     ...dots.map((l) => ({ x: l.x, y: l.y, w: 32 * px, h: 32 * px })), ...doors.map((d) => ({ ...d.at, w: 150 * px, h: 52 * px })),
@@ -54,6 +54,13 @@ export function HabitMap({ world, marks = [], ring, stand, letters = [], doors =
   return (
     <div ref={frame} className="hb-map">
       <MapView world={world} showNames={false} label={[label, ...estimates.map(e => e.name)].join(' ')}>
+        {estimates.map(({ x, y, count, radius, from = stand ?? at }, i) => (
+          <g key={i} data-landing={count} className="stroke-plum">
+            {from && <line x1={from.x} y1={from.y} x2={x} y2={y} strokeWidth={1.5 * px} />}
+            <circle cx={x} cy={y} r={radius} fill="white" fillOpacity={0.3} strokeWidth={3 * px}
+              strokeDasharray={`${Math.min(7 * px, radius)} ${Math.min(4 * px, radius / 2)}`} />
+          </g>
+        ))}
         {names.map((n) => <Word key={n.name} x={n.x} room={world.size.w} y={n.y + 5 * px} fontSize={14 * px} fill="#4f4c39">{n.name}</Word>)}
         <g opacity={estimates.length ? 0.25 : 1}>
           {at && ring?.next && <line aria-hidden="true" x1={at.x} y1={at.y} x2={ring.next.x} y2={ring.next.y}
@@ -93,14 +100,9 @@ export function HabitMap({ world, marks = [], ring, stand, letters = [], doors =
             </g>
           ))}
         </g>
-        {estimates.map(({ x, y, count, radius, from = stand ?? at }, i) => (
-          <g key={i} data-landing={count} className="stroke-plum">
-            {from && <line x1={from.x} y1={from.y} x2={x} y2={y} strokeWidth={1.5 * px} />}
-            <circle cx={x} cy={y} r={radius} fill="white" fillOpacity={0.85} strokeWidth={3 * px}
-              strokeDasharray={`${Math.min(7 * px, radius)} ${Math.min(4 * px, radius / 2)}`} />
-            <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={15 * px}
-              className="fill-plum" stroke="white" strokeWidth={3 * px} paintOrder="stroke">{count}</text>
-          </g>
+        {estimates.map(({ x, y, count }, i) => (
+          <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={15 * px}
+            className="fill-plum" stroke="white" strokeWidth={3 * px} paintOrder="stroke">{count}</text>
         ))}
       </MapView>
       {scale > 0 && doors.map((d) => (

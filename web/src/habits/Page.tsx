@@ -221,7 +221,13 @@ function useLanding(data: HabitData, look: Look, part: Part, allowed: boolean) {
     name: `Near ${near(at, look.map, data)}, ${rate(count)}, ${span(count)}, our estimate.`,
   })) : undefined
   const button = <div className="hb-swap"><button type="button" aria-pressed={open} onClick={toggle}>Where it lands</button></div>
-  const note = open && <p className="hb-legend" role="status">Our estimate. The ring held {test.held} of {test.casts} newer throws that hurt somebody, {span(test)}.</p>
+  // Every place has the same rounds under it, so the total and its dates are said once.
+  const spots = row.places.map(({ at, count }, i) => `near ${near(at, look.map, data)} in ${i ? count.hits : rate(count)}`)
+  const said = spots.length > 1 ? `${spots.slice(0, -1).join(', ')} and ${spots.at(-1)}` : spots[0]
+  const note = open && <div className="hb-legend" role="status">
+    <p className="m-0 font-bold">Throws probably landed {said}, {when(row.places[0]!.count)}.</p>
+    <p className="m-0">Our estimate. The ring held {test.held} of {test.casts} newer throws that hurt somebody, {span(test)}.</p>
+  </div>
   return { button, estimates, note }
 }
 
