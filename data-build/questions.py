@@ -178,7 +178,7 @@ def picks(t, *, include_events=False):
             row["ours"] = len(ours)
             row.update({k: count[k] for k in ("rounds", "from", "to")})
             row["call"] = {
-                "team": t.rounds["team_then"][int(mine[t.start[mine].argmax()])],
+                "team": t.rounds["team"][int(mine[0])],
                 "map": board,
                 "side": t.side,
                 "ability": device,

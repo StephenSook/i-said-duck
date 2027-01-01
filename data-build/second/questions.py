@@ -136,9 +136,11 @@ def picks(s, side, devices):
                 result[label] = len(
                     {i for i, _, x in events if i in late and dist(x, center) <= 3.0000000001}
                 )
-            latest = max(mine, key=lambda i: s.starts[i[:2]])
+            latest = max(
+                (g for t, m in s.games if t == team for g in s.games[t, m]), key=lambda g: (s.dates[g], g)
+            )
             result["call"] = {
-                "team": s.names[latest[:-1], team].strip(),
+                "team": s.names[latest, team].strip(),
                 "map": board,
                 "side": "attack" if side == "attacker" else "defence",
                 "ability": device,

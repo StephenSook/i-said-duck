@@ -36,6 +36,17 @@ def both(s):
     return result
 
 
+def test_a_renamed_team_keeps_its_first_pick_under_its_newest_name():
+    s = sample()
+    newest = s.rows["series"][-1]["series_id"]
+    for m in s.rows["maps"]:
+        for name in ("team1_name", "team2_name"):
+            if m["series_id"] != newest and m[name] == "Cups":
+                m[name] = "Old Cups"
+    calls = questions.summary(both(s).values())["calls"]
+    assert {c["team"] for c in calls} == {"Cups", "Pots"}
+
+
 def test_later_casts_cannot_move_either_pick():
     s = sample()
     before = both(s)
