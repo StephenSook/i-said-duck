@@ -10,6 +10,7 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
 import { find, fits, isWeapon, menu, nearest, read, spots, strongest, write, type Look, type Part, type Seen } from './count.ts'
 import type { HabitData } from './join.ts'
+import { newestFive } from './devices.ts'
 import { useMore } from './useMore.ts'
 import { Choose, Filters } from './Filters.tsx'
 import { HabitMap, type Mark } from './HabitMap.tsx'
@@ -17,7 +18,7 @@ import { Copy, Sheet, habitText, ourQuestion, ourText } from './Sheet.tsx'
 import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SpotSize } from './Evidence.tsx'
 import { OldNote } from './OldNote.tsx'
 import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
-import { Boxes, MatchStrip, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
+import { Boxes, Devices, MatchStrip, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
 import { WINDOW, answerLine, day, empty, eventsAndPatches, firstNote, held, holds, kept, lastDate, many, moves, near, nice, oldNotes, percents, period, plain, rate, sentence, shortPeriod, span, sure, totalPeriod, watchTime, went, when } from './say.ts'
 
@@ -31,6 +32,17 @@ function lastMatchLine(h: Habit, data: HabitData) {
   if (!match || data.permissions?.dates === false) return ''
   const where = `${nice(h.agent)} in the last match we have on ${nice(h.map)}, ${day(match.date)}`
   return match.agentPlayed ? `They played ${where}.` : `They did not play ${where}, so this may not come up.`
+}
+
+function LastMatch({ habit, data }: { habit: Habit; data: HabitData }) {
+  const line = lastMatchLine(habit, data)
+  const lineup = newestFive(habit, data)
+  if (!line && !lineup) return null
+  return <div className="hb-legend wrap-anywhere" role="status">
+    {line && <b className="block">{line}</b>}
+    {lineup?.five && <span className="block">On {day(lineup.five.date)} they played {lineup.five.agents.map(nice).join(', ')}.</span>}
+    {lineup?.missing && <span>We do not have the five from {day(lineup.missing)}.</span>}
+  </div>
 }
 
 const noScore = { right: 0, answered: new Map<string, string>() }
@@ -84,7 +96,6 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
   const now = 'habit' in seen ? seen.habit?.id ?? '' : ''
   const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
-  const lastMatch = look.later && seen.kind === 'habit' && lastMatchLine(seen.habit, data)
   // A note tells both numbers, so it waits while its own later matches are still shut.
   const notes = oldNotes(data).filter((n) => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later)
 
@@ -105,7 +116,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
           {seen.kind === 'weapon' && <WeaponFacts view={seen.view} data={data} />}
         </div>
         <div className="hb-actions flex flex-wrap items-center gap-2">
-          {lastMatch && <p className="hb-legend font-bold" role="status">{lastMatch}</p>}
+          {look.later && seen.kind === 'habit' && <LastMatch habit={seen.habit} data={data} />}
           <button type="button" className="button" ref={trigger} onClick={() => sheet(true)}>Opponent sheet</button>
           {seen.kind === 'habit' && <Copy key={now} label={seen.narrowed ? 'Copy full habit' : 'Copy habit'} text={() => habitText(seen.habit, data, look.later)} />}
         </div>
@@ -573,6 +584,7 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
     </>
   return <>
     {data.permissions?.dates !== false && <MatchStrip boxes={visible} pick={pick} />}
+    <Devices habit={habit} boxes={visible} look={look} data={data} />
     {examples}
     <section ref={section} aria-labelledby="hb-rounds" className="grid gap-4" onKeyDown={e => {
       if (look.table && e.key === 'Escape') {

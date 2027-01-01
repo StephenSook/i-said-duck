@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test'
+import { enter, fits, TAB } from './help.ts'
+
+test('check both spots by keyboard, then open later matches and the newest five', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?habit=geese-pondside-alarm')
+  const summary = page.locator('summary', { hasText: 'What else was there?' })
+  const fold = summary.locator('..')
+  const card = page.locator('.hb-actions')
+  await expect(summary).toBeVisible()
+  await expect(fold).not.toHaveAttribute('open', '')
+  await enter(summary)
+  await expect(summary).toBeFocused()
+  await expect(fold).toContainText('12 of 50 rounds')
+  await expect(fold).toContainText('9 of 20 rounds')
+  await expect(fold).not.toContainText(/Later|Jun 10/)
+  await expect(card).not.toContainText('Fixer')
+  const link = fold.getByRole('link').first()
+  await page.keyboard.press(TAB)
+  await expect(link).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(fold.locator('li')).toHaveCount(12)
+  await expect(fold.locator('li').first()).toContainText('Jan 10, 2030, The Herons, Pondside, Round 2')
+  await expect(link).toBeFocused()
+  await enter(page.locator('.hb-words').getByRole('button', { name: /Open the later/ }))
+  await expect(fold).toContainText('2 of 20 rounds')
+  await expect(card).toContainText(/Jun 10, 2030.*Fixer/)
+  await enter(fold.getByRole('link').last())
+  await expect(fold.locator('li')).toHaveCount(2)
+  await expect(fold.locator('li').last()).toContainText('Round 16')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    await fits(page)
+  }
+  await page.goto('/habits?habit=lanterns-courtyard-defence-trapwire&later=1')
+  await expect(card).toContainText('We do not have the five from Mar 6, 2031.')
+  await expect(card).toContainText('Cypher, Jett, Killjoy, Omen, Sova')
+})
