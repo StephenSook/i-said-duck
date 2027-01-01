@@ -20,3 +20,5 @@ The coach check depends on ordered delivery. There is no request ID. Two fresh r
 - Node 24, Vitest 2,454 passed, one skipped. Excluded `scripts/join_watch.test.ts` for local ports. All 67 iOS script tests passed.
 - Types, lint, build, look, words, leak scans and diff passed. Separate size check measured 139,660 bytes before the button, 46,956 for fonts and 19,733 for drawing.
 - Sandbox blocked `pnpm check` at the tsx pipe and blocked server tests and Playwright ports. Automatic approval rejected retries without explanation. Browser layout, keyboard, motion and button sizes remain unchecked.
+
+Commits: 2cc5af216a7e
