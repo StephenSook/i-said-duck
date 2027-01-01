@@ -8,4 +8,5 @@ export class Room extends RealRoom {
     console.log('room woke')
   }
 }
+export { Counter } from '../src/index.ts'
 export default worker
