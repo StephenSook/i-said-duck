@@ -291,3 +291,17 @@ def test_the_health_checks_notice_rows_that_do_not_fit(fitted):
     health = fit.health(draws, odd)
     assert not health["passed"]
     assert health["sampler"]["passed"]
+
+
+def test_a_score_from_other_matches_stops_the_build(tmp_path):
+    casts, rounds = season(9).loaded()
+    assert fit.same_score(casts, rounds, tmp_path) is None
+    d, folder = fit.gather(casts, rounds), tmp_path / "model"
+    folder.mkdir()
+    mu, phi = np.full((50, len(d.cases)), 0.5), np.full(50, 4.0)
+    np.savez(folder / "draws.npz", mu=mu, phi=phi)
+    (folder / "score.json").write_text(json.dumps(fit.score(d, mu, phi)))
+    assert len(fit.same_score(casts, rounds, tmp_path)) == 64
+    # As many cases and the same early rounds. Only what came later is different.
+    with pytest.raises(ValueError, match="other matches"):
+        fit.same_score(*season(0).loaded(), tmp_path)

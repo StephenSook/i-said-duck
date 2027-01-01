@@ -45,7 +45,7 @@ def candidates(casts, rounds, positions):
     return uses.join(shared, on="use", how="anti", maintain_order="left")
 
 
-def search(casts, rounds, positions, *, check_rosters=False):
+def search(casts, rounds, positions, *, check_rosters=False, bases=None):
     uses = candidates(casts, rounds, positions)
     pairs = uses.select("ability", "agent").unique().rows()
     agents = dict(sorted(pairs))
@@ -68,6 +68,8 @@ def search(casts, rounds, positions, *, check_rosters=False):
                     row["oneTeam"] = habits.roster(table, c)["oneTeam"]
                 again = checks[c.key]
                 base = c.rows["base"]
+                if bases is not None:
+                    bases[c.key] = base
                 row.update(
                     state=c.state,
                     small=again["2 m"]["state"],

@@ -190,6 +190,23 @@ it('lets a packed floor reach the page and clears the round on a permanent close
   link.close()
 })
 
+it('offers a switch only in an empty live lobby with match maps', () => {
+  const habit = { ...earlyOnly(sample.habits[0]!), map: 'orchard' }
+  const world = { ...matches.data.worlds[roof.map]!, name: habit.map }
+  page.selected = { ...matches, data: { ...matches.data, worlds: { orchard: world } } }
+  const lobby = (live: boolean, joined: boolean) => renderToStaticMarkup(<MemoryRouter><InLiveRoom value={live}>
+    <CoachScreen view={{ phase: 'lobby', habits: [habit], seats: [{ seat: 1, joined, code: null }] }}
+      slot="test" ticket={null} busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} onSwitch={vi.fn()} />
+  </InLiveRoom></MemoryRouter>)
+  try {
+    expect(lobby(true, false)).toContain('Use made-up rounds')
+    expect(lobby(true, true)).not.toContain('Use made-up rounds')
+    expect(lobby(false, false)).not.toContain('Use made-up rounds')
+  } finally {
+    page.selected = undefined
+  }
+})
+
 it('labels a mixed live lobby by habit', () => {
   const habits = ['Pondside', 'orchard', 'courtyard', 'rooftops'].map(map => ({
     ...earlyOnly(sample.habits[0]!), map, id: map,

@@ -50,7 +50,7 @@ The test below catches a planted leak, then checks that nobody sees another seat
 
 - [Counts](docs/METHOD.md) show whether habits held in later matches. We make no predictions.
 - Arrows cannot show who understood. Nobody tested if rewording helps.
-- Throws show where the player stood. The landing spot is unknown.
+- Throws show where players stood. Dashed rings estimate landings when checked.
 - No person has checked the pairs of similar rounds, marks or map floors.
 - The iPhone app has not run on a real iPad. Neither app has had screen reader testing.
 

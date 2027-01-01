@@ -18,6 +18,7 @@ import polars as pl
 import answers
 import build_all
 import clips
+import landing
 import load
 import mark_known
 import questions
@@ -199,7 +200,10 @@ def our_counts(team, found, tried):
     }
 
 
-def season_tests(kept, tried, sample, dates):
+METHODS = ("simple", "raw", "model")
+
+
+def season_tests(kept, tried, sample, dates, scored=None):
     def span(*parts):
         counts = [h[k] for h in kept for k in parts]
         return {
@@ -218,6 +222,25 @@ def season_tests(kept, tried, sample, dates):
             "round": sum(p["round"] for p in proof),
             "team": sum(p["team"] for p in proof),
             "match": sum(checks[h["id"]]["moreThanChance"] for h in kept),
+        }
+    if dates and scored:
+        # The score covers every tested defence case, so its dates are theirs, not the listed teams'.
+        cases = tried["scored"]
+        need(
+            cases.get("print") == scored["print"], "Count again. This score is not the one the count checked."
+        )
+        held = {
+            part: {m: round(scored[part][m]["inside its 90% range"] * scored[part]["cases"]) for m in METHODS}
+            for part in ("all", "habits")
+        }
+        tests["methods"] = {
+            "from": cases["from"],
+            "to": cases["to"],
+            "countedBy": "fit.py",
+            "total": scored["all"]["cases"],
+            **{m: round(scored["all"][m]["score"], 6) for m in METHODS},
+            "inside": held["all"],
+            "habits": {"total": scored["habits"]["cases"], "inside": held["habits"]},
         }
     return tests
 
@@ -597,9 +620,23 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
         need(practice, "The reader needs one practice habit with all its boxes under the limits.")
         raise Stop("The first map needs a complete approved pair for a selected habit.")
     season = {"habits": [h for h in kept if h["map"] != first]}
+    results = data["tried"].get("landings")
+    if rules["dates"] and results and results["tests"][0]["from"]:  # no date: not one throw could be checked
+        visible = {tuple(t[k] for k in landing.LOOK) for t in tried["tried"]}
+        answers_kept = {tuple(a[k] for k in landing.ANSWER) for a in replies}
+        looks = approved_events(results["looks"], rules, left)
+        season["landings"] = {
+            "tests": results["tests"],
+            "looks": [r for r in looks if tuple(r[k] for k in landing.LOOK) in visible],
+            "answers": [a for a in results["answers"] if tuple(a[k] for k in landing.ANSWER) in answers_kept],
+        }
     if rules["dates"] and "lastMatch" in data["tried"]:
         season["lastMatch"] = last_matches(kept, data["tried"]["lastMatch"], rules["events"])
-    season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"])
+    path = folder / "model" / "score.json"
+    scored = read(path, "model/score.json") if path.exists() and not sample else None
+    if scored:
+        scored["print"] = sha256(path.read_bytes()).hexdigest()
+    season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"], scored)
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
     for key in ("secondHabit", "ownHabits"):

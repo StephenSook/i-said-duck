@@ -88,6 +88,7 @@ def find_answers(
     floors: levels.Floors | None = None,
     *, comparisons: list[dict] | None = None, cases: dict[str, rule.Case] | None = None,
     responders: dict[str, set] | None = None, groups: list[dict] | None = None,
+    throws: dict | None = None,
 ) -> list[dict]:  # fmt: skip
     """Every answer, in the shape of `HabitAnswer`. Needs 3 rounds in 2 matches."""
     floors = floors or levels.Floors({})
@@ -158,6 +159,8 @@ def find_answers(
                     }
                 )
             g = g.sort("occurred_at", "event_id")
+            if throws is not None:
+                throws[habit["id"], ability, agent, window] = g["cast"].to_list()
             if responders is not None:
                 responders.setdefault(habit["id"], set()).update(g["team_id"].unique())
             if groups is not None:

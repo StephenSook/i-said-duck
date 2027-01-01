@@ -14,15 +14,12 @@ it('takes one HTTPS origin or the exact local test address', () => {
   ].map(url => [url])]) expect(address(args)).toBeNull()
 })
 
-it('plays in a made-up room, also when the pages show match files, and skips only what the site spoke of', () => {
+it('plays only known made-up rounds, even when everyone gets match files', () => {
   const known = new Set(['a', 'b'])
-  for (const madeUp of [true, false]) {
-    expect(onlyKnown([{ id: 'a' }, { id: 'b' }], known, madeUp)).toBe(true)
-    expect(() => onlyKnown([], known, madeUp)).toThrow()
-  }
-  // One strange habit is enough to stay out.
-  expect(onlyKnown([{ id: 'a' }, { id: 'x' }], known, false)).toBe(false)
-  expect(() => onlyKnown([{ id: 'a' }, { id: 'x' }], known, true)).toThrow()
+  expect(() => onlyKnown([{ id: 'a' }, { id: 'b' }], known)).not.toThrow()
+  expect(() => onlyKnown([], known)).toThrow()
+  expect(() => onlyKnown([{ id: 'x' }], known)).toThrow()
+  expect(() => onlyKnown([{ id: 'a' }, { id: 'x' }], known)).toThrow()
 })
 
 it('stops with one on an empty walk and reports every failed part without the browser error', async () => {

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
 import { healthBuild } from './check_live.ts'
 import { ENDS } from './ends.ts'
-import { madeUpOnly, matchesOpen } from './made_up_only.ts'
+import { matchesOpen } from './made_up_only.ts'
 
 export function address(args: string[]) {
   const [site] = args
@@ -43,12 +43,8 @@ export async function removeSaved(site: string, saved: { id: string, deleteKey: 
   return reply.status === 204 || reply.status === 404
 }
 
-/** Whether the robot may play in this room: true for made-up rounds only. False means that it holds match rounds and the site says that everyone gets them.
- *  Anything else is a fault: an empty room, or match rounds that the site did not speak of. */
-export function onlyKnown(habits: { id: string }[], known: Set<string>, madeUp: boolean) {
-  if (habits.length && habits.every(h => known.has(h.id))) return true
-  if (!habits.length || madeUp) throw Error('this room holds other rounds than the site says')
-  return false
+export function onlyKnown(habits: { id: string }[], known: Set<string>) {
+  if (!habits.length || !habits.every(h => known.has(h.id))) throw Error('expected only known made-up rounds')
 }
 
 type Walk = typeof import('../web/e2e/walk.ts')
@@ -113,7 +109,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       if (new URL(request.url()).origin !== site) unexpected = true
     })
     context.on('response', reply => {
-      if (reply.status() === 201 && reply.url() === site + '/api/rooms') opened = true
+      if (reply.status() === 201 && new URL(reply.url()).pathname === '/api/rooms') opened = true
     })
     context.on('page', page => page.on('websocket', socket => {
       sockets++
@@ -174,6 +170,13 @@ async function walk(browser: Browser, site: string, mode: Mode) {
     }
   }
 
+  let habits: { id: string }[] = []
+  /** Older pages ignore the query, so what the room really holds is read from its lobby. */
+  const madeUpCoach = '/coach?made-up'
+  const readLobby = (page: Page) => page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+    if (typeof payload === 'string' && payload.includes('"phase":"lobby"')) habits = JSON.parse(payload).view.habits
+  }))
+
   let coach: Page | undefined
   const pages = async () => {
     const seen = new Set<string>()
@@ -182,7 +185,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       const page = await context.newPage()
       const errors = monitor(page, true)
       try {
-        await open(page, path)
+        if (path === '/coach') readLobby(page)
+        await open(page, path === '/coach' ? madeUpCoach : path)
         if (path === '/coach') coach = page
         if (!errors.length && new URL(page.url()).pathname === path) seen.add(path)
       } catch {
@@ -197,6 +201,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
   let finished = false
   const room = async () => {
     if (!coach || rooms !== 1) throw Error()
+    const { MADE_UP } = await import('../server/src/rounds.ts')
+    onlyKnown(habits, new Set(MADE_UP.habits.map(h => h.id)))
     await liveRound(coach, fresh)
     finished = true
   }
@@ -227,10 +233,7 @@ async function walk(browser: Browser, site: string, mode: Mode) {
   const left = () => (opened && !removed ? '(one room was left open. It empties itself after a day)' : '')
   let build = ''
   if (mode !== 'all') {
-    // The robot plays made-up rounds only. The pages may show match files to everyone while live rooms stay made up, so the room itself must say what it holds.
-    // It skips the room only when match files are on for everyone and this room has them too. No clear answer fails the room.
-    let six: boolean | null = null
-    const skipped = () => (six === false ? '(skipped, match files are on for everyone, also in rooms)' : '')
+    const expected = Number(mode === '--robot')
     return runParts([
       ['health', async () => { build = await healthBuild(site) }],
       // The repository variable says that match files are on for everyone. Change it together with the switch.
@@ -243,25 +246,16 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       }],
       ...(mode === '--robot' ? [
         ['room', async () => {
-          const madeUp = await madeUpOnly(site)
-          const { MADE_UP } = await import('../server/src/rounds.ts')
-          const known = new Set(MADE_UP.habits.map(h => h.id))
-          let habits: { id: string }[] = []
           coach = await (await fresh()).newPage()
-          coach.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
-            if (typeof payload === 'string' && payload.includes('"phase":"lobby"')) habits = JSON.parse(payload).view.habits
-          }))
-          await coach.goto('/coach')
+          readLobby(coach)
+          await coach.goto(madeUpCoach)
           await coach.locator('.doors a').first().waitFor() // the page has opened its room by now
-          // The switch can move after we asked it, so the room must hold only made-up rounds before anybody joins.
-          six = onlyKnown(habits, known, madeUp)
-          if (!six) return
           await room()
-        }, skipped],
+        }],
         // Saving the room and deleting it again is what removes the room.
-        ['session', async () => { if (six !== false) await session() }, () => skipped() || [cleanup, left()].filter(Boolean).join(' ')],
+        ['session', session, () => [cleanup, left()].filter(Boolean).join(' ')],
       ] satisfies Part[] : []),
-      ['requests', async () => { if (unexpected || rooms !== Number(mode === '--robot') || sessions !== Number(six)) throw Error() }],
+      ['requests', async () => { if (unexpected || rooms !== expected || sessions !== expected) throw Error() }],
     ])
   }
   return runParts([

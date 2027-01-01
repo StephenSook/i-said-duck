@@ -3,10 +3,11 @@ import { range } from './reader-range.json'
 import { seasonTable } from '../../../scripts/test_table.ts'
 import { selected } from '../source/index.ts'
 import { depth } from '../../../content/made-up/tried.json'
-import { habits } from '../../../content/made-up/season/habits.json'
+import { habits, landings } from '../../../content/made-up/season/habits.json'
 import { maps } from '../../../content/made-up/maps.json'
 import type { HabitData } from '../habits/join.ts'
 import { SeasonEvidence } from '../habits/Evidence.tsx'
+import { LandingChecks } from '../habits/LandingChecks.tsx'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
 import { Standing, type Doing } from '../art/Figures.tsx'
@@ -24,6 +25,7 @@ declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.
 
 const season = selected?.data ?? {
   madeUp: true, depth: depth as HabitData['depth'], habits: habits as HabitData['habits'],
+  landings: landings as HabitData['landings'],
   worlds: Object.fromEntries(maps.map(w => [w.name, w])),
 }
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
@@ -115,6 +117,7 @@ export function How() {
           </ul>
         </details>
       </section>
+      <LandingChecks data={season} />
       <SeasonEvidence data={season} />
       <div className="mt-16 pt-6">
         <p className="note">

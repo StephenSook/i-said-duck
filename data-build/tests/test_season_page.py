@@ -556,6 +556,33 @@ def test_without_dates_publish_totals_only(copy, capsys):
     assert "luck" not in tests
 
 
+def test_the_model_score_reaches_the_page_as_cases_and_never_from_a_made_up_season(copy, capsys):
+    def part(cases, **inside):
+        return {"cases": cases} | {
+            m: {"score": -1.234, "inside its 90% range": hit / cases} for m, hit in inside.items()
+        }
+
+    # madeUp: true. A score file beside a made-up season is ignored.
+    scored = {"all": part(20, simple=15, raw=12, model=17), "habits": part(10, simple=7, raw=5, model=8)}
+    (copy / "counts/model").mkdir(exist_ok=True)
+    (copy / "counts/model/score.json").write_text(json.dumps(scored))
+    call(copy, capsys, success=True)
+    assert "methods" not in read(copy / "output/season/habits.json")["tests"]
+    used = {"from": "2030-01-02", "to": "2030-03-04"}
+    tried = {"scored": used | {"cases": 20, "print": "one"}}
+    scored["print"] = "one"
+    count = {"from": "2030-01-01", "to": "2030-02-01"}
+    kept = [{"id": "a", "state": "alive", "later": count}]
+    assert page.season_tests(kept, tried, False, True, scored)["methods"] == used | {
+        "countedBy": "fit.py", "total": 20, "simple": -1.234, "raw": -1.234, "model": -1.234,
+        "inside": {"simple": 15, "raw": 12, "model": 17},
+        "habits": {"total": 10, "inside": {"simple": 7, "raw": 5, "model": 8}},
+    }  # fmt: skip
+    assert "methods" not in page.season_tests(kept, tried, False, False, scored)
+    with pytest.raises(page.Stop, match="Count again"):
+        page.season_tests(kept, {"scored": used | {"cases": 20, "print": "other"}}, False, True, scored)
+
+
 def test_an_approved_pair_cannot_override_the_roster_check(copy, capsys):
     doc = read(copy / "counts/tried.json")
     key = read(copy / "counts/candidates/example-1.json")[0]["rounds"][0]["record"]["habitId"]
@@ -1216,3 +1243,14 @@ def test_clips_from_tables_only_for_permitted_rounds(sample, copy, monkeypatch, 
         assert totals["files"] == 9
         assert "clipIndex" not in read(site / "season/habits.json")
         assert not (site / "season/clips.json").exists()
+
+
+def test_landings_without_one_checked_throw_stay_out(copy, capsys):
+    call(copy, capsys, success=True)
+    assert read(copy / "output/season/habits.json")["landings"]["tests"]
+    tried = read(copy / "counts/tried.json")
+    for row in tried["landings"]["tests"]:
+        row |= {"from": "", "to": ""}
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True)
+    assert "landings" not in read(copy / "output/season/habits.json")

@@ -36,6 +36,7 @@ The story page is the one exception. It goes through sun, coral, paper and mint 
 - Nothing is told by colour alone. A word, a number or a shape says it too.
 - No green for right. No red for wrong. No five colours for five players.
 - Heat on the map goes light to dark in one hue: `#6fb2de`, `#3a8fce`, `#0067b8`, `#003f78`, with the number printed on it.
+- Plum, `#8c0068`, is only for the dashed rings on the habit map that show where a throw could land.
 
 ## The map
 

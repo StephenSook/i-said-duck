@@ -38,7 +38,7 @@ export function HowCounted({ chosen }: { chosen?: boolean }) {
           <p>We compare positions in two parts of the first {rule.WEAPON_SECONDS} seconds. A gap over {rule.MOVED} metres counts as a move. One round can count in both parts.</p>
           <h3>What we cannot say</h3>
           {chosen && <p>We chose these examples after we saw the results, so they are not typical.</p>}
-          <p>We see where the player stood. We cannot see where a throw came down. A habit describes past rounds.</p>
+          <p>We see where the player stood. Any dashed landing ring is our estimate. A habit describes past rounds.</p>
         </div>
       </dialog>
     </>
