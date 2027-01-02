@@ -13,7 +13,7 @@ export function LandingChecks({ data }: { data: Pick<HabitData, 'madeUp' | 'land
   return <section className="card mt-12" aria-labelledby="throw-checks">
     <h2 id="throw-checks" className="m-0 text-2xl font-black">Where do throws land?</h2>
     {data.madeUp && <p className="note">Made-up throws and hits.</p>}
-    <p>We estimate from aim. We check whether the first player hurt was inside the ring.
+    <p>We estimate from the aim and the floor ahead. We check whether the first player hurt was inside the ring.
       If an estimate falls off the floor, we move it to the nearest place somebody walked.</p>
     <p>Smokes, traps and flashes hurt nobody, so we cannot check them.</p>
     <details>
