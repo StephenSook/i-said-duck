@@ -175,7 +175,10 @@ extension Habit {
         switch state {
         case .alive: "\(team) still set the \(ability.lowercased()) from this spot."
         case .dead: "\(team) mostly stopped setting the \(ability.lowercased()) from this spot."
-        case .unclear: "Too few rounds to say if \(team) still do this."
+        // The website's rule: 10 later rounds are enough to say, and 40 of 100 is often.
+        case .unclear where later.rounds < 10: "Too few rounds to say if \(team) still do this."
+        case .unclear where 100 * later.hits >= 40 * later.rounds: "Not clear. They still do it often, but less than twice as often as other teams."
+        case .unclear: "Not clear. They do it less than before, but not rarely."
         }
     }
 }

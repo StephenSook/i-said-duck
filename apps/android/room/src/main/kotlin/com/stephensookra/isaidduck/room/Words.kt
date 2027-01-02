@@ -119,7 +119,12 @@ val Count.dates get() = if (from == to) day(from) else "${day(from)} to ${day(to
 val Habit.stillTrue get() = when (state) {
     Habit.State.Alive -> "$team still set the ${ability.lowercase()} from this spot."
     Habit.State.Dead -> "$team mostly stopped setting the ${ability.lowercase()} from this spot."
-    Habit.State.Unclear -> "Too few rounds to say if $team still do this."
+    // The website's rule: 10 later rounds are enough to say, and 40 of 100 is often.
+    Habit.State.Unclear -> when {
+        later.rounds < 10 -> "Too few rounds to say if $team still do this."
+        100L * later.hits >= 40L * later.rounds -> "Not clear. They still do it often, but less than twice as often as other teams."
+        else -> "Not clear. They do it less than before, but not rarely."
+    }
 }
 
 val Habit.estimate get() = range?.takeIf { it.size == 2 }?.let {

@@ -58,7 +58,26 @@ import Testing
         let habits = try madeUp().habits
         #expect(habits[0].stillTrue == "The Geese still set the alarm box from this spot.")
         #expect(habits[1].stillTrue == "The Swans mostly stopped setting the alarm box from this spot.")
-        #expect(habits[2].stillTrue == "Too few rounds to say if The Geese still do this.")
+        #expect(habits[2].stillTrue == "Not clear. They do it less than before, but not rarely.")
+    }
+
+    /// The website's words and its numbers, so a phone never blames the number of rounds when there are enough.
+    @Test func aHabitThatIsNotClearSaysWhy() throws {
+        let often = "Not clear. They still do it often, but less than twice as often as other teams."
+        let less = "Not clear. They do it less than before, but not rarely."
+        for (hits, rounds, words) in [(4, 9, "Too few rounds to say if The Geese still do this."), (4, 10, often), (3, 10, less), (40, 100, often), (39, 100, less)] {
+            var habit = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(madeUp().habits[2])) as? [String: Any])
+            var later = try #require(habit["later"] as? [String: Any])
+            later["hits"] = hits
+            later["rounds"] = rounds
+            habit["later"] = later
+            let changed = try JSONDecoder().decode(Habit.self, from: JSONSerialization.data(withJSONObject: habit))
+            #expect(changed.stillTrue == words, "\(hits) of \(rounds)")
+        }
+        let web = try String(contentsOf: repo.appending(path: "web/src/ui/habitLine.ts"), encoding: .utf8)
+        #expect(web.contains(often) && web.contains(less))
+        let rule = try String(contentsOf: repo.appending(path: "web/src/habits/rule.ts"), encoding: .utf8)
+        #expect(rule.contains("LATER_ROUNDS = 10\n") && rule.contains("OFTEN = 40\n"))
     }
 
     @Test func theRiotNoticeComesFromTheNoticeFile() throws {

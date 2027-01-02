@@ -52,10 +52,27 @@ class WordsTest {
             listOf(
                 "The Geese still set the alarm box from this spot.",
                 "The Swans mostly stopped setting the alarm box from this spot.",
-                "Too few rounds to say if The Geese still do this.",
+                "Not clear. They do it less than before, but not rarely.",
             ),
             madeUp.habits.map { it.stillTrue },
         )
+    }
+
+    // The website's words and its numbers, so a phone never blames the number of rounds when there are enough.
+    @Test fun `a habit that is not clear says why`() {
+        val often = "Not clear. They still do it often, but less than twice as often as other teams."
+        val less = "Not clear. They do it less than before, but not rarely."
+        val habit = madeUp.habits[2]
+        for ((count, words) in listOf((4 to 9) to "Too few rounds to say if The Geese still do this.", (4 to 10) to often, (3 to 10) to less, (40 to 100) to often, (39 to 100) to less)) {
+            val later = habit.later.copy(hits = count.first, rounds = count.second, series = null)
+            assertEquals(words, habit.copy(later = later).stillTrue, "$count")
+        }
+        val web = repo.resolve("web/src/ui/habitLine.ts").readText()
+        assertContains(web, often)
+        assertContains(web, less)
+        val rule = repo.resolve("web/src/habits/rule.ts").readText()
+        assertContains(rule, "LATER_ROUNDS = 10\n")
+        assertContains(rule, "OFTEN = 40\n")
     }
 
     @Test fun `the Riot notice is the website's, word for word`() {
