@@ -156,14 +156,15 @@ def fit(rows, floors):
     return Model(learn((delta * direction).sum(axis=1)), learn((delta * turn(direction)).sum(axis=1)))
 
 
-def by_age(casts, maps):
-    """Only series with a usable throw on these maps, or the newest part would start too early."""
-    uses = eligible(casts).filter(pl.col("map").is_in(list(maps)))
-    return uses.group_by("series_id").agg(pl.col("occurred_at").min()).sort("occurred_at", "series_id")
+def by_age(casts):
+    """Only series with a usable throw, or the newest part would start too early."""
+    first = pl.col("occurred_at").min()
+    return eligible(casts).group_by("series_id").agg(first).sort("occurred_at", "series_id")
 
 
 def check(hits, casts, floors):
-    order = by_age(casts, floors)
+    """A map without a floor loses its throws. It never moves the split."""
+    order = by_age(casts)
     n = len(order)
     hits = hits.filter(pl.col("map").is_in(list(floors)))
     ranked = hits.join(order.with_row_index("rank"), on="series_id", maintain_order="left")
@@ -245,7 +246,7 @@ def settle(steps, bounds, drawing=None):
         return None
 
     def on_drawing(points):
-        return np.array([inside(x, y) for x, y in np.rint(points).astype(int)], bool)
+        return np.array([inside(x, y) for x, y in points], bool)
 
     def on_grid(points):
         x, y = np.floor(points).astype(int).T
@@ -269,14 +270,9 @@ def walked_floors(bounds, walks, drawn=None):
 
 def early_floors(casts, bounds, walks, drawn=None):
     """The floor the oldest three fifths walked. Newer matches test the rings, so they may not shape them."""
-    while bounds:
-        order = by_age(casts, bounds)
-        oldest = order["series_id"][: 3 * len(order) // 5].to_list()
-        floors = walked_floors(bounds, walks.filter(pl.col("series_id").is_in(oldest)), drawn)
-        if len(floors) == len(bounds):
-            return floors
-        bounds = {board: bounds[board] for board in floors}  # Fewer maps move the split.
-    return {}
+    order = by_age(casts)["series_id"]
+    oldest = order[: 3 * len(order) // 5].to_list()
+    return walked_floors(bounds, walks.filter(pl.col("series_id").is_in(oldest)), drawn)
 
 
 def spots(model, rows, floors, shuffle=False):

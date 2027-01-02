@@ -579,10 +579,11 @@ def test_the_model_score_reaches_the_page_as_cases_and_never_from_a_made_up_seas
         "habits": {"total": 10, "inside": {"simple": 7, "raw": 5, "model": 8}},
     }  # fmt: skip
     assert "methods" not in page.season_tests(kept, tried, False, False, scored)
-    with pytest.raises(ValueError, match="a score that is gone"):
-        page.season_tests(kept, tried, False, True)
-    with pytest.raises(page.Stop, match="Count again"):
-        page.season_tests(kept, {"scored": used | {"cases": 20, "print": "other"}}, False, True, scored)
+    for dates in (True, False):
+        with pytest.raises(ValueError, match="a score that is gone"):
+            page.season_tests(kept, tried, False, dates)
+        with pytest.raises(page.Stop, match="Count again"):
+            page.season_tests(kept, {"scored": used | {"cases": 20, "print": "other"}}, False, dates, scored)
 
 
 def test_an_approved_pair_cannot_override_the_roster_check(copy, capsys):

@@ -194,7 +194,7 @@ def test_an_ability_without_newer_hits_does_not_stop_the_build():
     sample = made_up.read_season()
     casts, _ = sample.loaded()
     hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
-    ages = landing.by_age(casts, FLAT)["series_id"]
+    ages = landing.by_age(casts)["series_id"]
     older = hits.filter(pl.col("series_id").is_in(ages[: 4 * len(ages) // 5].to_list()))
     nano = next(t for t in landing.check(older, casts, FLAT)[0] if t["ability"] == "nanoswarm")
     assert (nano["casts"], nano["held"], nano["reason"]) == (0, 0, "few")
@@ -211,7 +211,7 @@ def test_what_the_place_tells_does_not_count_as_aim():
 def test_newer_walks_do_not_shape_the_floor():
     sample = made_up.read_season()
     casts, _ = sample.loaded()
-    ages = landing.by_age(casts, [made_up.MAPS[0]])["series_id"]
+    ages = landing.by_age(casts)["series_id"]
     box = {made_up.MAPS[0]: made_up.BOX}
 
     def floor(series, x):
@@ -279,7 +279,12 @@ def test_the_ring_is_checked_where_the_page_draws_it():
     assert (drawn["x"] - flat["x"]).unique().to_list() == [40]
     # A map without a walked floor has no ring, and its throws are not counted.
     some = {k: v for k, v in FLAT.items() if k != hits.sort("occurred_at")["map"][-1]}
-    fewer = landing.check(hits, casts, some)[0]
-    here = pl.col("map").is_in(list(some))
-    assert fewer == landing.check(hits.filter(here), casts.filter(here), some)[0]
-    assert sum(t["casts"] for t in fewer) < sum(t["casts"] for t in landing.check(hits, casts, FLAT)[0])
+    fewer, every = (landing.check(hits, casts, floors)[0] for floors in (some, FLAT))
+    assert sum(t["casts"] for t in fewer) < sum(t["casts"] for t in every)
+    # It does not move the split, so no walk can push another map out.
+    assert {(t["from"], t["to"]) for t in fewer} == {(t["from"], t["to"]) for t in every}
+
+
+def test_a_drawn_wall_is_not_floor_because_it_rounds_open():
+    yard = landing.settle(None, made_up.BOX, {"walls": made_up.read_maps()["courtyard"]["walls"]})
+    assert yard.walked(np.array([[14.75, 6], [13.75, 6], [-0.25, 30]])).tolist() == [True, False, False]

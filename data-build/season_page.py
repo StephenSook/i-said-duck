@@ -640,7 +640,9 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
     path = folder / "model" / "score.json"
     saved = path.read_bytes() if path.exists() and not sample else None
     scored = (
-        json.loads(saved, object_pairs_hook=unique) | {"print": sha256(saved).hexdigest()} if saved else None
+        json.loads(saved, object_pairs_hook=unique) | {"print": sha256(saved).hexdigest()}
+        if saved is not None
+        else None
     )
     season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"], scored)
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
