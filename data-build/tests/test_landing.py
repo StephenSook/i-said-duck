@@ -13,7 +13,13 @@ import landing
 import load
 import made_up
 
-FLAT = dict.fromkeys(made_up.MAPS, np.rint)  # Every place is walked.
+
+def ground(walked):
+    return landing.Ground(walked, np.zeros((1, 2)))
+
+
+OPEN = ground(lambda points: np.ones(len(points), bool))  # Every place is walked.
+FLAT = dict.fromkeys(made_up.MAPS, OPEN)
 
 
 def test_planted_distances_and_random_aims():
@@ -136,23 +142,21 @@ def throws(n, **columns):
     )
 
 
-def fence(points):
-    """Nobody walked past x = 50."""
-    return np.rint(np.column_stack((np.minimum(points[:, 0], 50), points[:, 1])))
+FENCE = ground(lambda points: points[:, 0] <= 50)  # Nobody walked past x = 50.
 
 
 def test_the_model_sees_the_floor_ahead():
     rows = throws(2, x=[45.0, 45.0], y=[30.0, 30.0], aim_x=[1.0, -1.0], aim_y=[0.0, 0.0])
-    walked = landing.ahead(rows, {"yard": fence})
+    walked = landing.ahead(rows, {"yard": FENCE})
     assert walked[0].tolist() == [True] * 5 + [False] * (landing.REACH - 5)
     assert walked[1].all()
-    assert landing.seen(rows, {"yard": fence})[:, 9].tolist() == [5, landing.REACH]
+    assert landing.seen(rows, {"yard": FENCE})[:, 9].tolist() == [5, landing.REACH]
 
 
 def test_throws_that_stop_at_an_edge_and_drift_left_are_learned():
     def planted(rows):
         direction, _ = landing.aim(rows)
-        floor = landing.ahead(rows, {"yard": fence})
+        floor = landing.ahead(rows, {"yard": FENCE})
         along = np.where(floor.all(axis=1), 20, np.minimum(20, floor.argmin(axis=1)))[:, None]
         at = rows.select("x", "y").to_numpy() + direction * along + landing.turn(direction) * 3
         return rows.with_columns(vx=at[:, 0], vy=at[:, 1])
@@ -163,7 +167,7 @@ def test_throws_that_stop_at_an_edge_and_drift_left_are_learned():
         return np.linalg.norm(gap, axis=1).mean()
 
     rows = planted(throws(1500))
-    with_edge, without = miss({"yard": fence}), miss({"yard": np.rint})
+    with_edge, without = miss({"yard": FENCE}), miss({"yard": OPEN})
     assert with_edge < 1
     assert without > 2 * with_edge
 
@@ -178,6 +182,47 @@ def test_off_floor_goes_to_the_nearest_walk():
     )
     cells = landing.settle(steps, made_up.BOX)(np.array([[-2, 3], [40, 8]]))
     assert cells.tolist() == [[2, 3], [11, 3]]
+
+
+def test_the_next_square_is_not_walked_because_it_rounds_the_same():
+    steps = pl.DataFrame({"player_id": ["a", "b", "c"], "x": [1.9] * 3, "y": [2.8] * 3})
+    yard = landing.settle(steps, made_up.BOX)
+    assert yard.walked(np.array([[1.9, 2.8], [2.1, 2.8]])).tolist() == [True, False]
+
+
+def test_an_ability_without_newer_hits_does_not_stop_the_build():
+    sample = made_up.read_season()
+    casts, _ = sample.loaded()
+    hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
+    ages = landing.by_age(casts, FLAT)["series_id"]
+    older = hits.filter(pl.col("series_id").is_in(ages[: 4 * len(ages) // 5].to_list()))
+    nano = next(t for t in landing.check(older, casts, FLAT)[0] if t["ability"] == "nanoswarm")
+    assert (nano["casts"], nano["held"], nano["reason"]) == (0, 0, "few")
+
+
+def test_what_the_place_tells_does_not_count_as_aim():
+    rows = throws(1500, aim_x=1.0, aim_y=0.0, aim_z=0.0)
+    rows = rows.with_columns(vx=pl.col("x") * 2, vy=pl.col("y"))
+    model = landing.fit(rows, {"yard": OPEN})
+    real, mixed = (landing.errors(model, rows, {"yard": OPEN}, shuffle=s) for s in (False, True))
+    assert np.array_equal(real, mixed)
+
+
+def test_newer_walks_do_not_shape_the_floor():
+    sample = made_up.read_season()
+    casts, _ = sample.loaded()
+    ages = landing.by_age(casts, [made_up.MAPS[0]])["series_id"]
+    box = {made_up.MAPS[0]: made_up.BOX}
+
+    def floor(series, x):
+        ids = ["a", "b", "c"]
+        steps = {"series_id": series, "map": made_up.MAPS[0], "player_id": ids, "x": x, "y": 5.5}
+        return pl.DataFrame(steps)
+
+    walks = pl.concat([floor(ages[0], 3.5), floor(ages[-1], 30.5)]).lazy()
+    yard = landing.early_floors(casts, box, walks)[made_up.MAPS[0]]
+    assert yard.walked(np.array([[3.5, 5.5], [30.5, 5.5]])).tolist() == [True, False]
+    assert not landing.early_floors(casts, box, walks.filter(pl.col("x") > 9))
 
 
 def test_nearby_ring_needs_three_rounds_in_two_matches():
@@ -218,8 +263,13 @@ def test_the_ring_is_checked_where_the_page_draws_it():
     casts, _ = sample.loaded()
     hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
     assert landing.check(hits, casts, FLAT)[1]
+
     # Moving every estimate 40 m breaks the same aim, so the check must see the move.
-    moved = dict.fromkeys(made_up.MAPS, lambda p: np.rint(p) + 40)
+    class Moved(landing.Ground):
+        def __call__(self, points):
+            return super().__call__(points) + 40
+
+    moved = dict.fromkeys(made_up.MAPS, Moved(OPEN.walked, OPEN.places))
     tests, models = landing.check(hits, casts, moved)
     assert not models
     assert not any(t["passed"] for t in tests)

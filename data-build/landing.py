@@ -1,6 +1,7 @@
 """Check aim against the first player hurt. Only aggregate counts leave the build."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -87,7 +88,7 @@ def ahead(rows, floors):
     for board in set(boards):
         here = boards == board
         flat = points[here].reshape(-1, 2)
-        out[here] = (floors[board](flat) == np.rint(flat)).all(axis=1).reshape(-1, REACH)
+        out[here] = floors[board].walked(flat).reshape(-1, REACH)
     return out
 
 
@@ -120,12 +121,13 @@ class Model:
     left: HistGradientBoostingRegressor
 
     def predict(self, rows, floors, shuffle=False):
+        if shuffle:  # Only the aims change hands. What the place alone can tell must not look like aim.
+            order = np.random.default_rng(42).permutation(len(rows))
+            rows = rows.with_columns(rows.select("aim_x", "aim_y", "aim_z")[order])
         direction, _ = aim(rows)
         sight = seen(rows, floors)
         step = direction * self.along.predict(sight)[:, None]
         step += turn(direction) * self.left.predict(sight)[:, None]
-        if shuffle:
-            step = np.random.default_rng(42).permutation(step)
         return rows.select("x", "y").to_numpy() + step
 
 
@@ -154,11 +156,14 @@ def fit(rows, floors):
     return Model(learn((delta * direction).sum(axis=1)), learn((delta * turn(direction)).sum(axis=1)))
 
 
+def by_age(casts, maps):
+    """Only series with a usable throw on these maps, or the newest part would start too early."""
+    uses = eligible(casts).filter(pl.col("map").is_in(list(maps)))
+    return uses.group_by("series_id").agg(pl.col("occurred_at").min()).sort("occurred_at", "series_id")
+
+
 def check(hits, casts, floors):
-    """Split only series with a usable throw, or the newest part would start too early."""
-    first = pl.col("occurred_at").min()
-    casts = casts.filter(pl.col("map").is_in(list(floors)))
-    order = eligible(casts).group_by("series_id").agg(first).sort("occurred_at", "series_id")
+    order = by_age(casts, floors)
     n = len(order)
     hits = hits.filter(pl.col("map").is_in(list(floors)))
     ranked = hits.join(order.with_row_index("rank"), on="series_id", maintain_order="left")
@@ -200,8 +205,21 @@ def check(hits, casts, floors):
     return tests, models
 
 
+@dataclass
+class Ground:
+    walked: Callable[[np.ndarray], np.ndarray]
+    places: np.ndarray
+
+    def __call__(self, points):
+        """Whole metres. A point that nobody can stand on moves to the nearest walked place."""
+        cells, off = np.rint(points).astype(int), ~self.walked(points)
+        if off.any():
+            cells[off] = np.rint(self.places[cKDTree(self.places).query(points[off])[1]])
+        return cells
+
+
 def settle(steps, bounds, drawing=None):
-    """Moves a point that nobody can stand on to the nearest walked place. None without a walked floor.
+    """The ground of one map. None without a walked floor.
 
     The sample has a hand-drawn floor. Other maps use the same squares as floor.py.
     """
@@ -211,8 +229,7 @@ def settle(steps, bounds, drawing=None):
         def inside(x, y):
             return 0 <= x <= w and 0 <= y <= h and not made_up.in_wall(x, y, drawing["walls"])
 
-        walked = np.unique(np.rint(steps.select("x", "y").to_numpy()), axis=0)
-        walk = np.array([p for p in walked if inside(*p)])
+        walk = np.array([(x, y) for x in range(w + 1) for y in range(h + 1) if inside(x, y)])
     else:
         grid = floor.walked(steps, w, h)
         walk = (
@@ -226,29 +243,40 @@ def settle(steps, bounds, drawing=None):
         walk = walk[grid[iy, ix]]
     if not len(walk):
         return None
-    tree = cKDTree(walk)
 
-    def move(points):
-        cells = np.rint(points).astype(int)
-        if drawing:
-            outside = np.array([not inside(x, y) for x, y in cells], bool)
-        else:
-            squares = np.floor(points).astype(int)
-            outside = np.array([not (0 <= x < w and 0 <= y < h and grid[y, x]) for x, y in squares], bool)
-        cells[outside] = np.rint(walk[tree.query(points[outside])[1]])
-        return cells
+    def on_drawing(points):
+        return np.array([inside(x, y) for x, y in np.rint(points).astype(int)], bool)
 
-    return move
+    def on_grid(points):
+        x, y = np.floor(points).astype(int).T
+        on = (x >= 0) & (x < w) & (y >= 0) & (y < h)
+        on[on] = grid[y[on], x[on]]
+        return on
+
+    return Ground(on_drawing if drawing else on_grid, walk)
 
 
 def walked_floors(bounds, walks, drawn=None):
     out = {}
     for board, box in bounds.items():
         steps = walks.filter(pl.col("map") == board).select("player_id", "x", "y").collect()
-        move = settle(steps, box, (drawn or {}).get(board)) if len(steps) else None
-        if move:
-            out[board] = move
+        drawing = (drawn or {}).get(board)
+        ground = settle(steps, box, drawing) if drawing or len(steps) else None
+        if ground:
+            out[board] = ground
     return out
+
+
+def early_floors(casts, bounds, walks, drawn=None):
+    """The floor the oldest three fifths walked. Newer matches test the rings, so they may not shape them."""
+    while bounds:
+        order = by_age(casts, bounds)
+        oldest = order["series_id"][: 3 * len(order) // 5].to_list()
+        floors = walked_floors(bounds, walks.filter(pl.col("series_id").is_in(oldest)), drawn)
+        if len(floors) == len(bounds):
+            return floors
+        bounds = {board: bounds[board] for board in floors}  # Fewer maps move the split.
+    return {}
 
 
 def spots(model, rows, floors, shuffle=False):
@@ -260,6 +288,8 @@ def spots(model, rows, floors, shuffle=False):
 
 
 def errors(model, rows, floors, shuffle=False):
+    if not len(rows):
+        return np.empty(0)
     actual = rows.select("vx", "vy").to_numpy()
     return np.linalg.norm(actual - spots(model, rows, floors, shuffle), axis=1)
 
@@ -358,7 +388,7 @@ def nearby(predicted, throws, radii):
 
 
 def build(raw, casts, rounds, bounds, walks, by_side, bases, throws, drawn=None):
-    floors = walked_floors(bounds, walks, drawn)
+    floors = early_floors(casts, bounds, walks, drawn)
     tests, models = check(link(casts, raw["damage"], bounds), casts, floors)
     radii = {t["ability"]: t["ring"] for t in tests if t["passed"]}
     predicted = estimates(casts, models, floors)

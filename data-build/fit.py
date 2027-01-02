@@ -278,7 +278,8 @@ def same_score(casts, rounds, out: Path) -> str | None:
     path = out / "model" / "score.json"
     if not path.exists():
         return None
-    scored, kept = json.loads(path.read_text()), np.load(out / "model" / "draws.npz")
+    saved = path.read_bytes()
+    scored, kept = json.loads(saved), np.load(out / "model" / "draws.npz")
     d = gather(casts, rounds)
 
     def numbers(result):
@@ -291,7 +292,7 @@ def same_score(casts, rounds, out: Path) -> str | None:
         numbers(score(d, kept["mu"], kept["phi"])), numbers(scored), rtol=1e-9, atol=0
     ):
         raise ValueError("The score is for other matches. Score again, or take the model folder away.")
-    return sha256(path.read_bytes()).hexdigest()
+    return sha256(saved).hexdigest()
 
 
 def main(words: list[str]) -> int:
