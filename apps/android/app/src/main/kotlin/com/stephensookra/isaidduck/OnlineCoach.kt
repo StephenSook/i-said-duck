@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import androidx.compose.runtime.*
 import com.stephensookra.isaidduck.room.Content
+import com.stephensookra.isaidduck.room.Floor
 import com.stephensookra.isaidduck.room.Goal
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.live.*
@@ -17,6 +18,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 internal class OnlineCoach(
     private val store: SeatStore, private val content: Content, private val dial: (Invite, Events) -> Line,
     address: String = BuildConfig.ROOM_SITE,
+    private val load: (Invite) -> LoadFloor = { seasonLoader(it, content.constants) },
 ) {
     private val site = address.removeSuffix("/")
     private var call: Call? = null
@@ -34,6 +36,9 @@ internal class OnlineCoach(
     var mapStatus by mutableStateOf(MapStatus.Ready)
         private set
     var maps by mutableStateOf<LiveMaps?>(null)
+        private set
+    /** The screen watches this. LiveMaps is a plain class, so a map that arrives there redraws nothing. */
+    var floor by mutableStateOf<Floor?>(null)
         private set
     val ready get() = state.status == Status.Online && !state.sending
     val expired get() = live?.matchEnded == true
@@ -97,7 +102,10 @@ internal class OnlineCoach(
     fun resume() {
         val room = ticket ?: return
         if (live != null) return
-        val maps = LiveMaps(content, seasonLoader(room.invite, content.constants)) { mapStatus = it }
+        val maps = LiveMaps(content, load(room.invite)) {
+            mapStatus = it
+            floor = this.maps?.floor
+        }
         this.maps = maps
         state = SeatState(token = room.coachToken)
         live = LiveSeat("", ::after, { dial(room.invite, it) }, coachToken = room.coachToken,
