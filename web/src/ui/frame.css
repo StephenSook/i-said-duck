@@ -290,7 +290,9 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
 @container (min-width: 56rem) { .reveal .big-title { --cap: clamp(48px, min(5.3vw, 9.4svh), 72px); } }
 @media (min-width: 1024px) {
   /* Each plan needs a row, so five plans leave less room for the faces. */
-  .reveal { --crowd: clamp(92px, calc(100svh - 498px - var(--rows, 3) * 38px), 216px); margin-top: -8px; }
+  .reveal { --crowd: clamp(92px, calc(100svh - 498px - var(--rows, 3) * 38px), 216px); }
+  /* Only the faces slide up under the source tag. With fewer than five answers the card comes first. */
+  .reveal:has(> .crowd, > .five) { margin-top: -8px; }
   .last-look { --crowd: 216px; }
   .reveal[data-side="arrows"] .map { max-height: calc(100svh - 148px - var(--crowd)); }
 }
