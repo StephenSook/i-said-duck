@@ -522,8 +522,8 @@ public struct DrawingID: Codable, Equatable, Sendable {
         if write(rows.isEmpty ? nil : try JSONEncoder().encode(rows), to: .locks) { pendingRows[.locks] = nil }
     }
 
-    public func resume(_ invite: Invite, token: String?) -> LiveSeat {
-        var player = LiveSeat(code: invite.code, token: token)
+    public func resume(_ invite: Invite, token: String?, match: Bool? = nil) -> LiveSeat {
+        var player = LiveSeat(code: invite.code, token: token, match: match)
         guard token != nil else { return player }
         let room = locks().filter { $0.id.room == invite.socket }
         let code = invite.tag

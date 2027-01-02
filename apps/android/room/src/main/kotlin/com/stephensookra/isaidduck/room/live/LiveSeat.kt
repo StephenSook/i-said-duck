@@ -48,13 +48,13 @@ data class SeatState(
 
     val held get() = pending != null && status != Status.Online
 
-    fun display(content: Floor): View? {
+    fun display(content: Floor?): View? {
         if (view !is View.Finished) return view
         var team = view.line
         var personal = view.mine.takeUnless { view.card.newPlan }
         var feelLine = view.feelLine
         var doneMeans = view.doneMeans
-        if (finishedRound != null) {
+        if (finishedRound != null && content != null) {
             val facts = finishedRound.details(content)
             feelLine = facts.feelLine
             val habit = finishedRound.habit
@@ -93,7 +93,7 @@ private fun View.includesMatch() = when (this) {
     is View.Drawing -> !round.scene.madeUp
     is View.Guessing -> !round.scene.madeUp
     is View.Revealed -> listOfNotNull(now, before, control).any { !it.scene.madeUp }
-    else -> false
+    else -> null
 }
 
 /** One caller thread. The line and timer both call back on it, after returning. */
@@ -107,7 +107,7 @@ class LiveSeat(
     private val now: () -> Long = System::currentTimeMillis,
     coachToken: String? = null,
     private val packedMaps: Set<String> = emptySet(),
-    match: Boolean = false,
+    match: Boolean? = null,
     private val replaceCode: (Seat, String?) -> Unit = { _, _ -> },
     private val elapsedMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
@@ -126,8 +126,10 @@ class LiveSeat(
     private var retry: Cancel? = null
 
     // The socket can stop before the screen does, including on the final card.
-    var hasMatch = match || initial.view?.includesMatch() == true
+    var matchSource = match ?: initial.view?.includesMatch()
         private set
+    private var unknownFinish = false
+    val hasMatch get() = matchSource == true || unknownFinish
     private var cutoff: Cancel? = null
     val matchEnded get() = hasMatch && !mayShow(false, now())
     val matchTimeLeft get() = if (hasMatch) MATCH_ENDS - now() else Long.MAX_VALUE
@@ -147,6 +149,10 @@ class LiveSeat(
         missed = false
         state = state.copy(status = Status.Joining, fault = null, canRejoin = false)
         start()
+    }
+
+    fun completeCard() {
+        if (state.finishedRound != null) state = finish(state)
     }
 
     fun start() {
@@ -354,7 +360,7 @@ class LiveSeat(
                     }
                     is CoachReply.Private -> {
                         if (!welcomed) return
-                        if (reply.page.includesMatch(packedMaps) || reply.habits?.any { it.map !in packedMaps } == true) hasMatch = true
+                        if (reply.page.includesMatch(packedMaps) || reply.habits?.any { it.map !in packedMaps } == true) matchSource = true
                         checkTime()
                         if (current !== this) return
                         val waits = state.pendingCode != null || (state.sending && asked?.answeredBy(reply.page) == false)
@@ -394,7 +400,8 @@ class LiveSeat(
                 is ServerMsg.Page -> {
                     val page = msg.view
                     if (!welcomed || (page is View.Drawing && page.mine != null && page.mine.seat != state.seat)) return
-                    if (page.includesMatch()) hasMatch = true
+                    if (matchSource != true) page.includesMatch()?.let { matchSource = it }
+                    unknownFinish = !coaching && page is View.Finished && matchSource == null
                     checkTime()
                     if (current !== this) return
                     missed = false

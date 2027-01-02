@@ -110,7 +110,7 @@ private val uses = toolSteps.map(::toolPosition)
 @Composable
 fun Draw(
     game: Game, seat: Seat, page: View.Drawing, locked: Int,
-    places: List<Place> = game.content.places.getValue(page.round.scene.id), skipGuess: (() -> Unit)? = null,
+    places: List<Place>? = game.content.places.getValue(page.round.scene.id), skipGuess: (() -> Unit)? = null,
     recorded: (@Composable () -> Unit)? = null, notice: (@Composable () -> Unit)? = null,
     floor: Floor = game.content, onLock: ((Draft) -> Unit)? = null,
 ) {
@@ -146,8 +146,7 @@ fun Draw(
         }
     }
     // The named places of a room arrive a moment later. A list that starts with the spot alone would be the wrong list.
-    val waiting = places.isEmpty() && floor.world.places.isNotEmpty()
-    val routes = if (waiting) places else places + listOfNotNull(extra)
+    val routes = if (places == null) emptyList() else places + listOfNotNull(extra)
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
         DragHint(game, guessing)

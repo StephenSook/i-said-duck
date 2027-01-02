@@ -74,6 +74,7 @@ private class Socket(invite: Invite, events: Events) : Line {
 internal data class SavedSeat(
     val link: String, val token: String, val seat: Seat, val pending: ClientMsg?,
     val drawing: View.Drawing?, val sketch: Sketch, val savedAt: Long = 0, val packedRound: Boolean = false,
+    val match: Boolean? = null,
 ) {
     init { require(drawing == null || drawing.round.scene.madeUp) }
 
@@ -439,7 +440,7 @@ internal class Session(
     val saveFailed get() = store.failed
     var mapStatus by mutableStateOf(MapStatus.Ready)
         private set
-    val maps = LiveMaps(content, load) { mapStatus = it }
+    val maps = LiveMaps(content, load, ::mapChanged)
     var temporary by mutableStateOf(maps.temporary)
         private set
     var madeUp by mutableStateOf(maps.madeUp)
@@ -454,7 +455,8 @@ internal class Session(
     val player: LiveSeat
 
     init {
-        store.read(link)?.let { saved ->
+        val receipt = store.read(link)
+        receipt?.let { saved ->
             val drawing = saved.drawing
             if (drawing != null && maps.packedFor(drawing.round.scene) == null) {
                 state = SeatState(seat = saved.seat, token = saved.token)
@@ -471,6 +473,7 @@ internal class Session(
         }
         pad.onSketch = { if (state.view is View.Drawing) keep(dragging = true) }
         player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update, now,
+            match = receipt?.match,
             elapsedMs = android.os.SystemClock::elapsedRealtime)
         player.start()
     }
@@ -481,10 +484,14 @@ internal class Session(
         maps.clear()
     }
 
-    // Derive the card before dropping the floor and the last reveal.
+    private fun mapChanged(status: MapStatus) {
+        mapStatus = status
+        if (status != MapStatus.Loading && state.finishedRound != null) player.completeCard()
+    }
+
     private fun finish(next: SeatState): SeatState {
-        val finished = if (maps.floor == null) next.copy(finishedRound = null) else next
-        return finished.copy(view = finished.display(maps.floor ?: pad.content), finishedRound = null)
+        if (next.finishedRound != null && mapStatus == MapStatus.Loading) return next
+        return next.copy(view = next.display(maps.floor), finishedRound = null)
     }
 
     private fun update(next: SeatState) {
@@ -506,10 +513,12 @@ internal class Session(
                 Step.Refused("invite", "Could not join.", "Ask the coach for a player link.")
             } else Step.Refused(it.field, readable(it.why), readable(it.fix))
         }
-        if (next.token == null) maps.clear() else maps.show(next.view)
+        // Show the team line while LiveSeat keeps the original reply for the late floor.
+        state = if (next.finishedRound == null) next else next.copy(view = next.display(null))
+        if (next.token != null) maps.show(next.view)
+        else if (next.finishedRound == null) maps.clear()
         temporary = maps.temporary
-        madeUp = maps.madeUp
-        state = next
+        madeUp = if (next.status == Status.Finished) player.matchSource == false else maps.madeUp
         alerts.update(when (next.status) {
             Status.Online, Status.Joining, Status.Retrying -> RoomProgress(
                 opened = next.view is View.Revealed,
@@ -542,19 +551,21 @@ internal class Session(
     }
 
     private fun keep(dragging: Boolean = false) {
+        val match = player.matchSource
         if (temporary) {
-            // Keep only the existing welcome receipt. Remove any earlier packed draft.
+            // Only the receipt and the source flag survive a site round.
             if (dragging) return
             val old = store.read(link)
-            if (old != null && old.token == state.token && !old.packedRound && old.drawing == null && old.pending == null) return
-            store.save(SavedSeat(link, state.token ?: return, state.seat ?: return, null, null, Sketch()))
+            if (old != null && old.token == state.token && old.match == match &&
+                !old.packedRound && old.drawing == null && old.pending == null) return
+            store.save(SavedSeat(link, state.token ?: return, state.seat ?: return, null, null, Sketch(), match = match))
             return
         }
         val drawing = (state.view as? View.Drawing)?.takeIf { it.mine == null }
         val pending = state.pending.takeUnless { it is ClientMsg.Guess || it is ClientMsg.Skip }
         val sketch = if (drawing != null) pad.desk.sketch else Sketch()
         val save = SavedSeat(link, state.token ?: return, state.seat ?: return, pending, drawing, sketch,
-            packedRound = maps.floor is Content)
+            packedRound = maps.floor is Content, match = match)
         store.save(save, dragging)
     }
 }

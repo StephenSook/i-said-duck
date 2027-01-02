@@ -59,9 +59,20 @@ private struct MapKey: Hashable, Sendable {
     private var keys: [MapKey] = []
     private var floors: [MapKey: LiveMap] = [:]
     @ObservationIgnored private(set) var task: Task<Void, Never>?
+    @ObservationIgnored private var completeCard: (() -> Void)?
     public var current: LiveMap? { keys.first.flatMap { floors[$0] } }
     public var packed: Content? { keys.first.flatMap { example($0.scene) } }
     public func map(for round: Round) -> LiveMap? { floors[MapKey(round)] }
+
+    public func waitingForMap(_ player: LiveSeat) -> Bool {
+        if player.status == .finished { return false }
+        guard state == .ready else { return state == .loading }
+        switch player.view {
+        case .drawing(let live, _, _), .guessing(let live, _, _):
+            return map(for: live.round) == nil
+        default: return false
+        }
+    }
 
     public convenience init(content: Content, invite: Invite, packedSeat: Seat? = nil) {
         self.init(content: content, invite: invite, http: SeasonConnection())
@@ -86,7 +97,7 @@ private struct MapKey: Hashable, Sendable {
     }
 
     /// Keep season drawings, pending locks and both copies of the last line out of persistent storage.
-    public func sync(_ player: inout LiveSeat, saved: SavedPlay) -> FinishedLine? {
+    public func sync(_ player: inout LiveSeat, saved: SavedPlay, whenLoaded: (() -> Void)? = nil) -> FinishedLine? {
         if player.status == .stopped { end(); return nil }
         if player.coaching {
             madeUp = !player.hasMatch
@@ -98,6 +109,11 @@ private struct MapKey: Hashable, Sendable {
             return nil
         }
         if player.status == .finished {
+            madeUp = player.matchSource.map { !$0 }
+            if state == .loading, current == nil, let shown = player.finishedRound, keys.first == MapKey(shown.round) {
+                completeCard = whenLoaded
+                return nil
+            }
             // A fresh connection can see the card without ever seeing the floor.
             let recovered = keys.isEmpty && packedSeat != nil && packedSeat == player.seat
             let local = packed ?? (recovered ? content : nil)
@@ -121,6 +137,7 @@ private struct MapKey: Hashable, Sendable {
     deinit { task?.cancel() }
 
     public func end() {
+        completeCard = nil
         task?.cancel()
         task = nil
         keys = []
@@ -168,16 +185,12 @@ private struct MapKey: Hashable, Sendable {
         else { state = .failed; return }
         state = .loading
         task = Task { [weak self, http, timeout, room = invite.room, constants = content.constants] in
-            do {
-                let maps = try await http.load(missing.map(\.scene), room: room, at: site, constants: constants, timeout: timeout)
-                guard !Task.isCancelled, let self else { return }
-                for (key, map) in zip(missing, maps) { floors[key] = map }
-                // An older round only adds a comparison. This round has to be here.
-                state = current == nil ? .failed : .ready
-            } catch {
-                guard !Task.isCancelled, let self else { return }
-                state = current == nil ? .failed : .ready
-            }
+            let maps = try? await http.load(missing.map(\.scene), room: room, at: site, constants: constants, timeout: timeout)
+            guard !Task.isCancelled, let self else { return }
+            for (key, map) in zip(missing, maps ?? []) { floors[key] = map }
+            // An older round only adds a comparison. This round has to be here.
+            state = current == nil ? .failed : .ready
+            completeCard?()
         }
     }
 }
