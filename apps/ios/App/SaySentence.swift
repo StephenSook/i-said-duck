@@ -10,7 +10,9 @@ import SwiftUI
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var session: UUID?
     private var draft = SpeechDraft("")
+    private var gotWords = false
     private(set) var failed = false
+    private(set) var quiet = false
 
     var available: Bool {
         guard let recognizer, recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return false }
@@ -22,6 +24,7 @@ import SwiftUI
 
     func stop() {
         session = nil
+        quiet = false
         task?.cancel()
         task = nil
         if let engine {
@@ -39,6 +42,7 @@ import SwiftUI
         let id = UUID()
         session = id
         failed = false
+        gotWords = false
         draft = SpeechDraft(field.wrappedValue)
         let authorized = await Self.speechAllowed()
         guard session == id else { return }
@@ -48,7 +52,7 @@ import SwiftUI
 
         let audio = AVAudioSession.sharedInstance()
         do {
-            try audio.setCategory(.record, mode: .measurement)
+            try audio.setCategory(.record, mode: .default)
             try audio.setActive(true)
             let engine = AVAudioEngine()
             let input = engine.inputNode
@@ -57,6 +61,9 @@ import SwiftUI
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.requiresOnDeviceRecognition = true
             request.shouldReportPartialResults = true
+            request.taskHint = .dictation
+            request.addsPunctuation = true
+            request.contextualStrings = Sentences.gameWords
             self.request = request
             Self.tap(input, format: format, request: request)
             self.engine = engine
@@ -67,6 +74,7 @@ import SwiftUI
                 Task { @MainActor in
                     guard let self, self.session == id else { return }
                     if let words {
+                        if !words.isEmpty { self.gotWords = true; self.quiet = false }
                         guard let next = self.draft.take(words, current: field.wrappedValue) else { self.stop(); return }
                         field.wrappedValue = next
                     }
@@ -75,6 +83,10 @@ import SwiftUI
             }
             engine.prepare()
             try engine.start()
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                if session == id, !gotWords { quiet = true }
+            }
         } catch {
             failed = true
             if engine == nil { try? audio.setActive(false, options: .notifyOthersOnDeactivation) }

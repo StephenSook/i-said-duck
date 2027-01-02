@@ -37,6 +37,17 @@ public enum Sentences {
         "locked-not-opened": "arrow still locked", "did-not-match": "arrow did not match the lock",
     ]
     public static let abilities = ["Drone", "Flash", "Smoke"]
+    /// What a coach says in a call. Without these a phone writes "rent" for "turret".
+    public static let gameWords = [
+        "turret", "trapwire", "alarm box", "alarmbot", "nanoswarm", "lockdown", "cyber cage",
+        "spycam", "sonic sensor", "barrier mesh", "gravnet", "trademark", "rendezvous", "chokehold",
+        "shear", "steel garden", "razorvine", "sage wall", "slow orb", "smoke", "flash",
+        "molly", "drone", "recon", "Operator", "spike", "site", "mid",
+        "main", "heaven", "hell", "long", "short", "lurk", "entry",
+        "trade", "rotate", "retake", "post plant", "clear the turret", "clear the trapwire", "before we go in",
+        "right away",
+    ]
+    public static let noWordsYet = "No words yet. Speak closer to the phone."
     public static let goals = "Answers you would be happy with"
     public static let pointLimit = "Point limit reached. Start a shorter line."
     public static let coachCredit = "The coach read it this way."

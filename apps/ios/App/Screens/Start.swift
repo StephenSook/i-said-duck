@@ -239,7 +239,7 @@ struct SentenceField: View {
             if voice.failed {
                 Text("Could not use your voice. Type instead.").font(.small)
             } else if canSpeak {
-                Text("Your voice stays on this phone.").font(.small)
+                Text(voice.quiet ? Sentences.noWordsYet : "Your voice stays on this phone.").font(.small)
             }
         }
     }
