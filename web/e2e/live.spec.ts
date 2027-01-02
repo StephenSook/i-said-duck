@@ -482,6 +482,9 @@ test.describe('late phones', () => {
       await expect(phone.getByText(/has not been sent yet/)).toBeVisible()
       await coach.getByRole('button', { name: 'Show it with 1 of 5' }).click({ timeout: 40_000 })
       await expect(coach.getByRole('button', { name: 'Change the words' })).toBeVisible()
+      // Fewer than five answers bring no faces, so the card must not slide up over the label above it.
+      const [label, card] = await Promise.all([coach.locator('main > .source-tag'), coach.locator('.reveal-card')].map(part => part.boundingBox()))
+      expect(card!.y).toBeGreaterThanOrEqual(label!.y + label!.height)
       await phone.context().setOffline(false)
       const alert = phone.getByRole('alert')
       const late = 'Your answer came too late. It is not in this round.'
