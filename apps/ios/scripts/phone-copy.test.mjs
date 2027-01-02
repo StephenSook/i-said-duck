@@ -415,3 +415,16 @@ test('iPhone takes every permission answer outside the main actor', () => {
   assert.ok(asks.length > 0)
   for (const part of asks) assert.match(part, /^\s*nonisolated /)
 })
+
+// The measurement mode switches off the voice processing, and a real iPhone then wrote nothing for a quiet voice.
+test('the phones listen for the words of the game', () => {
+  const speech = read('../App/SaySentence.swift'), android = read(app + 'screens/CoachSentence.kt')
+  assert.ok(!speech.includes('.measurement'))
+  assert.ok(speech.includes('request.contextualStrings = Sentences.gameWords'))
+  assert.ok(android.includes('RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(gameWords)'))
+  const list = (source, name) => source.split(name)[1].split(/[\])]/)[0].match(/"[^"]+"/g)
+  const iphone = list(read(kit + 'Words.swift'), 'gameWords = [')
+  assert.deepEqual(iphone, list(read(app + 'ExtraRules.kt'), 'gameWords = listOf('))
+  // Apple takes at most 100 phrases.
+  assert.ok(iphone.includes('"turret"') && iphone.length <= 100 && new Set(iphone).size === iphone.length)
+})

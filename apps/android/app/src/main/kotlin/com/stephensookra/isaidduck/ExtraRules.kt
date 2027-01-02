@@ -47,6 +47,17 @@ internal fun inkPoint(pen: Boolean, x: Float, y: Float, width: Int, height: Int)
     return Point((x.toDouble() / width).coerceIn(0.0, 1.0), (y.toDouble() / height).coerceIn(0.0, 1.0))
 }
 
+/** What a coach says in a call. Without these a phone writes "rent" for "turret". */
+internal val gameWords = listOf(
+    "turret", "trapwire", "alarm box", "alarmbot", "nanoswarm", "lockdown", "cyber cage",
+    "spycam", "sonic sensor", "barrier mesh", "gravnet", "trademark", "rendezvous", "chokehold",
+    "shear", "steel garden", "razorvine", "sage wall", "slow orb", "smoke", "flash",
+    "molly", "drone", "recon", "Operator", "spike", "site", "mid",
+    "main", "heaven", "hell", "long", "short", "lurk", "entry",
+    "trade", "rotate", "retake", "post plant", "clear the turret", "clear the trapwire", "before we go in",
+    "right away",
+)
+
 internal fun canDictate(sdk: Int, local: Boolean) = sdk >= 31 && local
 
 internal fun dictated(start: String, current: String, words: String?) =

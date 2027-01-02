@@ -173,6 +173,17 @@ extension RoomSite {
     }
 }
 
+/// Says when a whole wait went by without a word. A wait from an earlier try never counts.
+public struct SpeechSilence {
+    private var waiting: UUID?
+    public private(set) var shows = false
+    public init() {}
+
+    public mutating func start(_ id: UUID) { waiting = id; shows = false }
+    public mutating func end() { waiting = nil; shows = false }
+    public mutating func timeUp(_ id: UUID) { if waiting == id { shows = true } }
+}
+
 public struct SpeechDraft {
     private var last: String?
     public init(_ text: String) { last = text }
