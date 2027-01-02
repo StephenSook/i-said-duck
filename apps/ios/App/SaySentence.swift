@@ -10,9 +10,9 @@ import SwiftUI
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var session: UUID?
     private var draft = SpeechDraft("")
-    private var gotWords = false
+    private var silence = SpeechSilence()
     private(set) var failed = false
-    private(set) var quiet = false
+    var quiet: Bool { silence.shows }
 
     var available: Bool {
         guard let recognizer, recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return false }
@@ -24,7 +24,7 @@ import SwiftUI
 
     func stop() {
         session = nil
-        quiet = false
+        silence.end()
         task?.cancel()
         task = nil
         if let engine {
@@ -42,7 +42,6 @@ import SwiftUI
         let id = UUID()
         session = id
         failed = false
-        gotWords = false
         draft = SpeechDraft(field.wrappedValue)
         let authorized = await Self.speechAllowed()
         guard session == id else { return }
@@ -74,7 +73,7 @@ import SwiftUI
                 Task { @MainActor in
                     guard let self, self.session == id else { return }
                     if let words {
-                        if !words.isEmpty { self.gotWords = true; self.quiet = false }
+                        if !words.isEmpty { self.silence.end() }
                         guard let next = self.draft.take(words, current: field.wrappedValue) else { self.stop(); return }
                         field.wrappedValue = next
                     }
@@ -83,9 +82,10 @@ import SwiftUI
             }
             engine.prepare()
             try engine.start()
+            silence.start(id)
             Task {
                 try? await Task.sleep(for: .seconds(6))
-                if session == id, !gotWords { quiet = true }
+                silence.timeUp(id)
             }
         } catch {
             failed = true

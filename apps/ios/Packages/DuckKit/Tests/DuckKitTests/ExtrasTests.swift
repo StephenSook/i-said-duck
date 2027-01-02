@@ -116,6 +116,25 @@ import Testing
         #expect(RoomSite("", debug: true).playerLink(good) == nil)
     }
 
+    @Test func silenceShowsOnlyForTheTryThatIsStillWaiting() {
+        let first = UUID(), second = UUID()
+        var silence = SpeechSilence()
+        silence.start(first)
+        #expect(!silence.shows)
+        silence.timeUp(first)
+        #expect(silence.shows)
+        silence.end()
+        #expect(!silence.shows)
+        silence.timeUp(first)
+        #expect(!silence.shows)
+        silence.start(first)
+        silence.start(second)
+        silence.timeUp(first)
+        #expect(!silence.shows)
+        silence.timeUp(second)
+        #expect(silence.shows)
+    }
+
     @Test func typingStopsLateSpeech() {
         var speech = SpeechDraft("Start")
         #expect(speech.take("Go", current: "Start") == "Go")
