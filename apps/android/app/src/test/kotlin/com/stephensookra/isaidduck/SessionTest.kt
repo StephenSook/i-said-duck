@@ -110,6 +110,37 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     // madeUp: true
+    @Test fun coachWritesAsSoonAsAMapFromTheSiteArrives() {
+        val site = "https://duck.example"
+        val keys = "abcdefg".map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity)
+        val packed = page.activity.bundled()
+        assertTrue(store.saveCoach(CoachTicket(site, keys[0], keys[1], keys.drop(2), store.now())))
+        val arrive = mutableListOf<(Floor?) -> Unit>()
+        val coach = OnlineCoach(store, packed, { _, listener ->
+            events = listener
+            object : Line {
+                override fun send(text: String) = sent.add(text)
+                override fun close() = Unit
+            }
+        }, site, { { _, done -> arrive += done; {} } })
+        coach.resume()
+        page.setContent { Look { com.stephensookra.isaidduck.screens.OnlineCoachPages(coach) {} } }
+        page.runOnIdle {
+            events.open()
+            events.message("""{"type":"welcome","role":"coach","token":"${keys[1]}"}""")
+            events.message(message("view-writing").toString().replace("\"${packed.world.name}\"", "\"Garden\""))
+        }
+        sees("Getting the map.")
+        page.runOnIdle {
+            arrive.single()(object : Floor by packed { override val world = packed.world.copy(name = "Garden") })
+        }
+        doesNotSee("Joining")
+        sees("Start the round")
+        coach.close()
+    }
+
+    // madeUp: true
     @Test fun coachKeepsOnlyTheRequestedReplacementAfterClosing() {
         val site = "https://example.org"
         val keys = (0..8).map { it.toString().repeat(22) }

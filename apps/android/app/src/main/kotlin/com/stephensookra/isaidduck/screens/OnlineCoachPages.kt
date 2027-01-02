@@ -66,7 +66,7 @@ internal fun OnlineCoachPages(coach: OnlineCoach, leave: () -> Unit) {
     val fault = state.fault?.let { Step.Refused(it.field, it.why, it.fix) }
     val page = state.coachPage
     val view = state.view
-    val floor = maps?.floor
+    val floor = coach.floor
     val liveList = (page != null || view is View.Revealed) && !state.canRejoin
     val canShare = ((coach.ready || liveList) && page !is CoachPage.Lobby) || coach.finishedSession?.screenLink != null
     var sharing by remember(canShare) { mutableStateOf(false) }
