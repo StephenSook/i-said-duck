@@ -43,6 +43,13 @@ const drawing = (id: string, on: object = scene) => ({ phase: 'drawing', round: 
 const phase = (link: ReturnType<typeof sit>['link']) => { const { view } = link.get(); return view && ('round' in view ? view.round.id : view.phase) }
 
 const end = Date.UTC(2027, 1, 3, 23)
+/** The page tries the floors three times in a row before it gives up. */
+async function everyTry() {
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(1))
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.waitFor(() => expect(asked.filter(path => path.startsWith('/solo/now'))).toHaveLength(2))
+  await vi.advanceTimersByTimeAsync(4000)
+}
 beforeEach(() => { vi.useFakeTimers({ now: end - 1000, toFake: ['Date', 'setTimeout', 'clearTimeout'] }); asked.length = 0; forgetMatching(/^duck-/) })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
@@ -52,9 +59,11 @@ it.each([
   ['a file has a wrong shape', (name: string, body: unknown) => name === 'world' ? { ...body as World, walls: [[1]] } : body, ROOM],
   ['a file has a field that should not leave the server', (name: string, body: unknown) => name === 'world' ? { ...body as World, habits: [] } : body, ROOM],
 ])('says that it cannot open the round when %s', async (_, change, roomId) => {
+  vi.setSystemTime(end - 60_000)
   serve(change)
   const { link, view } = sit(roomId)
   view(drawing('one'))
+  await everyTry()
   await vi.waitFor(() => expect(link.get().mismatch).toBe('sample'))
   expect(link.get().view).toBeNull()
   link.close()
@@ -91,17 +100,40 @@ it('keeps what the room says in order while the floors load, and drops it when t
   link.close()
 })
 
-it('asks again at the next view when the floors did not come', async () => {
+it('a short gap while the floors load does not cost the round', async () => {
+  vi.setSystemTime(end - 60_000)
+  let down = true
+  serve((_, body) => down ? null : body)
+  const { link, view } = sit()
+  view(drawing('one'))
+  await vi.waitFor(() => expect(asked).toHaveLength(3))
+  down = false
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(1))
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.waitFor(() => expect(phase(link)).toBe('one'))
+  expect(link.get().mismatch).toBeNull()
+  link.close()
+})
+
+it.each([true, false])('asks again at the next view when the floors did not come, after a new connection = %s', async again => {
+  vi.setSystemTime(end - 60_000)
   let down = true
   serve((_, body) => down ? null : body)
   const { link, heard, view } = sit()
+  heard.open()
+  heard.message({ type: 'welcome', role: 3, token: 't' } as Parameters<typeof heard.message>[0])
   view(drawing('one'))
+  await everyTry()
   await vi.waitFor(() => expect(link.get().mismatch).toBe('sample'))
   down = false
-  heard.lost('left')
-  heard.open()
-  view(drawing('one'))
-  await vi.waitFor(() => expect(phase(link)).toBe('one'))
+  if (again) {
+    heard.lost('left')
+    heard.open()
+    heard.message({ type: 'welcome', role: 3, token: 't' } as Parameters<typeof heard.message>[0])
+  }
+  view(drawing('two'))
+  await vi.waitFor(() => expect(phase(link)).toBe('two'))
+  expect(link.get()).toMatchObject({ at: 'open', role: 3, mismatch: null })
   link.close()
 })
 

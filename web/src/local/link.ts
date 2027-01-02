@@ -189,7 +189,8 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
   }
 
   const events: Heard = {
-    mismatch(season) { set({ ...JOINING, at: 'refused', mismatch: season }) },
+    // The seat stays. A map that failed once may come with the next view.
+    mismatch(season) { set({ ...JOINING, role: state.role, at: 'refused', mismatch: season }) },
     open() {
       throttled = false
       if (state.mismatch) set(JOINING)
@@ -302,7 +303,7 @@ export function connect({ roomId, seatCode, token, dial, ticket, remember = true
         const waiting = !!(reading || state.pendingCode || until || reveal || rewrite || sent)
         if (!waiting) clearTimeout(timer)
         set({ ...changes, view, advancedFrom, waiting, fault,
-          ...(greeting && { at: 'open' }), held: !!pending, ...(!pending && { editWords: undefined, editLock: undefined }) })
+          ...((greeting || state.mismatch) && { at: 'open', mismatch: null }), held: !!pending, ...(!pending && { editWords: undefined, editLock: undefined }) })
         if (words) send(words)
         if (greeting && pending) {
           const late = pending
