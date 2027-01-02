@@ -41,7 +41,8 @@ import { Shell } from '../ui/Shell.tsx'
 import { answerSource } from '../ui/source.ts'
 import { PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { GOALS, clock, dates, habitLine, mixedPatches, nice, readable, share } from '../ui/words.ts'
+import { habitLine } from '../ui/habitLine.ts'
+import { GOALS, clock, dates, mixedPatches, nice, readable, share } from '../ui/words.ts'
 import type { ScreenProps } from './Play.tsx'
 
 /** Opens a live room if a server answers. A practice room lives in this tab. */
