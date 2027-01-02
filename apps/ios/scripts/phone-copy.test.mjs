@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { URL } from 'node:url'
 
@@ -406,3 +406,12 @@ for (const [phone, screen] of [
     assert.ok(!page.includes('ticket?.notes.choices') && !page.includes('ticket?.choices'))
   })
 }
+
+// iOS answers these questions on a background thread. A closure written inside a main actor type stops the app there.
+test('iPhone takes every permission answer outside the main actor', () => {
+  const files = ['App', 'App/Screens'].flatMap(folder => readdirSync(new URL(`../${folder}/`, import.meta.url))
+    .filter(name => name.endsWith('.swift')).map(name => `../${folder}/${name}`))
+  const asks = files.flatMap(file => read(file).split(/^(?=.*\bfunc )/m).filter(part => /\.request(Authorization|Access|RecordPermission)[^\n]*\{/.test(part.replace(/if await [^\n]*/g, ''))))
+  assert.ok(asks.length > 0)
+  for (const part of asks) assert.match(part, /^\s*nonisolated /)
+})

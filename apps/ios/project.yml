@@ -18,8 +18,8 @@ configFiles:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.13"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "0.1.14"
+    CURRENT_PROJECT_VERSION: "14"
     TARGETED_DEVICE_FAMILY: "1,2"
     # The Rust core is built for Apple chips only.
     "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
