@@ -11,7 +11,8 @@ Asked: say what happened in plain words when the counts come back damaged, and s
 **Checked**
 - The two new browser tests for damaged counts failed first and showed the browser's error text. They pass on three screen sizes, and so does the changed test for the coach page.
 - Six times in four time zones, with the day before and after the change of date.
+- Greptile found that a page left open past the reset would ask for one more day. The time is now fixed when the limit is met, and the message ends with it.
 
 **Not checked:** the limit on the live site.
 
-Commits: 2373880264da
+Commits: 2373880264da, cb4b6b5a2a04
