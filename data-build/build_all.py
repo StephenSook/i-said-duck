@@ -194,6 +194,8 @@ def main() -> int:
     raw = load.tables()
     rows = {}
     casts, rounds, dropped = load.load(raw, rows=rows)
+    sample = is_sample(raw)
+    score_print = None if sample else fit.same_score(casts, rounds, out)  # before the first file is written
     throws = {} if "damage" in raw else None
     if throws is not None:
         casts = casts.with_row_index("cast")
@@ -262,7 +264,6 @@ def main() -> int:
             save("answers", tried)
             totals["answers"] = {"lines": len(tried), "habitsWithOne": len({a["habitId"] for a in tried})}
 
-    sample = is_sample(raw)
     picks = [
         pick
         for side, (cases, _, _) in by_side.items()
@@ -298,8 +299,7 @@ def main() -> int:
             "lastMatch": last_matches(
                 rounds, (c for cases, _, _ in by_side.values() for c in cases), load.known_starts(raw)
             ),
-            "scored": held_back(by_side["defence"][0])
-            | {"print": None if sample else fit.same_score(casts, rounds, out)},
+            "scored": held_back(by_side["defence"][0]) | {"print": score_print},
             "tried": looked,
             "abilities": abilities,
             "answeredByOthers": answered,

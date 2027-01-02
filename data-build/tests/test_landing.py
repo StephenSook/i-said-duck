@@ -13,7 +13,13 @@ import landing
 import load
 import made_up
 
-FLAT = dict.fromkeys(made_up.MAPS, np.rint)  # Every place is walked.
+
+def ground(walked):
+    return landing.Ground(walked, np.zeros((1, 2), int))
+
+
+OPEN = ground(lambda points: np.ones(len(points), bool))  # Every place is walked.
+FLAT = dict.fromkeys(made_up.MAPS, OPEN)
 
 
 def test_planted_distances_and_random_aims():
@@ -32,7 +38,12 @@ def test_planted_distances_and_random_aims():
     assert nano["to"] == "2031-03-15"
     assert nano["held"] >= 0.75 * nano["casts"]
     assert nano["ring"] <= 15
-    assert models["nanoswarm"].distance(np.arctan([-0.5, 0.5])) == pytest.approx([10, 22])
+    nanoswarms = hits.filter(pl.col("ability") == "nanoswarm")
+    _, angle = landing.aim(nanoswarms)
+    step = models["nanoswarm"].predict(nanoswarms, FLAT) - nanoswarms.select("x", "y").to_numpy()
+    length = np.linalg.norm(step, axis=1)
+    assert np.median(length[angle < 0]) == pytest.approx(10, abs=1)
+    assert np.median(length[angle > 0]) == pytest.approx(22, abs=1)
     angle = np.random.default_rng(1).uniform(-np.pi, np.pi, len(hits))
     random = hits.with_columns(aim_x=pl.Series(np.cos(angle)), aim_y=pl.Series(np.sin(angle)))
     failed, models = landing.check(random, casts, FLAT)
@@ -113,22 +124,52 @@ def test_ring_centre_counts_each_round_once():
     assert found[0]["count"]["rounds"] == 4
 
 
-def test_sparse_angle_bins_take_the_overall_median():
-    x = np.arange(60, dtype=float)
-    rows = pl.DataFrame(
+def throws(n, **columns):
+    random = np.random.default_rng(3)
+    angle = random.uniform(-np.pi, np.pi, n)
+    return pl.DataFrame(
         {
-            "x": x,
-            "y": x,
-            "vx": x * 2,
-            "vy": x,
-            "aim_x": 1.0,
-            "aim_y": 0.0,
-            "aim_z": x,
+            "ability": ["nanoswarm"] * n,
+            "map": ["yard"] * n,
+            "x": random.uniform(20, 60, n),
+            "y": random.uniform(20, 60, n),
+            "z": 0.0,
+            "aim_x": np.cos(angle),
+            "aim_y": np.sin(angle),
+            "aim_z": random.uniform(-0.5, 0.5, n),
         }
+        | columns
     )
-    model = landing.fit(rows)
-    assert len(model.cuts) == 11
-    assert np.all(model.lengths == np.median(x))
+
+
+FENCE = ground(lambda points: points[:, 0] <= 50)  # Nobody walked past x = 50.
+
+
+def test_the_model_sees_the_floor_ahead():
+    rows = throws(2, x=[45.0, 45.0], y=[30.0, 30.0], aim_x=[1.0, -1.0], aim_y=[0.0, 0.0])
+    walked = landing.ahead(rows, {"yard": FENCE})
+    assert walked[0].tolist() == [True] * 5 + [False] * (landing.REACH - 5)
+    assert walked[1].all()
+    assert landing.seen(rows, {"yard": FENCE})[:, 9].tolist() == [5, landing.REACH]
+
+
+def test_throws_that_stop_at_an_edge_and_drift_left_are_learned():
+    def planted(rows):
+        direction, _ = landing.aim(rows)
+        floor = landing.ahead(rows, {"yard": FENCE})
+        along = np.where(floor.all(axis=1), 20, np.minimum(20, floor.argmin(axis=1)))[:, None]
+        at = rows.select("x", "y").to_numpy() + direction * along + landing.turn(direction) * 3
+        return rows.with_columns(vx=at[:, 0], vy=at[:, 1])
+
+    def miss(floors):
+        model = landing.fit(rows[:1000], floors)
+        gap = model.predict(rows[1000:], floors) - rows[1000:].select("vx", "vy").to_numpy()
+        return np.linalg.norm(gap, axis=1).mean()
+
+    rows = planted(throws(1500))
+    with_edge, without = miss({"yard": FENCE}), miss({"yard": OPEN})
+    assert with_edge < 1
+    assert without > 2 * with_edge
 
 
 def test_off_floor_goes_to_the_nearest_walk():
@@ -140,7 +181,48 @@ def test_off_floor_goes_to_the_nearest_walk():
         }
     )
     cells = landing.settle(steps, made_up.BOX)(np.array([[-2, 3], [40, 8]]))
-    assert cells.tolist() == [[2, 3], [11, 3]]
+    assert cells.tolist() == [[1, 2], [10, 2]]
+
+
+def test_the_next_square_is_not_walked_because_it_rounds_the_same():
+    steps = pl.DataFrame({"player_id": ["a", "b", "c"], "x": [1.9] * 3, "y": [2.8] * 3})
+    yard = landing.settle(steps, made_up.BOX)
+    assert yard.walked(np.array([[1.9, 2.8], [2.1, 2.8]])).tolist() == [True, False]
+
+
+def test_an_ability_without_newer_hits_does_not_stop_the_build():
+    sample = made_up.read_season()
+    casts, _ = sample.loaded()
+    hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
+    ages = landing.by_age(casts)["series_id"]
+    older = hits.filter(pl.col("series_id").is_in(ages[: 4 * len(ages) // 5].to_list()))
+    nano = next(t for t in landing.check(older, casts, FLAT)[0] if t["ability"] == "nanoswarm")
+    assert (nano["casts"], nano["held"], nano["reason"]) == (0, 0, "few")
+
+
+def test_what_the_place_tells_does_not_count_as_aim():
+    rows = throws(1500, aim_x=1.0, aim_y=0.0, aim_z=0.0)
+    rows = rows.with_columns(vx=pl.col("x") * 2, vy=pl.col("y"))
+    model = landing.fit(rows, {"yard": OPEN})
+    real, mixed = (landing.errors(model, rows, {"yard": OPEN}, shuffle=s) for s in (False, True))
+    assert np.array_equal(real, mixed)
+
+
+def test_newer_walks_do_not_shape_the_floor():
+    sample = made_up.read_season()
+    casts, _ = sample.loaded()
+    ages = landing.by_age(casts)["series_id"]
+    box = {made_up.MAPS[0]: made_up.BOX}
+
+    def floor(series, x):
+        ids = ["a", "b", "c"]
+        steps = {"series_id": series, "map": made_up.MAPS[0], "player_id": ids, "x": x, "y": 5.5}
+        return pl.DataFrame(steps)
+
+    walks = pl.concat([floor(ages[0], 3.5), floor(ages[-1], 30.5)]).lazy()
+    yard = landing.early_floors(casts, box, walks)[made_up.MAPS[0]]
+    assert yard.walked(np.array([[3.5, 5.5], [30.5, 5.5]])).tolist() == [True, False]
+    assert not landing.early_floors(casts, box, walks.filter(pl.col("x") > 9))
 
 
 def test_nearby_ring_needs_three_rounds_in_two_matches():
@@ -181,8 +263,13 @@ def test_the_ring_is_checked_where_the_page_draws_it():
     casts, _ = sample.loaded()
     hits = landing.link(casts, sample.tables()["damage"], dict.fromkeys(made_up.MAPS, made_up.BOX))
     assert landing.check(hits, casts, FLAT)[1]
+
     # Moving every estimate 40 m breaks the same aim, so the check must see the move.
-    moved = dict.fromkeys(made_up.MAPS, lambda p: np.rint(p) + 40)
+    class Moved(landing.Ground):
+        def __call__(self, points):
+            return super().__call__(points) + 40
+
+    moved = dict.fromkeys(made_up.MAPS, Moved(OPEN.walked, OPEN.places))
     tests, models = landing.check(hits, casts, moved)
     assert not models
     assert not any(t["passed"] for t in tests)
@@ -192,5 +279,30 @@ def test_the_ring_is_checked_where_the_page_draws_it():
     assert (drawn["x"] - flat["x"]).unique().to_list() == [40]
     # A map without a walked floor has no ring, and its throws are not counted.
     some = {k: v for k, v in FLAT.items() if k != hits.sort("occurred_at")["map"][-1]}
-    fewer = landing.check(hits, casts, some)[0]
-    assert sum(t["casts"] for t in fewer) < sum(t["casts"] for t in landing.check(hits, casts, FLAT)[0])
+    fewer, every = (landing.check(hits, casts, floors)[0] for floors in (some, FLAT))
+    assert sum(t["casts"] for t in fewer) < sum(t["casts"] for t in every)
+    # It does not move the split, so no walk can push another map out.
+    assert {(t["from"], t["to"]) for t in fewer} == {(t["from"], t["to"]) for t in every}
+
+
+def test_a_drawn_wall_is_not_floor_because_it_rounds_open():
+    yard = landing.settle(None, made_up.BOX, {"walls": made_up.read_maps()["courtyard"]["walls"]})
+    assert yard.walked(np.array([[14.75, 6], [13.75, 6], [-0.25, 30]])).tolist() == [True, False, False]
+
+
+def test_a_centre_never_rounds_into_a_wall():
+    yard = landing.settle(None, made_up.BOX, {"walls": made_up.read_maps()["courtyard"]["walls"]})
+    open_points = np.array([[41.75, 6], [54.51, 39.1]])
+    assert yard.walked(open_points).all()
+    assert not yard.walked(np.rint(open_points)).any()
+    spots = np.random.default_rng(3).uniform(-5, 70, (3000, 2))
+    for points in (open_points, spots):
+        assert yard.walked(yard(points)).all()
+
+
+def test_the_last_digits_of_an_aim_do_not_change_the_estimate():
+    rows = throws(1500)
+    rows = rows.with_columns(vx=pl.col("x") + 9 * pl.col("aim_x"), vy=pl.col("y") + 9 * pl.col("aim_y"))
+    near = rows.with_columns(pl.col("aim_x", "aim_y", "aim_z") * (1 + 1e-13))
+    one, two = (landing.fit(r, {"yard": FENCE}).predict(r, {"yard": FENCE}) for r in (rows, near))
+    assert np.array_equal(one, two)

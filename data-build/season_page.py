@@ -223,12 +223,17 @@ def season_tests(kept, tried, sample, dates, scored=None):
             "team": sum(p["team"] for p in proof),
             "match": sum(checks[h["id"]]["moreThanChance"] for h in kept),
         }
+    need(
+        sample or scored or not tried.get("scored", {}).get("print"),
+        "The count used a score that is gone. Put model/score.json back, or count again.",
+    )
+    need(
+        not scored or tried["scored"].get("print") == scored["print"],
+        "Count again. This score is not the one the count checked.",
+    )
     if dates and scored:
         # The score covers every tested defence case, so its dates are theirs, not the listed teams'.
         cases = tried["scored"]
-        need(
-            cases.get("print") == scored["print"], "Count again. This score is not the one the count checked."
-        )
         held = {
             part: {m: round(scored[part][m]["inside its 90% range"] * scored[part]["cases"]) for m in METHODS}
             for part in ("all", "habits")
@@ -633,9 +638,12 @@ def prepare(folder, drawn, rules, data, sample, after_tables=None):
     if rules["dates"] and "lastMatch" in data["tried"]:
         season["lastMatch"] = last_matches(kept, data["tried"]["lastMatch"], rules["events"])
     path = folder / "model" / "score.json"
-    scored = read(path, "model/score.json") if path.exists() and not sample else None
-    if scored:
-        scored["print"] = sha256(path.read_bytes()).hexdigest()
+    saved = path.read_bytes() if path.exists() and not sample else None
+    scored = (
+        json.loads(saved, object_pairs_hook=unique) | {"print": sha256(saved).hexdigest()}
+        if saved is not None
+        else None
+    )
     season["tests"] = season_tests(kept, data["tried"], sample, rules["dates"], scored)
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
