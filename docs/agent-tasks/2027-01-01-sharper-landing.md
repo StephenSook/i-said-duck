@@ -44,4 +44,11 @@ Codex read the fixes too and found four smaller faults. Three are fixed, each wi
 - An empty score file was taken for no score.
 - Left as it is: a person who swaps the score file during a count and puts it back can still mix two results. Nobody but the builder can do that.
 
-Commits: 693aec5bc2d8, a61130be7e36, ab074899f807, a21008db6e75, 44ffba7e25e2
+GitHub and two review bots found two more faults in the pull request.
+
+- A Linux computer made a slightly different sample from the same code. The last digits of an angle differ between computers, and the sample is full of ties. Now the numbers are rounded to a millionth of a metre before and after the model. A Linux container (x86_64) and the Mac make the same bytes.
+- A ring centre could round into a wall. Now the whole-metre centre itself is checked.
+
+Each has a test that fails on the code before it.
+
+Commits: 693aec5bc2d8, a61130be7e36, ab074899f807, a21008db6e75, 44ffba7e25e2, 2f2aa42ec178
