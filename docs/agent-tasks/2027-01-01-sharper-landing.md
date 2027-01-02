@@ -18,11 +18,23 @@ The old estimate used twelve aim groups and knew nothing about the map. A throw 
 ## Checks
 
 - New tests with made-up throws: the model sees the floor ahead, learns an edge and a drift to the left, and loses when the edge is hidden from it.
-- The sample was made again with `uv run --quiet python made_up_page.py`. Its Nanoswarm ring is 8 metres and held 190 of 241 newer throws on Mar 14 to Mar 15, 2031. Before, it was 7 metres and held 188.
+- The sample was made again with `uv run --quiet python made_up_page.py`. Its Nanoswarm ring is 7 metres and held 211 of 241 newer throws on Mar 14 to Mar 15, 2031. Before, it was 7 metres and held 188.
+- All Python tests passed, in four parts.
 
 ## Not checked
 
 - A ring is checked only with throws that hurt somebody.
 - Time in the round was not tried as something the model can see.
 
-Commits: 693aec5bc2d8, a61130be7e36
+## After the first try
+
+Codex read the two commits and found six faults. Each fix has a test, or is one line.
+
+- An ability with no newer hits stopped the build.
+- The shuffled check swapped whole steps, so what the place tells could look like aim. Now only the aims change hands.
+- Newer walks shaped the floor the model learns from. Now only the oldest three fifths of the matches do. A map they never played has no ring.
+- A square next to a walked one could count as walked.
+- A missing score was accepted when dates are hidden.
+- The score file was read twice. Now it is read once.
+
+Commits: 693aec5bc2d8, a61130be7e36, ab074899f807, a21008db6e75
