@@ -75,8 +75,13 @@ function withFloors(roomId: string, listener: Heard, hangUp: () => void) {
     }
     if (!borrow) return heard.message(msg)
     waiting = [msg]
-    // If they did not come, the page goes on with what it has, and the next view asks again.
-    void borrowFloors('room', roomId).then(() => {
+    // A short gap in the line must not cost the round. If they still did not come, the page goes on with what it has, and the next view asks again.
+    void borrowFloors('room', roomId).then(async () => {
+      for (const ms of [1000, 3000]) {
+        if (closed || !needsFloors('room', roomId, scenes, msg.view.phase === 'finished')) break
+        await new Promise(done => setTimeout(done, ms))
+        if (!closed) await borrowFloors('room', roomId)
+      }
       if (!active()) return
       const held = waiting ?? []
       waiting = null

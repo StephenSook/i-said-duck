@@ -101,11 +101,15 @@ test('a coach switches rounds until the first seat joins, then plays the match r
       await expect(page.locator('.door-taken')).toHaveCount(players.length)
       await expect(made.or(real)).toHaveCount(0)
     }
+    // The line of one phone breaks while its map loads. The phone asks again by itself.
+    let cut = 0
+    await players[0]!.route('**/solo/room-*/maps.json', route => { cut++; return route.abort() }, { times: 1 })
     await sayIt(page, words)
     for (const phone of players) {
       await pick(phone, 'Sky door')
       await enter(lock(phone))
     }
+    expect(cut).toBe(1)
     await press(page, 'Show all five')
     await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
     await press(page, /Write the last line|Finish with these words/)
