@@ -61,6 +61,13 @@ export function drawingFault(draft: Draft, { scene, roundEndsAt }: Pick<Round, '
 /** Each player may guess about the next seat round the table, as in solo. So it is never their own. */
 export const guessAbout = (seat: Seat) => ((seat % SEATS.length) + 1) as Seat
 
+/** Can this change be made again and again? Everything else happens once for a round or a seat, so it has an end of its own. */
+export function again({ habit, now }: RoomState, role: Role, { type }: ClientMsg): boolean {
+  if (type === 'pick') return habit !== null
+  if (type === 'reason') return now.reasons.some((r) => r.seat === role)
+  return type === 'coach-reading' || type === 'new-code'
+}
+
 const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'new-code', 'seal', 'reveal', 'next', 'finish', 'coach-reading'])
 const PLAYER_ONLY = new Set<ClientMsg['type']>(['lock', 'reason', 'guess', 'skip-guess'])
 
@@ -116,6 +123,8 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word before the reveal next time.')
       if (!now.answers.some((a) => a.seat === seat)) return refuse('role', 'Lock your arrow first.', 'Then tap a word.')
       if (!offers(now.wording, msg.reason.word)) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
+      const had = now.reasons.find((r) => r.seat === seat)?.reason
+      if (had && had.word === msg.reason.word && had.basis === msg.reason.basis && had.feel === msg.reason.feel) return { state } // nothing to write
       return update({ reasons: [...now.reasons.filter((r) => r.seat !== seat), { seat, reason: msg.reason }].sort((a, b) => a.seat - b.seat) })
     }
     case 'guess': case 'skip-guess': {

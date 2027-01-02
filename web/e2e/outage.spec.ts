@@ -83,6 +83,18 @@ for (const how of ['refuses', 'never answers'] as const) test(`with all our serv
   expect(asked).toEqual(Array(4).fill('/solo/now'))
 })
 
+// Past 100,000 requests in a day, Cloudflare answers for every address that runs our code, and still sends the plain files.
+test('when the day\'s requests are used up, a judge still finishes alone and in a practice room', async ({ browser }) => {
+  let turnedAway = 0
+  await walk(browser, noDatabase!, async (context) => {
+    await context.route(/\/(api|solo)\//, (route) => { turnedAway++; return route.fulfill({ status: 429, contentType: 'text/plain', body: 'error code: 1027' }) })
+  }, async (fresh) => {
+    await alone(fresh)
+    await practice(await fresh())
+  })
+  expect(turnedAway).toBeGreaterThan(0)
+})
+
 test('with the room server off, a judge finishes alone and in a practice room, also when it stops while a live room is open', async ({ browser }) => {
   let off = false
   let blocked = 0

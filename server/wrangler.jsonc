@@ -13,10 +13,10 @@
     // Our code runs only for the rooms and for match files. Pages, scripts, fonts and pictures are plain files and keep working if it is down.
     "run_worker_first": ["/api/*", "/solo/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "COUNTER", "class_name": "Counter" }] },
   // Saved sessions. This id is not a key: it opens nothing without our Cloudflare sign-in.
   "d1_databases": [{ "binding": "DB", "database_name": "i-said-duck", "database_id": "5f9110a1-3469-4f5c-9fc2-d1594e2bbf44", "migrations_dir": "migrations" }],
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Counter"] }],
   // The deploy script sets the real id.
   "vars": { "BUILD_ID": "local" }
 }
