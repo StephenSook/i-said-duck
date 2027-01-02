@@ -102,7 +102,7 @@ it('keeps the last view on all three routes when a live room closes', () => {
     <BigScreen {...props} view={viewFor('screen', locked.room)} />
     <PlayScreen {...props} view={viewFor(1, sealed.room)} seat={1} />
   </MemoryRouter>)
-  expect.soft(waiting.match(/Getting the five answers|Show it with|Lock my arrow|Stay here/g)).toBeNull()
+  expect.soft(waiting.match(/Getting the answers|Show it with|Lock my arrow|Stay here/g)).toBeNull()
   expect.soft(waiting.split(wording)).toHaveLength(4)
   for (const [role, path, Page] of [[1, '/play', Play], ['screen', '/screen', Screen], ['coach', '/coach', Coach]] as const) {
     let wire!: Heard
@@ -135,7 +135,7 @@ it('keeps the last view on all three routes when a live room closes', () => {
     } else {
       expect(html).toContain('href="' + path + '"')
       expect(html).toContain('target="_blank"')
-      expect.soft(html.match(/Getting the five answers|Waiting for the others/g)).toBeNull()
+      expect.soft(html.match(/Getting the answers|Waiting for the others/g)).toBeNull()
     }
     link.close()
   }
@@ -280,7 +280,7 @@ it('keeps the words and hides answers and counts from the shared screen while wa
     const html = renderToStaticMarkup(<BigScreen view={viewFor('screen', drawing)} slot={room.id} />)
     expect(html).toContain(wording)
     expect(html).not.toMatch(/data-arrow|of 5 locked/)
-    expect(html).toContain('Getting the five answers')
+    expect(html).toContain('Getting the answers')
   }
   const own = viewFor(1, drawing)
   if (own.phase !== 'drawing' || !own.mine) throw Error('Expected a locked arrow')

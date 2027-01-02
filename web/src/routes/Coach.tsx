@@ -409,7 +409,7 @@ function CoachWaiting({ room, view, busy, small, onShow, children }: { room: str
     <Poster coach="listens" title={<Title lines={[`${locked} of 5`, 'locked']} size={small ? 'lg' : 'xl'} live />}>
       <div className="grid gap-4">
         <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
-        {!small && <p className="m-0 font-black" role="status">{!locked && !left ? 'No answers yet.' : 'Getting the five answers'}</p>}
+        {!small && <p className="m-0 font-black" role="status">{!locked && !left ? 'No answers yet.' : 'Getting the answers'}</p>}
         {!small && <p className="m-0">{locked > 0 && `${said} of ${locked} said why. `}{all && said < 5 && 'Nobody can add a reason after the arrows open. '}{!all && left > 0 && 'You can show it when all five lock, or after 30 seconds.'}</p>}
         <div className="sealed"><Lock /><p className="m-0">
           Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.{code && <> <b className="inline-block">Code {code}</b></>}
