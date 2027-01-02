@@ -50,7 +50,7 @@ struct LiveRoom: View {
                 } footer: {
                     if player.canRejoin { Button("Join again") { line.handle(.rejoin) }.buttonStyle(.main) }
                 }
-            } else if line.maps.state == .loading {
+            } else if line.maps.waitingForMap(player) {
                 Page(tone: Look.sun) {
                     ProgressView("Getting the map.").frame(maxWidth: .infinity)
                 } footer: { EmptyView() }
@@ -93,7 +93,7 @@ struct LiveRoom: View {
 
     // Keep the drawing's identity until the round changes or the server confirms the lock.
     @ViewBuilder private var screen: some View {
-        switch (player.view, player.seat) {
+        switch (player.visibleView, player.seat) {
         case (.waiting, let seat?), (.lobby, let seat?):
             Page(tone: Look.sun, waitingForRoom: true) {
                 Head(seat: seat)

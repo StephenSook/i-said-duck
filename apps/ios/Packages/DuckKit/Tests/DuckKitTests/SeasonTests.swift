@@ -474,6 +474,115 @@ extension SeasonTests {
 }
 
 extension SeasonTests {
+    @Test(arguments: [true, false, nil] as [Bool?])
+    func reopenedCard(_ match: Bool?) throws {
+        let content = try madeUp()
+        let invite = try invite()
+        let saved = SavedPlay(store: NoWrites())
+        var player = LiveSeat(code: invite.code)
+        let maps = LiveMaps(content: content, invite: invite, http: Site())
+        _ = player.step(.start, at: 0, wall: .distantPast)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1, wall: .distantPast)
+        if let match {
+            let round = match ? flipped(madeUpRound) : madeUpRound
+            _ = player.step(.message(.view(try view(drawing(round)))), at: 2, wall: .distantPast)
+            _ = maps.sync(&player, saved: saved)
+        }
+        var keys = try SeatKeys(nil)
+        keys.set(invite.code, token: "made-up", packed: maps.packedSeat, seat: player.seat, match: player.matchSource)
+        maps.end()
+        let back = try SeatKeys(JSONEncoder().encode(keys.rows))
+        let row = try #require(back.row(invite.code))
+        #expect(row.count == (match == nil ? 3 : 4))
+        player = saved.resume(invite, token: row[1], match: back.matchSource(invite.code))
+        let fresh = LiveMaps(content: content, invite: invite, http: Site())
+        _ = player.step(.start, at: 0, wall: .distantPast)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1, wall: .distantPast)
+        _ = player.step(.message(.view(try finished())), at: 2, wall: .distantPast)
+        _ = fresh.sync(&player, saved: saved)
+        #expect(player.status == .finished)
+        #expect(fresh.madeUp == match.map { !$0 })
+        _ = player.step(.tick, at: 3, wall: LiveSeat.matchEnd)
+        #expect((player.view == nil) == (match != false))
+    }
+
+    @Test(arguments: [false, true])
+    func rejoinWaitsForTheSameFloor(_ guessing: Bool) async throws {
+        let site = Site()
+        await site.flip()
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
+        let saved = SavedPlay(store: NoWrites())
+        var player = LiveSeat(code: "made-up")
+        let raw = flipped(madeUpRound)
+        let guess = #"{"type":"view","view":{"phase":"guessing","round":\#(raw),"aboutSeat":2,"myGuess":null}}"#
+        let page = try view(guessing ? guess : drawing(raw))
+        let welcome = LiveSeat.Event.message(.welcome(.one, "made-up"))
+        for event in [LiveSeat.Event.start, welcome, .message(.view(page))] {
+            _ = player.step(event, at: 0, wall: .distantPast)
+        }
+        _ = maps.sync(&player, saved: saved)
+        await maps.task?.value
+        #expect(maps.current?.world.name == "Orchard")
+        _ = player.step(.unreadable, at: 1, wall: .distantPast)
+        _ = player.step(.unreadable, at: 2, wall: .distantPast)
+        try #require(player.canRejoin)
+        maps.end()
+        _ = player.step(.rejoin, at: 3, wall: .distantPast)
+        _ = player.step(welcome, at: 4, wall: .distantPast)
+        #expect(maps.waitingForMap(player))
+        _ = player.step(.message(.view(page)), at: 5, wall: .distantPast)
+        _ = maps.sync(&player, saved: saved)
+        #expect(maps.waitingForMap(player))
+        await maps.task?.value
+        #expect(!maps.waitingForMap(player))
+        #expect(maps.current?.world.name == "Orchard")
+    }
+
+    @Test(arguments: ["personal", "duplicate", "failed"])
+    func finishBeforeFloor(_ result: String) async throws {
+        let saved = SavedPlay(store: NoWrites())
+        let site = Site()
+        await site.flip()
+        if result == "failed" { await site.set("now", "") }
+        guard case .finished(let line, let card, _) = try finished() else { Issue.record("Missing finish"); return }
+        let finish = ServerMsg.View.finished(line, card, result == "duplicate" ? line : nil)
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site, timeout: patient)
+        let raw = flipped(madeUpRound)
+            .replacing(#""reasons":[]"#, with: #""reasons":[{"seat":1,"reason":{"word":"Go","basis":"chose-it","feel":"guessing"}}]"#)
+            .replacing(#""goals":[]"#, with: #""goals":[{"how":"clear-with-ability","who":"any"}]"#)
+            .replacing(#""goalsMet":[]"#, with: #""goalsMet":[false]"#)
+        let reveal = try view(#"{"type":"view","view":{"phase":"revealed","now":\#(raw),"before":null,"control":null}}"#)
+        var cards = [[String?]]()
+        for slow in [false, true] {
+            var player = LiveSeat(code: "made-up")
+            _ = player.step(.start, at: 0, wall: .distantPast)
+            _ = player.step(.message(.welcome(.one, "made-up")), at: 1, wall: .distantPast)
+            _ = player.step(.message(.view(reveal)), at: 2, wall: .distantPast)
+            _ = maps.sync(&player, saved: saved)
+            let load = try #require(maps.task)
+            if !slow { await load.value }
+            _ = player.step(.message(.view(finish)), at: 3, wall: .distantPast)
+            _ = maps.sync(&player, saved: saved) {
+                _ = maps.sync(&player, saved: saved)
+            }
+            if slow {
+                guard case .finished("Watch here.", _, nil) = player.visibleView else { Issue.record("Missing team line"); return }
+                #expect(!maps.waitingForMap(player))
+                await load.value
+            }
+            guard case .finished(let team, let card, let mine) = player.view else { Issue.record("Missing card"); return }
+            if result == "personal" { #expect(mine?.contains("Apple tree") == true) }
+            else { #expect(mine == nil) }
+            #expect((card.feelLine != nil) == (result != "failed"))
+            #expect((card.doneMeans != nil) == (result != "failed"))
+            cards.append([team, mine, card.feelLine, card.doneMeans])
+            #expect(player.finishedRound == nil)
+            #expect(maps.current == nil)
+            #expect(maps.state == .ready)
+        }
+        #expect(cards.first == cards.last)
+    }
+
     @Test(arguments: ["packed", "site", "unknown"])
     func firstViewIsFinish(_ last: String) throws {
         let files = MemoryStore()

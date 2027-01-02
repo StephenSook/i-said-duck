@@ -94,22 +94,28 @@ public struct SeatKeys: CustomStringConvertible {
         // Old entries have no seat number. Keep them until their own invite is used or refused.
         let old = rows.filter { $0.count == 2 }.count
         guard !rows.isEmpty, old <= 5, rows.count - old <= 5, rows.allSatisfy({ row in
-            (2...3).contains(row.count) && row.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            (2...4).contains(row.count) && (row.count < 4 || Bool(row[3]) != nil)
+                && row.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         }) else { throw CocoaError(.fileReadCorruptFile) }
     }
 
     public func row(_ code: String) -> [String]? { rows.first { $0.first == code } }
     public mutating func remove(_ code: String) { rows.removeAll { $0.first == code } }
 
-    public mutating func set(_ code: String, token: String, packed: Seat?, seat: Seat? = nil) {
+    public func matchSource(_ code: String) -> Bool? {
+        row(code)?.dropFirst(3).first.flatMap { Bool($0) }
+    }
+
+    public mutating func set(_ code: String, token: String, packed: Seat?, seat: Seat? = nil, match: Bool? = nil) {
         remove(code)
         var row = [code, token]
         if let seat = seat ?? packed {
             let number = String(seat.rawValue)
             // Only a plain number lets the app restore a map packed on the phone.
             let marker = "seat-" + number
-            rows.removeAll { $0.count == 3 && ($0[2] == number || $0[2] == marker) }
+            rows.removeAll { $0.count >= 3 && ($0[2] == number || $0[2] == marker) }
             row.append(packed == seat ? number : marker)
+            if let match { row.append(String(match)) }
         }
         rows.append(row)
     }

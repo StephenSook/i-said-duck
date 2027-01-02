@@ -12,7 +12,8 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     }
 
     // A finish has no scene. Keep its source even after the last map goes away.
-    public private(set) var hasMatch = false
+    public private(set) var matchSource: Bool?
+    public var hasMatch: Bool { matchSource ?? (status == .finished) }
     public private(set) var matchEnded = false
 
     public enum Status: Sendable { case paused, joining, retrying, online, stopped, finished }
@@ -36,7 +37,7 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     public private(set) var pendingCode: Seat?
     public private(set) var coachHabits: [CoachPage.Choice]?
     public private(set) var coaching = false
-    private var finishedRound: LiveShown?
+    private(set) var finishedRound: LiveShown?
     public struct Guess: Sendable, Equatable {
         let round: String
         public let about: Seat
@@ -105,16 +106,17 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     private var lockSends = 0
     private static let lockFailed = Refusal(field: "lock", why: "Your arrow did not lock.", fix: "Tap Lock again.")
 
-    public init(code: String, token: String? = nil) {
+    public init(code: String, token: String? = nil, match: Bool? = nil) {
         self.code = code
         self.token = token
+        matchSource = match
     }
 
     public init(coachToken: String, hasMatch: Bool = false, packedMaps: Set<String> = []) {
         self.init(code: "", token: coachToken)
         coaching = true
         self.packedMaps = packedMaps
-        self.hasMatch = hasMatch
+        matchSource = hasMatch
     }
 
     public func event(_ text: String) -> Event? {
@@ -148,12 +150,15 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
         }
     }
 
-    public func display(in content: some PlayingMap) -> ServerMsg.View? {
+    // Keep the original reply until the map arrives. A repeated team line differs from a missing line.
+    public var visibleView: ServerMsg.View? { finishedRound == nil ? view : display(in: nil) }
+
+    public func display(in content: (any PlayingMap)?) -> ServerMsg.View? {
         guard case .finished(let line, var card, let mine) = view else { return view }
         let plan = card.plan
         var team = line
         var personal = plan.newPlan ? nil : mine
-        if let shown = finishedRound {
+        if let shown = finishedRound, let content {
             let facts = shown.reveal(in: content)
             card.feelLine = facts.feelLine
             card.doneMeans = facts.doneMeans(in: content.world, habitID: shown.habit?.id ?? shown.round.notes.habitId, plan: plan)
@@ -172,20 +177,15 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
     }
 
     mutating func finishDisplay(on floor: LiveMap?) {
-        if let floor { view = display(in: floor) }
-        // An app that was opened again has the last line and no round. A plan for everyone has no line for one seat.
-        else if case .finished(let line, let card, let mine) = view, card.plan.newPlan || mine == line {
-            view = .finished(line, card, nil)
-        }
+        view = display(in: floor)
         finishedRound = nil
     }
 
     public mutating func step(_ event: Event, at now: Double, wall: Date = .now) -> [Effect] {
         if matchEnded { return [] }
-        if case .message(.view(let page)) = event, welcomed, page.includesMatch { hasMatch = true }
         if case .coachView(let page, _, let choices) = event, coaching, welcomed,
            page.includesMatch(packed: packedMaps) || choices?.contains(where: { !packedMaps.contains($0.map) }) == true {
-            hasMatch = true
+            matchSource = true
         }
         if !Self.mayShow(madeUp: !hasMatch, at: wall) { return endMatch() }
         defer {
@@ -315,6 +315,9 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
                 guard welcomed else { return [] }
                 if case .drawing(let round, let mine?, _) = next,
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
+                if let match = next.includesMatch, matchSource != true { matchSource = match }
+                if case .finished = next, matchSource != false, wall >= Self.matchEnd { return endMatch() }
+                if hasMatch && wall >= Self.matchEnd { return endMatch() }
                 prepareView(next, at: now)
                 coachPage = nil
                 coachSeats = nil
@@ -465,12 +468,12 @@ public struct LiveSeat: Sendable, CustomStringConvertible {
 }
 
 private extension ServerMsg.View {
-    var includesMatch: Bool {
+    var includesMatch: Bool? {
         switch self {
         case .drawing(let live, _, _), .guessing(let live, _, _): !live.round.scene.madeUp
         case .revealed(let now, let before, let control):
             [now, before, control].contains { $0?.round.scene.madeUp == false }
-        case .lobby, .waiting, .finished: false
+        case .lobby, .waiting, .finished: nil
         }
     }
 

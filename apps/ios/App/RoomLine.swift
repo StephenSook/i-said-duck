@@ -8,14 +8,18 @@ private struct SeatKey {
     let invite: Invite
     var item: Locked { Locked(name: invite.socket.absoluteString) }
 
-    func load() throws -> (token: String, packedSeat: Seat?)? {
-        guard let pair = try SeatKeys(item.readData()).row(invite.code) else { return nil }
-        return (pair[1], pair.dropFirst(2).first.flatMap { Int($0) }.flatMap(Seat.init(rawValue:)))
+    typealias Receipt = (token: String, packedSeat: Seat?, match: Bool?)
+
+    func load() throws -> Receipt? {
+        let keys = try SeatKeys(item.readData())
+        guard let row = keys.row(invite.code) else { return nil }
+        let packed = row.dropFirst(2).first.flatMap { Int($0) }.flatMap(Seat.init(rawValue:))
+        return (row[1], packed, keys.matchSource(invite.code))
     }
 
-    func save(_ token: String, packedSeat: Seat?, seat: Seat?) -> Bool {
+    func save(_ token: String, packedSeat: Seat?, seat: Seat?, match: Bool?) -> Bool {
         guard var keys = try? SeatKeys(item.readData()) else { return false }
-        keys.set(invite.code, token: token, packed: packedSeat, seat: seat)
+        keys.set(invite.code, token: token, packed: packedSeat, seat: seat, match: match)
         return item.write(keys.rows)
     }
 
@@ -51,7 +55,7 @@ enum LastRoom {
     }
 
     // Rename only malformed entries. A temporary Keychain error leaves the seat alone.
-    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> (token: String, packedSeat: Seat?)? {
+    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> SeatKey.Receipt? {
         do { return try key.load() }
         catch CocoaError.fileReadCorruptFile {
             warn(saved)
@@ -194,7 +198,7 @@ private struct Locked {
         do {
             let restored = try LastRoom.token(for: key, link: link, saved: saved)
             maps = LiveMaps(content: content, invite: invite, packedSeat: restored?.packedSeat)
-            player = saved.resume(invite, token: restored?.token)
+            player = saved.resume(invite, token: restored?.token, match: restored?.match)
         } catch {
             maps = LiveMaps(content: content, invite: invite)
             saved.tell(LastRoom.readFailed)
@@ -271,19 +275,22 @@ private struct Locked {
     }
 
     private var seatToken: String?
+    private var savedMatch: Bool?
 
     private func saveSeat(_ token: String) {
         let seat = player.seat
+        savedMatch = player.matchSource
         LastRoom.writes.save(invite.socket, seat: invite.code, number: seat, saved: saved) {
-            [key, link, packedSeat = maps.packedSeat] latest in
-            key.save(token, packedSeat: packedSeat, seat: seat) && (!latest || LastRoom.save(link))
+            [key, link, packedSeat = maps.packedSeat, savedMatch] latest in
+            key.save(token, packedSeat: packedSeat, seat: seat, match: savedMatch) && (!latest || LastRoom.save(link))
         }
     }
 
     private func sync() {
         let previous = maps.packedSeat
-        if let line = maps.sync(&player, saved: saved) { LastCardFile.save(line) }
-        if !left, previous != maps.packedSeat, let seatToken { saveSeat(seatToken) }
+        let line = maps.sync(&player, saved: saved) { [weak self] in self?.sync() }
+        if let line { LastCardFile.save(line) }
+        if !left, previous != maps.packedSeat || savedMatch != player.matchSource, let seatToken { saveSeat(seatToken) }
     }
 
     func handle(_ event: LiveSeat.Event) {
