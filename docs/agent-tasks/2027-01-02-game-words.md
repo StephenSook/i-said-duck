@@ -19,10 +19,11 @@ Stephen asked for the microphone to be tried on his iPhone. A Mac stood beside i
 
 - A new test fails on the old code and passes on the new code. It also keeps the two lists equal.
 - The unit tests, the Swift tests and the Android tests pass.
+- The same two voice tests on the same iPhone with 0.1.15, one run each. At 80% it wrote "Somebody before we go in somebody clear the turret before we go in", so the game word is right now. At 45% it wrote words where the old version wrote none, but they were the wrong words.
 
 ## Not checked
 
-- Whether the new build writes the sentence better. That needs the same test on the same iPhone.
+- A real coach's voice. Both tests used a computer voice.
 - The list on a real Android phone. Nobody has allowed the microphone there yet.
 
-Commits: 8399d287e960
+Commits: 8399d287e960, ab0264f1289c
