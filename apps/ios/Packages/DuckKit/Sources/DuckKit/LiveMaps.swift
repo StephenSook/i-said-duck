@@ -49,7 +49,8 @@ private struct MapKey: Hashable, Sendable {
 @Observable @MainActor public final class LiveMaps {
     public enum State { case ready, loading, failed }
     public private(set) var state = State.ready
-    public private(set) var madeUp = true
+    /// Nothing until the room has shown a round. A page must not call a round made up before it knows.
+    public private(set) var madeUp: Bool?
     public private(set) var packedSeat: Seat?
     private let content: Content
     private let invite: Invite

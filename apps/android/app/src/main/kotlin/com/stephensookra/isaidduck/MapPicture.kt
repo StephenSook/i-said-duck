@@ -193,7 +193,9 @@ private class Board(
             val at = place.at.px()
             val box = Rect(at - Offset(words.size.width / 2f, words.size.height / 2f), Size(words.size.width.toFloat(), words.size.height.toFloat()))
             val inside = box.left >= 2 * dp && box.top >= 0 && box.right <= size.width - 2 * dp && box.bottom <= size.height
-            if (!inside || taken.any { it.overlaps(box) }) null else Label(words, box).also { taken += box }
+            if (!inside || taken.any { it.overlaps(box) }) null else Label(words, box).also {
+                taken += box.copy(left = box.left - 4 * dp, right = box.right + 4 * dp) // Two names never touch.
+            }
         }
     }
 

@@ -142,9 +142,12 @@ private func view(_ text: String) throws -> ServerMsg.View {
         let content = try madeUp()
         #expect(!content.examples.contains { $0.world.name == "Orchard" })
         let maps = LiveMaps(content: content, invite: try invite(), http: site, timeout: patient)
+        maps.show(.waiting)
+        #expect(maps.madeUp == nil, "no round has been shown yet")
         let raw = flag ? madeUpRound : flipped(madeUpRound)
         let input = try view(drawing(raw))
         maps.show(input)
+        #expect(maps.madeUp == flag)
         #expect(maps.state == .loading)
         await maps.task?.value
         let floor = try #require(maps.current)
