@@ -40,9 +40,7 @@ import SwiftUI
         session = id
         failed = false
         draft = SpeechDraft(field.wrappedValue)
-        let authorized = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
-        }
+        let authorized = await Self.speechAllowed()
         guard session == id else { return }
         let permitted = authorized ? await AVAudioApplication.requestRecordPermission() : false
         guard session == id else { return }
@@ -81,6 +79,13 @@ import SwiftUI
             failed = true
             if engine == nil { try? audio.setActive(false, options: .notifyOthersOnDeactivation) }
             stop()
+        }
+    }
+
+    // iOS answers on a background thread. Inside the main actor that answer stops the app.
+    nonisolated private static func speechAllowed() async -> Bool {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
         }
     }
 
