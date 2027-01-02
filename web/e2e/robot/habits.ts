@@ -22,6 +22,18 @@ export async function habits(page: Page, check: Check, picks: (selector: string)
     await enter(item)
     await check(name)
   }
+  let rings = 0
+  // Only some parts have rings, so switching to the other matches can take that button away. Press it first.
+  const swaps = async (selector: string) => {
+    const lands = button('Where it lands')
+    if (await lands.isVisible()) {
+      rings++
+      await click(lands)
+      await expect(page.locator('[data-landing]').first()).toBeVisible()
+      await click(lands)
+    }
+    for (const item of await page.locator(selector).filter({ hasNotText: 'Where it lands' }).all()) await click(item)
+  }
   await click(button('How this was counted'))
   await click(page.getByRole('dialog').getByRole('button', { name: 'Close' }))
   await click(page.locator('#hb-old'))
@@ -66,8 +78,7 @@ export async function habits(page: Page, check: Check, picks: (selector: string)
     const later = button(/^Open the later match/)
     if (await later.isVisible()) await click(later)
     await expect(page.locator('[data-later]')).toBeVisible()
-    for (const item of await page.locator('.hb-main .hb-swap button, [aria-labelledby=hb-examples] button').all())
-      await click(item)
+    await swaps('.hb-main .hb-swap button, [aria-labelledby=hb-examples] button')
     await unfold()
     const matches = button(/^Show all \d+ matches/)
     if (await matches.isVisible()) await click(matches)
@@ -83,6 +94,8 @@ export async function habits(page: Page, check: Check, picks: (selector: string)
     const practice = page.locator('main a.hb-go[href^="/?habit="]').first()
     if (await practice.isVisible()) await follow(practice, 'practise')
   }
+
+  assert(rings, 'no habit offered its rings')
 
   await open(page, '/habits?patch=missing')
   await click(button('Clear patch'))
@@ -119,7 +132,7 @@ export async function habits(page: Page, check: Check, picks: (selector: string)
     const names = await others.allTextContents()
     for (const name of ['', ...names]) {
       if (name) await click(button(name))
-      for (const item of await page.locator('.hb-own .hb-swap button').all()) await click(item)
+      await swaps('.hb-own .hb-swap button')
       const link = page.locator('.hb-own a')
       if (await link.isVisible()) await follow(link, 'attack')
     }

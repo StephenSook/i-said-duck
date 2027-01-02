@@ -42,7 +42,7 @@ test('Us warns only below the round limit on either side, including an empty fir
   expect(show(n, n)).not.toContain('Too few rounds to tell.')
   expect(show(n - 1, n)).toContain('Too few rounds to tell.')
   expect(show(n, n - 1)).toContain('Too few rounds to tell.')
-  expect(show(n, n, '01')).toContain(`0 of 0 rounds before Mar 1, 2031. 3 of ${n * 2} rounds since. Too few rounds to tell.`)
+  expect(show(n, n, '01')).toContain(`No rounds to count before Mar 1, 2031. 3 of ${n * 2} rounds since. Too few rounds to tell.`)
 })
 
 test('only Us offers the split, with visible dates and complete boxes and a strict date in the link', () => {

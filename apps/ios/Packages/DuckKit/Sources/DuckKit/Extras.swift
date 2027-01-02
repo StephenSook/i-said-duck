@@ -56,7 +56,7 @@ public struct BuiltInSentence: Equatable, Sendable {
 public enum BigScreen: Equatable, Sendable {
     case ready
     case waiting(BuiltInSentence?)
-    public static let waitingText = "Getting the five answers. Waiting for the others."
+    public static let waitingText = "Getting the answers. Waiting for the others."
     case open(Map)
     case finished(FinishedLine)
 
@@ -171,6 +171,17 @@ extension RoomSite {
               (try? universalLink(url)) != nil else { return nil }
         return url
     }
+}
+
+/// Says when a whole wait went by without a word. A wait from an earlier try never counts.
+public struct SpeechSilence {
+    private var waiting: UUID?
+    public private(set) var shows = false
+    public init() {}
+
+    public mutating func start(_ id: UUID) { waiting = id; shows = false }
+    public mutating func end() { waiting = nil; shows = false }
+    public mutating func timeUp(_ id: UUID) { if waiting == id { shows = true } }
 }
 
 public struct SpeechDraft {

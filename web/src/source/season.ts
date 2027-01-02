@@ -1,7 +1,7 @@
 import type { Goal, Point, Seat } from '@duck/contracts'
 import { sample } from '../sample.ts'
 import type { Content } from '../content.ts'
-import { WINDOWS, isWeapon } from '../habits/count.ts'
+import { WINDOWS, fits, isWeapon } from '../habits/count.ts'
 import { join, same as sameCount, type HabitData } from '../habits/join.ts'
 import { readOpening, type OpeningData } from '../local/peek-opening.ts'
 import { hitsWall, inWorld } from '../map/route.ts'
@@ -47,6 +47,49 @@ function checkRounds({ scenes, world, places, habits }: Content) {
         check(path.every((p, i) => inWorld(p, world) && (!i || !hitsWall(path[i - 1]!, p, world.walls))))
       }
     }
+  }
+}
+
+function checkLandings(data: HabitData) {
+  if (!data.landings) return
+  const { tests, looks, answers } = data.landings
+  check(distinct(tests.map(t => t.ability)))
+  for (const { passed, reason, ring, held, casts, from, to } of tests) {
+    check(from <= to && from === tests[0]!.from && to === tests[0]!.to)
+    check(passed === (reason === null) && (ring === null) === (held === null))
+    if (held === null || ring === null) check(reason === 'few')
+    else {
+      check(held <= casts)
+      const failure = casts < 100 ? 'few' : 4 * held < 3 * casts ? 'coverage' : ring > 15 ? 'wide' : null
+      check(reason === failure || (!failure && reason === 'aim'))
+    }
+  }
+  const passed = new Set(tests.filter(t => t.passed).map(t => t.ability))
+  check(distinct(looks.map(l => JSON.stringify([l.team, l.map, l.side, l.ability, l.part]))))
+  const spots = [...data.habits, ...(data.depth?.stands ?? [])]
+  const used = new Map<HabitData['tried'][number], number>()
+  for (const l of looks) {
+    const row = data.tried.find(t => fits(t, l))
+    const spot = spots.find(s => fits(s, l))
+    check(row && passed.has(l.ability) && (spot || l.part === 'early'))
+    check(data.abilities.some(a => a.ability === l.ability && a.recorded))
+    const base = spot ? spot[l.part] : row.used
+    check(distinct(l.places.map(p => JSON.stringify([p.at.x, p.at.y]))))
+    let total = 0
+    for (const { at, count } of l.places) {
+      check(inWorld(at, data.worlds[l.map]!) && count.hits >= 3 && count.series >= 2 && count.from)
+      check(sameCount(count, { ...base, hits: count.hits }))
+      total += count.hits
+    }
+    const combined = (used.get(row) ?? 0) + total
+    check(total <= base.rounds && combined <= row.used.hits)
+    used.set(row, combined)
+  }
+  check(distinct(answers.map(a => JSON.stringify([a.habitId, a.ability, a.agent, a.window]))))
+  for (const a of answers) {
+    const h = data.habits.find(h => h.id === a.habitId)
+    check(h && passed.has(a.ability) && a.hits <= a.throws && inWorld(a.at, data.worlds[h.map]!))
+    check(data.answers.some(r => r.habitId === a.habitId && r.ability === a.ability && r.agent === a.agent && r.window === a.window))
   }
 }
 
@@ -193,6 +236,7 @@ export function seasonOf(input: unknown, strict = false): Season {
   const ordered = floors.flatMap(w => scenes.filter(r => r.scene.map === w.name))
   const data = join({ ...input, pond: { ...habits, world, scenes: ordered } })
   checkHabits(data)
+  checkLandings(data)
   const { clipIndex } = input.season
   if (clipIndex) checkIndex(clipIndex, data)
   if (strict) examplesFor(input.season, data.habits, data.ready, true)

@@ -518,7 +518,7 @@ internal fun PlayerScreen(
             }
         }
         return key(round.id, seat) {
-            val places by produceState(emptyList<Place>(), round.scene) {
+            val places by produceState<List<Place>?>(null, round.scene) {
                 value = content.places[round.scene.id]?.takeIf { all -> all.all { it.routeFrom[seat]?.firstOrNull() == round.scene.dot(seat) } }
                     ?: withContext(Dispatchers.Default) { content.world.walks(round.scene, seat) }
             }

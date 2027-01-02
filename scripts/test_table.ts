@@ -7,6 +7,7 @@ const fields = (value: unknown): Fields =>
 const count = (n: unknown, total: number): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= total
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
+const short = (n: number) => Number(n.toFixed(2))
 const date = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
   && new Date(s).toISOString().startsWith(s)
@@ -81,12 +82,20 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     const first = from ? `${scope}${held} of ${label} held` : `${label} tested. ${held} held`
     return [held === 0 && unclear ? 'Not clear yet' : answer, `${first}. ${faded} faded. ${unclear} unclear.`]
   })
-  row('Does the simple count beat the other methods?', '', tests.methods, ({ simple, raw, model }, total) => {
+  row('Does the simple count beat the other methods?', '', tests.methods, ({ simple, raw, model, inside, habits }, total) => {
     if (typeof simple !== 'number' || typeof raw !== 'number' || typeof model !== 'number'
       || ![simple, raw, model].every(n => Number.isFinite(n) && n <= 0)) return
     const best = Math.max(raw, model)
+    const all = fields(inside), some = fields(habits), few = fields(some.inside)
+    if (inside !== undefined && positive(some.total) && [all, few].every((k, i) =>
+      [k.simple, k.raw, k.model].every(v => count(v, i ? some.total as number : total)))) {
+      const names = { simple: 'The simple count', raw: 'The plain rate', model: 'Our model' }
+      const [first, tied] = (['model', 'simple', 'raw'] as const).filter(k => ({ simple, raw, model })[k] === Math.max(simple, best))
+      return [tied ? 'No, the best score was a tie' : first === 'simple' ? 'Yes, it scored highest' : `No. ${names[first!]} scored highest`,
+        `Each method gave a range for the later rounds. Of ${total} defence cases, the real count fell inside ${all.model} times for our model, ${all.simple} for the simple count and ${all.raw} for the plain rate. We aimed for 9 in 10. On the ${some.total} habits alone: ${few.model}, ${few.simple} and ${few.raw}.`]
+    }
     return [simple > best ? 'Yes, it scored highest' : simple === best ? 'It tied for first' : 'No, it lost',
-      `${total} cases. Simple ${simple}, plain ${raw}, model ${model}.`]
+      `${total} cases. Simple ${short(simple)}, plain ${short(raw)}, model ${short(model)}.`]
   }, PRIVATE)
   const why = 'Rounds in one match are linked, so counting them separately makes luck look less likely than it is.'
   row('Could it be luck?', '', tests.luck, ({ round, team, match }, total) => {

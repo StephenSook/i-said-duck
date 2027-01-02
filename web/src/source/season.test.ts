@@ -117,6 +117,20 @@ test('bad fields anywhere in a set refuse the whole season', () => {
   }
 })
 
+test('the method scores need counts that fit, and both groups or none', () => {
+  const methods = { from: '2030-02-01', to: '2030-02-03', countedBy: 'Made up', total: 20, simple: -2, raw: -3, model: -1 }
+  const held = { simple: 15, raw: 12, model: 17 }
+  const good = (more: object) => testResults({ madeUp: true, methods: { ...methods, ...more } })
+  expect(good({})).toBe(true)
+  expect(good({ inside: held, habits: { total: 17, inside: held } })).toBe(true)
+  expect(good({ inside: held })).toBe(false)
+  expect(good({ inside: { ...held, raw: 21 }, habits: { total: 17, inside: held } })).toBe(false)
+  expect(good({ inside: held, habits: { total: 16, inside: held } })).toBe(false)
+  // The habits are some of the 20 cases: not 21, and not with more misses than there are.
+  expect(good({ inside: held, habits: { total: 21, inside: held } })).toBe(false)
+  expect(good({ inside: held, habits: { total: 10, inside: { simple: 7, raw: 5, model: 6 } } })).toBe(false)
+})
+
 test('repeated-answer and coach-time results need complete, dated measurements', () => {
   expect(testResults(repeatedResults())).toBe(true)
 

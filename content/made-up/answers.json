@@ -3,6 +3,8 @@
 {"habitId":"geese-pondside-alarm","ability":"Drone","agent":"Scout","from":{"x":17,"y":20},"window":"s0to20","teams":3,"count":{"hits":14,"rounds":42,"series":6,"from":"2030-01-10","to":"2030-06-10"}},
 {"habitId":"geese-pondside-alarm","ability":"Flash","agent":"Spark","from":{"x":28,"y":21},"window":"s20to40","teams":2,"count":{"hits":6,"rounds":29,"series":6,"from":"2030-01-10","to":"2030-06-10"}},
 {"habitId":"swans-pondside-alarm","ability":"Drone","agent":"Scout","from":{"x":52,"y":11},"window":"s0to20","teams":2,"count":{"hits":5,"rounds":25,"series":6,"from":"2030-01-10","to":"2030-06-10"}},
+{"habitId":"lanterns-courtyard-defence-trapwire","ability":"nanoswarm","agent":"killjoy","from":{"x":99,"y":51},"window":"s20to40","teams":3,"count":{"hits":6,"rounds":52,"series":8,"from":"2031-03-01","to":"2031-03-05"}},
+{"habitId":"lanterns-courtyard-defence-trapwire","ability":"nanoswarm","agent":"killjoy","from":{"x":78,"y":50},"window":"s0to20","teams":4,"count":{"hits":5,"rounds":52,"series":8,"from":"2031-03-01","to":"2031-03-05"}},
 {"habitId":"lanterns-courtyard-defence-trapwire","ability":"recon-bolt","agent":"sova","from":{"x":74,"y":33},"window":"s0to20","teams":4,"count":{"hits":17,"rounds":48,"series":8,"from":"2031-03-01","to":"2031-03-05"}},
 {"habitId":"lanterns-courtyard-defence-trapwire","ability":"shock-bolt","agent":"sova","from":{"x":106,"y":35},"window":"s20to40","teams":4,"count":{"hits":11,"rounds":48,"series":8,"from":"2031-03-01","to":"2031-03-05"}},
 {"habitId":"teapots-courtyard-defence-turret","ability":"recon-bolt","agent":"sova","from":{"x":47,"y":32},"window":"s0to20","teams":5,"count":{"hits":17,"rounds":49,"series":10,"from":"2031-03-01","to":"2031-03-05"}},

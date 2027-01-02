@@ -31,6 +31,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.Floor
+import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.blocks
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
@@ -106,6 +107,37 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         for (label in listOf("Seats and big screen", "Back")) {
             page.onNodeWithContentDescription(label).performScrollTo().assertIsDisplayed()
         }
+        coach.close()
+    }
+
+    // madeUp: true
+    @Test fun coachWritesAsSoonAsAMapFromTheSiteArrives() {
+        val site = "https://duck.example"
+        val keys = "abcdefg".map { it.toString().repeat(22) }
+        val store = SeatStore(page.activity)
+        val packed = page.activity.bundled()
+        assertTrue(store.saveCoach(CoachTicket(site, keys[0], keys[1], keys.drop(2), store.now())))
+        val arrive = mutableListOf<(Floor?) -> Unit>()
+        val coach = OnlineCoach(store, packed, { _, listener ->
+            events = listener
+            object : Line {
+                override fun send(text: String) = sent.add(text)
+                override fun close() = Unit
+            }
+        }, site, { { _, done -> arrive += done; {} } })
+        coach.resume()
+        page.setContent { Look { com.stephensookra.isaidduck.screens.OnlineCoachPages(coach) {} } }
+        page.runOnIdle {
+            events.open()
+            events.message("""{"type":"welcome","role":"coach","token":"${keys[1]}"}""")
+            events.message(message("view-writing").toString().replace("\"${packed.world.name}\"", "\"Garden\""))
+        }
+        sees("Getting the map.")
+        page.runOnIdle {
+            arrive.single()(object : Floor by packed { override val world = packed.world.copy(name = "Garden") })
+        }
+        doesNotSee("Joining")
+        sees("Start the round")
         coach.close()
     }
 
@@ -439,6 +471,100 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    @Test fun reopenedCardKeepsTheSourceAndCutoff() {
+        for (match in listOf(true, false, null)) page.runOnIdle {
+            wall = java.time.LocalDate.of(2027, 1, 1).toEpochDay() * 86_400_000L
+            val first = start(load = { _, _ -> {} })
+            events.open()
+            events.message(message("welcome").toString())
+            if (match != null) {
+                val drawing = message("view-drawing").toString().replace("Pondside", "Garden")
+                events.message(if (match) drawing.replace("\"madeUp\":true", "\"madeUp\":false") else drawing)
+                assertEquals(MapStatus.Loading, first.mapStatus)
+            }
+            val text = requireNotNull(page.activity.getSharedPreferences("live-seat", 0).getString("seat", null))
+            assertEquals(match, Json.decodeFromString<SavedSeat>(text).match)
+            assertEquals(match != null, "match" in Json.parseToJsonElement(text).jsonObject)
+            first.close()
+            val back = start()
+            assertEquals(requireNotNull(first.state.token), back.state.token)
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-finished").toString())
+            assertTrue(back.state.view is View.Finished)
+            assertEquals(match == false, back.madeUp)
+            wall = java.time.LocalDate.of(2027, 3, 1).toEpochDay() * 86_400_000L
+            back.player.checkTime()
+            assertEquals(match != false, back.state.view == null)
+            assertNull(SeatStore(page.activity).instructions())
+            back.close()
+        }
+    }
+
+    @Test fun lateFloorCompletesTheSameCard() {
+        val packed = page.activity.bundled()
+        val garden = object : Floor by packed {
+            override val world = packed.world.copy(name = "Garden")
+        }
+        val finish = message("view-finished")
+        val card = JsonObject(finish.getValue("view").jsonObject + ("mine" to JsonNull))
+        val cards = listOf(false, true).map { slow ->
+            lateinit var arrive: (Floor?) -> Unit
+            val session = page.runOnIdle {
+                val joined = start(load = { _, done ->
+                    arrive = done
+                    val cancel: Cancel = {}
+                    cancel
+                })
+                events.open()
+                events.message(message("welcome").toString())
+                events.message(message("view-revealed").toString().replace("Pondside", "Garden"))
+                if (!slow) arrive(garden)
+                events.message(JsonObject(finish + ("view" to card)).toString())
+                joined
+            }
+            if (slow) {
+                page.setContent { Look { LiveView(session) } }
+                sees(card.getValue("line").jsonPrimitive.content)
+                page.runOnIdle { arrive(garden) }
+            }
+            val result = session.state.view as View.Finished
+            assertNull(session.state.finishedRound)
+            assertNull(session.maps.floor)
+            assertNull(SeatStore(page.activity).instructions())
+            page.runOnIdle { session.close() }
+            result
+        }
+        assertNotNull(cards.first().mine)
+        assertEquals(cards.first(), cards.last())
+    }
+
+    @Test fun onlyWalkGoesToTheMarkedSpot() {
+        val packed = page.activity.bundled()
+        val session = page.runOnIdle {
+            val joined = start(load = { scene, done ->
+                val start = scene.dot(requireNotNull(SeatStore(page.activity).read(link)?.seat))
+                val floor = object : Floor by packed {
+                    override val places = emptyMap<String, List<Place>>()
+                    override val world = packed.world.copy(name = "Garden", walls = emptyList(),
+                        places = listOf(packed.world.places.first().copy(at = start)))
+                }
+                done(floor)
+                val cancel: Cancel = {}
+                cancel
+            })
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString().replace("Pondside", "Garden"))
+            joined
+        }
+        page.setContent { Look { LiveView(session) } }
+        page.waitUntil { "Go to, Choose a place" in everythingSaid }
+        pick("Go to", "Where they set up")
+        assertEquals("Where they set up", session.pad.desk.sketch.place)
+        page.runOnIdle { session.close() }
+    }
+
     @Test fun firstViewCanShowTheFinishButCannotSaveIt() {
         page.runOnIdle {
             val session = start()
@@ -692,7 +818,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         fun snapshot() = listOf("live-seat", "practice", "last-card").associateWith {
             page.activity.getSharedPreferences(it, 0).all.toMap()
         }
-        val before = snapshot()
+        val welcome = snapshot()
         val token = requireNotNull(session.state.token)
         val packed = session.pad.content
         val garden = object : Floor {
@@ -706,6 +832,14 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.setContent { Look { LiveView(session) } }
         page.runOnIdle { events.message(changed("view-drawing")) }
         sees("Getting the map.")
+        val before = snapshot()
+        fun receipt(values: Map<String, *>) = Json.parseToJsonElement(values.getValue("seat") as String).jsonObject
+        val original = receipt(welcome.getValue("live-seat"))
+        val marked = receipt(before.getValue("live-seat"))
+        assertEquals(JsonPrimitive(true), marked["match"])
+        assertEquals(original - "savedAt", marked - "match" - "savedAt")
+        assertEquals(welcome - "live-seat", before - "live-seat")
+        assertEquals(welcome.getValue("live-seat") - "seat", before.getValue("live-seat") - "seat")
         page.runOnIdle { callbacks.single()(null) }
         sees("This app cannot show this map.")
         doesNotSee("Open in the browser")

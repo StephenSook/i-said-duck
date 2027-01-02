@@ -179,7 +179,7 @@ struct Page<Main: View, Footer: View>: View {
             if !textSize.isAccessibilitySize {
                 Drawn("duck").frame(width: 40, height: 40)
             }
-            if live?.maps.madeUp != false { Tag("Made-up round") }
+            if live == nil || live?.maps.madeUp == true { Tag("Made-up round") }
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button("About") { about = true }.buttonStyle(.quiet)
                 // About is available even when the phone cannot show Lock Screen controls.

@@ -13,7 +13,7 @@ internal data class Locks(val locked: Int, val total: Int) {
 // This is the entire list of facts the second display can receive. Never pass a room view or notes.
 internal sealed interface BigPage {
     data class Waiting(val sentence: String?) : BigPage {
-        val status get() = "Getting the five answers. Waiting for the others."
+        val status get() = "Getting the answers. Waiting for the others."
     }
     data class Open(
         val sentence: String, val count: String, val world: World, val scene: PublicScene,
@@ -46,6 +46,17 @@ internal fun inkPoint(pen: Boolean, x: Float, y: Float, width: Int, height: Int)
     if (!pen || width <= 0 || height <= 0) return null
     return Point((x.toDouble() / width).coerceIn(0.0, 1.0), (y.toDouble() / height).coerceIn(0.0, 1.0))
 }
+
+/** What a coach says in a call. Without these a phone writes "rent" for "turret". */
+internal val gameWords = listOf(
+    "turret", "trapwire", "alarm box", "alarmbot", "nanoswarm", "lockdown", "cyber cage",
+    "spycam", "sonic sensor", "barrier mesh", "gravnet", "trademark", "rendezvous", "chokehold",
+    "shear", "steel garden", "razorvine", "sage wall", "slow orb", "smoke", "flash",
+    "molly", "drone", "recon", "Operator", "spike", "site", "mid",
+    "main", "heaven", "hell", "long", "short", "lurk", "entry",
+    "trade", "rotate", "retake", "post plant", "clear the turret", "clear the trapwire", "before we go in",
+    "right away",
+)
 
 internal fun canDictate(sdk: Int, local: Boolean) = sdk >= 31 && local
 

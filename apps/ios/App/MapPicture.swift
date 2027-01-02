@@ -187,7 +187,7 @@ struct MapPicture: View, Animatable {
             // A name that would sit under something else is left out. The list always has all of them.
             guard frame.insetBy(dx: 2, dy: 2).contains(box), !taken.contains(where: { $0.intersects(box) }) else { continue }
             context.draw(name, at: middle)
-            taken.append(box)
+            taken.append(box.insetBy(dx: -4, dy: 0)) // Two names never touch.
         }
     }
 

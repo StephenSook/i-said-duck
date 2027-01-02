@@ -231,7 +231,7 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
             MainButton("Join again", onClick = session.player::rejoin)
         }) { Text("Could not read the room.", style = Type.strong) }
     }
-    if (session.mapStatus != MapStatus.Ready) {
+    if (view !is View.Finished && session.mapStatus != MapStatus.Ready) {
         if (back != null) LiveBar(state, back)
         return MapWait(session)
     }
@@ -251,7 +251,7 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
     if (round != null && seat != null && state.pending == null) {
         val target = (view as? View.Guessing)?.aboutSeat ?: seat
         return key(round.id, round.scene, target, view is View.Guessing) {
-            val places by produceState(emptyList<Place>(), session) {
+            val places by produceState<List<Place>?>(null, session) {
                 value = session.places(floor, round.scene, target)
             }
             val skip = if (view is View.Guessing) ({ send(ClientMsg.Skip(round.id)) }) else null

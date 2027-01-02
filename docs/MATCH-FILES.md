@@ -59,7 +59,9 @@ A page that was already open holds its match files. It asks the site again when 
 
 `pnpm data:switch everyone` takes the lock away. Cloud9 staff wrote on December 31, 2026 that our match part does not need a password, and Stephen said yes on January 1, 2027.
 
-Upload the season without `--rooms` before you do this. The pages then show match files, and every live room stays made up. So outside testers draw on made-up rounds, and the robot can still play a live room. With match rounds in the rooms, the robot skips that part, and nobody checks the rooms. `pnpm rooms:crowd` refuses to start while the switch is on `everyone`.
+With `everyone` and an upload with `--rooms`, anyone can open a live room with real rounds. Before a seat joins, the web coach can choose "Use made-up rounds" and switch back with "Use real rounds". Each switch opens a new room with new seat codes.
+
+The robot opens `/coach?made-up`, plays a live round and checks the saved session. It stops before anyone joins if the list is empty or contains an unknown habit. Older pages ignore `?made-up` and work while the upload has no room rounds. `pnpm rooms:crowd` still refuses to start with `everyone`.
 
 ## 3. Switch off
 
@@ -70,7 +72,7 @@ pnpm data:switch made-up
 - **At the next request:** the judge link opens nothing, solo files answer 404, pages load the made-up season, new rooms are made up, saved match sessions are closed, and an open match room shows nothing more. Phones get their rounds only from the room, so they stop too.
 - **Within about 30 seconds:** open match rooms where nobody does anything close by themselves.
 - **If the switch does not answer**, new rooms are made up and match files are refused. An open match room pauses: it sends nothing, and every screen says that it is trying again. It goes on when the switch answers. After 2 minutes without an answer it closes. Uploads and this command can cause such a pause, so do not run them in the middle of a live round.
-- **Which phones:** the apps need version 0.1.2 or newer to join a match room. That version is not out yet (December 29, 2026). Older ones do not say which room they are in, so they cannot load its map. Made-up rounds work in all of them.
+- **Which phones:** the apps need version 0.1.2 or newer to join a match room. Both apps are newer since December 31, 2026. Older ones do not say which room they are in, so they cannot load its map. Made-up rounds work in all of them.
 - **What it cannot reach:** before the end, the switch cannot reach an open page or a phone that has no connection. At the end each device clears its match rounds by its own clock, or as soon as it wakes up.
 - **If the command fails:** in the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings;`. A missing setting means off.
 - It goes off by itself on **February 3, 2027 at 6:00 PM ET**. After that no setting turns it on.

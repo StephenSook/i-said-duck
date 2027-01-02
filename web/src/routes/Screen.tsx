@@ -56,7 +56,7 @@ export function BigScreen({ view, slot, demo = false, ended = false }: { view: V
         <div className="grid content-start gap-4">
           <h1 className="big-words">"{view.round.wording}"</h1>
           <p className="m-0 text-lg">{readable(view.round.notes.text)}</p>
-          {!ended && <p className="m-0 text-xl font-black" role="status">{demo ? 'Waiting for your arrows.' : 'Getting the five answers. Waiting for the others.'}</p>}
+          {!ended && <p className="m-0 text-xl font-black" role="status">{demo ? 'Waiting for your arrows.' : 'Getting the answers. Waiting for the others.'}</p>}
         </div>
       </div>
     )

@@ -44,7 +44,7 @@ test('Did we change opens by keyboard and keeps our match date through a map swi
   await field.focus()
   await page.keyboard.type('Mar')
   await expect(field).toHaveValue('2031-03-01')
-  await expect(page.getByText(/0 of 0 rounds before Mar 1, 2031.*Too few rounds to tell/)).toBeVisible()
+  await expect(page.getByText(/No rounds to count before Mar 1, 2031.*Too few rounds to tell/)).toBeVisible()
   await field.selectOption('2031-03-05')
   await expect(field).toHaveValue('2031-03-05')
   await expect(field).toBeFocused()

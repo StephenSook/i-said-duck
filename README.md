@@ -1,6 +1,6 @@
 # I Said Duck
 
-**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. The map and the rounds you play alone come from real pro matches, without player names. Live rooms and both apps play made-up rounds.
+**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. The map and the rounds you play alone come from real pro matches, without player names. In a live room the coach picks real or made-up rounds. Alone, both apps play made-up ones.
 
 **I Said Duck lets a VALORANT coach test a call before the match.** She writes one sentence. Five players draw their paths in private and tap the word they acted on. She sees their arrows together, rewrites the call and tries a similar round.
 

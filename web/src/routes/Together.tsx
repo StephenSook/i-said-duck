@@ -222,7 +222,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
         {passing && (withCoach || view.lockedCount > done.length) && <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="coach" aria-label="Coach screen">
           <h2 tabIndex={-1} className="m-0 text-2xl font-black">Coach</h2>
           {coach.fault && <p role="alert" className="fault m-0">{coach.fault}</p>}
-          {coach.busy && <p role="status" className="m-0">Getting the five answers</p>}
+          {coach.busy && <p role="status" className="m-0">Getting the answers</p>}
           <button className="button justify-self-start" disabled={coach.busy}
             onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
             {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}

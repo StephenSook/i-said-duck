@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { URL } from 'node:url'
 
@@ -406,3 +406,25 @@ for (const [phone, screen] of [
     assert.ok(!page.includes('ticket?.notes.choices') && !page.includes('ticket?.choices'))
   })
 }
+
+// iOS answers these questions on a background thread. A closure written inside a main actor type stops the app there.
+test('iPhone takes every permission answer outside the main actor', () => {
+  const files = ['App', 'App/Screens'].flatMap(folder => readdirSync(new URL(`../${folder}/`, import.meta.url))
+    .filter(name => name.endsWith('.swift')).map(name => `../${folder}/${name}`))
+  const asks = files.flatMap(file => read(file).split(/^(?=.*\bfunc )/m).filter(part => /\.request(Authorization|Access|RecordPermission)[^\n]*\{/.test(part.replace(/if await [^\n]*/g, ''))))
+  assert.ok(asks.length > 0)
+  for (const part of asks) assert.match(part, /^\s*nonisolated /)
+})
+
+// The measurement mode switches off the voice processing, and a real iPhone then wrote nothing for a quiet voice.
+test('the phones listen for the words of the game', () => {
+  const speech = read('../App/SaySentence.swift'), android = read(app + 'screens/CoachSentence.kt')
+  assert.ok(!speech.includes('.measurement'))
+  assert.ok(speech.includes('request.contextualStrings = Sentences.gameWords'))
+  assert.ok(android.includes('RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(gameWords)'))
+  const list = (source, name) => source.split(name)[1].split(/[\])]/)[0].match(/"[^"]+"/g)
+  const iphone = list(read(kit + 'Words.swift'), 'gameWords = [')
+  assert.deepEqual(iphone, list(read(app + 'ExtraRules.kt'), 'gameWords = listOf('))
+  // Apple takes at most 100 phrases.
+  assert.ok(iphone.includes('"turret"') && iphone.length <= 100 && new Set(iphone).size === iphone.length)
+})

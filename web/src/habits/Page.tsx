@@ -13,7 +13,7 @@ import type { HabitData } from './join.ts'
 import { newestFive } from './devices.ts'
 import { useMore } from './useMore.ts'
 import { Choose, Filters } from './Filters.tsx'
-import { HabitMap, type Mark } from './HabitMap.tsx'
+import { HabitMap, type Estimate, type Mark } from './HabitMap.tsx'
 import { Copy, Sheet, habitText, ourQuestion, ourText } from './Sheet.tsx'
 import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SizeMatters, SpotSize } from './Evidence.tsx'
 import { OldNote } from './OldNote.tsx'
@@ -102,6 +102,7 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
   }, [showSheet])
   const go = (next: Look, step = false) => {
     const params = write(next)
+    if (query.get('landing') === '1' && fits(next, look) && next.later === look.later) params.set('landing', '1')
     if (query.has('own')) params.set('own', query.get('own')!)
     if (next.team === look.team && next.map === look.map) {
       for (const id of query.getAll('keep')) params.append('keep', id)
@@ -120,10 +121,10 @@ export function Page({ data, kept }: { data: HabitData; kept?: ReturnType<typeof
     if (told) setScore(score => ({ ...score, shown: new Set([...score.shown, ...told.split(',')]) }))
   }, [told, setScore])
   const hasRounds = seen.kind === 'habit' || seen.kind === 'weapon'
-  // A note tells both numbers, so it waits while its own later matches are still shut.
+  // A note tells both numbers, so a habit with a round to guess keeps its note shut. The card above already gives an open habit's numbers, unless a filter leaves rounds out.
   // A person picks which habits get a round, so many have none. Nobody should be left without a next step there. It says nothing about the later matches.
   const other = seen.kind === 'habit' && !data.ready.includes(now) && strongest(data.habits).find(h => data.ready.includes(h.id))
-  const notes = oldNotes(data).filter((n) => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later)
+  const notes = oldNotes(data).filter(n => n.habit.id !== now ? !data.ready.includes(n.habit.id) : look.later && !(seen.kind === 'habit' && !seen.narrowed))
 
   return (
     <>
@@ -199,16 +200,55 @@ type Of<K extends Seen['kind']> = Extract<Seen, { kind: K }>
 type Visit = (h: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => void
 const spotKey = (h: Habit | Of<'stand'>['stand']) => 'id' in h ? h.id : JSON.stringify([h.team, h.map, h.side, h.ability])
 
+function useLanding(data: HabitData, look: Look, part: Part, allowed: boolean) {
+  const [query, setQuery] = useSearchParams()
+  if (!allowed || !data.landings) return {}
+  const test = data.landings.tests.find(t => t.ability === look.ability && t.passed)
+  const row = data.landings.looks.find(l => fits(l, look) && l.part === part)
+  if (!test || test.ring === null || !row) return {}
+  const radius = test.ring
+  const open = query.get('landing') === '1'
+  const toggle = () => {
+    const next = new URLSearchParams(query)
+    // The first note can open without any filters in the address.
+    if (!query.has('habit')) for (const [key, value] of write(look)) next.set(key, value)
+    if (open) next.delete('landing')
+    else next.set('landing', '1')
+    setQuery(next, { replace: true })
+  }
+  const estimates: Estimate[] | undefined = open ? row.places.map(({ at, count }) => ({
+    ...at, radius, count: count.hits,
+    name: `Near ${near(at, look.map, data)}, ${rate(count)}, ${span(count)}, our estimate.`,
+  })) : undefined
+  const button = <div className="hb-swap"><button type="button" aria-pressed={open} onClick={toggle}>Where it lands</button></div>
+  // Every place has the same rounds under it, so the dates are said once.
+  const spots = row.places.map(({ at, count }) => `near ${near(at, look.map, data)} in ${rate(count)}`)
+  const said = spots.length > 1 ? `${spots.slice(0, -1).join(', ')} and ${spots.at(-1)}` : spots[0]
+  const note = open && <div className="hb-legend" role="status">
+    <p className="m-0 font-bold">Throws probably came down {said}, {when(row.places[0]!.count)}.</p>
+    <p className="m-0">Our estimate. The ring held {test.held} of {test.casts} newer throws that hurt somebody, {span(test)}.</p>
+  </div>
+  return { button, estimates, note }
+}
+
 function Floor({ look, seen, data, go, visit }: {
   look: Look; seen: ReturnType<typeof withPositions>; data: HabitData; go: (next: Look) => void; visit: Visit
 }) {
   const [query, setQuery] = useSearchParams()
   const world = data.worlds[look.map] ?? Object.values(data.worlds)[0]!
   const known = look.map in data.worlds
+  const landing = useLanding(data, look, seen.kind === 'stand' ? look.on : 'early',
+    seen.kind === 'stand' || (seen.kind === 'empty' && !seen.habit && known))
   if (seen.kind === 'stand') return (
     <div className="hb-side">
-      <HabitMap world={world} stand={seen.stand.at} label={`Stands here to use it, near ${near(seen.stand.at, look.map, data)}.`} />
-      <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">This is where they stand. We do not know where it lands.</p></div>
+      <HabitMap world={world} stand={seen.stand.at} estimates={landing.estimates} label={`Stands here to use it, near ${near(seen.stand.at, look.map, data)}.`} />
+      <div className="hb-foot"><SourceTag from="drawn" />
+        {look.later && data.landings?.looks.some(l => fits(l, look)) && <div className="hb-swap">
+          {(['early', 'later'] as Part[]).map(p => <button type="button" key={p} aria-pressed={look.on === p} onClick={() => go({ ...look, on: p })}>{partName(seen.stand[p], p)}</button>)}
+        </div>}
+        {landing.button ?? <p className="hb-legend">This is where they stand. We do not know where it lands.</p>}
+      </div>
+      {landing.note}
     </div>
   )
   if (seen.kind === 'weapon') {
@@ -238,8 +278,11 @@ function Floor({ look, seen, data, go, visit }: {
       .map(h => ({ id: spotKey(h), at: 'at' in h ? h.at : middle(h.spot), say: nice(h.ability), go: () => visit(h) })) : []
     return (
       <div className="hb-side">
-        <HabitMap world={world} label={`${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={doors} />
-        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">{doors.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
+        <HabitMap world={world} label={landing.estimates ? nice(look.ability) : `${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={landing.estimates ? [] : doors} estimates={landing.estimates} />
+        <div className="hb-foot"><SourceTag from="drawn" />{landing.button}
+          {!landing.estimates && <p className="hb-legend">{doors.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p>}
+        </div>
+        {landing.note}
       </div>
     )
   }
@@ -251,6 +294,7 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const { habit, boxes } = seen
   const on = look.later && seen.later.rounds && (!seen.early.rounds || look.on === 'later') ? 'later' : 'early'
   const count = seen[on]
+  const landing = useLanding(data, look, on, look.later && !seen.narrowed)
   const mine = boxes.filter((b) => b.part === on && b.stood && !b.there && (!look.when || b.window === look.when))
   const marks: Mark[] = mine.map((b) => ({ ...b.stood!, count: 1 }))
   // Without places in the rounds, the squares counted over all first rounds are the next best thing.
@@ -264,14 +308,15 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const instead = look.later && !seen.narrowed && went(habit, data)
   return (
     <div className="hb-side">
-      <HabitMap world={world} marks={[...marks, ...loose]}
+      <HabitMap world={world} marks={[...marks, ...loose]} estimates={landing.estimates}
         ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits, next: next?.at }}
         label={`${nice(look.map)}, ${on === 'early' ? 'first' : 'later'} matches. ${count.rounds ? `${rate(count)}, ${shortPeriod(seen, on) || period(seen, on)}.` : NO_FIRST}`} />
       <div className="hb-foot"><SourceTag from="drawn" />{!seen.early.rounds ? <p className="hb-legend">{look.later ? partName(seen.later, 'later') : noFirstRounds(seen.narrowed)}</p> : look.later && seen.later.rounds > 0 ? (
         <div className="hb-swap" role="group" aria-label="What the map shows">
           {(['early', 'later'] as Part[]).map((p) => <button key={p} type="button" aria-pressed={on === p} onClick={() => go({ ...look, on: p })}>{partName(seen[p], p)}</button>)}
         </div>
-      ) : <p className="hb-legend">Each number: rounds they used it there. Darker is more often.</p>}</div>
+      ) : <p className="hb-legend">Each number: rounds they used it there. Darker is more often.</p>}{landing.button}</div>
+      {landing.note}
       {instead && <p className="mt-2 mb-0 font-bold">{instead}</p>}
     </div>
   )
@@ -647,6 +692,7 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
 }
 
 function Answers({ habit, data, later }: { habit: Habit; data: HabitData; later: boolean }) {
+  const [active, setActive] = useState(-1)
   const { all, expand, close, list: root } = useMore(`li:nth-child(${FEW + 1})`)
   // Answers pool every team that faced this setup, in all matches. Each row says which teams and dates.
   const list = data.answers.filter((a) => a.habitId === habit.id).sort((a, b) => b.count.hits - a.count.hits || a.count.rounds - b.count.rounds)
@@ -655,6 +701,15 @@ function Answers({ habit, data, later }: { habit: Habit; data: HabitData; later:
   const lines = list.map(a => answerLine(a, habit, data, later))
   const shared = lines.length > 1 && lines.every(l => l.period === lines[0]!.period)
   const shown = all ? list : list.slice(0, FEW)
+  const rings = shown.map((a): Estimate | undefined => {
+    if (!later) return
+    const row = data.landings?.answers.find(r => r.habitId === habit.id && r.agent === a.agent && r.ability === a.ability && r.window === a.window)
+    const test = data.landings?.tests.find(t => t.ability === a.ability && t.passed)
+    if (!row || !test || test.ring === null) return
+    return { ...row.at, from: a.from, count: row.hits, radius: test.ring,
+      name: `Near ${near(row.at, habit.map, data)}, ${row.hits} of ${row.throws} throws, ${span(a.count)}, our estimate.` }
+  })
+  const ring = rings[active]
   // A to Z, then AA, AB.
   const letter = (i: number): string => (i < 26 ? '' : letter(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + i % 26)
   return (
@@ -664,14 +719,16 @@ function Answers({ habit, data, later }: { habit: Habit; data: HabitData; later:
         <p className="m-0"><b>{habit.team} with {nice(habit.agent)}.</b> All first matches: {rate(habit.early)}, {period(habit, 'early')}.</p>
         {!list.length ? <p className="m-0">No nearby uses met the count rule.</p> : (
           <div className="hb-answers">
-            <HabitMap world={data.worlds[habit.map]!} ring={{ spot: habit.spot, word: nice(habit.ability), count: habit.early.hits }} letters={shown.map((a, i) => ({ ...a.from, letter: letter(i) }))} label={`Example positions for ${side}: ${shown.map((a, i) => `${letter(i)}, ${nice(a.ability)}`).join('. ')}.`} />
+            <HabitMap world={data.worlds[habit.map]!} estimates={ring && [ring]} ring={{ spot: habit.spot, word: nice(habit.ability), count: habit.early.hits }} letters={shown.map((a, i) => ({ ...a.from, letter: letter(i) }))} label={`Example positions for ${side}: ${shown.map((a, i) => `${letter(i)}, ${nice(a.ability)}`).join('. ')}.`} />
             <div ref={root} onKeyDown={close}>
               <p className="mt-0 font-bold">One round can be in more than one row.</p>
               {shared && <p>{lines[0]!.period}.</p>}
               <ol className="m-0 grid list-none content-start gap-4 p-0">
                 {lines.slice(0, shown.length).map((l, i) => (
-                  <li key={i} tabIndex={i === FEW ? -1 : undefined} className="flex gap-3"><Tag>{letter(i)}</Tag><div>
-                    <b className="text-xl">{l.what}</b><p className="m-0">{l.often}{!shared && ` ${l.period}.`}{l.last && ` ${l.last}.`}</p><p className="m-0">{l.where}</p>
+                  <li key={i} tabIndex={i === FEW ? -1 : undefined} className="flex gap-3" onFocus={() => setActive(i)} onClick={() => setActive(i)}><Tag>{letter(i)}</Tag><div>
+                    {rings[i] ? <button type="button" className="toggle" aria-pressed={active === i}>{l.what}</button> : <b className="text-xl">{l.what}</b>}
+                    {ring && active === i && <p role="status" className="m-0 font-bold">Lands about here, our estimate<span className="sr-only">. {ring.name}</span></p>}
+                    <p className="m-0">{l.often}{!shared && ` ${l.period}.`}{l.last && ` ${l.last}.`}</p><p className="m-0">{l.where}</p>
                     <Compare data={data} habit={habit} answer={list[i]!} />
                     {l.teams && <details><summary className="min-h-12 cursor-pointer py-3 font-bold">Teams counted</summary><p className="m-0">{l.teams.join(', ')}</p></details>}
                     {l.events && <details><summary className="min-h-12 cursor-pointer py-3 font-bold">Events on this map</summary><p className="m-0">{l.events}.</p></details>}

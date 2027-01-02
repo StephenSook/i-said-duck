@@ -15,6 +15,7 @@ import check_counts
 import clips
 import fit
 import habits
+import landing
 import levels
 import load
 import made_up
@@ -43,6 +44,8 @@ def is_sample(raw) -> bool:
     if ids.dtype != pl.String or not ids.str.starts_with("made-up-").all():
         return False
     expected = made_up.from_plan(made_up.plan_season()).tables()
+    if "damage" not in raw:
+        del expected["damage"]
     return all(raw[k].equals(v) for k, v in expected.items())
 
 
@@ -91,6 +94,16 @@ def last_matches(rounds, cases, starts=None):
             date, event, agents = lineups[case.team_id, case.map]
             out[case.habit_id] = {"date": date, "agentPlayed": case.agent in agents, "event": event}
     return out
+
+
+def held_back(cases):
+    """The later matches that fit.py scores: how many defence cases, and their dates."""
+    later = [c.later for c in cases]
+    return {
+        "cases": len(later),
+        "from": str(min((c.start for c in later), default="")),
+        "to": str(max((c.end for c in later), default="")),
+    }
 
 
 def evidence(casts, rounds, found, comparisons, dropped, by_side):
@@ -181,6 +194,11 @@ def main() -> int:
     raw = load.tables()
     rows = {}
     casts, rounds, dropped = load.load(raw, rows=rows)
+    sample = is_sample(raw)
+    score_print = None if sample else fit.same_score(casts, rounds, out)  # before the first file is written
+    throws = {} if "damage" in raw else None
+    if throws is not None:
+        casts = casts.with_row_index("cast")
     players, positions = weapon_rows(raw, rounds, rows, dropped)
     all_plants = pl.read_parquet(load.data_dir() / "plants.parquet")
     attacks = rounds.filter(pl.col("side") == "attack")  # Only attackers can plant.
@@ -236,6 +254,7 @@ def main() -> int:
                 plants,
                 floors,
                 responders=responders,
+                throws=throws,
                 cases={c.habit_id: c for c in cases if c.is_habit},
                 comparisons=comparisons,
             )
@@ -245,13 +264,13 @@ def main() -> int:
             save("answers", tried)
             totals["answers"] = {"lines": len(tried), "habitsWithOne": len({a["habitId"] for a in tried})}
 
-    sample = is_sample(raw)
     picks = [
         pick
         for side, (cases, _, _) in by_side.items()
         for pick in clips.examples(habits.Table(casts, rounds, side), cases)
     ]
     save("clips", clips.build(picks, rounds, positions, made_up=sample))
+    walks = positions
     # Weapons and standing spots use only the opening, across all rounds.
     positions = positions.filter(pl.col("second") <= weapons.LAST_SECOND).collect(engine="streaming")
     main_player: list = []
@@ -260,19 +279,27 @@ def main() -> int:
     save("weapons", views)
     save("weapons-main-player", main_player)
     short = Counter()
-    standing = stands.search(casts, rounds, positions, check_rosters=True)
+    bases = {}
+    standing = stands.search(casts, rounds, positions, check_rosters=True, bases=bases)
     looked, abilities = search.look(casts, rounds, short=short, stands=standing)
     depth = evidence(casts, rounds, all_found, comparisons, dropped, by_side)
     depth.update(stands.export(standing))
+    extra = {}
+    if throws is not None:
+        extra["landings"] = landing.build(
+            raw, casts, rounds, load.read_bounds(), walks, by_side, bases, throws
+        )
     save(
         "tried",
         {
             "depth": depth,
+            **extra,
             "proof": proof,
             "faced": opponents(rounds),
             "lastMatch": last_matches(
                 rounds, (c for cases, _, _ in by_side.values() for c in cases), load.known_starts(raw)
             ),
+            "scored": held_back(by_side["defence"][0]) | {"print": score_print},
             "tried": looked,
             "abilities": abilities,
             "answeredByOthers": answered,

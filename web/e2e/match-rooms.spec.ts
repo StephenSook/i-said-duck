@@ -43,11 +43,100 @@ const putBack = (original: Record<string, unknown>[], version: string) => databa
   ...original.map(row => set(String(row.name), String(row.value))),
   'DELETE FROM match_files WHERE version = ' + quote(version) + ';'].join('\n'), '--local')
 
+const currentSettings = () => database("SELECT name, value FROM settings WHERE name IN ('DATA_MODE', 'MATCH_VERSION', 'JUDGE_LINK')", '--local')
+
+test('a coach switches rounds until the first seat joins, then plays the match round', async ({ browser, context, page }, info) => {
+  test.skip(info.project.name !== 'laptop', 'Sets all four sizes here.')
+  test.setTimeout(120_000)
+  const version = 'test-' + randomUUID()
+  const original = currentSettings()
+  try {
+    upload(info.outputPath(version), info.outputPath('rooms.json'))
+    // Only the local copy of this made-up season stands in for matches. Give its map a distinct name.
+    database(`UPDATE match_files SET body = replace(replace(body, 'rooftops', 'loft'), '"madeUp":true', '"madeUp":false') WHERE version = ${quote(version)};`, '--local')
+    switchTo('everyone')
+    const made = page.getByRole('button', { name: 'Use made-up rounds' })
+    const real = page.getByRole('button', { name: 'Use real rounds' })
+    const choices = page.getByRole('radio')
+    const checkSize = async () => {
+      for (const width of [320, 390, 768, 1366]) {
+        await page.setViewportSize({ width, height: 844 })
+        await fits(page)
+      }
+    }
+    await page.goto('/coach')
+    await expect(page.locator('fieldset')).toContainText('Loft')
+    await expect(page.locator('fieldset .source-tag')).toHaveText('Counted in matches')
+    await expect(choices).toHaveCount(1)
+    await expect(made).toBeVisible()
+    await checkSize()
+    const first = page.url()
+    const seat = page.locator('.doors a').first()
+    const code = await seat.getAttribute('href')
+    await page.route(/\/api\/rooms\?made-up$/, route => route.fulfill({ status: 429 }), { times: 1 })
+    await enter(made)
+    await expect(page.getByRole('alert')).toContainText('This room is still open.')
+    await expect(page).toHaveURL(first)
+    await expect(seat).toHaveAttribute('href', code!)
+    await page.reload()
+    await enter(made)
+    await expect(real).toBeVisible()
+    await expect(choices).toHaveCount(4)
+    await expect(page).toHaveURL(/\/coach\?room=[\w-]{22}$/)
+    expect(page.url()).not.toBe(first)
+    await checkSize()
+    await page.reload()
+    await enter(real)
+    await expect(made).toBeVisible()
+    await expect(choices).toHaveCount(1)
+    await expect(page.locator('fieldset')).toContainText('Loft')
+    const links = await page.locator('.doors a').evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href))
+    expect(links).toHaveLength(6)
+    expect(links[0]).not.toBe(code)
+    const players: Page[] = []
+    for (const link of links.slice(0, 5)) {
+      const phone = await context.newPage()
+      await phone.goto(link)
+      players.push(phone)
+      await expect(page.locator('.door-taken')).toHaveCount(players.length)
+      await expect(made.or(real)).toHaveCount(0)
+    }
+    // The line of one phone breaks while its map loads. The phone asks again by itself.
+    let cut = 0
+    await players[0]!.route('**/solo/room-*/maps.json', route => { cut++; return route.abort() }, { times: 1 })
+    await sayIt(page, words)
+    for (const phone of players) {
+      await pick(phone, 'Sky door')
+      await enter(lock(phone))
+    }
+    expect(cut).toBe(1)
+    await press(page, 'Show all five')
+    await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
+    await press(page, /Write the last line|Finish with these words/)
+    await finish(page)
+    await expect(page.locator('.result-card')).toContainText('Sky door')
+
+    const robot = await browser.newPage()
+    try {
+      await robot.goto('/coach?made-up')
+      await expect(robot.getByRole('radio')).toHaveCount(4)
+      await expect(robot).toHaveURL(/\/coach\?room=[\w-]{22}$/)
+      await expect(robot.getByRole('button', { name: /Use (real|made-up) rounds/ })).toHaveCount(0)
+      await robot.goto('/coach?made-up')
+      await expect(robot.getByRole('button', { name: 'Go back to your room' })).toBeVisible()
+    } finally {
+      await robot.close()
+    }
+  } finally {
+    putBack(original, version)
+  }
+})
+
 test('a second season plays, saves and closes on all seven screens', async ({ context, page }, info) => {
   test.skip(info.project.name !== 'laptop', 'Sets all four sizes here.')
   test.setTimeout(120_000)
   const version = 'test-' + randomUUID()
-  const original = database("SELECT name, value FROM settings WHERE name IN ('DATA_MODE', 'MATCH_VERSION', 'JUDGE_LINK')", '--local')
+  const original = currentSettings()
   try {
     upload(info.outputPath(version), info.outputPath('rooms.json'))
     switchTo('everyone')

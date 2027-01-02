@@ -114,6 +114,17 @@ test('a loss stays visible, including a count of zero', () => {
   expect(testTable({ tests: { ...tests, methods: { ...tests.methods, model: -0.5 } } }).rows[1]?.[1]).toContain('lost')
 })
 
+test('the three methods show how often each range held, and a method that lost says so', () => {
+  const methods = { ...span, total: 20, simple: -2, raw: -3, model: -1, inside: { simple: 15, raw: 12, model: 17 }, habits: { total: 10, inside: { simple: 7, raw: 5, model: 8 } } }
+  const row = testTable({ tests: { ...tests, methods } }).rows[1]!
+  expect(row[1]).toBe('No. Our model scored highest')
+  expect(row[2]).toBe('Each method gave a range for the later rounds. Of 20 defence cases, the real count fell inside 17 times for our model, 15 for the simple count and 12 for the plain rate. We aimed for 9 in 10. On the 10 habits alone: 8, 7 and 5.')
+  expect(testTable({ tests: { ...tests, methods: { ...methods, simple: -0.5 } } }).rows[1]![1]).toBe('Yes, it scored highest')
+  expect(testTable({ tests: { ...tests, methods: { ...methods, simple: -1 } } }).rows[1]![1]).toBe('No, the best score was a tie')
+  // More than were tried is no result. The short line with the scores stays.
+  expect(testTable({ tests: { ...tests, methods: { ...methods, inside: { ...methods.inside, raw: 21 } } } }).rows[1]![2]).not.toContain('21')
+})
+
 test('only the broken row falls back, with no bad count or date', () => {
   const good = testTable({ tests }).rows
   const empty = testTable({}).rows
