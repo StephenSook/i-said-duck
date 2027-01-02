@@ -13,7 +13,7 @@ internal data class Locks(val locked: Int, val total: Int) {
 // This is the entire list of facts the second display can receive. Never pass a room view or notes.
 internal sealed interface BigPage {
     data class Waiting(val sentence: String?) : BigPage {
-        val status get() = "Getting the five answers. Waiting for the others."
+        val status get() = "Getting the answers. Waiting for the others."
     }
     data class Open(
         val sentence: String, val count: String, val world: World, val scene: PublicScene,

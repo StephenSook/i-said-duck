@@ -41,7 +41,7 @@ test('room loading holds the screen, then the form keeps rejected words and an o
 test('wait for the group, then show all five at once and let a phone choose', async ({ context }) => {
   const { coach, players, big } = await openTabs(context)
   await sayIt(coach, 'Watch the corner.')
-  await expect(big!.getByRole('status')).toContainText('Getting the five answers')
+  await expect(big!.getByRole('status')).toContainText('Getting the answers')
   for (const p of players) {
     await pick(p, 'The corner')
     await lock(p).click()

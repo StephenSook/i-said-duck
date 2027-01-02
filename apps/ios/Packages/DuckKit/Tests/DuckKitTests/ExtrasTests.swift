@@ -25,7 +25,7 @@ import Testing
         try room.send(words, goals: [.goAround])
         let waiting = room.bigScreen
         #expect(waiting == .waiting(nil))
-        #expect(BigScreen.waitingText == "Getting the five answers. Waiting for the others.")
+        #expect(BigScreen.waitingText == "Getting the answers. Waiting for the others.")
         try room.lock(.staying(at: room.scene.start(of: .two), using: "Private mark"), seat: .two, round: room.roundID)
         #expect(room.bigScreen == waiting)
         #expect(room.bigScreen.finishedLine == nil)

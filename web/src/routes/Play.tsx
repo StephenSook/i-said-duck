@@ -107,7 +107,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
         </Pad>
       )
       return (
-        <Waiting seat={seat} doing="draws" title={['Locked in']} line={ended ? '' : 'Getting the five answers. Waiting for the others.'}>
+        <Waiting seat={seat} doing="draws" title={['Locked in']} line={ended ? '' : 'Getting the answers. Waiting for the others.'}>
           {late}
           {seal}
           {guess?.round === round.id && <p className="m-0">Your guess is kept on this page.</p>}

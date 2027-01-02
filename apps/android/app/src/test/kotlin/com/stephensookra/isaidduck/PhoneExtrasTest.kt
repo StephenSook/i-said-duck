@@ -14,7 +14,7 @@ class PhoneExtrasTest {
         val round = Round("private", scene, notes, Sentences.FIRST, 10.0)
         val view = View.CoachWaiting(round, 3, listOf(Goal.OneClears))
         val expected = BigPage.Waiting(Sentences.FIRST)
-        assertEquals("Getting the five answers. Waiting for the others.", expected.status)
+        assertEquals("Getting the answers. Waiting for the others.", expected.status)
         assertEquals(expected, waitingPage(view))
         assertEquals(expected, waitingPage(view.copy(lockedCount = 0)))
         assertEquals(expected, waitingPage(view.copy(goals = Goal.entries, round = round.copy(notes = notes.copy(early = "other")))))

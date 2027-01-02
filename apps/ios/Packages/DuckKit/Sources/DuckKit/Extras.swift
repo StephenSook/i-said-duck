@@ -56,7 +56,7 @@ public struct BuiltInSentence: Equatable, Sendable {
 public enum BigScreen: Equatable, Sendable {
     case ready
     case waiting(BuiltInSentence?)
-    public static let waitingText = "Getting the five answers. Waiting for the others."
+    public static let waitingText = "Getting the answers. Waiting for the others."
     case open(Map)
     case finished(FinishedLine)
 
