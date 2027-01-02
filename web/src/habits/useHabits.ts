@@ -19,7 +19,7 @@ export function useHabits() {
     const slow = setTimeout(() => setLoad((l) => (l.is === 'waiting' ? { is: 'waiting', slow: true } : l)), SLOW)
     loadHabits(stop.signal).then((data) => setLoad({ is: 'ready', data }), (e: unknown) => {
       if (stop.signal.aborted) return
-      setLoad(navigator.onLine ? { is: 'broken', why: e instanceof TypeError ? 'We could not reach the site.' : e instanceof Error ? e.message : '' } : { is: 'offline' })
+      setLoad(navigator.onLine ? { is: 'broken', why: e instanceof TypeError ? 'We could not reach the site.' : e instanceof SyntaxError ? 'We could not read them.' : e instanceof Error ? e.message : '' } : { is: 'offline' })
     }).finally(() => clearTimeout(slow))
     return () => { stop.abort(); clearTimeout(slow) }
   }, [turn])

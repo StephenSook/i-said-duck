@@ -4,6 +4,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import qrcode from 'qrcode-generator'
 import { roomKind } from '../local/roomKind.ts'
 import { inviteLink } from '../local/ticket.ts'
+import { roomsAgain } from './roomsAgain.ts'
 
 /** A QR code as one path. Dark on white, with the quiet edge that cameras need. */
 export function Qr({ text, label }: { text: string; label: string }) {
@@ -36,7 +37,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
   return (
     <div className="grid gap-3">
       {fallback && <>
-        <p className="m-0 font-bold" role="status">{trying ? 'Opening the room.' : limit ? 'Too many rooms were just opened from this internet connection. Wait one minute, then try again.' : 'The live room did not open. This room works only in this browser.'}</p>
+        <p className="m-0 font-bold" role="status">{trying ? 'Opening the room.' : limit ? `No more live rooms can open here until ${roomsAgain()}. This room works only in this browser.` : 'The live room did not open. This room works only in this browser.'}</p>
         {fallback !== true && <div className="flex flex-wrap gap-2">{fallback}</div>}
       </>}
       <ul ref={list} tabIndex={-1} className="doors" data-live={live}>
