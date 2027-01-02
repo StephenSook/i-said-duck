@@ -32,7 +32,12 @@ def test_planted_distances_and_random_aims():
     assert nano["to"] == "2031-03-15"
     assert nano["held"] >= 0.75 * nano["casts"]
     assert nano["ring"] <= 15
-    assert models["nanoswarm"].distance(np.arctan([-0.5, 0.5])) == pytest.approx([10, 22])
+    nanoswarms = hits.filter(pl.col("ability") == "nanoswarm")
+    _, angle = landing.aim(nanoswarms)
+    step = models["nanoswarm"].predict(nanoswarms, FLAT) - nanoswarms.select("x", "y").to_numpy()
+    length = np.linalg.norm(step, axis=1)
+    assert np.median(length[angle < 0]) == pytest.approx(10, abs=1)
+    assert np.median(length[angle > 0]) == pytest.approx(22, abs=1)
     angle = np.random.default_rng(1).uniform(-np.pi, np.pi, len(hits))
     random = hits.with_columns(aim_x=pl.Series(np.cos(angle)), aim_y=pl.Series(np.sin(angle)))
     failed, models = landing.check(random, casts, FLAT)
@@ -113,22 +118,54 @@ def test_ring_centre_counts_each_round_once():
     assert found[0]["count"]["rounds"] == 4
 
 
-def test_sparse_angle_bins_take_the_overall_median():
-    x = np.arange(60, dtype=float)
-    rows = pl.DataFrame(
+def throws(n, **columns):
+    random = np.random.default_rng(3)
+    angle = random.uniform(-np.pi, np.pi, n)
+    return pl.DataFrame(
         {
-            "x": x,
-            "y": x,
-            "vx": x * 2,
-            "vy": x,
-            "aim_x": 1.0,
-            "aim_y": 0.0,
-            "aim_z": x,
+            "ability": ["nanoswarm"] * n,
+            "map": ["yard"] * n,
+            "x": random.uniform(20, 60, n),
+            "y": random.uniform(20, 60, n),
+            "z": 0.0,
+            "aim_x": np.cos(angle),
+            "aim_y": np.sin(angle),
+            "aim_z": random.uniform(-0.5, 0.5, n),
         }
+        | columns
     )
-    model = landing.fit(rows)
-    assert len(model.cuts) == 11
-    assert np.all(model.lengths == np.median(x))
+
+
+def fence(points):
+    """Nobody walked past x = 50."""
+    return np.rint(np.column_stack((np.minimum(points[:, 0], 50), points[:, 1])))
+
+
+def test_the_model_sees_the_floor_ahead():
+    rows = throws(2, x=[45.0, 45.0], y=[30.0, 30.0], aim_x=[1.0, -1.0], aim_y=[0.0, 0.0])
+    walked = landing.ahead(rows, {"yard": fence})
+    assert walked[0].tolist() == [True] * 5 + [False] * (landing.REACH - 5)
+    assert walked[1].all()
+    assert landing.seen(rows, {"yard": fence})[:, 9].tolist() == [5, landing.REACH]
+
+
+def test_throws_that_stop_at_an_edge_and_drift_left_are_learned():
+    def planted(rows):
+        direction, _ = landing.aim(rows)
+        floor = landing.ahead(rows, {"yard": fence})
+        along = np.where(floor.all(axis=1), 20, np.minimum(20, floor.argmin(axis=1)))[:, None]
+        at = rows.select("x", "y").to_numpy() + direction * along + landing.turn(direction) * 3
+        return rows.with_columns(vx=at[:, 0], vy=at[:, 1])
+
+    def miss(floors):
+        model = landing.fit(rows[:1000], floors)
+        gap = model.predict(rows[1000:], floors) - rows[1000:].select("vx", "vy").to_numpy()
+        return np.linalg.norm(gap, axis=1).mean()
+
+    rows = planted(throws(1500))
+    with_edge, without = miss({"yard": fence}), miss({"yard": np.rint})
+    assert with_edge < 1
+    assert without > 2 * with_edge
 
 
 def test_off_floor_goes_to_the_nearest_walk():

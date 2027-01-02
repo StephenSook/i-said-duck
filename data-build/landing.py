@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 import polars as pl
 from scipy.spatial import cKDTree
+from sklearn.ensemble import HistGradientBoostingRegressor
 
 import floor
 import habits
@@ -26,6 +27,7 @@ ABILITIES = (
     "razorvine",
     "aftershock",
 )
+REACH = 60  # metres of floor the model looks at along the aim
 LOOK = ("team", "map", "side", "ability")
 ANSWER = ("habitId", "ability", "agent", "window")
 
@@ -77,34 +79,79 @@ def aim(rows):
     return np.column_stack((x / flat, y / flat)), np.arctan2(z, flat)
 
 
+def ahead(rows, floors):
+    """For each throw and each metre along the aim: has somebody walked there?"""
+    direction, _ = aim(rows)
+    points = rows.select("x", "y").to_numpy()[:, None] + direction[:, None] * np.arange(1, REACH + 1)[:, None]
+    boards, out = rows["map"].to_numpy(), np.zeros(points.shape[:2], bool)
+    for board in set(boards):
+        here = boards == board
+        flat = points[here].reshape(-1, 2)
+        out[here] = (floors[board](flat) == np.rint(flat)).all(axis=1).reshape(-1, REACH)
+    return out
+
+
+def seen(rows, floors):
+    """What the model may use. All of it is known when the throw leaves the hand."""
+    direction, angle = aim(rows)
+    walked = ahead(rows, floors)
+    first_gap = np.where(walked.all(axis=1), REACH, walked.argmin(axis=1))
+    gaps = 1 - walked.reshape(len(rows), -1, 5).mean(axis=2)
+    boards = {board: i for i, board in enumerate(sorted(floors))}
+    return np.column_stack(
+        (
+            [ABILITIES.index(a) for a in rows["ability"]],
+            [boards[b] for b in rows["map"]],
+            rows.select("x", "y", "z").to_numpy(),
+            direction,
+            angle,
+            np.tan(angle),
+            first_gap,
+            gaps,
+        )
+    )
+
+
 @dataclass
 class Model:
-    cuts: np.ndarray
-    lengths: np.ndarray
+    """Metres along the aim and metres to its left."""
 
-    def distance(self, angle):
-        return self.lengths[np.searchsorted(self.cuts, angle)]
+    along: HistGradientBoostingRegressor
+    left: HistGradientBoostingRegressor
 
-    def predict(self, rows, shuffle=False):
-        direction, angle = aim(rows)
-        step = direction * self.distance(angle)[:, None]
+    def predict(self, rows, floors, shuffle=False):
+        direction, _ = aim(rows)
+        sight = seen(rows, floors)
+        step = direction * self.along.predict(sight)[:, None]
+        step += turn(direction) * self.left.predict(sight)[:, None]
         if shuffle:
             step = np.random.default_rng(42).permutation(step)
         return rows.select("x", "y").to_numpy() + step
 
 
-def fit(rows):
-    direction, angle = aim(rows)
+def turn(direction):
+    return np.column_stack((-direction[:, 1], direction[:, 0]))
+
+
+def fit(rows, floors):
+    """One model for every ability, so a rare one can learn from the others."""
+    direction, _ = aim(rows)
     delta = rows.select("vx", "vy").to_numpy() - rows.select("x", "y").to_numpy()
-    along = (delta * direction).sum(axis=1)
-    cuts = np.quantile(angle, np.arange(1, 12) / 12)
-    bins = np.searchsorted(cuts, angle)
-    lengths = np.full(12, np.median(along))
-    for i in range(12):
-        values = along[bins == i]
-        if len(values) > 5:
-            lengths[i] = np.median(values)
-    return Model(cuts, lengths)
+    sight = seen(rows, floors)
+
+    def learn(target):
+        return HistGradientBoostingRegressor(
+            loss="absolute_error",
+            max_leaf_nodes=63,
+            max_iter=300,
+            learning_rate=0.05,
+            min_samples_leaf=20,
+            categorical_features=[0, 1],
+            early_stopping=False,
+            random_state=42,
+        ).fit(sight, target)
+
+    return Model(learn((delta * direction).sum(axis=1)), learn((delta * turn(direction)).sum(axis=1)))
 
 
 def check(hits, casts, floors):
@@ -116,6 +163,8 @@ def check(hits, casts, floors):
     hits = hits.filter(pl.col("map").is_in(list(floors)))
     ranked = hits.join(order.with_row_index("rank"), on="series_id", maintain_order="left")
     days = order["occurred_at"][4 * n // 5 :].dt.date()
+    oldest = ranked.filter(pl.col("rank") < 3 * n // 5)
+    model = fit(oldest, floors) if len(oldest) >= 60 else None
     tests, models = [], {}
     for ability in ABILITIES:
         rows = ranked.filter(pl.col("ability") == ability)
@@ -133,7 +182,6 @@ def check(hits, casts, floors):
         }
         reason = "few"
         if min(len(train), len(tune)) >= 60:
-            model = fit(train)
             ring = math.ceil(np.quantile(errors(model, tune, floors), 0.8))
             misses = errors(model, new, floors)
             held = int((misses <= ring).sum())
@@ -205,7 +253,7 @@ def walked_floors(bounds, walks, drawn=None):
 
 def spots(model, rows, floors, shuffle=False):
     """The places the page draws. The ring is checked on these, never on a point that moves later."""
-    points, boards = model.predict(rows, shuffle), rows["map"].to_numpy()
+    points, boards = model.predict(rows, floors, shuffle), rows["map"].to_numpy()
     for board in set(boards):
         points[boards == board] = floors[board](points[boards == board])
     return points
