@@ -31,6 +31,7 @@ ABILITIES = (
 REACH = 60  # metres of floor the model looks at along the aim
 LOOK = ("team", "map", "side", "ability")
 ANSWER = ("habitId", "ability", "agent", "window")
+DIGITS = 6  # Computers differ in the last digits of an angle. Rounding gives all of them the same model.
 
 
 def eligible(casts):
@@ -77,7 +78,7 @@ def link(casts, damage, bounds):
 def aim(rows):
     x, y, z = rows.select("aim_x", "aim_y", "aim_z").to_numpy().T
     flat = np.hypot(x, y)
-    return np.column_stack((x / flat, y / flat)), np.arctan2(z, flat)
+    return np.column_stack((x / flat, y / flat)).round(DIGITS), np.arctan2(z, flat).round(DIGITS)
 
 
 def ahead(rows, floors):
@@ -106,7 +107,7 @@ def seen(rows, floors):
             rows.select("x", "y", "z").to_numpy(),
             direction,
             angle,
-            np.tan(angle),
+            np.tan(angle).round(DIGITS),
             first_gap,
             gaps,
         )
@@ -128,7 +129,7 @@ class Model:
         sight = seen(rows, floors)
         step = direction * self.along.predict(sight)[:, None]
         step += turn(direction) * self.left.predict(sight)[:, None]
-        return rows.select("x", "y").to_numpy() + step
+        return (rows.select("x", "y").to_numpy() + step).round(DIGITS)
 
 
 def turn(direction):
@@ -151,7 +152,7 @@ def fit(rows, floors):
             categorical_features=[0, 1],
             early_stopping=False,
             random_state=42,
-        ).fit(sight, target)
+        ).fit(sight, target.round(DIGITS))
 
     return Model(learn((delta * direction).sum(axis=1)), learn((delta * turn(direction)).sum(axis=1)))
 
@@ -188,7 +189,7 @@ def check(hits, casts, floors):
         }
         reason = "few"
         if min(len(train), len(tune)) >= 60:
-            ring = math.ceil(np.quantile(errors(model, tune, floors), 0.8))
+            ring = math.ceil(np.quantile(errors(model, tune, floors), 0.8).round(DIGITS))
             misses = errors(model, new, floors)
             held = int((misses <= ring).sum())
             result.update(ring=ring, held=held)
@@ -209,13 +210,14 @@ def check(hits, casts, floors):
 @dataclass
 class Ground:
     walked: Callable[[np.ndarray], np.ndarray]
-    places: np.ndarray
+    places: np.ndarray  # whole metres
 
     def __call__(self, points):
-        """Whole metres. A point that nobody can stand on moves to the nearest walked place."""
-        cells, off = np.rint(points).astype(int), ~self.walked(points)
+        """Whole metres. A centre that nobody can stand on moves to the nearest walked place."""
+        cells = np.rint(points).astype(int)
+        off = ~self.walked(cells)
         if off.any():
-            cells[off] = np.rint(self.places[cKDTree(self.places).query(points[off])[1]])
+            cells[off] = self.places[cKDTree(self.places).query(points[off])[1]]
         return cells
 
 
@@ -230,19 +232,11 @@ def settle(steps, bounds, drawing=None):
         def inside(x, y):
             return 0 <= x <= w and 0 <= y <= h and not made_up.in_wall(x, y, drawing["walls"])
 
-        walk = np.array([(x, y) for x in range(w + 1) for y in range(h + 1) if inside(x, y)])
+        places = np.array([(x, y) for x in range(w + 1) for y in range(h + 1) if inside(x, y)])
     else:
         grid = floor.walked(steps, w, h)
-        walk = (
-            steps.filter(
-                pl.col("x").is_between(0, w, closed="left"), pl.col("y").is_between(0, h, closed="left")
-            )
-            .select("x", "y")
-            .to_numpy()
-        )
-        ix, iy = np.floor(walk).astype(int).T
-        walk = walk[grid[iy, ix]]
-    if not len(walk):
+        places = np.argwhere(grid)[:, ::-1]
+    if not len(places):
         return None
 
     def on_drawing(points):
@@ -254,7 +248,7 @@ def settle(steps, bounds, drawing=None):
         on[on] = grid[y[on], x[on]]
         return on
 
-    return Ground(on_drawing if drawing else on_grid, walk)
+    return Ground(on_drawing if drawing else on_grid, places)
 
 
 def walked_floors(bounds, walks, drawn=None):

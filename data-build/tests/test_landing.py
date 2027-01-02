@@ -15,7 +15,7 @@ import made_up
 
 
 def ground(walked):
-    return landing.Ground(walked, np.zeros((1, 2)))
+    return landing.Ground(walked, np.zeros((1, 2), int))
 
 
 OPEN = ground(lambda points: np.ones(len(points), bool))  # Every place is walked.
@@ -181,7 +181,7 @@ def test_off_floor_goes_to_the_nearest_walk():
         }
     )
     cells = landing.settle(steps, made_up.BOX)(np.array([[-2, 3], [40, 8]]))
-    assert cells.tolist() == [[2, 3], [11, 3]]
+    assert cells.tolist() == [[1, 2], [10, 2]]
 
 
 def test_the_next_square_is_not_walked_because_it_rounds_the_same():
@@ -288,3 +288,21 @@ def test_the_ring_is_checked_where_the_page_draws_it():
 def test_a_drawn_wall_is_not_floor_because_it_rounds_open():
     yard = landing.settle(None, made_up.BOX, {"walls": made_up.read_maps()["courtyard"]["walls"]})
     assert yard.walked(np.array([[14.75, 6], [13.75, 6], [-0.25, 30]])).tolist() == [True, False, False]
+
+
+def test_a_centre_never_rounds_into_a_wall():
+    yard = landing.settle(None, made_up.BOX, {"walls": made_up.read_maps()["courtyard"]["walls"]})
+    open_points = np.array([[41.75, 6], [54.51, 39.1]])
+    assert yard.walked(open_points).all()
+    assert not yard.walked(np.rint(open_points)).any()
+    spots = np.random.default_rng(3).uniform(-5, 70, (3000, 2))
+    for points in (open_points, spots):
+        assert yard.walked(yard(points)).all()
+
+
+def test_the_last_digits_of_an_aim_do_not_change_the_estimate():
+    rows = throws(1500)
+    rows = rows.with_columns(vx=pl.col("x") + 9 * pl.col("aim_x"), vy=pl.col("y") + 9 * pl.col("aim_y"))
+    near = rows.with_columns(pl.col("aim_x", "aim_y", "aim_z") * (1 + 1e-13))
+    one, two = (landing.fit(r, {"yard": FENCE}).predict(r, {"yard": FENCE}) for r in (rows, near))
+    assert np.array_equal(one, two)
