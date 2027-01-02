@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { nice } from '../habits/say.ts'
-import { dates, habitLine, readable, share } from './words.ts'
+import { habitLine } from './habitLine.ts'
+import { dates, readable, share } from './words.ts'
 
 it('every habit sentence carries its count and dates', () => {
   expect(madeUp.habits.length).toBeGreaterThan(2)
@@ -30,6 +31,12 @@ it('only calls an unclear count too small below ten later rounds', () => {
   const high = { ...h, later: { ...h.later, hits: 5, rounds: 10 }, others: { ...h.others, hits: 3, rounds: 10 } }
   expect(habitLine(high)).toContain('Not clear. They still do it often, but less than twice as often as other teams.')
   expect(habitLine(high)).toContain(share(high.others) + ', ' + dates(high.others))
+})
+it('a habit that is still there says how often other teams do it, and says nothing when nobody counted them', () => {
+  const h = { ...madeUp.habits[0]!, state: 'alive' as const }
+  expect(habitLine(h)).toMatch(/ Other teams set it in \d+ of \d+ rounds, /)
+  expect(habitLine(h)).toContain(share(h.others) + ', ' + dates(h.others))
+  expect(habitLine({ ...h, others: { ...h.others, hits: 0, rounds: 0 } })).not.toContain('Other teams')
 })
 it('an ability that the game writes its own way keeps that name', () => {
   expect(['frag-ment', 'flash-drive', 'zero-point', 'recon-bolt', 'The Geese'].map(nice)).toEqual(['FRAG/ment', 'FLASH/drive', 'ZERO/point', 'Recon bolt', 'The Geese'])
