@@ -34,6 +34,7 @@ import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { SessionNotice } from '../local/SessionNotice.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
+import { dayEnds } from '../ui/roomsAgain.ts'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
 import { firstWords, useSentence } from '../ui/Sentence.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
@@ -75,7 +76,7 @@ function CoachRoom() {
   const [trying, setTrying] = useState(false)
   const [switchFailed, setSwitchFailed] = useState(false)
   // The room that opened because the server allowed no more new rooms.
-  const [limited, setLimited] = useState('')
+  const [limited, setLimited] = useState({ room: '', until: 0 })
   const attempt = useRef<AbortController | null>(null)
   const open = useCallback((stay: boolean, madeUp = false) => {
     if (attempt.current) return
@@ -84,22 +85,22 @@ function CoachRoom() {
     setSwitchFailed(false)
     if (stay) setTrying(true)
     else setOpening(true)
-    let limit = false
+    let limit = 0
     // The initial visit check came before the offer. Check again on an explicit new room.
     const retry = roomId || resume ? retryVisit() : undefined
-    void Promise.resolve(retry).then(() => openCoachRoom(cancel.signal, { madeUp, stay }, () => { limit = true })).then(result => {
+    void Promise.resolve(retry).then(() => openCoachRoom(cancel.signal, { madeUp, stay }, () => { limit = dayEnds() })).then(result => {
       if (attempt.current !== cancel) return
       setOpening(false)
       setTrying(false)
       attempt.current = null
       if (!result) {
         if (live) setSwitchFailed(!cancel.signal.aborted)
-        else setLimited(limit ? roomId! : '')
+        else setLimited({ room: limit ? roomId! : '', until: limit })
         return
       }
       if (result.live) setUnsaved(result.saved ? null : result.ticket)
       setSaved(result.saved)
-      setLimited(limit ? result.ticket.roomId : '')
+      setLimited({ room: limit ? result.ticket.roomId : '', until: limit })
       setParams({ room: result.ticket.roomId }, { replace: true })
     })
   }, [setParams, roomId, resume, live])
@@ -162,7 +163,7 @@ function CoachRoom() {
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
-      ) : view && ticket ? <RoomRound live={live} view={view}><CoachScreen advancedFrom={link.advancedFrom} onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : fault} ended={ended} connected={link.at === 'open'} busy={link.waiting || link.held || trying} slot={ticket.roomId} ticket={link.ticket ?? ticket} pendingCode={link.pendingCode} limit={limited === ticket.roomId} trying={trying} onSwitch={made => open(true, made)} noLive={!live && <>
+      ) : view && ticket ? <RoomRound live={live} view={view}><CoachScreen advancedFrom={link.advancedFrom} onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : fault} ended={ended} connected={link.at === 'open'} busy={link.waiting || link.held || trying} slot={ticket.roomId} ticket={link.ticket ?? ticket} pendingCode={link.pendingCode} limit={limited.room === ticket.roomId ? limited.until : 0} trying={trying} onSwitch={made => open(true, made)} noLive={!live && <>
           <button type="button" className="toggle" onClick={() => open(true)}>Try again</button>
           {earlier && <button type="button" className="toggle" onClick={() => setParams({ room: earlier }, { replace: true })}>Go back to your room</button>}
         </>} onNew={fresh} onAside={setAside} onSave={setSaved} /></RoomRound>
@@ -180,8 +181,8 @@ function rewriteFrom(slot: string, roundId: string, before: string) {
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ advancedFrom, limit = false, trying = false, noLive, alone = false, view, send, fault, busy, connected = true, ended = false, slot, ticket, pendingCode, small = false, onNew, onSwitch, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
-  advancedFrom?: string | undefined; limit?: boolean; trying?: boolean; noLive?: ReactNode; alone?: boolean; ticket: CoachTicket | null; pendingCode?: Seat; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
+export function CoachScreen({ advancedFrom, limit = 0, trying = false, noLive, alone = false, view, send, fault, busy, connected = true, ended = false, slot, ticket, pendingCode, small = false, onNew, onSwitch, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
+  advancedFrom?: string | undefined; limit?: number; trying?: boolean; noLive?: ReactNode; alone?: boolean; ticket: CoachTicket | null; pendingCode?: Seat; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
   onRead?: ReadRound; onSave?: (saved: boolean) => void; onSwitch?: (madeUp: boolean) => void
   view: View & { redo?: Card; joined?: Seat[] }; connected?: boolean; initialSide?: Side; onSide?: (side: Side) => void
 }) {

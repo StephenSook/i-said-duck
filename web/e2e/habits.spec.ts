@@ -521,6 +521,19 @@ test('when the counts do not load, it says so and trying again works', async ({ 
   await expect(card(page)).toHaveAttribute('data-seen', 'habit')
 })
 
+// A web page can come back in place of the counts. Nobody should read what the browser says about that.
+for (const body of ['<!doctype html><title>Busy</title>', '{"habits": [']) {
+  test(`counts nobody can read are told in plain words: ${body.slice(0, 9)}`, async ({ page }) => {
+    let broken = true
+    await page.route('**/assets/habits-*.json', (r) => (broken ? r.fulfill({ status: 200, contentType: 'application/json', body }) : r.continue()))
+    await page.goto('/habits')
+    await expect(page.getByRole('alert')).toHaveText('The counts did not load.We could not read them. Try again, or come back in a minute.Try again')
+    broken = false
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(card(page)).toHaveAttribute('data-seen', 'habit')
+  })
+}
+
 test('offline it says so, and comes back by itself', async ({ page, context }) => {
   allowed = /ERR_INTERNET_DISCONNECTED|ERR_FAILED|WebKit encountered an internal error|downloadable font: download failed .*status=2152398864/
   let cut = true

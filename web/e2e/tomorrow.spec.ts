@@ -235,11 +235,11 @@ test('a failed live room is clear and joined seats stay taken after reload', asy
   await widths(coach)
 })
 
-test('after too many new rooms the coach is told to wait, and Try again keeps this room', async ({ page }) => {
+test('after too many new rooms the coach is told when they open again, and Try again keeps this room', async ({ page }) => {
   let status = 429
   await page.route('**/api/rooms', route => route.fulfill({ status }))
   await page.goto('/coach')
-  const wait = page.getByText('Too many rooms were just opened from this internet connection. Wait one minute, then try again.')
+  const wait = page.getByText(/^No more live rooms can open here until \d+:\d\d\s[AP]M( tomorrow)?\. This room works only in this browser\.$/)
   await expect(wait).toBeVisible()
   const links = () => page.locator('.doors a').evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href))
   const before = await links()

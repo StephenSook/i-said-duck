@@ -37,3 +37,11 @@ it('offers QR and links for live invites and keeps the read out code for practic
   expect(practice).toContain('ab2cd-x7qk')
   expect(practice).toContain('Other devices cannot join.')
 })
+
+it('stops asking the coach to wait once new rooms can open again', () => {
+  vi.stubGlobal('location', { origin: 'https://example.test' })
+  const ticket = { roomId: 'ab2cd', seatCodes: ['x7qk'], screenCode: 'x7qk', coachToken: 'private-example', madeUp: true }
+  const said = (limit: number) => renderToStaticMarkup(<SeatCodes ticket={ticket} joined={null} fallback limit={limit} />)
+  expect(said(Date.now() + 60_000)).toContain('No more live rooms can open here until ')
+  for (const limit of [0, Date.now()]) expect(said(limit)).toContain('The live room did not open.')
+})

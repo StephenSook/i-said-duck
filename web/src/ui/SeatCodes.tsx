@@ -4,6 +4,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import qrcode from 'qrcode-generator'
 import { roomKind } from '../local/roomKind.ts'
 import { inviteLink } from '../local/ticket.ts'
+import { roomsAgain } from './roomsAgain.ts'
 
 /** A QR code as one path. Dark on white, with the quiet edge that cameras need. */
 export function Qr({ text, label }: { text: string; label: string }) {
@@ -17,12 +18,13 @@ export function Qr({ text, label }: { text: string; label: string }) {
 }
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
-export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback, limit = false, trying = false, disabled, pendingCode, onNewCode }: {
-  ticket: CoachTicket; pendingCode?: Seat; joined: Seat[] | null; uncertain?: boolean; fallback?: ReactNode; limit?: boolean; trying?: boolean
+export function SeatCodes({ ticket, joined, uncertain = joined === null, fallback, limit = 0, trying = false, disabled, pendingCode, onNewCode }: {
+  ticket: CoachTicket; pendingCode?: Seat; joined: Seat[] | null; uncertain?: boolean; fallback?: ReactNode; limit?: number; trying?: boolean
   disabled?: boolean; onNewCode?: ((seat: Seat) => void) | undefined
 }) {
   const live = roomKind(ticket.roomId) === 'live'
   const question = useId()
+  const again = roomsAgain(limit)
   const [asking, setAsking] = useState<Seat | null>(null)
   if (asking && (disabled || !onNewCode)) setAsking(null)
   const active = useRef('')
@@ -36,7 +38,7 @@ export function SeatCodes({ ticket, joined, uncertain = joined === null, fallbac
   return (
     <div className="grid gap-3">
       {fallback && <>
-        <p className="m-0 font-bold" role="status">{trying ? 'Opening the room.' : limit ? 'Too many rooms were just opened from this internet connection. Wait one minute, then try again.' : 'The live room did not open. This room works only in this browser.'}</p>
+        <p className="m-0 font-bold" role="status">{trying ? 'Opening the room.' : again ? `No more live rooms can open here until ${again}. This room works only in this browser.` : 'The live room did not open. This room works only in this browser.'}</p>
         {fallback !== true && <div className="flex flex-wrap gap-2">{fallback}</div>}
       </>}
       <ul ref={list} tabIndex={-1} className="doors" data-live={live}>
